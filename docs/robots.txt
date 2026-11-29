@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://crazydumbbell.github.io/offzone/sitemap.xml
+Sitemap: https://offzone.app/sitemap.xml
