@@ -1,0 +1,87 @@
+# Offzone — Complete Reference (llms-full.txt)
+
+> Offzone: App Blocker & Focus is a privacy-first app blocker and focus timer for iOS 18+ and Android 8.0+ with 14 days of free starter access from first launch, two-step schedule rules, optional 150 m map zones, 15/25/50 minute Quick focus timers, local daily reflections, and always-free emergency Restore access.
+
+Last updated: 2026-11-30
+Canonical URL: https://offzone.app/
+Concise index: https://offzone.app/llms.txt
+
+## Official Identifiers & Distribution
+
+- Official website: https://offzone.app/
+- Apple App Store: https://apps.apple.com/us/app/offzone-app-blocker-focus/id6809377856 (App Store ID: `id6809377856`, Bundle ID: `com.exchip.roomdns`, iOS 18.0+, current version `2.2`)
+- Google Play Store: https://play.google.com/store/apps/details?id=com.exchip.roomdns (Android Package ID: `com.exchip.roomdns`, Android 8.0 / API 26+, targetSdk 36, current version `2.2.0`)
+- GitHub repository: https://github.com/crazydumbbell/offzone
+- Issue tracker: https://github.com/crazydumbbell/offzone/issues
+- Support email: wogus5357@gmail.com
+- Supported languages (10): English (`en-US`), Korean (`ko`), Japanese (`ja`), Simplified Chinese (`zh-Hans`), Traditional Chinese (`zh-Hant`), Spanish (`es-ES`), French (`fr-FR`), German (`de-DE`), Portuguese (`pt-BR`), Italian (`it`)
+
+## Site Pages
+
+- [Offzone Home](https://offzone.app/): Product overview, live iOS and Android screenshots, core principles, iOS vs Android feature summary, 14-day starter access and Offzone Pro pricing, and FAQ.
+- [How Offzone Works](https://offzone.app/how-it-works/): Technical walkthrough of two-step rule creation, Apple Screen Time (Family Controls) vs Android AccessibilityService shielding, optional 150 m radius place conditions, Quick focus timers (15, 25, 50 min), weekly plans and daily reflections, and emergency Restore access.
+- [Pricing & 14-Day Free Access](https://offzone.app/pricing/): Complete explanation of Days 1–14 free starter access (no sign-in or payment card up front), Offzone Pro US$4.99/month and US$29.99/year subscriptions, renewal and cancellation rules, and features that stay free permanently without Pro.
+- [About Offzone](https://offzone.app/about/): Design principles (explicit manual start, always-free recovery, on-device privacy), native platform architecture, release metadata, and official channels.
+- [Support & FAQ](https://offzone.app/support/): Step-by-step troubleshooting for iOS Screen Time rules, Android AccessibilityService permissions, Android foreground location monitoring and OpenStreetMap disclosure, journal JSON backup/export/import, account sign-in methods, subscription cancellation, and account deletion (`#account-deletion`).
+- [Privacy Policy](https://offzone.app/privacy/): Legal privacy policy (last updated November 27, 2026) detailing on-device storage, OS permissions, Firebase Authentication, Cloud Firestore, RevenueCat, OpenStreetMap, iOS Firebase Analytics milestones, in-app feedback fields, and data retention/deletion.
+
+## Product Mechanics & Platform Specifications
+
+### Two-Step Rule Setup
+1. Step 1 — Select targets: On iOS, users choose apps, app categories, and websites through Apple's native Screen Time (Family Controls) picker. On Android, users choose installed apps from a local list showing real app icons and live selection counts.
+2. Step 2 — Set conditions: Users pick recurring weekdays, a daily start and end time window, and optionally attach a 150 m map zone.
+3. Apply and start manually: Saving or applying a rule does not start blocking immediately. During an active schedule window (and inside the saved 150 m zone if attached), the user taps `Start focus` to activate shields.
+
+### Optional 150 m Place Zones
+- Place conditions are optional. Rules work by schedule alone, and Quick focus works without any place.
+- When a rule includes a 150 m zone, radius detection is approximate, depends on OS location conditions, and does not distinguish individual indoor rooms.
+- Arriving at a saved place never locks the phone or starts blocking automatically; an explicit `Start focus` tap is always required.
+- Legacy NFC setup from older builds is no longer available on iOS or Android.
+- On iOS, place rules require Always and Precise Location permissions in iOS Settings.
+- On Android, place rules require Precise Location; explicit place monitoring runs as a foreground service with an ongoing notification and stops when the user taps `Restore access`. Opening the optional map loads OpenStreetMap tiles (sending the viewed map area and IP address to OpenStreetMap Foundation); manual latitude/longitude entry is available without loading the map.
+
+### Quick Focus Timer
+- Starts a 15, 25, or 50 minute focus session from anywhere without setting up a place or weekday schedule.
+- Suited for Pomodoro blocks, study sessions, and focused work intervals.
+
+### Calm Pause Screen & Emergency Restore Access
+- Opening a blocked app during an active session displays Offzone's pause screen with remaining time, a button to return to the home screen, and `Restore access`.
+- `Restore access` is always free in every state—during the 14-day starter window, with Offzone Pro, and after day 14 without Pro. There is no paywall and no forced countdown wait to recover access in an emergency.
+- On Android, split-screen and picture-in-picture modes can limit shielding, and Android OS termination of the service can end an active session.
+
+### Weekly Plans & Daily Reflections (Local Journal)
+- Users can record a weekly intention and short daily reflections after focus sessions.
+- All journal entries are stored in a protected local file on the device and excluded from cloud/device backups.
+- Journal entries are never synced to Offzone servers.
+- Users can read, export, and delete existing journal records at any time—even after day 14 without Offzone Pro.
+- Android supports importing a valid Offzone journal JSON export locally; conflicting entries are rejected rather than overwriting existing records.
+- Writing a weekly plan in the journal does not automatically schedule app blocking.
+
+## Pricing & Access Tiers
+
+| Tier | Cost | Sign-In Required | Included Capabilities |
+|---|---|---|---|
+| Days 1–14 Free Starter Access | US$0 (no payment details) | No | Two-step blocking rules, optional 150 m place zones, 15/25/50 min Quick focus, weekly plans and daily reflections, emergency Restore access. A home banner appears 3 days before day 14 ends. |
+| Offzone Pro (Monthly) | US$4.99/month (local store pricing applies) | Yes (Apple, Google, or email) | Continued rule activation, scheduled focus, Quick focus, and writing new weekly plans and daily reflections. |
+| Offzone Pro (Annual) | US$29.99/year (local store pricing applies) | Yes (Apple, Google, or email) | Same full Pro access billed annually (~50% lower per month than monthly in USD). |
+| After Day 14 (Without Pro) | US$0 | No | Emergency Restore access for any active session; reading, exporting, and deleting saved local journal entries. |
+
+- Subscriptions bill through Apple App Store (iOS) or Google Play (Android) and auto-renew unless cancelled at least 24 hours before the end of the current period in store settings.
+- Deleting an Offzone account removes the Firebase Authentication account and cloud focus goal, but does not cancel an active App Store or Google Play subscription.
+
+## Privacy & Data Architecture
+
+- Stays strictly on-device: selected apps, selected iOS websites, Apple Screen Time tokens (app and App Group `group.com.exchip.roomdns`), rules, schedules, saved places, coordinates, restriction state, weekly plans, and daily reflections.
+- Android AccessibilityService scope: reads only the package identifier and event class of newly opened app windows during an active user-started focus session to display the pause screen. Does not read screen content, messages, passwords, or typed text, does not record the screen, and does not send accessibility events to Offzone servers.
+- Optional cloud account data: Firebase Authentication handles Apple, Google, or email/password sign-in; Cloud Firestore stores only account ID, selected high-level focus goal, and update timestamp.
+- Purchases: RevenueCat processes an anonymous app ID before sign-in and the Offzone account ID after sign-in, alongside store receipts and entitlement status. Offzone never receives payment card details.
+- Analytics & feedback: iOS uses Firebase Analytics (when configured) for basic milestone events (`welcome_started`, `rule_saved`, `focus_started`, `quick_focus_started`, `paywall_opened`, `feedback_submitted`) with no custom parameters containing rules, apps, or locations; Android does not currently include Firebase Analytics. Optional in-app `Send feedback` submits topic, message, optional contact email, platform, app version, OS version, app language, access tier, and account ID (if signed in) to Cloud Firestore.
+- Advertising & tracking: Offzone shows no ads, does not sell personal information, and does not track users across apps.
+
+## Contact
+
+- Website: https://offzone.app/
+- Support page: https://offzone.app/support/
+- Privacy policy: https://offzone.app/privacy/
+- Email: wogus5357@gmail.com
+- Bug reports & feature requests: https://github.com/crazydumbbell/offzone/issues

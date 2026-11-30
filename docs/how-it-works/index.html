@@ -1,0 +1,314 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>How Offzone Works — Schedule Rules, 150 m Places &amp; Quick Focus</title>
+<meta name="description" content="How Offzone blocks apps via Apple Screen Time (iOS 18+) and Android AccessibilityService (Android 8.0+), with optional 150 m places and Quick focus.">
+<meta name="robots" content="index,follow">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="theme-color" content="#F7F0C7">
+<link rel="canonical" href="https://offzone.app/how-it-works/">
+<link rel="alternate" type="text/plain" title="LLMs.txt" href="https://offzone.app/llms.txt">
+<link rel="icon" type="image/png" sizes="32x32" href="../assets/favicon-32.png">
+<link rel="apple-touch-icon" sizes="180x180" href="../assets/apple-touch-icon.png">
+<link rel="preload" as="font" href="../assets/Fredoka-SemiBold.ttf" type="font/ttf" crossorigin>
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Offzone">
+<meta property="og:title" content="How Offzone Works — iOS Screen Time, Android Accessibility &amp; Quick Focus">
+<meta property="og:description" content="Step-by-step guide to two-step blocking rules, optional 150 m place zones, 15/25/50 min Quick focus timers, local reflections, and always-free Restore access.">
+<meta property="og:url" content="https://offzone.app/how-it-works/">
+<meta property="og:image" content="https://offzone.app/assets/og-card.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="How Offzone Works — Schedule Rules, 150 m Places &amp; Quick Focus">
+<meta name="twitter:description" content="Technical and workflow breakdown of Offzone on iOS 18+ and Android 8.0+.">
+<meta name="twitter:image" content="https://offzone.app/assets/og-card.png">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "TechArticle",
+      "@id": "https://offzone.app/how-it-works/#article",
+      "headline": "How Offzone Works: Two-Step Rules, Optional 150 m Places, and Quick Focus",
+      "description": "Technical guide explaining how Offzone blocks apps via Apple Screen Time on iOS 18+ and Android AccessibilityService on Android 8.0+, how optional 150 m place zones require manual Start focus, and how emergency Restore access works.",
+      "image": "https://offzone.app/assets/og-card.png",
+      "inLanguage": "en",
+      "datePublished": "2026-11-30",
+      "dateModified": "2026-11-30",
+      "mainEntityOfPage": "https://offzone.app/how-it-works/",
+      "author": {
+        "@type": "Organization",
+        "@id": "https://offzone.app/#organization",
+        "name": "Offzone",
+        "url": "https://offzone.app/"
+      },
+      "publisher": {
+        "@type": "Organization",
+        "@id": "https://offzone.app/#organization",
+        "name": "Offzone",
+        "logo": {
+          "@type": "ImageObject",
+          "url": "https://offzone.app/assets/apple-touch-icon.png"
+        }
+      },
+      "about": {
+        "@id": "https://offzone.app/#software"
+      },
+      "speakable": {
+        "@type": "SpeakableSpecification",
+        "cssSelector": [".lead-answer", ".guide-answer"]
+      }
+    },
+    {
+      "@type": "BreadcrumbList",
+      "@id": "https://offzone.app/how-it-works/#breadcrumb",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Offzone",
+          "item": "https://offzone.app/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "How it works",
+          "item": "https://offzone.app/how-it-works/"
+        }
+      ]
+    }
+  ]
+}
+</script>
+<style>
+@font-face{
+  font-family:"Fredoka";
+  src:url("../assets/Fredoka-SemiBold.ttf") format("truetype");
+  font-weight:600;
+  font-style:normal;
+  font-display:swap;
+}
+:root{
+  --butter:#F7F0C7;
+  --ivory:#FAF7E8;
+  --mint:#E8EEDD;
+  --pine:#3D5B3F;
+  --pine-hover:#2F4831;
+  --ink:#1F2A22;
+  --soft:#556058;
+  --line:rgba(61,91,63,.16);
+  --line-strong:rgba(61,91,63,.32);
+}
+*{box-sizing:border-box}
+body{
+  margin:0;
+  min-height:100vh;
+  display:flex;
+  flex-direction:column;
+  overflow-x:clip;
+  background:var(--butter);
+  color:var(--ink);
+  font:16px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI","Apple SD Gothic Neo",sans-serif;
+  -webkit-font-smoothing:antialiased;
+}
+a{color:var(--pine)}
+a:focus-visible{outline:2px solid var(--pine);outline-offset:3px;border-radius:4px}
+header{
+  max-width:820px;
+  width:100%;
+  margin:0 auto;
+  padding:22px 24px 8px;
+  display:flex;
+  gap:16px;
+  align-items:center;
+  flex-wrap:wrap;
+}
+.brand{
+  display:inline-flex;
+  align-items:center;
+  gap:10px;
+  margin-right:auto;
+  text-decoration:none;
+  color:var(--pine);
+  font:600 20px/1 "Fredoka",-apple-system,BlinkMacSystemFont,sans-serif;
+}
+.brand-badge{
+  width:32px;
+  height:32px;
+  border-radius:9px;
+  background:var(--pine);
+  display:grid;
+  place-items:center;
+  flex:none;
+}
+.brand-badge img{width:22px;height:22px;display:block}
+.nav-links{display:flex;gap:18px;flex-wrap:wrap}
+.nav-links a{color:var(--pine);text-decoration:none;font-weight:600;font-size:15px}
+.nav-links a:hover{text-decoration:underline}
+main{max-width:820px;width:100%;min-width:0;margin:0 auto;padding:12px 24px 56px}
+h1,h2,h3{font-family:"Fredoka",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-weight:600}
+h1{font-size:clamp(1.9rem,4vw,2.45rem);line-height:1.15;margin:16px 0 8px}
+h2{font-size:1.32rem;line-height:1.28;margin:0 0 10px;color:var(--pine)}
+.kicker{margin:10px 0 0;font-size:14px;font-weight:600;color:var(--pine);text-transform:uppercase;letter-spacing:.05em}
+.meta{color:var(--soft);font-size:14px;margin:0 0 14px}
+.lead-answer{font-size:17px;line-height:1.6;color:var(--ink);margin:0 0 22px;max-width:66ch}
+section{
+  background:var(--ivory);
+  border:1px solid var(--line);
+  border-radius:22px;
+  padding:22px 26px;
+  margin:18px 0;
+}
+section p{margin:0 0 12px}
+section p:last-child{margin-bottom:0}
+ol,ul{margin:8px 0 12px;padding-left:1.3em}
+li{margin:.4em 0}
+.table-wrap{overflow-x:auto;margin-top:12px}
+table{width:100%;border-collapse:collapse;font-size:15px;min-width:540px}
+th,td{text-align:left;padding:11px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+thead th{font-family:"Fredoka",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:var(--pine);border-bottom:1.5px solid var(--line-strong)}
+tbody th{font-weight:600;width:25%}
+tbody tr:last-child th,tbody tr:last-child td{border-bottom:none}
+.cta-row{display:flex;flex-wrap:wrap;gap:12px;margin-top:16px}
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;
+  min-height:48px;padding:0 20px;border-radius:999px;
+  font-weight:600;text-decoration:none;font-size:15px;
+  border:1.5px solid var(--line-strong);background:var(--butter);color:var(--ink);
+}
+.btn.primary{background:var(--pine);border-color:var(--pine);color:var(--butter)}
+.btn.primary:hover{background:var(--pine-hover);border-color:var(--pine-hover)}
+footer{
+  margin-top:auto;max-width:820px;width:100%;margin-left:auto;margin-right:auto;
+  padding:16px 24px 36px;font-size:14px;color:var(--soft);
+}
+.foot-inner{display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:18px}
+.foot-links{display:flex;flex-wrap:wrap;gap:16px}
+footer a{color:var(--soft);text-decoration:none}
+footer a:hover{color:var(--pine);text-decoration:underline}
+</style>
+</head>
+<body>
+<header>
+  <a class="brand" href="../">
+    <span class="brand-badge" aria-hidden="true"><img src="../assets/offzone-mark-ivory.svg" alt="" width="22" height="22"></span>
+    <span>Offzone</span>
+  </a>
+  <nav class="nav-links" aria-label="Site navigation">
+    <a href="./" aria-current="page">How it works</a>
+    <a href="../pricing/">Pricing</a>
+    <a href="../support/">Support</a>
+    <a href="../privacy/">Privacy</a>
+  </nav>
+</header>
+
+<main>
+  <p class="kicker">Product Guide</p>
+  <h1>How Offzone Works</h1>
+  <p class="meta">Updated <time datetime="2026-11-30">November 30, 2026</time> · Covers Offzone iOS 2.2 (iOS 18+) and Android 2.2.0 (Android 8.0+)</p>
+  <p class="lead-answer">Offzone is a native app blocker and focus timer for iOS 18+ and Android 8.0+ that pauses chosen apps during a user-started session. Every new install starts with 14 days of free starter access with no sign-in required, and emergency Restore access stays free permanently.</p>
+
+  <section id="two-step-rules">
+    <h2>How does a two-step blocking rule work in Offzone?</h2>
+    <p class="guide-answer">A blocking rule in Offzone is a saved pair of target apps and active conditions that waits on your device until you apply the rule and tap Start focus. Saving or applying a rule never locks your phone immediately, which prevents accidental lockouts while you configure weekdays or hours.</p>
+    <ol>
+      <li><strong>Step 1 — Pick apps:</strong> On iOS 18+, select apps, app categories, and websites with Apple's Screen Time picker. On Android 8.0+, pick installed apps from a local list showing app icons and a live selection count.</li>
+      <li><strong>Step 2 — Set schedule and optional place:</strong> Choose recurring weekdays, a daily start and end time, and optionally attach a 150 m map zone.</li>
+      <li><strong>Step 3 — Apply and tap Start focus:</strong> Apply the saved rule from the Offzone Home screen. During the saved time window (and inside the 150 m zone if added), tap Start focus to shield the selected apps.</li>
+    </ol>
+    <p>Editing an already applied rule on Android keeps the applied version active until you tap Apply again. Rules, schedules, selected apps, and coordinates stay on your phone rather than syncing to Offzone servers.</p>
+  </section>
+
+  <section id="ios-vs-android">
+    <h2>How does Offzone block apps on iOS versus Android?</h2>
+    <p class="guide-answer">Offzone is built with separate native blocking engines—SwiftUI plus Apple Screen Time (Family Controls) on iOS 18+, and Kotlin/Compose plus the Android AccessibilityService API on Android 8.0+ (API 26+). Both clients keep selected app lists local to the device, display a calm pause screen when a blocked app opens, and include always-free Restore access.</p>
+    <p>On iOS, Apple's Family Controls tokens live inside the app and its App Group container, shielding selected apps, categories, and websites at the system level. On Android, the AccessibilityService reads only the package identifier and event class of a newly opened app window during a focus session you started; Offzone does not inspect window contents, messages, passwords, or typed text, and never transmits accessibility events off the device. Android split-screen and picture-in-picture modes can limit shielding, and the operating system can end a session if the foreground service stops.</p>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Capability</th>
+            <th scope="col">Offzone on iOS (v2.2)</th>
+            <th scope="col">Offzone on Android (v2.2.0)</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row">Minimum OS</th>
+            <td>iOS 18.0 or later</td>
+            <td>Android 8.0 (API 26) or later</td>
+          </tr>
+          <tr>
+            <th scope="row">Blocking API</th>
+            <td>Apple Screen Time (Family Controls)</td>
+            <td>Android AccessibilityService API</td>
+          </tr>
+          <tr>
+            <th scope="row">Blockable targets</th>
+            <td>Apps, app categories, and websites</td>
+            <td>Installed apps (by package name)</td>
+          </tr>
+          <tr>
+            <th scope="row">Place permission</th>
+            <td>Optional Always + Precise Location</td>
+            <td>Optional Precise Location + foreground service</td>
+          </tr>
+          <tr>
+            <th scope="row">Map provider</th>
+            <td>Apple system location services</td>
+            <td>Optional OpenStreetMap tiles (or manual coordinates)</td>
+          </tr>
+          <tr>
+            <th scope="row">Journal export &amp; import</th>
+            <td>Local protected file; export and delete</td>
+            <td>Local protected file; JSON export, import, and delete</td>
+          </tr>
+          <tr>
+            <th scope="row">Official store ID</th>
+            <td><code>id6809377856</code></td>
+            <td><code>com.exchip.roomdns</code></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="place-zones">
+    <h2>How do optional 150 m place zones work without auto-locking?</h2>
+    <p class="guide-answer">An optional 150 m place zone is a geographic boundary you can attach to a rule when you want focus windows tied to a specific site such as a library, office, or desk building. Arriving inside the 150 m area never starts blocking automatically; Offzone always waits for you to tap Start focus inside the scheduled window.</p>
+    <p>Radius detection at roughly 150 meters is approximate, varies with GPS and OS signal conditions, and does not distinguish individual indoor rooms. Legacy NFC tag setup from earlier builds is no longer supported on iOS or Android. On Android, starting explicit place monitoring runs a foreground service with an ongoing notification for arrival and exit alerts, and tapping Restore access stops that monitoring immediately. When choosing a place on Android, OpenStreetMap tiles load only after you tap Show map—you can enter coordinates directly without loading external map tiles.</p>
+  </section>
+
+  <section id="quick-focus">
+    <h2>How does Quick focus work without a schedule or place?</h2>
+    <p class="guide-answer">Quick focus is a one-tap focus timer with 15, 25, and 50 minute presets that blocks your chosen apps anywhere without configuring weekdays or a 150 m map zone. Those three durations match common Pomodoro intervals, short study sprints, and full deep-work blocks while still respecting your selected app list.</p>
+    <p>Quick focus is unlocked from day one during the 14-day free starter period without creating an account, and continues with Offzone Pro ($4.99/month or $29.99/year in the US) after day 14. Opening a paused app during Quick focus displays the calm pause screen with the remaining countdown, a button back to your home screen, and always-free Restore access. Once a session ends, you can jot down a short daily reflection stored locally on your device.</p>
+  </section>
+
+  <section id="restore-and-journal">
+    <h2>How do emergency Restore access and local daily reflections work?</h2>
+    <p class="guide-answer">Restore access is Offzone's emergency unblock control, available on both the Home screen and the pause screen over any blocked app whenever a session is active. Restoring access never costs money, never triggers a paywall, and never forces a countdown delay—even after day 14 if you do not subscribe to Offzone Pro.</p>
+    <p>Weekly plans and daily reflections live in a protected local file excluded from cloud and device backups so personal notes never leave your phone. Writing a weekly plan does not schedule app blocking automatically; plans serve as a brief check-in alongside your focus sessions. Even without an active Pro subscription, you keep permanent access to read, export, and delete saved reflections. On Android, you can also import a valid Offzone journal JSON export, where conflicting records are rejected rather than overwriting existing notes. See <a href="../pricing/">Pricing &amp; 14-day free access</a>, <a href="../support/">Support &amp; FAQ</a>, or our <a href="../privacy/">Privacy Policy</a> for full terms.</p>
+    <div class="cta-row">
+      <a class="btn primary" href="https://apps.apple.com/us/app/offzone-app-blocker-focus/id6809377856">Download for iOS</a>
+      <a class="btn" href="https://play.google.com/store/apps/details?id=com.exchip.roomdns">Get on Android</a>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="foot-inner">
+    <span>Offzone</span>
+    <nav class="foot-links" aria-label="Footer links">
+      <a href="../">Home</a>
+      <a href="../pricing/">Pricing</a>
+      <a href="../about/">About</a>
+      <a href="../support/">Support</a>
+      <a href="../privacy/">Privacy Policy</a>
+      <a href="https://github.com/crazydumbbell/offzone/issues">Report a bug</a>
+    </nav>
+  </div>
+</footer>
+</body>
+</html>

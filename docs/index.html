@@ -4,45 +4,226 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Offzone — App Blocker &amp; Focus Timer for iOS and Android</title>
-<meta name="description" content="Block distracting apps by schedule or optional 150 m place. Try Offzone free for 14 days from first launch on iOS and Android. Restore access stays free.">
+<meta name="description" content="Offzone is a privacy-first app blocker and focus timer for iOS 18+ and Android 8.0+. Try it free for 14 days without sign-in. Restore access stays free.">
 <meta name="robots" content="index,follow">
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="theme-color" content="#F7F0C7">
 <link rel="canonical" href="https://offzone.app/">
+<link rel="alternate" type="text/plain" title="LLMs.txt" href="https://offzone.app/llms.txt">
 <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
 <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png">
+<link rel="preload" as="font" href="assets/Fredoka-SemiBold.ttf" type="font/ttf" crossorigin>
+<link rel="preload" as="image" href="assets/screen-home.webp" fetchpriority="high">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Offzone">
-<meta property="og:title" content="Offzone — Block distracting apps on your schedule">
-<meta property="og:description" content="Start with 14 days free on iOS and Android. Set two-step rules, run 15/25/50 min Quick focus, and restore access anytime for free.">
+<meta property="og:title" content="Offzone — App Blocker &amp; Focus Timer for iOS and Android">
+<meta property="og:description" content="Start with 14 days free on iOS 18+ and Android 8.0+. Set two-step rules, add an optional 150 m place, run 15/25/50 min Quick focus, and restore access anytime for free.">
 <meta property="og:url" content="https://offzone.app/">
 <meta property="og:image" content="https://offzone.app/assets/og-card.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Offzone app screens showing scheduled focus rules and the calm pause screen with Nook Cat">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Offzone — Block distracting apps on your schedule">
+<meta name="twitter:title" content="Offzone — App Blocker &amp; Focus Timer for iOS and Android">
 <meta name="twitter:description" content="Start with 14 days free on iOS and Android. Two-step rules, Quick focus timer, local daily reflections, and always-free Restore access.">
 <meta name="twitter:image" content="https://offzone.app/assets/og-card.png">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
-  "@type": "SoftwareApplication",
-  "name": "Offzone: App Blocker & Focus",
-  "operatingSystem": "iOS, Android",
-  "applicationCategory": "ProductivityApplication",
-  "url": "https://offzone.app/",
-  "image": "https://offzone.app/assets/og-card.png",
-  "description": "Block distracting apps by schedule or optional 150 m place, run 15/25/50 min Quick focus, and keep weekly plans and daily reflections on your device. Includes 14 days of free starter access from first launch.",
-  "downloadUrl": [
-    "https://apps.apple.com/us/app/offzone-app-blocker-focus/id6809377856",
-    "https://play.google.com/store/apps/details?id=com.exchip.roomdns"
-  ],
-  "offers": {
-    "@type": "Offer",
-    "price": "0",
-    "priceCurrency": "USD",
-    "description": "14 days free from first launch; optional Offzone Pro subscription afterward ($4.99/month or $29.99/year in the US)."
-  }
+  "@graph": [
+    {
+      "@type": "Organization",
+      "@id": "https://offzone.app/#organization",
+      "name": "Offzone",
+      "url": "https://offzone.app/",
+      "logo": {
+        "@type": "ImageObject",
+        "url": "https://offzone.app/assets/apple-touch-icon.png",
+        "width": 180,
+        "height": 180
+      },
+      "description": "Developer of Offzone: App Blocker & Focus, a privacy-first screen time and focus timer app for iOS and Android.",
+      "email": "wogus5357@gmail.com",
+      "contactPoint": {
+        "@type": "ContactPoint",
+        "contactType": "customer support",
+        "email": "wogus5357@gmail.com",
+        "url": "https://offzone.app/support/"
+      },
+      "sameAs": [
+        "https://github.com/crazydumbbell/offzone",
+        "https://apps.apple.com/us/app/offzone-app-blocker-focus/id6809377856",
+        "https://play.google.com/store/apps/details?id=com.exchip.roomdns"
+      ],
+      "knowsAbout": [
+        "Screen time management",
+        "Mobile app blocking",
+        "iOS Screen Time Family Controls",
+        "Android AccessibilityService",
+        "Focus timers",
+        "On-device privacy"
+      ]
+    },
+    {
+      "@type": "WebSite",
+      "@id": "https://offzone.app/#website",
+      "name": "Offzone",
+      "url": "https://offzone.app/",
+      "description": "Official documentation, support, pricing, and downloads for Offzone: App Blocker & Focus on iOS and Android.",
+      "inLanguage": "en",
+      "publisher": {
+        "@id": "https://offzone.app/#organization"
+      }
+    },
+    {
+      "@type": "SoftwareApplication",
+      "@id": "https://offzone.app/#software",
+      "name": "Offzone: App Blocker & Focus",
+      "alternateName": "Offzone",
+      "operatingSystem": "iOS 18.0 or later, Android 8.0 or later",
+      "softwareVersion": "2.2",
+      "applicationCategory": "ProductivityApplication",
+      "inLanguage": ["en", "ko", "ja", "zh-Hans", "zh-Hant", "es", "fr", "de", "pt-BR", "it"],
+      "url": "https://offzone.app/",
+      "image": "https://offzone.app/assets/og-card.png",
+      "screenshot": [
+        "https://offzone.app/assets/screen-home.webp",
+        "https://offzone.app/assets/screen-schedule.webp",
+        "https://offzone.app/assets/screen-quick.webp",
+        "https://offzone.app/assets/screen-pause.webp",
+        "https://offzone.app/assets/screen-journal.webp"
+      ],
+      "description": "Offzone is a privacy-first app blocker and focus timer for iOS 18+ and Android 8.0+. Create two-step rules by schedule or optional 150 m place, start 15, 25, or 50 minute Quick focus timers, keep weekly plans and daily reflections on-device, and use emergency Restore access for free.",
+      "featureList": [
+        "14 days of free starter access from first launch with no sign-in or payment up front",
+        "Two-step blocking rules for apps, plus categories and websites on iOS via Apple Screen Time",
+        "Optional 150 m map radius zones with explicit manual Start focus (never auto-locks on arrival)",
+        "15, 25, and 50 minute Quick focus timer without requiring a saved place",
+        "Always-free emergency Restore access during any active session",
+        "On-device weekly plans and daily reflections excluded from cloud backups",
+        "10 supported languages with no ads and no cross-app tracking"
+      ],
+      "downloadUrl": [
+        "https://apps.apple.com/us/app/offzone-app-blocker-focus/id6809377856",
+        "https://play.google.com/store/apps/details?id=com.exchip.roomdns"
+      ],
+      "installUrl": [
+        "https://apps.apple.com/us/app/offzone-app-blocker-focus/id6809377856",
+        "https://play.google.com/store/apps/details?id=com.exchip.roomdns"
+      ],
+      "author": {
+        "@id": "https://offzone.app/#organization"
+      },
+      "publisher": {
+        "@id": "https://offzone.app/#organization"
+      },
+      "sameAs": [
+        "https://apps.apple.com/us/app/offzone-app-blocker-focus/id6809377856",
+        "https://play.google.com/store/apps/details?id=com.exchip.roomdns",
+        "https://github.com/crazydumbbell/offzone"
+      ],
+      "offers": [
+        {
+          "@type": "Offer",
+          "name": "14-Day Free Starter Access",
+          "price": "0",
+          "priceCurrency": "USD",
+          "availability": "https://schema.org/InStock",
+          "description": "Full access to blocking rules, Quick focus, and local daily reflections for 14 days from first launch without signing in or entering payment details."
+        },
+        {
+          "@type": "Offer",
+          "name": "Offzone Pro Monthly",
+          "price": "4.99",
+          "priceCurrency": "USD",
+          "availability": "https://schema.org/InStock",
+          "description": "Monthly subscription after day 14 (US$4.99/month; exact local prices shown in App Store and Google Play)."
+        },
+        {
+          "@type": "Offer",
+          "name": "Offzone Pro Annual",
+          "price": "29.99",
+          "priceCurrency": "USD",
+          "availability": "https://schema.org/InStock",
+          "description": "Annual subscription after day 14 (US$29.99/year; exact local prices shown in App Store and Google Play)."
+        }
+      ]
+    },
+    {
+      "@type": "WebPage",
+      "@id": "https://offzone.app/#webpage",
+      "url": "https://offzone.app/",
+      "name": "Offzone — App Blocker & Focus Timer for iOS and Android",
+      "description": "Offzone is a privacy-first app blocker and focus timer for iOS 18+ and Android 8.0+. Try it free for 14 days without sign-in. Restore access stays free.",
+      "inLanguage": "en",
+      "datePublished": "2026-11-27",
+      "dateModified": "2026-11-30",
+      "isPartOf": {
+        "@id": "https://offzone.app/#website"
+      },
+      "about": {
+        "@id": "https://offzone.app/#software"
+      },
+      "speakable": {
+        "@type": "SpeakableSpecification",
+        "cssSelector": [".hero-summary", ".faq-answer"]
+      }
+    },
+    {
+      "@type": "FAQPage",
+      "@id": "https://offzone.app/#faq",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "What is Offzone?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Offzone is an app blocker and focus timer for iOS 18+ and Android 8.0+ that pauses distracting apps on your schedule or inside an optional 150 m map zone. It also includes 15, 25, and 50 minute Quick focus timers, on-device weekly plans and daily reflections, and 14 days of free starter access from first launch with no sign-in required."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "How does Offzone block apps on iOS and Android?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Offzone is a native app blocker that uses Apple Screen Time (Family Controls) on iOS 18+ to shield selected apps, categories, and websites on-device. On Android 8.0+ (API 26+), Offzone uses the AccessibilityService API during user-started sessions to check only the foreground app package name and display a calm pause screen—never reading messages, passwords, or screen content."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Does arriving at a saved 150 m place lock my phone automatically?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "No—arriving at a saved 150 m place is never an automatic lock trigger in Offzone. You always tap Start focus during your saved time window (and inside the approximate 150 m zone if you attached one). Radius detection depends on OS location conditions and does not distinguish individual indoor rooms."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "What happens after the 14-day free starter period ends?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Every new install includes 14 full days of free access from first launch without signing in or adding a card. After day 14, continuing to activate rules, start focus sessions, and write new reflections requires signing in and subscribing to Offzone Pro (US$4.99/month or US$29.99/year). Without Pro, you can still read, export, or delete saved reflections and use Restore access on any active session for free."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "How do I unblock apps in an emergency?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Open Offzone or the pause screen over any blocked app and tap Restore access. Emergency recovery is always free in every tier—including after day 14 without Offzone Pro—with no payment requirement and no forced countdown delay. Your saved rule stays in your list unless you delete it."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "What data stays on my device instead of uploading to servers?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Selected apps, iOS websites, Screen Time tokens, rules, schedules, saved 150 m place coordinates, weekly plans, and daily reflections stay strictly on your device and are excluded from backups. Offzone runs no ads and does not track you across apps. Optional sign-in uses Firebase Authentication and stores only your account ID and high-level focus goal in Cloud Firestore."
+          }
+        }
+      ]
+    }
+  ]
 }
 </script>
 <style>
@@ -74,6 +255,7 @@ body{
   min-height:100vh;
   display:flex;
   flex-direction:column;
+  overflow-x:clip;
   background:var(--butter);
   color:var(--ink);
   font:16px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI","Apple SD Gothic Neo",sans-serif;
@@ -87,6 +269,7 @@ a:focus-visible,button:focus-visible{
 }
 .wrap{
   width:100%;
+  min-width:0;
   max-width:1020px;
   margin:0 auto;
   padding:0 20px;
@@ -100,6 +283,7 @@ header{
   display:flex;
   align-items:center;
   gap:16px;
+  flex-wrap:wrap;
 }
 .brand{
   display:inline-flex;
@@ -128,6 +312,7 @@ header{
   display:flex;
   align-items:center;
   gap:18px;
+  flex-wrap:wrap;
 }
 .nav-links a{
   color:var(--pine);
@@ -174,7 +359,7 @@ h1{
   font-size:18px;
   line-height:1.55;
   color:var(--soft);
-  max-width:46ch;
+  max-width:48ch;
 }
 .cta-group{
   display:flex;
@@ -270,8 +455,47 @@ h1{
 .section-head p{
   margin:0;
   color:var(--soft);
-  max-width:56ch;
+  max-width:60ch;
 }
+
+/* Demo video */
+.demo-card{
+  background:var(--ivory);
+  border:1px solid var(--line);
+  border-radius:var(--radius-card);
+  padding:16px;
+}
+.demo-frame{
+  position:relative;
+  width:100%;
+  aspect-ratio:16 / 9;
+  border-radius:16px;
+  overflow:hidden;
+  background:var(--ink);
+  box-shadow:0 12px 26px rgba(31,42,34,.12);
+}
+.demo-frame iframe{
+  position:absolute;
+  inset:0;
+  width:100%;
+  height:100%;
+  border:0;
+}
+.demo-caption{
+  margin:12px 4px 0;
+  font-size:14px;
+  color:var(--soft);
+  display:flex;
+  flex-wrap:wrap;
+  justify-content:space-between;
+  gap:8px 16px;
+}
+.demo-caption a{
+  color:var(--pine);
+  font-weight:600;
+  text-decoration:none;
+}
+.demo-caption a:hover{text-decoration:underline}
 
 /* Screens showcase */
 .screens{
@@ -381,6 +605,75 @@ h1{
   color:var(--soft);
 }
 
+/* Specs table */
+.table-card{
+  background:var(--ivory);
+  border:1px solid var(--line);
+  border-radius:24px;
+  padding:20px 24px;
+  overflow-x:auto;
+}
+.spec-table{
+  width:100%;
+  border-collapse:collapse;
+  font-size:15px;
+  min-width:560px;
+}
+.spec-table th,.spec-table td{
+  text-align:left;
+  padding:12px 14px;
+  border-bottom:1px solid var(--line);
+  vertical-align:top;
+}
+.spec-table thead th{
+  font-family:"Fredoka",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  font-weight:600;
+  color:var(--pine);
+  font-size:16px;
+  border-bottom:1.5px solid var(--line-strong);
+}
+.spec-table tbody th{
+  font-weight:600;
+  color:var(--ink);
+  width:24%;
+}
+.spec-table tbody tr:last-child th,.spec-table tbody tr:last-child td{
+  border-bottom:none;
+}
+.section-links{
+  margin:14px 0 0;
+  font-size:15px;
+  color:var(--soft);
+}
+.section-links a{
+  font-weight:600;
+}
+
+/* FAQ */
+.faq-grid{
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:16px;
+}
+.faq-card{
+  background:var(--ivory);
+  border:1px solid var(--line);
+  border-radius:var(--radius-card);
+  padding:22px 24px;
+}
+.faq-card h3{
+  margin:0 0 8px;
+  font-size:18px;
+  line-height:1.3;
+  color:var(--pine);
+}
+.faq-card p{
+  margin:0;
+  font-size:15px;
+  line-height:1.6;
+  color:var(--ink);
+}
+
 /* Bottom CTA banner */
 .closing{
   background:var(--pine);
@@ -483,6 +776,9 @@ footer a:hover{
     grid-template-columns:1fr;
     padding:20px;
   }
+  .faq-grid{
+    grid-template-columns:1fr;
+  }
 }
 @media (max-width:560px){
   .cta-group{
@@ -516,8 +812,10 @@ footer a:hover{
       <span>Offzone</span>
     </a>
     <nav class="nav-links" aria-label="Site navigation">
-      <a href="privacy/">Privacy</a>
+      <a href="how-it-works/">How it works</a>
+      <a href="pricing/">Pricing</a>
       <a href="support/">Support</a>
+      <a href="privacy/">Privacy</a>
     </nav>
   </div>
 </header>
@@ -527,7 +825,7 @@ footer a:hover{
     <div>
       <p class="badge-pill">14 days free from first launch</p>
       <h1 id="hero-title">Block distracting apps on your schedule.</h1>
-      <p class="lead">Set up a rule in two steps, add an optional 150 m place, or start a 15, 25, or 50 minute Quick focus timer. No sign-in or payment up front.</p>
+      <p class="lead hero-summary">Offzone is an app blocker and focus timer for iOS 18+ and Android 8.0+. Build a rule in two steps, add an optional 150 m place, or run a 15, 25, or 50 minute Quick focus timer with no sign-in or payment up front.</p>
       <div class="cta-group" id="hero-ctas">
         <a class="cta primary" data-platform="ios" href="https://apps.apple.com/us/app/offzone-app-blocker-focus/id6809377856">
           <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16.37 12.63c-.02-2.26 1.84-3.35 1.92-3.4-1.05-1.54-2.68-1.74-3.26-1.77-1.38-.14-2.7.82-3.4.82-.71 0-1.79-.8-2.95-.78-1.51.02-2.92.88-3.7 2.24-1.58 2.75-.4 6.82 1.13 9.04.75 1.09 1.65 2.31 2.83 2.27 1.14-.05 1.57-.73 2.95-.73 1.37 0 1.76.73 2.96.71 1.23-.02 2-.1 2.74-1.2.86-1.26 1.21-2.49 1.23-2.55-.03-.01-2.43-.94-2.45-3.65zM14.12 5.95c.63-.76 1.05-1.82.93-2.88-.9.04-2 .6-2.64 1.36-.58.67-1.08 1.75-.95 2.79 1.01.08 2.04-.51 2.66-1.27z"/></svg>
@@ -541,18 +839,40 @@ footer a:hover{
       <p class="hero-note">Available in 10 languages. Restore access stays free whenever a session is active.</p>
     </div>
 
-    <div class="hero-stage" aria-hidden="true">
+    <div class="hero-stage">
       <div class="phone-frame">
-        <img src="assets/screen-home.webp" alt="" width="540" height="1200" fetchpriority="high">
+        <img src="assets/screen-home.webp" alt="Offzone home screen showing an active focus rule, remaining time, and Start focus controls" width="540" height="1200" fetchpriority="high">
       </div>
-      <img class="hero-nook" src="assets/nook-welcome.webp" alt="" width="408" height="420">
+      <img class="hero-nook" src="assets/nook-welcome.webp" alt="" aria-hidden="true" width="408" height="420">
+    </div>
+  </section>
+
+  <section class="section" id="demo" aria-labelledby="demo-title">
+    <div class="section-head">
+      <h2 id="demo-title">60-second walkthrough</h2>
+      <p>Two-step rules, Quick focus timer, calm pause screen, and local daily journal.</p>
+    </div>
+    <div class="demo-card">
+      <div class="demo-frame">
+        <iframe
+          src="https://www.youtube-nocookie.com/embed/WK62y_2IFjs?rel=0"
+          title="Offzone 60-second walkthrough for iOS and Android"
+          loading="lazy"
+          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+          referrerpolicy="strict-origin-when-cross-origin"
+          allowfullscreen></iframe>
+      </div>
+      <p class="demo-caption">
+        <span>No sign-in or card required for the first 14 days on iOS and Android.</span>
+        <a href="https://youtu.be/WK62y_2IFjs" rel="noopener">Watch on YouTube</a>
+      </p>
     </div>
   </section>
 
   <section class="section" aria-labelledby="screens-title">
     <div class="section-head">
       <h2 id="screens-title">Inside the app</h2>
-      <p>Four screens from the live iOS and Android app.</p>
+      <p>Four screens from the live iOS 2.2 and Android 2.2.0 app.</p>
     </div>
     <div class="screens">
       <article class="screen-card">
@@ -625,7 +945,96 @@ footer a:hover{
         <h3>Offzone Pro</h3>
         <p>Continue activating rules, starting focus, and writing new reflections with Offzone Pro (US$4.99/month or US$29.99/year; exact local prices shown in the App Store and Google Play).</p>
       </div>
-      <p class="pricing-foot">Manage or cancel anytime in App Store or Google Play settings. Even without Pro, you can always read, export, or delete saved reflections and use Restore access on any active session.</p>
+      <p class="pricing-foot">Manage or cancel anytime in App Store or Google Play settings. Even without Pro, you can always read, export, or delete saved reflections and use Restore access on any active session. <a href="pricing/">See full pricing details</a>.</p>
+    </div>
+  </section>
+
+  <section class="section" id="specs" aria-labelledby="specs-title">
+    <div class="section-head">
+      <h2 id="specs-title">How Offzone compares on iOS and Android</h2>
+      <p>Offzone is built natively for each platform using Apple Screen Time on iOS and AccessibilityService on Android.</p>
+    </div>
+    <div class="table-card">
+      <table class="spec-table">
+        <thead>
+          <tr>
+            <th scope="col">Specification</th>
+            <th scope="col">iOS (App Store)</th>
+            <th scope="col">Android (Google Play)</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row">Minimum OS &amp; version</th>
+            <td>iOS 18.0 or later (v2.2)</td>
+            <td>Android 8.0 / API 26 or later (v2.2.0)</td>
+          </tr>
+          <tr>
+            <th scope="row">Blocking engine</th>
+            <td>Apple Screen Time (Family Controls)</td>
+            <td>Android AccessibilityService API (package name only)</td>
+          </tr>
+          <tr>
+            <th scope="row">What you can block</th>
+            <td>Selected apps, app categories, and websites</td>
+            <td>Installed apps selected by icon and package</td>
+          </tr>
+          <tr>
+            <th scope="row">Optional 150 m place</th>
+            <td>Always &amp; Precise Location; manual Start focus</td>
+            <td>Precise Location + foreground notification; OpenStreetMap optional</td>
+          </tr>
+          <tr>
+            <th scope="row">Quick focus presets</th>
+            <td>15, 25, or 50 minutes (no place needed)</td>
+            <td>15, 25, or 50 minutes (no place needed)</td>
+          </tr>
+          <tr>
+            <th scope="row">Journal backup</th>
+            <td>On-device file, excluded from backup; export &amp; delete</td>
+            <td>On-device file, excluded from backup; JSON export, import &amp; delete</td>
+          </tr>
+          <tr>
+            <th scope="row">Store identifier</th>
+            <td>App ID <code>id6809377856</code></td>
+            <td>Package <code>com.exchip.roomdns</code></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="section-links">Read the full <a href="how-it-works/">How Offzone works guide</a>, inspect <a href="pricing/">pricing and starter access</a>, or learn more <a href="about/">about Offzone</a>.</p>
+  </section>
+
+  <section class="section" id="faq" aria-labelledby="faq-title">
+    <div class="section-head">
+      <h2 id="faq-title">Frequently asked questions</h2>
+      <p>Direct answers on blocking rules, permissions, pricing, and local privacy.</p>
+    </div>
+    <div class="faq-grid">
+      <article class="faq-card">
+        <h3>What is Offzone?</h3>
+        <p class="faq-answer">Offzone is an app blocker and focus timer for iOS 18+ and Android 8.0+ that pauses distracting apps on your schedule or inside an optional 150 m map zone. It also includes 15, 25, and 50 minute Quick focus timers, on-device weekly plans and daily reflections, and 14 days of free starter access from first launch with no sign-in required.</p>
+      </article>
+      <article class="faq-card">
+        <h3>How does Offzone block apps on iOS and Android?</h3>
+        <p class="faq-answer">Offzone is a native app blocker that uses Apple Screen Time (Family Controls) on iOS 18+ to shield selected apps, categories, and websites on-device. On Android 8.0+ (API 26+), Offzone uses the AccessibilityService API during user-started sessions to check only the foreground app package name and display a calm pause screen—never reading messages, passwords, or screen content.</p>
+      </article>
+      <article class="faq-card">
+        <h3>Does arriving at a saved 150 m place lock my phone automatically?</h3>
+        <p class="faq-answer">No—arriving at a saved 150 m place is never an automatic lock trigger in Offzone. You always tap Start focus during your saved time window (and inside the approximate 150 m zone if you attached one). Radius detection depends on OS location conditions and does not distinguish individual indoor rooms.</p>
+      </article>
+      <article class="faq-card">
+        <h3>What happens after the 14-day free starter period ends?</h3>
+        <p class="faq-answer">Every new install includes 14 full days of free access from first launch without signing in or adding a card. After day 14, continuing to activate rules, start focus sessions, and write new reflections requires signing in and subscribing to Offzone Pro (US$4.99/month or US$29.99/year). Without Pro, you can still read, export, or delete saved reflections and use Restore access on any active session for free.</p>
+      </article>
+      <article class="faq-card">
+        <h3>How do I unblock apps in an emergency?</h3>
+        <p class="faq-answer">Open Offzone or the pause screen over any blocked app and tap Restore access. Emergency recovery is always free in every tier—including after day 14 without Offzone Pro—with no payment requirement and no forced countdown delay. Your saved rule stays in your list unless you delete it.</p>
+      </article>
+      <article class="faq-card">
+        <h3>What data stays on my device instead of uploading to servers?</h3>
+        <p class="faq-answer">Selected apps, iOS websites, Screen Time tokens, rules, schedules, saved 150 m place coordinates, weekly plans, and daily reflections stay strictly on your device and are excluded from backups. Offzone runs no ads and does not track you across apps. Optional sign-in uses Firebase Authentication and stores only your account ID and high-level focus goal in Cloud Firestore.</p>
+      </article>
     </div>
   </section>
 
@@ -645,10 +1054,13 @@ footer a:hover{
 
 <footer>
   <div class="wrap foot-inner">
-    <span>Offzone</span>
+    <span>Offzone · Updated <time datetime="2026-11-30">November 30, 2026</time></span>
     <nav class="foot-links" aria-label="Footer links">
-      <a href="privacy/">Privacy Policy</a>
+      <a href="how-it-works/">How it works</a>
+      <a href="pricing/">Pricing</a>
+      <a href="about/">About</a>
       <a href="support/">Support</a>
+      <a href="privacy/">Privacy Policy</a>
       <a href="https://github.com/crazydumbbell/offzone/issues">Report a bug</a>
       <a href="play-review/">Play review videos</a>
     </nav>
