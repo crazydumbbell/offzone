@@ -153,8 +153,10 @@ final class AccountStoreTests: XCTestCase {
 
     func testAccountOverviewAndManageSubscreenPolicies() {
         XCTAssertTrue(AccountViewPolicy.showsManageSubscriptionOnOverview(hasProAccess: true))
+        XCTAssertFalse(AccountViewPolicy.showsManageSubscriptionOnOverview(hasProAccess: true, isLifetimePro: true))
         XCTAssertFalse(AccountViewPolicy.showsManageSubscriptionOnOverview(hasProAccess: false))
         XCTAssertEqual(AccountViewPolicy.subscriptionStatusKey(hasProAccess: true), "Your Pro subscription is active.")
+        XCTAssertEqual(AccountViewPolicy.subscriptionStatusKey(hasProAccess: true, isLifetimePro: true), "pro_lifetime_sub")
         XCTAssertEqual(AccountViewPolicy.subscriptionStatusKey(hasProAccess: false), "No active subscription.")
 
         XCTAssertTrue(AccountViewPolicy.showsJournalLink(hasProAccess: true, hasLocalJournalFile: false))

@@ -1,9 +1,24 @@
 import SwiftUI
+import UIKit
 import GoogleSignIn
+
+final class RoomDNSAppDelegate: NSObject, UIApplicationDelegate {
+    func application(
+        _ application: UIApplication,
+        didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
+    ) -> Bool {
+        // Ensure background geofence launches initialize CLMonitor / CLServiceSession immediately.
+        MainActor.assumeIsolated {
+            _ = AppModel.shared
+        }
+        return true
+    }
+}
 
 @main
 struct RoomDNSApp: App {
-    @StateObject private var model = AppModel()
+    @UIApplicationDelegateAdaptor(RoomDNSAppDelegate.self) private var appDelegate
+    @StateObject private var model = AppModel.shared
     @StateObject private var account = AccountStore()
 
     var body: some Scene {

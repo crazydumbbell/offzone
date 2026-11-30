@@ -32,13 +32,38 @@ struct ProJournalStore {
         calendar.timeZone = .current
         return calendar
     }
+    private static var utcCalendar: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        return calendar
+    }
     static func date(fromKey value: String) -> Date? {
-        let formatter = DateFormatter()
-        formatter.calendar = calendar
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.dateFormat = "yyyy-MM-dd"
-        formatter.isLenient = false
-        return formatter.date(from: value)
+        let parts = value.split(separator: "-", omittingEmptySubsequences: false)
+        guard parts.count == 3, parts[0].count == 4, parts[1].count == 2, parts[2].count == 2,
+              let year = Int(parts[0]), let month = Int(parts[1]), let day = Int(parts[2]) else {
+            return nil
+        }
+        // Validate calendar date in UTC so midnight spring-forward DST dates never fail parsing.
+        var utcComponents = DateComponents()
+        utcComponents.calendar = utcCalendar
+        utcComponents.timeZone = utcCalendar.timeZone
+        utcComponents.year = year
+        utcComponents.month = month
+        utcComponents.day = day
+        utcComponents.hour = 12
+        guard let utcDate = utcCalendar.date(from: utcComponents),
+              utcCalendar.component(.year, from: utcDate) == year,
+              utcCalendar.component(.month, from: utcDate) == month,
+              utcCalendar.component(.day, from: utcDate) == day else {
+            return nil
+        }
+        // Construct noon in local calendar for safe display formatting regardless of midnight DST transitions.
+        var localComponents = DateComponents()
+        localComponents.year = year
+        localComponents.month = month
+        localComponents.day = day
+        localComponents.hour = 12
+        return calendar.date(from: localComponents) ?? utcDate
     }
     static func key(_ date: Date, calendar: Calendar = calendar) -> String {
         let c = calendar.dateComponents([.year, .month, .day], from: date)

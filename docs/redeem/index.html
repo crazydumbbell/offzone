@@ -365,13 +365,17 @@ btnResendVerify.addEventListener("click", async () => {
 
 btnCheckVerify.addEventListener("click", async () => {
   if (!auth.currentUser) return;
-  await auth.currentUser.reload();
-  await auth.currentUser.getIdToken(true);
-  syncUserUI(auth.currentUser);
-  if (isVerified(auth.currentUser)) {
-    showStatus(authStatus, "ok", "Email verified.");
-  } else {
-    showStatus(authStatus, "err", "Email is not verified yet.");
+  try {
+    await auth.currentUser.reload();
+    await auth.currentUser.getIdToken(true);
+    syncUserUI(auth.currentUser);
+    if (isVerified(auth.currentUser)) {
+      showStatus(authStatus, "ok", "Email verified.");
+    } else {
+      showStatus(authStatus, "err", "Email is not verified yet.");
+    }
+  } catch (err) {
+    showStatus(authStatus, "err", err?.message || "Could not check verification status.");
   }
 });
 
@@ -397,7 +401,7 @@ $("redeem-form").addEventListener("submit", async (e) => {
   btnRedeem.disabled = true;
   btnRedeem.textContent = "Redeeming...";
   try {
-    const token = await user.getIdToken();
+    const token = await user.getIdToken(true);
     const res = await fetch(REDEEM_ENDPOINT, {
       method: "POST",
       headers: {

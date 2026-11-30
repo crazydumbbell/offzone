@@ -1,3 +1,4 @@
+import Combine
 import CoreLocation
 import DeviceActivity
 import FamilyControls
@@ -15,6 +16,7 @@ func roomString(_ key: String, _ arguments: CVarArg...) -> String {
 
 @MainActor
 final class AppModel: NSObject, ObservableObject {
+    static let shared = AppModel()
     @Published var selection: FamilyActivitySelection
     @Published var startTime: Date
     @Published var endTime: Date
@@ -48,6 +50,10 @@ final class AppModel: NSObject, ObservableObject {
         didSet { errorMessage = nil }
     }
 
+    func clearError() {
+        errorMessage = nil
+    }
+
     private func reportError(_ text: String) {
         message = text
         errorMessage = text
@@ -59,12 +65,14 @@ final class AppModel: NSObject, ObservableObject {
     private var placeMonitor: CLMonitor?
     private var monitoredPlaceIdentifier: String?
     private var placeMonitorTask: Task<Void, Never>?
-    private var protectedDataTask: Task<Void, Never>?
     private var scheduleRefreshTask: Task<Void, Never>?
+    private var lockRetryTask: Task<Void, Never>?
     private var quickEndTask: Task<Void, Never>?
+    private var screenTimeStatusCancellable: AnyCancellable?
     private var locationCheckGeneration: UUID?
     private var pendingStartGeneration: UUID?
     private var retriedArrivalSample = false
+    private var retriedPlaceCapture = false
     private var locationCheckTask: Task<Void, Never>?
     private var monitorDiagnosticActive = false
     private var locationAutomationReady = false
@@ -102,19 +110,24 @@ final class AppModel: NSObject, ObservableObject {
         locationManager.desiredAccuracy = kCLLocationAccuracyBest
         locationStatus = locationManager.authorizationStatus
         hasPreciseLocation = locationManager.accuracyAuthorization == .fullAccuracy
-        if SharedState.hasPlace {
-            SharedState.setInsidePlace(false)
-        }
+        screenTimeStatusCancellable = AuthorizationCenter.shared.$authorizationStatus
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] status in
+                guard let self, self.screenTimeStatus != status else { return }
+                self.screenTimeStatus = status
+                self.refresh()
+            }
         refresh()
     }
 
     deinit {
         locationManager.delegate = nil
+        screenTimeStatusCancellable?.cancel()
         locationDiagnosticTask?.cancel()
         locationServiceSession?.invalidate()
         placeMonitorTask?.cancel()
-        protectedDataTask?.cancel()
         scheduleRefreshTask?.cancel()
+        lockRetryTask?.cancel()
         quickEndTask?.cancel()
         locationCheckTask?.cancel()
     }
@@ -220,9 +233,10 @@ final class AppModel: NSObject, ObservableObject {
 #if targetEnvironment(simulator)
         false
 #else
-        locationStatus == .denied
+        let authorized = locationStatus == .authorizedWhenInUse || locationStatus == .authorizedAlways
+        return locationStatus == .denied
             || locationStatus == .restricted
-            || locationManager.accuracyAuthorization != .fullAccuracy
+            || (authorized && !hasPreciseLocation)
             || (placeConfigured && locationStatus == .authorizedWhenInUse && requestedAlwaysThisRun)
 #endif
     }
@@ -304,17 +318,24 @@ final class AppModel: NSObject, ObservableObject {
                 _ = try await Self.requestNotificationAuthorization()
             } catch { reportError(roomString("Couldn't enable notifications. Check Notification Settings and try again.")) }
         } else {
-            let center = UNUserNotificationCenter.current()
-            let pending = await center.pendingNotificationRequests()
-            center.removePendingNotificationRequests(withIdentifiers: pending.map(\.identifier).filter { $0.hasPrefix("roomdns.event.") })
+            await clearDeliveredZoneNotifications()
         }
         await refreshNotificationSettings()
+    }
+
+    private func clearDeliveredZoneNotifications() async {
+        let center = UNUserNotificationCenter.current()
+        let pending = await center.pendingNotificationRequests()
+        center.removePendingNotificationRequests(withIdentifiers: pending.map(\.identifier).filter { $0.hasPrefix("roomdns.event.") })
+        let delivered = await center.deliveredNotifications()
+        center.removeDeliveredNotifications(withIdentifiers: delivered.map(\.request.identifier).filter { $0.hasPrefix("roomdns.event.") })
     }
 
     func requestCurrentPlace() {
         cancelArrivalCheck()
         awaitingPlaceAuthorization = true
         captureCurrentLocation = true
+        retriedPlaceCapture = false
         message = roomString("Checking your current location.")
 
         switch locationManager.authorizationStatus {
@@ -423,7 +444,8 @@ final class AppModel: NSObject, ObservableObject {
                 cancelArrivalCheck()
                 try SharedState.deactivate()
                 DeviceActivityCenter().stopMonitoring([.roomDNS])
-                stopLocationAutomation()
+                stopLocationAutomation(forceCleanup: true)
+                Task { [weak self] in await self?.clearDeliveredZoneNotifications() }
             }
             try SharedState.saveRules(updated)
             rules = updated
@@ -441,6 +463,7 @@ final class AppModel: NSObject, ObservableObject {
 
     func resetRuleDraft() {
         cancelArrivalCheck()
+        clearError()
         guard let activeRule else { beginNewRuleDraft(); return }
         loadDraft(activeRule)
         message = roomString("Choose a place and schedule, then start focus when you arrive.")
@@ -450,6 +473,7 @@ final class AppModel: NSObject, ObservableObject {
     func beginNewRuleDraft() {
         cancelArrivalCheck()
         cancelPlaceLookup()
+        clearError()
         let activeRule = rules.first { $0.id == activeRuleID }
         editingRuleID = nil
         ruleName = roomString("New focus")
@@ -467,6 +491,7 @@ final class AppModel: NSObject, ObservableObject {
 
     func loadRuleForEditing(_ id: UUID) {
         cancelArrivalCheck()
+        clearError()
         guard let rule = rules.first(where: { $0.id == id }) else { return }
         loadDraft(rule)
     }
@@ -550,18 +575,31 @@ final class AppModel: NSObject, ObservableObject {
 
     private func registerSchedule(for rule: FocusRule) throws {
 #if !targetEnvironment(simulator)
-        var start = DateComponents()
-        start.calendar = .current
-        start.timeZone = .current
-        start.hour = rule.startMinutes / 60
-        start.minute = rule.startMinutes % 60
-        var end = DateComponents()
-        end.calendar = .current
-        end.timeZone = .current
-        end.hour = rule.endMinutes / 60
-        end.minute = rule.endMinutes % 60
+        // Leave calendar/timeZone unset so repeating schedules follow local time across timezone travel.
+        let start = DateComponents(hour: rule.startMinutes / 60, minute: rule.startMinutes % 60)
+        let end = DateComponents(hour: rule.endMinutes / 60, minute: rule.endMinutes % 60)
         try DeviceActivityCenter().startMonitoring(.roomDNS, during: DeviceActivitySchedule(
             intervalStart: start, intervalEnd: end, repeats: true))
+#endif
+    }
+
+    private func ensureScheduleRegistered(for rule: FocusRule) {
+#if !targetEnvironment(simulator)
+        let existing = DeviceActivityCenter().schedule(for: .roomDNS)
+        let expectedStartHour = rule.startMinutes / 60
+        let expectedStartMinute = rule.startMinutes % 60
+        let expectedEndHour = rule.endMinutes / 60
+        let expectedEndMinute = rule.endMinutes % 60
+        let matches = existing?.intervalStart.hour == expectedStartHour
+            && existing?.intervalStart.minute == expectedStartMinute
+            && existing?.intervalEnd.hour == expectedEndHour
+            && existing?.intervalEnd.minute == expectedEndMinute
+            && existing?.intervalStart.timeZone == nil
+            && existing?.intervalEnd.timeZone == nil
+            && existing?.repeats == true
+        if !matches {
+            try? registerSchedule(for: rule)
+        }
 #endif
     }
 
@@ -648,6 +686,7 @@ final class AppModel: NSObject, ObservableObject {
     @discardableResult
     func startQuickFocus(minutes: Int) -> Bool {
         guard QuickFocus.durations.contains(minutes), quickEndsAt == nil else { return false }
+        cancelArrivalCheck()
         screenTimeStatus = AuthorizationCenter.shared.authorizationStatus
         guard screenTimeAuthorized else {
             reportError(roomString("Allow Screen Time before starting Quick focus."))
@@ -665,11 +704,13 @@ final class AppModel: NSObject, ObservableObject {
         let end = now.addingTimeInterval(TimeInterval(minutes * 60))
 #if !targetEnvironment(simulator)
         // Without an OS-owned end, never shield: the app may not be running when time is up.
-        let parts: Set<Calendar.Component> = [.year, .month, .day, .hour, .minute, .second]
+        var utc = Calendar(identifier: .gregorian)
+        utc.timeZone = .gmt
+        let parts: Set<Calendar.Component> = [.year, .month, .day, .hour, .minute, .second, .timeZone]
         do {
             try DeviceActivityCenter().startMonitoring(.quickFocus, during: DeviceActivitySchedule(
-                intervalStart: Calendar.current.dateComponents(parts, from: now),
-                intervalEnd: Calendar.current.dateComponents(parts, from: end), repeats: false))
+                intervalStart: utc.dateComponents(parts, from: now),
+                intervalEnd: utc.dateComponents(parts, from: end), repeats: false))
         } catch {
             reportError(roomString("Could not start Quick focus. Check Screen Time and try again."))
             return false
@@ -720,6 +761,9 @@ final class AppModel: NSObject, ObservableObject {
         }
         do {
             try SharedState.startPlaceFocus(generation: state.generation)
+            if FirebaseApp.app() != nil {
+                Analytics.logEvent("focus_started", parameters: nil)
+            }
             message = roomString("Focus started. You can restore access at any time.")
         } catch {
             reportError(Self.localizedStorageOrActionError(error, fallbackKey: "Could not start focus. Please try again."))
@@ -759,7 +803,7 @@ final class AppModel: NSObject, ObservableObject {
             try? await Task.sleep(for: .seconds(15))
             guard !Task.isCancelled, let self, self.isCheckingPlace else { return }
             self.cancelArrivalCheck()
-            self.failOpenLocation(roomString("Location could not be confirmed. Check again near a window or outside."))
+            self.reportTransientLocationFailure(roomString("Location could not be confirmed. Check again near a window or outside."))
         }
     }
 
@@ -783,26 +827,31 @@ final class AppModel: NSObject, ObservableObject {
             failOpenLocation(roomString("Check Always and Precise Location in Settings."))
             return
         }
+        let now = Date.now
+        let sampleDate = location.timestamp > now && location.timestamp.timeIntervalSince(now) <= 2 ? now : location.timestamp
         let center = CLLocation(latitude: rule.placeLatitude, longitude: rule.placeLongitude)
         guard let inside = RestrictionPolicy.placePresence(
             distance: location.distance(from: center), horizontalAccuracy: location.horizontalAccuracy,
-            sampleDate: location.timestamp, now: .now, wasInside: state.insidePlace) else {
+            sampleDate: sampleDate, now: now, wasInside: state.insidePlace) else {
             if !retriedArrivalSample {
                 retriedArrivalSample = true
                 locationManager.requestLocation()
                 return
             }
             cancelArrivalCheck()
-            failOpenLocation(roomString("Location could not be confirmed. Check again near a window or outside."))
+            reportTransientLocationFailure(roomString("Location could not be confirmed. Check again near a window or outside."))
             return
         }
         cancelArrivalCheck()
         monitorDiagnosticActive = false
         placeMonitoringNeedsAttention = false
-        SharedState.setInsidePlace(inside, generation: generation, confirmed: true, observedAt: location.timestamp)
-        if shouldStart {
+        SharedState.setInsidePlace(inside, generation: generation, confirmed: true, observedAt: sampleDate)
+        if shouldStart && quickEndsAt == nil {
             do {
                 try SharedState.startPlaceFocus(generation: generation)
+                if FirebaseApp.app() != nil {
+                    Analytics.logEvent("focus_started", parameters: nil)
+                }
                 message = roomString("Focus started. You can restore access at any time.")
             } catch {
                 reportError(Self.localizedStorageOrActionError(error, fallbackKey: "Could not start focus. Please try again."))
@@ -811,19 +860,40 @@ final class AppModel: NSObject, ObservableObject {
         refresh()
     }
 
-    func safetyRelease() {
+    func safetyRelease(forcePause: Bool = false) {
         cancelArrivalCheck()
-        let pause = !SharedState.ruleEnabled || !SharedState.scheduleActive || !screenTimeAuthorized
+#if !targetEnvironment(simulator)
+        DeviceActivityCenter().stopMonitoring([.quickFocus])
+#endif
+        QuickFocus.finish()
+        quickEndsAt = nil
+        let pause = forcePause || !SharedState.ruleEnabled || !SharedState.scheduleActive || !screenTimeAuthorized
             || placeMonitoringNeedsAttention || SharedState.rulesStorageError
+        if pause {
+#if !targetEnvironment(simulator)
+            DeviceActivityCenter().stopMonitoring([.roomDNS])
+#endif
+            stopLocationAutomation(forceCleanup: true)
+        }
         do {
             try SharedState.restoreAccess(pause: pause)
             refresh()
             message = roomString("Restrictions cleared. Check that your apps open.")
         } catch {
-            SharedState.clearRestrictions()
+            SharedState.markEmergencyCleared(pause: pause)
             isFocused = false
             reportError(Self.localizedStorageOrActionError(error, fallbackKey: "Access was cleared, but recovery could not be saved. Try restoring access again."))
         }
+    }
+
+    func pauseAutomationWhenAccessExpired() {
+        guard !isFocused, quickEndsAt == nil, SharedState.ruleEnabled else { return }
+#if !targetEnvironment(simulator)
+        DeviceActivityCenter().stopMonitoring([.roomDNS])
+#endif
+        stopLocationAutomation(forceCleanup: true)
+        try? SharedState.restoreAccess(pause: true)
+        refresh()
     }
 
     func release(usingUnlockPass sessionID: String) -> Bool {
@@ -851,7 +921,23 @@ final class AppModel: NSObject, ObservableObject {
         screenTimeStatus = AuthorizationCenter.shared.authorizationStatus
         locationStatus = locationManager.authorizationStatus
         hasPreciseLocation = locationManager.accuracyAuthorization == .fullAccuracy
-        guard let state = try? SharedState.readRuntime(), !SharedState.rulesStorageError else {
+        let state: RuntimeState
+        do {
+            state = try SharedState.readRuntime()
+            _ = try SharedState.readRules()
+        } catch SharedState.StorageError.unavailable {
+            // Transient cross-process lock contention (e.g. DeviceActivityMonitor at boundary): retry shortly without pausing.
+            lockRetryTask?.cancel()
+            lockRetryTask = Task { [weak self] in
+                try? await Task.sleep(for: .milliseconds(200))
+                guard !Task.isCancelled else { return }
+                self?.refresh()
+            }
+            return
+        } catch {
+#if !targetEnvironment(simulator)
+            DeviceActivityCenter().stopMonitoring([.roomDNS])
+#endif
             try? SharedState.restoreAccess(pause: true)
             SharedState.clearRestrictions()
             isFocused = false
@@ -860,10 +946,21 @@ final class AppModel: NSObject, ObservableObject {
         }
         activeRuleID = state.rule?.id
         synchronizeLocationAutomation()
-        if screenTimeAuthorized { SharedState.reconcileRestrictions() }
-        else {
+        if screenTimeAuthorized {
+            if state.enabled, !state.recoveryPaused, let rule = state.rule {
+                ensureScheduleRegistered(for: rule)
+            }
+            SharedState.reconcileRestrictions()
+        } else if screenTimeStatus == .denied {
+            // Only pause/clear on confirmed revocation, not transient cold-launch .notDetermined before XPC settles.
+#if !targetEnvironment(simulator)
+            DeviceActivityCenter().stopMonitoring([.roomDNS, .quickFocus])
+#endif
+            QuickFocus.finish()
+            quickEndsAt = nil
+            stopLocationAutomation(forceCleanup: true)
             try? SharedState.restoreAccess(pause: true)
-            SharedState.clearRestrictions()
+            SharedState.clearAllRestrictions()
         }
         let current = SharedState.runtime
 #if targetEnvironment(simulator)
@@ -916,19 +1013,30 @@ final class AppModel: NSObject, ObservableObject {
     }
 
     private func savePlace(_ location: CLLocation) {
-        awaitingPlaceAuthorization = false
-        captureCurrentLocation = false
+        let now = Date.now
+        let sampleDate = location.timestamp > now && location.timestamp.timeIntervalSince(now) <= 2 ? now : location.timestamp
         guard locationManager.accuracyAuthorization == .fullAccuracy else {
+            awaitingPlaceAuthorization = false
+            captureCurrentLocation = false
             reportError(roomString("Turn on Precise Location before activating this rule. Uncertain location will not start restrictions."))
             refresh()
             return
         }
         guard CLLocationCoordinate2DIsValid(location.coordinate),
-              (0...30).contains(Date.now.timeIntervalSince(location.timestamp)),
+              (0...30).contains(now.timeIntervalSince(sampleDate)),
               location.horizontalAccuracy >= 0, location.horizontalAccuracy <= 100 else {
+            if !retriedPlaceCapture {
+                retriedPlaceCapture = true
+                locationManager.requestLocation()
+                return
+            }
+            awaitingPlaceAuthorization = false
+            captureCurrentLocation = false
             reportError(roomString("The location reading isn't accurate enough. Try again near a window or outside."))
             return
         }
+        awaitingPlaceAuthorization = false
+        captureCurrentLocation = false
 
         draftPlaceCoordinate = location.coordinate
         draftHasPlace = true
@@ -939,8 +1047,7 @@ final class AppModel: NSObject, ObservableObject {
     private func startPlaceMonitoring(replacingSavedCondition: Bool = false) {
         guard SharedState.ruleEnabled, SharedState.hasPlace,
               locationManager.authorizationStatus == .authorizedAlways,
-              locationManager.accuracyAuthorization == .fullAccuracy,
-              UIApplication.shared.isProtectedDataAvailable
+              locationManager.accuracyAuthorization == .fullAccuracy
         else { return }
 
         pendingPlaceReplacement = pendingPlaceReplacement || replacingSavedCondition
@@ -952,15 +1059,27 @@ final class AppModel: NSObject, ObservableObject {
         }
     }
 
+    private static var sharedPlaceMonitor: CLMonitor?
+    private static var sharedPlaceMonitorTask: Task<CLMonitor, Never>?
+
+    private static func obtainPlaceMonitor() async -> CLMonitor {
+        if let existing = sharedPlaceMonitor { return existing }
+        if let task = sharedPlaceMonitorTask { return await task.value }
+        let task = Task<CLMonitor, Never> { @MainActor in
+            let monitor = await CLMonitor("RoomDNSPlaces")
+            sharedPlaceMonitor = monitor
+            sharedPlaceMonitorTask = nil
+            return monitor
+        }
+        sharedPlaceMonitorTask = task
+        return await task.value
+    }
+
     private func configurePlaceMonitor() async {
         let generation = SharedState.runtime.generation
         let identifier = "place-" + generation.uuidString
-        let monitor: CLMonitor
-        if let placeMonitor { monitor = placeMonitor }
-        else {
-            monitor = await CLMonitor("RoomDNSPlaces")
-            placeMonitor = monitor
-        }
+        let monitor = await Self.obtainPlaceMonitor()
+        placeMonitor = monitor
         guard SharedState.runtime.generation == generation, SharedState.ruleEnabled else {
             openingPlaceMonitor = false
             startPlaceMonitoring(replacingSavedCondition: true)
@@ -1044,7 +1163,7 @@ final class AppModel: NSObject, ObservableObject {
             monitorDiagnosticActive = false
             checkPlaceArrival()
         case .unknown:
-            SharedState.setInsidePlace(false, generation: state.generation)
+            checkPlaceArrival()
             message = roomString("Checking your focus place.")
         case .unmonitored:
             failOpenLocation(roomString("Place detection stopped, so the location-based shield is open."))
@@ -1079,14 +1198,11 @@ final class AppModel: NSObject, ObservableObject {
 
         placeMonitoringNeedsAttention = monitorDiagnosticActive
         ensureAlwaysLocationSession()
-        startPlaceMonitoringWhenDataIsAvailable()
-        if recovered && placeMonitor != nil {
-            startPlaceMonitoring(replacingSavedCondition: true)
-        }
+        startPlaceMonitoring(replacingSavedCondition: recovered && placeMonitor != nil)
 #endif
     }
 
-    private func stopLocationAutomation() {
+    private func stopLocationAutomation(forceCleanup: Bool = false) {
         cancelArrivalCheck()
         let wasRunning = locationAutomationReady
             || locationServiceSession != nil
@@ -1100,8 +1216,18 @@ final class AppModel: NSObject, ObservableObject {
         placeMonitorTask = nil
         let oldIdentifier = monitoredPlaceIdentifier
         monitoredPlaceIdentifier = nil
-        guard wasRunning, let placeMonitor, let oldIdentifier else { return }
-        Task { await placeMonitor.remove(oldIdentifier) }
+        if wasRunning, let placeMonitor, let oldIdentifier {
+            Task { await placeMonitor.remove(oldIdentifier) }
+        } else if forceCleanup {
+#if !targetEnvironment(simulator)
+            Task {
+                let monitor = await Self.obtainPlaceMonitor()
+                for id in await monitor.identifiers {
+                    await monitor.remove(id)
+                }
+            }
+#endif
+        }
     }
 
     private func ensureAlwaysLocationSession() {
@@ -1136,29 +1262,11 @@ final class AppModel: NSObject, ObservableObject {
         }
     }
 
-    private func startPlaceMonitoringWhenDataIsAvailable() {
-        guard !UIApplication.shared.isProtectedDataAvailable else {
-            protectedDataTask?.cancel()
-            protectedDataTask = nil
-            startPlaceMonitoring()
-            return
-        }
-        guard protectedDataTask == nil else { return }
-        protectedDataTask = Task { [weak self] in
-            if UIApplication.shared.isProtectedDataAvailable {
-                self?.protectedDataTask = nil
-                self?.refresh()
-                return
-            }
-            for await _ in NotificationCenter.default.notifications(
-                named: UIApplication.protectedDataDidBecomeAvailableNotification
-            ) {
-                guard !Task.isCancelled else { return }
-                self?.protectedDataTask = nil
-                self?.refresh()
-                return
-            }
-        }
+    private func reportTransientLocationFailure(_ reason: String) {
+        cancelArrivalCheck()
+        // Transient indoor GPS timeouts/coarse fixes must not wedge the app in "Check Location Settings".
+        reportError(reason)
+        refresh()
     }
 
     private func failOpenLocation(_ reason: String) {
@@ -1197,11 +1305,7 @@ final class AppModel: NSObject, ObservableObject {
     }
 
     static func date(minutes: Int) -> Date {
-        Calendar.current.date(
-            byAdding: .minute,
-            value: minutes,
-            to: Calendar.current.startOfDay(for: .now)
-        ) ?? .now
+        RestrictionPolicy.wallClockDate(minutes: minutes, onDay: .now) ?? .now
     }
 }
 
@@ -1227,7 +1331,7 @@ extension AppModel: CLLocationManagerDelegate {
             guard let self else { return }
             if self.isCheckingPlace {
                 self.cancelArrivalCheck()
-                self.failOpenLocation(roomString("Location could not be confirmed. Check again near a window or outside."))
+                self.reportTransientLocationFailure(roomString("Location could not be confirmed. Check again near a window or outside."))
             } else if self.captureCurrentLocation {
                 self.cancelPlaceLookup()
                 self.reportError(Self.localizedLocationError(error))

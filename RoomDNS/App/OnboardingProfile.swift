@@ -81,7 +81,11 @@ enum ReviewPromptPolicy {
     }
 
     @discardableResult
-    static func recordPositiveMoment(defaults: UserDefaults = .standard, now: Date = .now) -> Bool {
+    static func recordPositiveMoment(
+        defaults: UserDefaults = .standard,
+        now: Date = .now,
+        markPrompted: Bool = true
+    ) -> Bool {
         let moments = defaults.integer(forKey: momentsKey) + 1
         defaults.set(moments, forKey: momentsKey)
         let lastInterval = defaults.double(forKey: lastPromptedAtKey)
@@ -95,9 +99,16 @@ enum ReviewPromptPolicy {
         ) else {
             return false
         }
+        if markPrompted {
+            self.markPrompted(defaults: defaults, now: now)
+        }
+        return true
+    }
+
+    static func markPrompted(defaults: UserDefaults = .standard, now: Date = .now) {
+        let moments = defaults.integer(forKey: momentsKey)
         defaults.set(now.timeIntervalSince1970, forKey: lastPromptedAtKey)
         defaults.set(moments, forKey: lastPromptedMomentsKey)
-        return true
     }
 }
 
@@ -126,6 +137,18 @@ enum StarterAccessPolicy {
 
     static func isActive(firstLaunchAt: Date, now: Date = .now) -> Bool {
         remainingDays(firstLaunchAt: firstLaunchAt, now: now) > 0
+    }
+
+    static func nextTransitionDelay(defaults: UserDefaults = .standard, now: Date = .now) -> TimeInterval? {
+        let remaining = remainingDays(defaults: defaults, now: now)
+        guard remaining > 0 else { return nil }
+        let startedAt = ensureStarted(defaults: defaults, now: now)
+        let elapsed = max(0, now.timeIntervalSince(startedAt))
+        let totalRemaining = durationSeconds - elapsed
+        guard totalRemaining > 0 else { return 1 }
+        // Wake at the next day-remaining step (or final expiry) with a 1s margin.
+        let lowerBoundForCurrentDay = TimeInterval(remaining - 1) * 86_400
+        return max(1, totalRemaining - lowerBoundForCurrentDay + 1)
     }
 
     static func remainingDays(defaults: UserDefaults = .standard, now: Date = .now) -> Int {
@@ -170,9 +193,10 @@ enum FeedbackValidation {
 
     static func sanitize(message: String, contact: String) -> (message: String, contact: String?)? {
         let cleanMessage = message.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard cleanMessage.count >= minMessageLength, cleanMessage.count <= maxMessageLength else { return nil }
+        guard cleanMessage.count >= minMessageLength,
+              cleanMessage.unicodeScalars.count <= maxMessageLength else { return nil }
         let cleanContact = contact.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard cleanContact.count <= maxContactLength else { return nil }
+        guard cleanContact.unicodeScalars.count <= maxContactLength else { return nil }
         return (cleanMessage, cleanContact.isEmpty ? nil : cleanContact)
     }
 }

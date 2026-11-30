@@ -382,7 +382,7 @@ class AccountStore(context: Context, firebaseApp: FirebaseApp? = null) {
     fun refresh() = action {
         identityJob?.join()
         val uid = currentPurchaseUID() ?: return@action; val stamp = generation
-        purchaseLock.withLock { applyInfo(Purchases.sharedInstance.awaitCustomerInfo(), uid, stamp) }
+        purchaseLock.withLock { applyInfo(Purchases.sharedInstance.awaitCustomerInfo(CacheFetchPolicy.FETCH_CURRENT), uid, stamp) }
         loadOffersInternal()
     }
 

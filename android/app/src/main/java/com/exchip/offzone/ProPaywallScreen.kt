@@ -280,7 +280,7 @@ private fun ProFunnel(
     fun go(to: Int) { index = to.coerceIn(0, steps.lastIndex) }
     fun restorePurchases() {
         if (signedIn && account.purchasesConfigured) store.restorePurchases()
-        else onOpenAccount(selected.id, remind, false)
+        else onOpenAccount(selected.id, remind, true)
     }
     BackHandler(index > 0 && !done) { go(index - 1) }
     LaunchedEffect(account.busy) { if (!account.busy && !account.pro) purchasing = false }
@@ -340,7 +340,7 @@ private fun ProFunnel(
                             PaywallSecondaryActions(
                                 busy = account.busy,
                                 onRestore = ::restorePurchases,
-                                onSignIn = { onOpenAccount(null, false, false) },
+                                onSignIn = { onOpenAccount(null, false, true) },
                                 onOpenAccount = { onOpenAccount(null, false, account.uid != null) },
                             )
                         },
@@ -392,13 +392,13 @@ private fun ProFunnel(
                     compactHeader = showRestore,
                     onPurchase = {
                         when {
-                            !signedIn -> onOpenAccount(selected.id, remind, false)
+                            !signedIn -> onOpenAccount(selected.id, remind, true)
                             preview -> { purchasing = true; previewDone = true }
                             else -> selected.pkg?.let { pkg -> activity?.let { purchasing = true; store.purchase(it, pkg) } }
                         }
                     },
                     onRestore = ::restorePurchases,
-                    onSignIn = { onOpenAccount(selected.id, remind, false) },
+                    onSignIn = { onOpenAccount(selected.id, remind, true) },
                     onOpenAccount = { onOpenAccount(null, false, account.uid != null) },
                 )
                 Step.DONE -> StepScaffold(
@@ -860,7 +860,7 @@ private fun PaywallUnavailable(
     val heading = goalHeadline(OnboardingProfile.goal(context))
     fun restorePurchases() {
         if (account.verified && account.purchasesConfigured) store.restorePurchases()
-        else onOpenAccount(null, false, false)
+        else onOpenAccount(null, false, true)
     }
     Column(Modifier.fillMaxSize().background(Butter).safeDrawingPadding()) {
         if (showRestore) ActiveSessionRestoreCard(remainingMillis = remainingMillis, onRestore = onRestoreSession)
@@ -884,7 +884,7 @@ private fun PaywallUnavailable(
                     PaywallSecondaryActions(
                         busy = account.busy,
                         onRestore = ::restorePurchases,
-                        onSignIn = { onOpenAccount(null, false, false) },
+                        onSignIn = { onOpenAccount(null, false, true) },
                         onOpenAccount = { onOpenAccount(null, false, account.uid != null) },
                     )
                 } else {
@@ -894,7 +894,7 @@ private fun PaywallUnavailable(
                         modifier = Modifier.fillMaxWidth(),
                     ) { Text(stringResource(R.string.account_restore)) }
                     TextButton(
-                        onClick = { onOpenAccount(null, false, false) },
+                        onClick = { onOpenAccount(null, false, true) },
                         enabled = !account.busy,
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 2.dp),
                         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),

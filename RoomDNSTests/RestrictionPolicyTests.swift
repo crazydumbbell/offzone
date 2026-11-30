@@ -509,6 +509,30 @@ final class RestrictionPolicyTests: XCTestCase {
         XCTAssertThrowsError(try SharedState.startPlaceFocus(generation: generation, at: now, calendar: calendar))
     }
 
+    func testConfirmedOutsidePlacePreservesObservedTimestampForFeedback() throws {
+        let rule = sampleRule(mode: .gps)
+        try SharedState.activate(rule)
+        let generation = SharedState.runtime.generation
+        let observed = Date.now
+        SharedState.setInsidePlace(false, generation: generation, confirmed: true, observedAt: observed)
+        let runtime = try SharedState.readRuntime()
+        XCTAssertFalse(runtime.insidePlace)
+        XCTAssertEqual(runtime.confirmedInsidePlace, false)
+        XCTAssertNotNil(runtime.placeObservedAt)
+        XCTAssertNil(runtime.placeFocusOccurrenceStart)
+    }
+
+    func testWallClockScheduleOccurrencePreservesLocalHourAcrossDST() throws {
+        var ny = Calendar(identifier: .gregorian)
+        ny.timeZone = try XCTUnwrap(TimeZone(identifier: "America/New_York"))
+        // 2026-03-08 is US spring-forward DST day (23-hour day).
+        let springNoon = try XCTUnwrap(ny.date(from: DateComponents(year: 2026, month: 3, day: 8, hour: 12, minute: 0)))
+        let occurrence = try XCTUnwrap(RestrictionPolicy.scheduleOccurrenceStart(
+            at: springNoon, startMinutes: 9 * 60, endMinutes: 17 * 60, calendar: ny))
+        XCTAssertEqual(ny.component(.hour, from: occurrence), 9)
+        XCTAssertEqual(ny.component(.minute, from: occurrence), 0)
+    }
+
     func testLegacyNFCSessionIsPreservedButCannotActivate() throws {
         let rule = sampleRule(mode: .nfc)
         try SharedState.saveRules([rule])

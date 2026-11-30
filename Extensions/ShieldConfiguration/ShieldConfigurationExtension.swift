@@ -22,7 +22,7 @@ final class RoomDNSShieldConfiguration: ShieldConfigurationDataSource {
         return ShieldConfiguration(
             backgroundBlurStyle: .systemUltraThinMaterialLight,
             backgroundColor: background,
-            icon: UIImage(systemName: "line.3.horizontal.decrease"),
+            icon: UIImage(systemName: "line.3.horizontal.decrease")?.withTintColor(ink, renderingMode: .alwaysOriginal),
             title: .init(text: localized("Your rule is active"), color: ink),
             subtitle: .init(
                 text: localized("You chose to put this app or website aside. Open Offzone to review your rule or restore access."),

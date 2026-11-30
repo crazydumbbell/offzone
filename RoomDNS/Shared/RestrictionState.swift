@@ -189,7 +189,21 @@ enum RestrictionPolicy {
             guard let previous = calendar.date(byAdding: .day, value: -1, to: day) else { return nil }
             day = previous
         }
-        return calendar.date(byAdding: .minute, value: startMinutes, to: day)
+        return wallClockDate(minutes: startMinutes, onDay: day, calendar: calendar)
+    }
+
+    static func wallClockDate(minutes: Int, onDay day: Date, calendar: Calendar = .current) -> Date? {
+        let hour = minutes / 60
+        let minute = minutes % 60
+        if let exact = calendar.date(bySettingHour: hour, minute: minute, second: 0, of: day) {
+            return exact
+        }
+        let start = calendar.startOfDay(for: day)
+        return calendar.nextDate(
+            after: start.addingTimeInterval(-1),
+            matching: DateComponents(hour: hour, minute: minute, second: 0),
+            matchingPolicy: .nextTimePreservingSmallerComponents
+        )
     }
 
     static func unlockSessionID(generation: UUID, occurrenceStart: Date) -> String {
@@ -256,8 +270,9 @@ final class RestrictionNotifications: NSObject, UNUserNotificationCenterDelegate
     static let shared = RestrictionNotifications()
     static let enabledKey = "zoneNotificationsEnabled"
 
-    static func send(_ events: [RestrictionNotificationEvent]) {
-        guard SharedState.defaults.bool(forKey: enabledKey) else { return }
+    static func send(_ events: [RestrictionNotificationEvent], waitForDelivery: Bool = false) {
+        guard !events.isEmpty, SharedState.defaults.bool(forKey: enabledKey) else { return }
+        let group = waitForDelivery && !Thread.isMainThread ? DispatchGroup() : nil
         for event in events {
             let content = UNMutableNotificationContent()
             content.title = Bundle.main.localizedString(forKey: event.title, value: event.title, table: nil)
@@ -266,16 +281,29 @@ final class RestrictionNotifications: NSObject, UNUserNotificationCenterDelegate
             // No app tokens, selected app names, or coordinates enter notification content.
             let request = UNNotificationRequest(identifier: "roomdns.event." + UUID().uuidString,
                                                 content: content, trigger: nil)
+            group?.enter()
             UNUserNotificationCenter.current().add(request) { error in
                 if error != nil { NSLog("Offzone could not enqueue a status notification.") }
+                group?.leave()
             }
         }
+        _ = group?.wait(timeout: .now() + .milliseconds(400))
     }
 
     func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
                                 withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
         completionHandler([.banner, .list, .sound])
     }
+
+    func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
+                                withCompletionHandler completionHandler: @escaping () -> Void) {
+        NotificationCenter.default.post(name: .offzoneDidTapStatusNotification, object: nil)
+        completionHandler()
+    }
+}
+
+extension Notification.Name {
+    static let offzoneDidTapStatusNotification = Notification.Name("offzone.didTapStatusNotification")
 }
 
 // A single applied configuration: saving an editable rule never changes this snapshot.
@@ -327,7 +355,9 @@ struct RuntimeState: Codable {
 
 enum SharedState {
     static let appGroupIdentifier = "group.com.exchip.roomdns"
-    static let defaults = UserDefaults(suiteName: appGroupIdentifier)!
+    static let defaults = UserDefaults(suiteName: appGroupIdentifier) ?? .standard
+    private static let emergencyClearedAtKey = "runtime.emergencyClearedAt"
+    private static let emergencyClearedPauseKey = "runtime.emergencyClearedPause"
 
     enum StorageError: LocalizedError {
         case unavailable, invalidRules, invalidRuntime, placeNotReady
@@ -358,63 +388,124 @@ enum SharedState {
     }
 
     // ponytail: one short cross-process lock for restriction state; keep growing history out of it.
-    private static func accessRuntime<T>(write: Bool = false, _ body: (inout RuntimeState) throws -> T) throws -> T {
+    private static func accessRuntime<T>(
+        write: Bool = false,
+        waitForNotifications: Bool = false,
+        _ body: (inout RuntimeState) throws -> T
+    ) throws -> T {
         guard let url = runtimeURL else { throw StorageError.unavailable }
         let lockURL = url.deletingLastPathComponent().appendingPathComponent("runtime.lock")
         let lockExists = FileManager.default.fileExists(atPath: lockURL.path)
         let descriptor = open(lockURL.path, O_CREAT | O_RDWR, S_IRUSR | S_IWUSR)
         guard descriptor >= 0 else { throw StorageError.unavailable }
-        defer { close(descriptor) }
         if !lockExists {
             try FileManager.default.setAttributes([.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication], ofItemAtPath: lockURL.path)
         }
         var locked = false
-        for _ in 0..<5 {
+        for _ in 0..<20 {
             if flock(descriptor, LOCK_EX | LOCK_NB) == 0 { locked = true; break }
-            guard errno == EWOULDBLOCK || errno == EINTR else { throw StorageError.unavailable }
-            usleep(2_000)
+            guard errno == EWOULDBLOCK || errno == EINTR else {
+                close(descriptor)
+                throw StorageError.unavailable
+            }
+            usleep(5_000)
         }
-        guard locked else { throw StorageError.unavailable }
-        defer { flock(descriptor, LOCK_UN) }
-        let exists = FileManager.default.fileExists(atPath: url.path)
-        var state: RuntimeState
-        if exists {
-            do {
-                state = try JSONDecoder().decode(RuntimeState.self, from: Data(contentsOf: url))
-                guard state.schemaVersion == 1 else { throw StorageError.invalidRuntime }
-            } catch { throw StorageError.invalidRuntime }
-        } else {
-            state = try legacyRuntime()
+        guard locked else {
+            close(descriptor)
+            throw StorageError.unavailable
         }
-        // Keep legacy NFC rule data for editing, but never resume its old runtime session.
-        if state.rule?.placeMode == .nfc {
-            state.enabled = false
-            state.nfcActive = false
-            state.placeFocusOccurrenceStart = nil
+        var pendingEvents: [RestrictionNotificationEvent] = []
+        let result: T
+        do {
+            defer {
+                flock(descriptor, LOCK_UN)
+                close(descriptor)
+            }
+            let exists = FileManager.default.fileExists(atPath: url.path)
+            var state: RuntimeState
+            if exists {
+                do {
+                    state = try JSONDecoder().decode(RuntimeState.self, from: Data(contentsOf: url))
+                    guard state.schemaVersion == 1 else { throw StorageError.invalidRuntime }
+                } catch { throw StorageError.invalidRuntime }
+            } else {
+                state = try legacyRuntime()
+            }
+            // Keep legacy NFC rule data for editing, but never resume its old runtime session.
+            if state.rule?.placeMode == .nfc {
+                state.enabled = false
+                state.nfcActive = false
+                state.placeFocusOccurrenceStart = nil
+            }
+            let appliedAt = Date.now
+            // Honor any emergency restore tombstone written while runtime.lock was contended.
+            var consumedEmergencyTombstone = false
+            if let emergencyAt = defaults.object(forKey: emergencyClearedAtKey) as? Date {
+                let emergencyPause = defaults.bool(forKey: emergencyClearedPauseKey)
+                applyEmergencyClear(to: &state, pause: emergencyPause, at: emergencyAt)
+                consumedEmergencyTombstone = true
+                if write {
+                    defaults.removeObject(forKey: emergencyClearedAtKey)
+                    defaults.removeObject(forKey: emergencyClearedPauseKey)
+                }
+            }
+            let previousNotification = state.notificationSnapshot
+            result = try body(&state)
+            let shouldPersist = write || !exists || consumedEmergencyTombstone
+            if write || consumedEmergencyTombstone {
+                let safetyReleasedNow = state.safetyReleaseUntil.map { $0 > appliedAt } ?? false
+                let snapshot = RestrictionNotificationSnapshot(
+                    ruleID: state.rule?.id, ruleName: state.rule?.name ?? "",
+                    generation: state.generation,
+                    insidePlace: state.enabled && !state.recoveryPaused && !safetyReleasedNow && state.rule?.placeMode == .gps
+                        ? state.confirmedInsidePlace : nil,
+                    shielding: state.shouldShield(at: appliedAt))
+                pendingEvents = snapshot.events(since: previousNotification)
+                state.notificationSnapshot = snapshot
+            }
+            if shouldPersist {
+                try JSONEncoder().encode(state).write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+                if consumedEmergencyTombstone {
+                    defaults.removeObject(forKey: emergencyClearedAtKey)
+                    defaults.removeObject(forKey: emergencyClearedPauseKey)
+                }
+            }
+            if write || consumedEmergencyTombstone {
+                apply(state, at: appliedAt)
+            }
         }
-        let previousNotification = state.notificationSnapshot
-        let appliedAt = Date.now
-        let result = try body(&state)
-        var events: [RestrictionNotificationEvent] = []
-        if write {
-            let snapshot = RestrictionNotificationSnapshot(
-                ruleID: state.rule?.id, ruleName: state.rule?.name ?? "",
-                generation: state.generation,
-                insidePlace: state.enabled && !state.recoveryPaused && state.rule?.placeMode == .gps
-                    ? state.confirmedInsidePlace : nil,
-                shielding: state.shouldShield(at: appliedAt))
-            events = snapshot.events(since: previousNotification)
-            state.notificationSnapshot = snapshot
-        }
-        if write || !exists {
-            try JSONEncoder().encode(state).write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
-        }
-        if write {
-            apply(state, at: appliedAt)
-            // Best effort, after persistence and policy application. Delivery never gates blocking.
-            RestrictionNotifications.send(events)
+        // Best effort, outside the cross-process file lock so XPC never stalls other readers.
+        if !pendingEvents.isEmpty {
+            RestrictionNotifications.send(pendingEvents, waitForDelivery: waitForNotifications)
         }
         return result
+    }
+
+    private static func applyEmergencyClear(to state: inout RuntimeState, pause: Bool, at now: Date) {
+        state.generation = UUID()
+        state.nfcActive = false
+        state.insidePlace = false
+        state.confirmedInsidePlace = nil
+        state.placeObservedAt = nil
+        state.placeFocusOccurrenceStart = nil
+        if pause || state.rule == nil {
+            state.recoveryPaused = true
+            state.enabled = false
+            state.safetyReleaseUntil = nil
+        } else if let rule = state.rule {
+            state.safetyReleaseUntil = RestrictionPolicy.nextScheduleEnd(after: now, endMinutes: rule.endMinutes)
+        }
+    }
+
+    static func markEmergencyCleared(pause: Bool, at now: Date = .now) {
+        defaults.set(now, forKey: emergencyClearedAtKey)
+        defaults.set(pause, forKey: emergencyClearedPauseKey)
+        clearAllRestrictions()
+    }
+
+    static func clearEmergencyTombstone() {
+        defaults.removeObject(forKey: emergencyClearedAtKey)
+        defaults.removeObject(forKey: emergencyClearedPauseKey)
     }
 
     static func readRuntime() throws -> RuntimeState { try accessRuntime { $0 } }
@@ -506,6 +597,7 @@ enum SharedState {
     static var placeIdentifier: String { "place-" + runtime.generation.uuidString }
 
     static func activate(_ rule: FocusRule) throws {
+        clearEmergencyTombstone()
         try accessRuntime(write: true) { state in
             guard rule.placeMode == .anywhere || (rule.placeMode == .gps && rule.hasPlace) else { throw StorageError.placeNotReady }
             state = RuntimeState(rule: rule, enabled: true)
@@ -513,6 +605,7 @@ enum SharedState {
     }
 
     static func deactivate() throws {
+        clearEmergencyTombstone()
         try accessRuntime(write: true) { state in
             state = RuntimeState(recoveryPaused: true)
         }
@@ -520,20 +613,9 @@ enum SharedState {
 
     static func restoreAccess(pause: Bool, at now: Date = .now) throws {
         try accessRuntime(write: true) { state in
-            state.generation = UUID() // Invalidates callbacks belonging to the previous intent.
-            state.nfcActive = false
-            state.insidePlace = false
-            state.confirmedInsidePlace = nil
-            state.placeObservedAt = nil
-            state.placeFocusOccurrenceStart = nil
-            if pause || state.rule == nil {
-                state.recoveryPaused = true
-                state.enabled = false
-                state.safetyReleaseUntil = nil
-            } else if let rule = state.rule {
-                state.safetyReleaseUntil = RestrictionPolicy.nextScheduleEnd(after: now, endMinutes: rule.endMinutes)
-            }
+            applyEmergencyClear(to: &state, pause: pause, at: now)
         }
+        clearEmergencyTombstone()
     }
 
     static func restoreAccess(usingUnlockPass sessionID: String, at now: Date = .now,
@@ -573,7 +655,9 @@ enum SharedState {
                 }
                 if !inside {
                     state.placeFocusOccurrenceStart = nil
-                    state.placeObservedAt = nil
+                    if !confirmed {
+                        state.placeObservedAt = nil
+                    }
                 }
             }
         } catch { clearRestrictions() }
@@ -591,9 +675,13 @@ enum SharedState {
         }
     }
 
-    static func reconcileRestrictions(locationAllowed: Bool? = nil) {
+    static func reconcileRestrictions(
+        locationAllowed: Bool? = nil,
+        intervalEnded: Bool = false,
+        waitForNotifications: Bool = false
+    ) {
         do {
-            try accessRuntime(write: true) { state in
+            try accessRuntime(write: true, waitForNotifications: waitForNotifications) { state in
                 let now = Date.now
                 if locationAllowed == false, state.rule?.placeMode != .anywhere {
                     state.insidePlace = false
@@ -601,15 +689,24 @@ enum SharedState {
                     state.placeObservedAt = nil
                     state.placeFocusOccurrenceStart = nil
                 }
-                if let rule = state.rule,
-                   !RestrictionPolicy.isScheduleActive(at: now, rule: rule) {
-                    state.placeFocusOccurrenceStart = nil
+                if let rule = state.rule {
+                    let inactiveNow = !RestrictionPolicy.isScheduleActive(at: now, rule: rule)
+                    // iOS timer coalescing can fire intervalDidEnd seconds before the end minute.
+                    let endingImminently = intervalEnded && !RestrictionPolicy.isScheduleActive(at: now.addingTimeInterval(60), rule: rule)
+                    if inactiveNow || endingImminently {
+                        state.placeFocusOccurrenceStart = nil
+                    }
                 }
             }
         } catch { clearRestrictions() }
     }
 
     static func clearRestrictions() { ManagedSettingsStore(named: .roomDNS).clearAllSettings() }
+
+    static func clearAllRestrictions() {
+        ManagedSettingsStore(named: .roomDNS).clearAllSettings()
+        QuickFocus.finish()
+    }
 
     private static func apply(_ state: RuntimeState, at now: Date) {
         let store = ManagedSettingsStore(named: .roomDNS)

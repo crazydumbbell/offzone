@@ -255,5 +255,25 @@ final class ProPlansTests: XCTestCase {
 
         let withContact = FeedbackValidation.sanitize(message: "Location alert delayed", contact: " test@example.com ")
         XCTAssertEqual(withContact?.contact, "test@example.com")
+
+        // Multi-scalar emoji boundary matches Firestore's Unicode scalar size limit.
+        let overScalarLimit = String(repeating: "👨‍👩‍👧‍👦", count: 400) // 400 graphemes, 2800 scalars
+        XCTAssertNil(FeedbackValidation.sanitize(message: overScalarLimit, contact: ""))
+    }
+
+    func testReviewPromptDeferredMarkDoesNotBurnCooldownUntilShown() {
+        let suiteName = "com.exchip.roomdns.review-defer-test.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let day0 = Date(timeIntervalSince1970: 1_700_000_000)
+        XCTAssertFalse(ReviewPromptPolicy.recordPositiveMoment(defaults: defaults, now: day0, markPrompted: false))
+        // Second moment qualifies, but prompt is suppressed before showing -> cooldown must not burn.
+        XCTAssertTrue(ReviewPromptPolicy.recordPositiveMoment(defaults: defaults, now: day0.addingTimeInterval(60), markPrompted: false))
+        // Third moment still qualifies immediately because prompt was not marked shown yet.
+        XCTAssertTrue(ReviewPromptPolicy.recordPositiveMoment(defaults: defaults, now: day0.addingTimeInterval(120), markPrompted: false))
+        // Once shown and marked, cooldown activates.
+        ReviewPromptPolicy.markPrompted(defaults: defaults, now: day0.addingTimeInterval(120))
+        XCTAssertFalse(ReviewPromptPolicy.recordPositiveMoment(defaults: defaults, now: day0.addingTimeInterval(180), markPrompted: false))
     }
 }

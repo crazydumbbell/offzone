@@ -18,7 +18,7 @@ struct ProPlanDisplay: Identifiable {
         let product = package.storeProduct
         id = package.identifier
         annual = package.packageType == .annual
-        lifetime = package.packageType == .lifetime
+        lifetime = package.packageType == .lifetime || product.productType == .nonConsumable
         price = product.price
         priceText = product.localizedPriceString
         currency = product.currencyCode
@@ -155,6 +155,10 @@ enum ProTrialReminder {
         let trigger = UNTimeIntervalNotificationTrigger(timeInterval: max(1, date.timeIntervalSinceNow), repeats: false)
         // A stable identifier replaces an existing request, so there is only one trial reminder.
         try await center.add(UNNotificationRequest(identifier: identifier, content: content, trigger: trigger))
+    }
+
+    static func cancel() {
+        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [identifier])
     }
 }
 

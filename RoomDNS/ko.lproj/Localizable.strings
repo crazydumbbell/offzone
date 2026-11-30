@@ -28,13 +28,13 @@
 "Choose at least one app, category, or website." = "가릴 앱, 카테고리 또는 웹사이트를 하나 이상 골라 주세요.";
 "Location access is off, so automatic place detection can't start." = "위치 권한이 없어 장소 자동화를 시작할 수 없어요.";
 "The location reading isn't accurate enough. Try again near a window or outside." = "위치 오차가 커요. 창가나 실외에서 다시 시도해 주세요.";
-"Place detection stopped, so the location-based shield is open." = "장소 감지가 멈춰 위치 기반 가림막을 열었어요.";
+"Place detection stopped, so the location-based shield is open." = "장소 감지가 멈춰 위치 기반 차단을 해제했어요.";
 "Waiting for your Location choice." = "위치 권한 선택을 기다리고 있어요.";
-"Automatic place detection is unavailable, so the location-based shield is open." = "장소 자동화를 쓸 수 없어 위치 기반 가림막을 열었어요.";
+"Automatic place detection is unavailable, so the location-based shield is open." = "장소 자동화를 쓸 수 없어 위치 기반 차단을 해제했어요.";
 "Checking your focus place." = "집중 장소를 확인하고 있어요.";
-"Offzone can't confirm the place, so the location-based shield is open." = "장소를 확인할 수 없어 위치 기반 가림막을 열었어요.";
-"Offzone can't confirm Location access, so the shield is open." = "위치 권한을 확인할 수 없어 가림막을 열었어요.";
-"Offzone can't confirm Location Services, so the shield is open." = "위치 서비스를 확인할 수 없어 가림막을 열었어요.";
+"Offzone can't confirm the place, so the location-based shield is open." = "장소를 확인할 수 없어 위치 기반 차단을 해제했어요.";
+"Offzone can't confirm Location access, so the shield is open." = "위치 권한을 확인할 수 없어 차단을 해제했어요.";
+"Offzone can't confirm Location Services, so the shield is open." = "위치 서비스를 확인할 수 없어 차단을 해제했어요.";
 "Selected three demo items for Simulator." = "시뮬레이터용 예시 대상 3개를 골랐어요.";
 "New focus" = "새 집중";
 "Save rule" = "규칙 저장하기";
@@ -103,7 +103,7 @@
 "Scheduled" = "예약됨";
 "Rules will pause until you activate them again." = "다시 활성화할 때까지 규칙이 일시 중지돼요.";
 "No rules yet" = "아직 규칙이 없어요";
-"Unapplied changes" = "미적용 변경";
+"Unapplied changes" = "적용되지 않은 변경";
 "%@ (+1 day)" = "%@ (다음 날)";
 "Choose when and where to block distractions." = "앱을 제한할 시간과 장소를 정하세요.";
 "Allow Screen Time to block your selected apps." = "선택한 앱을 제한하려면 Screen Time을 허용하세요.";
@@ -112,7 +112,7 @@
 "You’re connected." = "연결되었어요.";
 "Your space" = "나의 공간";
 "Your rules" = "나의 규칙";
-"%d saved" = "저장된 규칙 %d개";
+"%d saved" = "%d개 저장됨";
 "Create a rule" = "규칙 만들기";
 "Activate %@" = "%@ 활성화";
 "Need your apps back?" = "앱을 다시 사용하고 싶나요?";
@@ -144,7 +144,7 @@
 "Your subscription starts when you confirm with Apple." = "Apple에서 확인하면 구독이 시작돼요.";
 "Try free for %@" = "%@ 무료 체험";
 "%@ free, then %@. Apple confirms the first billing date before you subscribe." = "%@ 무료 체험 후 %@. 구독 전 Apple에서 첫 결제일을 확인할 수 있어요.";
-"Intro offer: %@ every %@ for %d payments. Then %@." = "첫 가입 혜택: %@씩 %@마다 %d회 결제. 이후 %@.";
+"Intro offer: %@ every %@ for %d payments. Then %@." = "첫 가입 혜택: %2$@마다 %1$@씩 %3$d회 결제. 이후 %4$@.";
 "Intro offer: %@ for %@. Then %@." = "첫 가입 혜택: %@에 %@ 이용. 이후 %@.";
 "%@ every %@" = "%@ / %@";
 "Zone notifications" = "구역 알림";
@@ -243,7 +243,7 @@
 "Email is not verified yet. Open the link in your verification email first." = "아직 이메일이 인증되지 않았어요. 인증 이메일의 링크를 먼저 열어 주세요.";
 "If an email account exists for this address, a password reset link has been sent." = "이 주소로 가입한 이메일 계정이 있으면 비밀번호 재설정 링크를 보내 드렸어요.";
 "Sign-in method linked to this account." = "로그인 방법을 현재 계정에 연결했어요.";
-"This sign-in method may belong to an existing account. Sign in using its original method, then link another method in Account & plan. Accounts and purchases are not merged automatically." = "이미 다른 계정에 연결된 로그인 방법일 수 있어요. 기존 방법으로 로그인한 뒤 계정 및 플랜에서 다른 방법을 연결해 주세요. 계정과 구매 내역은 자동으로 합쳐지지 않아요.";
+"This sign-in method may belong to an existing account. Sign in using its original method, then link another method in Account & plan. Accounts and purchases are not merged automatically." = "이미 다른 계정에 연결된 로그인 방법일 수 있어요. 기존 방법으로 로그인한 뒤 계정 및 요금제에서 다른 방법을 연결해 주세요. 계정과 구매 내역은 자동으로 합쳐지지 않아요.";
 "We could not verify this account. Please try again." = "계정을 확인하지 못했어요. 다시 시도해 주세요.";
 "Verify your email before saving account changes or making purchases." = "계정 변경 사항을 저장하거나 구매하기 전에 이메일을 인증하세요.";
 "Enter a valid email address." = "유효한 이메일 주소를 입력하세요.";
@@ -281,9 +281,9 @@
 "pro_headline_rest" = "차분한 저녁을 만들어요.";
 "pro_headline_presence" = "지금 이 순간에 머물러요.";
 "pro_headline_personal" = "나를 위한 시간을 만들어요.";
-"pro_benefit_plan" = "일정과 선택형 150m 장소 집중 규칙을 켜요.";
+"pro_benefit_plan" = "일정과 150m 장소 조건(선택)으로 집중 규칙을 설정해요.";
 "pro_benefit_journal" = "필요할 때 15·25·50분 바로 집중을 시작해요.";
-"pro_benefit_review" = "기기에만 남는 주간 계획과 일간 회고를 기록해요.";
+"pro_benefit_review" = "기기에만 남는 주간 계획과 일일 회고를 기록해요.";
 "pro_day" = "%d일";
 "pro_days" = "%d일";
 "pro_tomorrow" = "내일";
@@ -402,4 +402,4 @@
 "pro_one_time_badge" = "1회 결제";
 "pro_lifetime_sub" = "한 번 결제하고 평생 사용";
 "pro_buy_lifetime" = "평생 이용권 구매";
-"pro_legal_lifetime" = "Apple ID 계정으로 1회 결제되며 자동 갱신되지 않습니다.";
+"pro_legal_lifetime" = "Apple ID 계정으로 1회 결제되며 자동으로 갱신되지 않아요.";

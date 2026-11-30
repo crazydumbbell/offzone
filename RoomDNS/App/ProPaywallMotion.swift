@@ -254,6 +254,7 @@ struct ProPlanCard: View {
                         .font(.suit(.subheadline)).fixedSize(horizontal: false, vertical: true)
                     if plan.lifetime {
                         Text(roomString("pro_lifetime_sub")).font(.suit(.subheadline)).foregroundStyle(Color.roomInkSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
                     } else if let perMonth {
                         Text(roomString("pro_per_month", perMonth)).font(.suit(.subheadline)).foregroundStyle(Color.roomInkSecondary)
                     }

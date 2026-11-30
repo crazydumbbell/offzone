@@ -35,7 +35,11 @@ struct RoomPaywallView: View {
         return displayedPlans
     }
     private var signInPitch: Bool {
-        preview == nil && plans.isEmpty && account.offersEnabled && !account.isSignedIn && !(proAtEntry ?? account.hasProAccess)
+        preview == nil && plans.isEmpty && account.offersEnabled && !account.isSignedIn
+            && account.errorMessage == nil && !(proAtEntry ?? account.hasProAccess)
+    }
+    private var isPaywallBusy: Bool {
+        account.isBusy || account.isLoadingOfferings
     }
     private var funnelAvailable: Bool {
         (preview != nil && !plans.isEmpty) ||
@@ -55,7 +59,7 @@ struct RoomPaywallView: View {
                         onHoldDone: onHoldDone,
                         onUnlocked: onUnlocked
                     )
-                } else if preview == nil && plans.isEmpty && account.offersEnabled && account.isBusy {
+                } else if preview == nil && plans.isEmpty && account.offersEnabled && isPaywallBusy {
                     ProPage(centered: true) {
                         ProgressView()
                             .frame(maxWidth: .infinity)
@@ -161,6 +165,12 @@ struct RoomPaywallView: View {
                 if awaitingOffer { loadMissingOffer() }
             }
         }
+        .onChange(of: account.isLoadingOfferings) { _, loading in
+            if !loading {
+                updateDisplayPlans()
+                if awaitingOffer { loadMissingOffer() }
+            }
+        }
     }
 
     private func openAccount(manage: Bool) {
@@ -189,7 +199,7 @@ struct RoomPaywallView: View {
             awaitingOffer = false
             return
         }
-        guard !account.isBusy else { awaitingOffer = true; return }
+        guard !isPaywallBusy else { awaitingOffer = true; return }
         awaitingOffer = false
         Task {
             await account.loadOfferings(forPaywall: true)
@@ -281,22 +291,23 @@ private struct ProFunnelView: View {
     private var defaultPlan: ProPlanDisplay { ProPlanMath.defaultPlan(plans)! }
     private var selected: ProPlanDisplay { plans.first(where: { $0.id == selectedID }) ?? defaultPlan }
     private var steps: [ProStep] { defaultPlan.trialDays != nil ? [.invite, .remind, .how, .plans] : [.invite, .plans] }
-    private var step: ProStep { done ? .done : steps[min(index, steps.count - 1)] }
+    private var activeIndex: Int { min(index, max(0, steps.count - 1)) }
+    private var step: ProStep { done ? .done : steps[activeIndex] }
 
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 10) {
-                if index > 0 && !done {
-                    Button { go(index - 1) } label: { Image(systemName: "chevron.left").frame(width: 44, height: 44) }
+                if activeIndex > 0 && !done {
+                    Button { go(activeIndex - 1) } label: { Image(systemName: "chevron.left").frame(width: 44, height: 44) }
                         .accessibilityLabel(roomString("Back")).accessibilityIdentifier("pro.back")
                 }
                 if !done {
                     HStack(spacing: 6) {
                         ForEach(steps.indices, id: \.self) { i in
-                            Capsule().fill(i == index ? Color.roomAccent : Color.roomLine)
-                                .frame(width: i == index ? 24 : 8, height: 8)
+                            Capsule().fill(i == activeIndex ? Color.roomAccent : Color.roomLine)
+                                .frame(width: i == activeIndex ? 24 : 8, height: 8)
                         }
-                    }.accessibilityElement(children: .ignore).accessibilityLabel(roomString("pro_step_of", index + 1, steps.count))
+                    }.accessibilityElement(children: .ignore).accessibilityLabel(roomString("pro_step_of", activeIndex + 1, steps.count))
                 }
                 Spacer()
             }.padding(.horizontal, 24).frame(height: 44)

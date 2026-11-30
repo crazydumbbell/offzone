@@ -13,16 +13,19 @@ enum AccountViewPolicy {
         return statusMessage != restoreStatusMessage
     }
 
-    static func showsManageSubscriptionOnOverview(hasProAccess: Bool) -> Bool {
-        hasProAccess
+    static func showsManageSubscriptionOnOverview(hasProAccess: Bool, isLifetimePro: Bool = false) -> Bool {
+        hasProAccess && !isLifetimePro
     }
 
     static func showsUpgradeOnOverview(hasProAccess: Bool, starterRemainingDays: Int) -> Bool {
         !hasProAccess && starterRemainingDays > 0
     }
 
-    static func subscriptionStatusKey(hasProAccess: Bool) -> String {
-        hasProAccess ? "Your Pro subscription is active." : "No active subscription."
+    static func subscriptionStatusKey(hasProAccess: Bool, isLifetimePro: Bool = false) -> String {
+        if hasProAccess {
+            return isLifetimePro ? "pro_lifetime_sub" : "Your Pro subscription is active."
+        }
+        return "No active subscription."
     }
 
     static func showsJournalLink(hasProAccess: Bool, hasLocalJournalFile: Bool) -> Bool {
@@ -51,14 +54,18 @@ struct RoomAccountView: View {
     }
 
     private var overviewTitle: String {
-        if account.hasProAccess { return roomString("Offzone Pro") }
+        if account.hasProAccess {
+            return account.isLifetimePro
+                ? "\(roomString("Offzone Pro")) · \(roomString("pro_lifetime"))"
+                : roomString("Offzone Pro")
+        }
         if account.isStarterAccessActive { return roomString("starter_title") }
         return roomString("Account")
     }
 
     private var overviewStatus: String {
         if account.hasProAccess {
-            return roomString(AccountViewPolicy.subscriptionStatusKey(hasProAccess: true))
+            return roomString(AccountViewPolicy.subscriptionStatusKey(hasProAccess: true, isLifetimePro: account.isLifetimePro))
         }
         if account.isStarterAccessActive {
             return account.starterRemainingDays == 1
@@ -86,7 +93,10 @@ struct RoomAccountView: View {
                             .fixedSize(horizontal: false, vertical: true)
                             .accessibilityIdentifier("account.subscriptionStatus")
                     }
-                    if AccountViewPolicy.showsManageSubscriptionOnOverview(hasProAccess: account.hasProAccess) {
+                    if AccountViewPolicy.showsManageSubscriptionOnOverview(
+                        hasProAccess: account.hasProAccess,
+                        isLifetimePro: account.isLifetimePro
+                    ) {
                         Link(destination: URL(string: "https://apps.apple.com/account/subscriptions")!) {
                             Text("Manage subscription")
                                 .font(.suit(.body, weight: .semibold))
@@ -138,7 +148,10 @@ struct RoomAccountView: View {
             }
         }
         .tint(Color.roomAction).preferredColorScheme(.light)
-        .task { await account.refresh(); await account.loadOfferings() }
+        .task {
+            await account.refresh(forceFetch: true, silent: true)
+            await account.loadOfferings()
+        }
     }
 }
 
@@ -155,7 +168,7 @@ private struct AccountManageView: View {
     private var restoreStatusMessage: String? {
         guard account.isSignedIn, account.purchasesConfigured, restored else { return nil }
         return account.hasProAccess
-            ? roomString("Your Pro subscription is active.")
+            ? roomString(AccountViewPolicy.subscriptionStatusKey(hasProAccess: true, isLifetimePro: account.isLifetimePro))
             : roomString("No active Pro subscription was found.")
     }
 
@@ -316,8 +329,10 @@ private struct AccountManageView: View {
 }
 
 struct FeedbackView: View {
+    private enum Field { case message, contact }
     @EnvironmentObject private var account: AccountStore
     @Environment(\.dismiss) private var dismiss
+    @FocusState private var focusedField: Field?
     @State private var category: FeedbackCategory = .bug
     @State private var message = ""
     @State private var contact = ""
@@ -326,6 +341,15 @@ struct FeedbackView: View {
     @State private var error: String?
 
     private static let issuesURL = URL(string: "https://github.com/crazydumbbell/offzone/issues")!
+
+    private var trimmedMessageCount: Int {
+        message.trimmingCharacters(in: .whitespacesAndNewlines).count
+    }
+
+    private static func truncateScalars(_ value: String, maxScalars: Int) -> String {
+        guard value.unicodeScalars.count > maxScalars else { return value }
+        return String(value.unicodeScalars.prefix(maxScalars))
+    }
 
     var body: some View {
         NavigationStack {
@@ -351,24 +375,34 @@ struct FeedbackView: View {
                             }
                         }
                         .pickerStyle(.segmented)
+                        .disabled(sending)
                         TextField(
                             roomString("feedback_placeholder"),
                             text: $message,
                             axis: .vertical
                         )
+                        .focused($focusedField, equals: .message)
                         .lineLimit(4...8)
+                        .disabled(sending)
                         .onChange(of: message) { _, value in
-                            if value.count > FeedbackValidation.maxMessageLength {
-                                message = String(value.prefix(FeedbackValidation.maxMessageLength))
+                            if value.unicodeScalars.count > FeedbackValidation.maxMessageLength {
+                                message = Self.truncateScalars(value, maxScalars: FeedbackValidation.maxMessageLength)
                             }
                         }
+                        if trimmedMessageCount > 0 && trimmedMessageCount < FeedbackValidation.minMessageLength {
+                            Text(roomString("feedback_message_too_short"))
+                                .font(.suit(.subheadline))
+                                .foregroundStyle(Color.roomInkSecondary)
+                        }
                         TextField(roomString("feedback_contact_placeholder"), text: $contact)
+                            .focused($focusedField, equals: .contact)
                             .keyboardType(.emailAddress)
                             .textInputAutocapitalization(.never)
                             .autocorrectionDisabled()
+                            .disabled(sending)
                             .onChange(of: contact) { _, value in
-                                if value.count > FeedbackValidation.maxContactLength {
-                                    contact = String(value.prefix(FeedbackValidation.maxContactLength))
+                                if value.unicodeScalars.count > FeedbackValidation.maxContactLength {
+                                    contact = Self.truncateScalars(value, maxScalars: FeedbackValidation.maxContactLength)
                                 }
                             }
                     } footer: {
@@ -389,6 +423,8 @@ struct FeedbackView: View {
 
                     Section {
                         Button {
+                            guard !sending else { return }
+                            focusedField = nil
                             error = nil
                             sending = true
                             Task {
@@ -407,7 +443,7 @@ struct FeedbackView: View {
                         } label: {
                             Group {
                                 if sending {
-                                    ProgressView().tint(Color.roomCanvas)
+                                    ProgressView().tint(Color.roomInkSecondary)
                                 } else {
                                     Text(roomString("feedback_send"))
                                 }
@@ -431,12 +467,20 @@ struct FeedbackView: View {
             .font(.suit(.body))
             .foregroundStyle(Color.roomInk)
             .scrollContentBackground(.hidden)
+            .scrollDismissesKeyboard(.interactively)
             .background(Color.roomCanvas)
             .navigationTitle(roomString("feedback_open"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(roomString("Done")) { dismiss() }
+                    Button(roomString("Done")) {
+                        focusedField = nil
+                        dismiss()
+                    }
+                }
+                ToolbarItemGroup(placement: .keyboard) {
+                    Spacer()
+                    Button(roomString("Done")) { focusedField = nil }
                 }
             }
         }
@@ -501,14 +545,15 @@ private struct EmailAccountView: View {
                             return
                         }
                         Task {
+                            let succeeded: Bool
                             switch mode {
-                            case .signIn: await account.signInWithEmail(email: email, password: password)
-                            case .create: await account.createEmailAccount(email: email, password: password)
-                            case .link: await account.linkEmailAccount(email: email, password: password)
-                            case .delete: await account.deleteAccountWithPassword(password)
+                            case .signIn: succeeded = await account.signInWithEmail(email: email, password: password)
+                            case .create: succeeded = await account.createEmailAccount(email: email, password: password)
+                            case .link: succeeded = await account.linkEmailAccount(email: email, password: password)
+                            case .delete: succeeded = await account.deleteAccountWithPassword(password)
                             }
                             password = ""; confirmation = ""
-                            if account.errorMessage == nil { dismiss() }
+                            if succeeded { dismiss() }
                         }
                     }
                     .frame(minHeight: 44).disabled(account.isBusy)

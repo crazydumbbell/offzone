@@ -203,10 +203,7 @@ class MainActivity : ComponentActivity() {
             when (action) {
                 1 -> {
                     if (!ProAccessGate.canStartFocus(hasAppAccess)) openPaywall()
-                    else {
-                        FunnelAnalytics.log(this, "focus_started")
-                        FocusController.startPlaceFocus(this)
-                    }
+                    else FocusController.startPlaceFocus(this)
                 }
                 2 -> { FocusController.setNotificationsEnabled(true); FocusController.startPlaceMonitoring(this) }
                 else -> FocusController.checkArrival(this)
@@ -331,7 +328,7 @@ class MainActivity : ComponentActivity() {
                         if (hasAppAccess) enterAfterPro()
                         else openPaywall(returnTo = HardPaywallFlow.ROUTE_WELCOME)
                     },
-                    onSignIn = { openAccount(returnTo = HardPaywallFlow.ROUTE_WELCOME) },
+                    onSignIn = { openAccount(returnTo = HardPaywallFlow.ROUTE_WELCOME, manageDirectly = true) },
                 )
                 HardPaywallFlow.ROUTE_EDIT -> RuleEditorScreen(
                     rule = rules.firstOrNull { it.id == editing },

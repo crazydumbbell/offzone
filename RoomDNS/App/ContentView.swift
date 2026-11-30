@@ -169,6 +169,7 @@ struct ContentView: View {
     @State private var placeSearchID = UUID()
     @State private var placeSearchMessage: String?
     @State private var mapCenter: CLLocationCoordinate2D?
+    @State private var mapSpan: MKCoordinateSpan?
     @State private var safetyReleasePresented = false
     @State private var notificationsPresented = false
     @State private var quickFocusPresented = false
@@ -176,6 +177,7 @@ struct ContentView: View {
     @State private var roomieReaction: RoomSpiritState?
     @State private var accountPresented = false
     @State private var accountStartInManage = false
+    @State private var pendingUpgradePaywall = false
     @State private var upgradePaywallPresented = false
     @State private var feedbackPresented = false
     @State private var welcomeDismissed = false
@@ -336,12 +338,7 @@ struct ContentView: View {
         )
         .sheet(isPresented: $safetyReleasePresented) {
             SafetyReleaseView(detail: model.quickEndsAt != nil ? nil : model.safetyReleaseDescription) {
-                if model.quickEndsAt != nil {
-                    model.endQuickFocus()
-                }
-                if model.isFocused || SharedState.shouldShield {
-                    model.safetyRelease()
-                }
+                model.safetyRelease(forcePause: !account.hasAppAccess)
                 roomieReaction = model.errorMessage == nil ? .recovered : nil
                 if account.hasAppAccess {
                     screen = .home
@@ -357,13 +354,18 @@ struct ContentView: View {
         .sheet(isPresented: $quickFocusPresented) {
             QuickFocusView(model: model)
         }
-        .sheet(isPresented: $accountPresented) {
+        .sheet(isPresented: $accountPresented, onDismiss: {
+            if pendingUpgradePaywall {
+                pendingUpgradePaywall = false
+                upgradePaywallPresented = true
+            }
+        }) {
             RoomAccountView(
                 goal: goal,
                 startInManage: accountStartInManage,
                 onUpgrade: account.hasProAccess ? nil : {
+                    pendingUpgradePaywall = true
                     accountPresented = false
-                    upgradePaywallPresented = true
                 }
             )
             .presentationCornerRadius(24)
@@ -389,21 +391,47 @@ struct ContentView: View {
             presenting: ruleToDelete
         ) { rule in
             Button("Delete rule", role: .destructive) {
-                if model.isFocused && model.activeRuleID == rule.id { safetyReleasePresented = true }
-                else { model.deleteRule(rule.id) }
+                let needsRelease = model.isFocused && model.activeRuleID == rule.id
                 ruleToDelete = nil
+                if needsRelease {
+                    DispatchQueue.main.async { safetyReleasePresented = true }
+                } else {
+                    model.deleteRule(rule.id)
+                }
             }
             Button("Cancel", role: .cancel) { ruleToDelete = nil }
         } message: { rule in
             Text(roomString("Delete “%@”? Its active restrictions will end.", rule.name))
         }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active { model.refresh(); recordVisit() }
-            else { roomieReaction = nil }
+            if phase == .active {
+                account.refreshStarterAccess()
+                model.refresh()
+                if !account.hasAppAccess { model.pauseAutomationWhenAccessExpired() }
+                recordVisit()
+            } else {
+                roomieReaction = nil
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .offzoneDidTapStatusNotification)) { _ in
+            model.refresh()
+            if rootGate == .unlocked { screen = .home }
+        }
+        .onChange(of: account.hasProAccess) { hadPro, hasPro in
+            if hasPro && !hadPro && !holdingPaywallDone {
+                pendingUpgradePaywall = false
+                accountPresented = false
+                upgradePaywallPresented = false
+                model.autoArmSavedRuleIfNeeded()
+                if rootGate != .unlocked {
+                    enterUnlockedDestination()
+                }
+            }
         }
         .onChange(of: account.hasAppAccess) { hadAccess, hasAccess in
             if hasAccess && !hadAccess {
                 if !holdingPaywallDone {
+                    pendingUpgradePaywall = false
                     accountPresented = false
                     upgradePaywallPresented = false
                     model.autoArmSavedRuleIfNeeded()
@@ -411,17 +439,25 @@ struct ContentView: View {
                 }
             } else if !hasAccess && hadAccess {
                 holdingPaywallDone = false
+                pendingUpgradePaywall = false
                 upgradePaywallPresented = false
                 quickFocusPresented = false
                 notificationsPresented = false
+                feedbackPresented = false
+                ruleToDelete = nil
+                model.isPickerPresented = false
+                model.isQuickPickerPresented = false
                 welcomeDismissed = true
+                model.pauseAutomationWhenAccessExpired()
             }
         }
-        .task(id: scenePhase == .active && rootGate != .paywall) {
+        .task(id: scenePhase == .active) {
+            guard scenePhase == .active else { return }
+            await account.refresh(forceFetch: true, silent: true)
             // The paywall owns its offer session; foregrounding after an OS prompt must not clear its plans.
-            guard scenePhase == .active && rootGate != .paywall else { return }
-            await account.refresh()
-            await account.loadOfferings()
+            if rootGate != .paywall {
+                await account.loadOfferings()
+            }
         }
         .onAppear {
             recordVisit()
@@ -457,7 +493,7 @@ struct ContentView: View {
             if wasFocused && !focused && SharedState.ruleEnabled && !SharedState.scheduleActive
                 && !SharedState.safetyReleased && !homeNeedsAction {
                 roomieReaction = .finished
-                if rootGate == .unlocked && ReviewPromptPolicy.recordPositiveMoment() {
+                if rootGate == .unlocked && ReviewPromptPolicy.recordPositiveMoment(markPrompted: false) {
                     reviewPromptPending = true
                 }
             }
@@ -465,7 +501,7 @@ struct ContentView: View {
         .onChange(of: model.quickEndsAt) { oldEnd, newEnd in
             if let oldEnd, newEnd == nil, Date.now >= oldEnd.addingTimeInterval(-1), rootGate == .unlocked {
                 roomieReaction = .finished
-                if ReviewPromptPolicy.recordPositiveMoment() {
+                if ReviewPromptPolicy.recordPositiveMoment(markPrompted: false) {
                     reviewPromptPending = true
                 }
             }
@@ -481,7 +517,13 @@ struct ContentView: View {
             do { try await Task.sleep(for: .milliseconds(900)) }
             catch { return }
             reviewPromptPending = false
-            guard scenePhase == .active, rootGate == .unlocked, !safetyReleasePresented, !quickFocusPresented else { return }
+            guard scenePhase == .active, rootGate == .unlocked,
+                  !safetyReleasePresented, !quickFocusPresented,
+                  !accountPresented, !upgradePaywallPresented,
+                  !feedbackPresented, !notificationsPresented,
+                  !model.isPickerPresented, ruleToDelete == nil,
+                  model.errorMessage == nil else { return }
+            ReviewPromptPolicy.markPrompted()
             requestReview()
         }
     }
@@ -553,6 +595,13 @@ struct ContentView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(22)
             .editorialPanel(model.screenTimeAuthorized ? .roomMint : .roomButter, outlined: false)
+            if !model.screenTimeAuthorized && model.screenTimeStatus == .denied,
+               let settingsURL = URL(string: UIApplication.openSettingsURLString) {
+                Link("Open Settings", destination: settingsURL)
+                    .font(.suit(.subheadline, weight: .semibold))
+                    .foregroundStyle(Color.roomAccent)
+                    .frame(minHeight: 44)
+            }
             actionFeedback
         }
     }
@@ -606,9 +655,26 @@ struct ContentView: View {
     }
 
     private var placeMapPicker: some View {
-        let controlsLayout = dynamicTypeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
-            : AnyLayout(HStackLayout(spacing: 12))
+        let mapButtons = Group {
+            Button {
+                guard let coordinate = mapCenter else { return }
+                model.selectPlace(coordinate)
+            } label: {
+                Label("Use map center", systemImage: "scope")
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
+                    .frame(maxWidth: .infinity, minHeight: 44)
+            }.disabled(mapCenter == nil)
+            Button {
+                mapPosition = .userLocation(followsHeading: false, fallback: mapPosition)
+                model.requestCurrentPlace()
+            } label: {
+                Label(roomString("Current location"), systemImage: "location")
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
+                    .frame(maxWidth: .infinity, minHeight: 44)
+            }
+        }
         return VStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
@@ -663,7 +729,10 @@ struct ContentView: View {
                     }
                 }
                 .mapStyle(.standard(elevation: .flat))
-                .onMapCameraChange(frequency: .onEnd) { context in mapCenter = context.region.center }
+                .onMapCameraChange(frequency: .onEnd) { context in
+                    mapCenter = context.region.center
+                    mapSpan = context.region.span
+                }
                 .overlay {
                     Image(systemName: "plus").foregroundStyle(Color.roomInk)
                         .padding(6).background(.regularMaterial, in: Circle())
@@ -677,7 +746,7 @@ struct ContentView: View {
                     SpatialTapGesture().onEnded { value in
                         guard let coordinate = proxy.convert(value.location, from: .local) else { return }
                         model.selectPlace(coordinate)
-                        centerMap(on: coordinate)
+                        centerMap(on: coordinate, preserveSpan: true)
                     }
                 )
                 .accessibilityLabel(roomString("Focus place map"))
@@ -689,20 +758,14 @@ struct ContentView: View {
                 Label(model.placeConfigured ? roomString("150 m place selected") : roomString("Tap the map to choose"),
                       systemImage: model.placeConfigured ? "checkmark.circle" : "hand.tap")
                     .font(.suit(.subheadline)).foregroundStyle(Color.roomInkSecondary)
-                controlsLayout {
-                    Button {
-                        guard let coordinate = mapCenter else { return }
-                        model.selectPlace(coordinate)
-                    } label: {
-                        Label("Use map center", systemImage: "scope")
-                            .frame(maxWidth: .infinity, minHeight: 44)
-                    }.disabled(mapCenter == nil)
-                    Button {
-                        mapPosition = .userLocation(followsHeading: false, fallback: mapPosition)
-                        model.requestCurrentPlace()
-                    } label: {
-                        Label(roomString("Current location"), systemImage: "location")
-                            .frame(maxWidth: .infinity, minHeight: 44)
+                Group {
+                    if dynamicTypeSize.isAccessibilitySize {
+                        VStack(alignment: .leading, spacing: 12) { mapButtons }
+                    } else {
+                        ViewThatFits(in: .horizontal) {
+                            HStack(spacing: 12) { mapButtons }
+                            VStack(alignment: .leading, spacing: 12) { mapButtons }
+                        }
                     }
                 }.font(.suit(.body, weight: .medium)).buttonStyle(RoomSecondaryActionStyle(horizontalPadding: 8))
             }.padding(16).background(Color.roomCard)
@@ -722,6 +785,7 @@ struct ContentView: View {
     }
 
     private func searchPlaces() {
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
         let query = placeQuery.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !query.isEmpty else { return }
         placeSearch?.cancel()
@@ -753,12 +817,28 @@ struct ContentView: View {
         model.draftPlaceCoordinate.map { "\($0.latitude),\($0.longitude)" }
     }
 
-    private func centerMap(on coordinate: CLLocationCoordinate2D) {
+    private func centerMap(on coordinate: CLLocationCoordinate2D, preserveSpan: Bool = false) {
+        if preserveSpan, let mapSpan {
+            mapPosition = .region(MKCoordinateRegion(center: coordinate, span: mapSpan))
+            return
+        }
         mapPosition = .region(MKCoordinateRegion(
             center: coordinate,
             latitudinalMeters: 700,
             longitudinalMeters: 700
         ))
+    }
+
+    private func resetPlaceSearchState() {
+        placeSearch?.cancel()
+        placeSearch = nil
+        placeSearchID = UUID()
+        placeQuery = ""
+        placeResults = []
+        placeSearchMessage = nil
+        mapCenter = nil
+        mapSpan = nil
+        mapPosition = .userLocation(followsHeading: false, fallback: .automatic)
     }
 
     private var scheduleScreen: some View {
@@ -866,6 +946,8 @@ struct ContentView: View {
                     Button { model.days ^= bit } label: {
                         Text(symbols[weekday - 1])
                             .font(.suit(.subheadline, weight: .semibold))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
                             .frame(maxWidth: .infinity, minHeight: 44)
                             .background(on ? Color.roomAccent : Color.roomCard, in: Capsule())
                             .overlay { if !on { Capsule().strokeBorder(Color.roomOutline, lineWidth: 1) } }
@@ -962,10 +1044,21 @@ struct ContentView: View {
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
-                    if model.activeRule?.placeMode == .gps && (model.locationStatus == .denied || model.locationStatus == .restricted || model.placeMonitoringNeedsAttention),
-                       let settingsURL = URL(string: UIApplication.openSettingsURLString) {
-                        Link("Open Location Settings", destination: settingsURL)
-                            .font(.suit(.subheadline, weight: .semibold)).foregroundStyle(Color.roomWarning).frame(minHeight: 44)
+                    if !model.hasRequiredLocationPermission && (
+                        model.activeRule?.placeMode == .gps
+                        || (model.errorMessage != nil && model.rules.contains(where: { $0.placeMode == .gps }))
+                    ) {
+                        if model.gpsNeedsSettings || model.placeMonitoringNeedsAttention {
+                            if let settingsURL = URL(string: UIApplication.openSettingsURLString) {
+                                Link("Open Location Settings", destination: settingsURL)
+                                    .font(.suit(.subheadline, weight: .semibold)).foregroundStyle(Color.roomWarning).frame(minHeight: 44)
+                            }
+                        } else {
+                            Button(roomString("Allow location")) {
+                                model.requestPlaceAuthorization()
+                            }
+                            .roomSecondaryAction()
+                        }
                     }
                     VStack(alignment: .leading, spacing: 12) {
                         HStack {
@@ -999,6 +1092,7 @@ struct ContentView: View {
                 .frame(maxWidth: .infinity)
             }
             .scrollBounceBehavior(.basedOnSize)
+            .scrollDismissesKeyboard(.interactively)
         }
     }
 
@@ -1037,11 +1131,12 @@ struct ContentView: View {
                 primaryButton(rule.placeMode != .nfc ? roomString("Activate %@", rule.name) : roomString("Choose a place"), inverted: dark) { activate(rule) }
             } else if (model.activeRule?.placeMode ?? .nfc) != .nfc && !model.isFocused && model.canStartPlaceFocus {
                 primaryButton(roomString("Start focus"), inverted: dark) {
-                    guard ProAccessGate.canStartFocus(hasProAccess: account.hasAppAccess) else { return }
-                    model.startPlaceFocus()
-                    if model.isFocused && FirebaseApp.app() != nil {
-                        Analytics.logEvent("focus_started", parameters: nil)
+                    guard ProAccessGate.canStartFocus(hasProAccess: account.hasAppAccess) else {
+                        account.refreshStarterAccess()
+                        upgradePaywallPresented = true
+                        return
                     }
+                    model.startPlaceFocus()
                 }
             }
         }
@@ -1051,11 +1146,18 @@ struct ContentView: View {
 
     @ViewBuilder private var quickFocusSection: some View {
         if let end = model.quickEndsAt {
-            VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: 12) {
                 Text("Quick focus").font(.suit(.subheadline, weight: .medium))
-                Text(roomString("Until %@", end.formatted(date: .omitted, time: .shortened)))
-                    .font(.suit(.title, weight: .semibold)).monospacedDigit()
-                    .fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    Text(roomString("Until %@", end.formatted(date: .omitted, time: .shortened)))
+                        .font(.suit(.title, weight: .semibold)).monospacedDigit()
+                        .fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
+                    Spacer(minLength: 4)
+                    if end > .now {
+                        Text(timerInterval: Date.now...end, countsDown: true)
+                            .font(.suit(.headline, weight: .semibold)).monospacedDigit()
+                    }
+                }
                 if ProAccessGate.canRestoreActiveSession(hasActiveSession: true) {
                     primaryButton(roomString("Restore access"), inverted: true) {
                         model.endQuickFocus()
@@ -1067,12 +1169,17 @@ struct ContentView: View {
             .background(Color.roomAccent).clipShape(RoundedRectangle(cornerRadius: 22))
         } else if model.screenTimeAuthorized && !model.isFocused {
             Button {
-                guard ProAccessGate.canQuickFocus(hasProAccess: account.hasAppAccess) else { return }
+                guard ProAccessGate.canQuickFocus(hasProAccess: account.hasAppAccess) else {
+                    account.refreshStarterAccess()
+                    upgradePaywallPresented = true
+                    return
+                }
                 quickFocusPresented = true
             } label: {
                 Label("Quick focus", systemImage: "timer")
             }
             .roomSecondaryAction()
+            .disabled(model.isCheckingPlace)
         }
     }
 
@@ -1108,6 +1215,8 @@ struct ContentView: View {
     private func activate(_ rule: FocusRule) -> Bool {
         guard rule.placeMode != .nfc else { editRule(rule); return false }
         guard ProAccessGate.canActivateRule(hasProAccess: account.hasAppAccess) else {
+            account.refreshStarterAccess()
+            upgradePaywallPresented = true
             return false
         }
         guard !model.isFocused else { safetyReleasePresented = true; return false }
@@ -1270,6 +1379,7 @@ struct ContentView: View {
                 .frame(maxWidth: .infinity)
             }
             .scrollBounceBehavior(.basedOnSize)
+            .scrollDismissesKeyboard(.interactively)
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             primaryButton(actionTitle, enabled: actionEnabled, action: action)
@@ -1385,7 +1495,7 @@ struct ContentView: View {
 #if targetEnvironment(simulator)
         return roomString("Choose apps")
 #else
-        if model.screenTimeStatus == .denied { return roomString("Open Settings") }
+        if model.screenTimeStatus == .denied { return roomString("Try again") }
         return roomString("Continue")
 #endif
     }
@@ -1396,14 +1506,6 @@ struct ContentView: View {
             screen = permissionDestination
             return
         }
-#if !targetEnvironment(simulator)
-        if model.screenTimeStatus == .denied {
-            if let url = URL(string: UIApplication.openSettingsURLString) {
-                UIApplication.shared.open(url)
-            }
-            return
-        }
-#endif
         isRequestingPermission = true
         let destination = permissionDestination
         Task {
@@ -1438,6 +1540,7 @@ struct ContentView: View {
     }
 
     private func enterUnlockedDestination() {
+        resetPlaceSearchState()
         let postStep = HardPaywallPolicy.postUnlockStep(
             onboardingCompleted: onboardingCompleted,
             hasRules: !model.rules.isEmpty,
@@ -1466,6 +1569,7 @@ struct ContentView: View {
 
     private func saveAndFinish() {
         if model.saveRule(placeMode: placeMode) {
+            resetPlaceSearchState()
             onboardingCompleted = true
             setupIncludesPermission = false
             roomieReaction = .celebrating
@@ -1485,6 +1589,7 @@ struct ContentView: View {
     }
 
     private func addRule() {
+        resetPlaceSearchState()
         model.beginNewRuleDraft()
         placeMode = .anywhere
         setupIncludesPermission = !model.screenTimeAuthorized
@@ -1493,6 +1598,7 @@ struct ContentView: View {
     }
 
     private func editRule(_ rule: FocusRule) {
+        resetPlaceSearchState()
         model.loadRuleForEditing(rule.id)
         placeMode = rule.placeMode == .anywhere ? .anywhere : .gps
         setupIncludesPermission = !model.screenTimeAuthorized
@@ -1501,6 +1607,7 @@ struct ContentView: View {
     }
 
     private func cancelEditing() {
+        resetPlaceSearchState()
         model.resetRuleDraft()
         placeMode = .anywhere
         setupIncludesPermission = false
@@ -1566,7 +1673,11 @@ private struct QuickFocusView: View {
                 .listRowBackground(Color.roomCard)
                 Section {
                     Button {
-                        guard ProAccessGate.canQuickFocus(hasProAccess: account.hasAppAccess) else { return }
+                        guard ProAccessGate.canQuickFocus(hasProAccess: account.hasAppAccess) else {
+                            account.refreshStarterAccess()
+                            dismiss()
+                            return
+                        }
                         if model.startQuickFocus(minutes: minutes) {
                             if FirebaseApp.app() != nil {
                                 Analytics.logEvent("quick_focus_started", parameters: nil)
@@ -1587,6 +1698,7 @@ private struct QuickFocusView: View {
             .scrollContentBackground(.hidden).background(Color.roomCanvas)
             .navigationTitle("Quick focus").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
+            .onAppear { model.clearError() }
             .familyActivityPicker(
                 headerText: roomString("Choose apps, categories, and websites to put aside."),
                 footerText: roomString("Your selection stays on this iPhone."),
@@ -1619,7 +1731,7 @@ private struct ZoneNotificationSettingsView: View {
                     )).disabled(updating)
                     Text(model.notificationStatusText).font(.suit(.subheadline))
                     if model.notificationStatus == .denied,
-                       let settingsURL = URL(string: UIApplication.openSettingsURLString) {
+                       let settingsURL = URL(string: UIApplication.openNotificationSettingsURLString) {
                         Link("Open Notification Settings", destination: settingsURL)
                             .foregroundStyle(Color.roomAccent).frame(minHeight: 44)
                     }

@@ -167,6 +167,7 @@ object FocusController {
         val session = FocusSession(packages.toSet(), now, now + duration)
         mutableState.value = state.value.copy(session = session, remaining = duration, timeOnlySession = true,
             placeSession = false, quickSession = false, checkingPlace = false, message = R.string.engine_started)
+        FunnelAnalytics.log(context, "focus_started")
         onChange?.invoke()
         notify(R.string.engine_started)
     }
@@ -226,6 +227,7 @@ object FocusController {
         endWallMillis = end
         val session = FocusSession(packages.toSet(), now, now + duration)
         mutableState.value = state.value.copy(session = session, remaining = duration, placeSession = true, timeOnlySession = false, quickSession = false, message = R.string.engine_started)
+        context?.let { FunnelAnalytics.log(it, "focus_started") }
         onChange?.invoke()
         notify(R.string.engine_started)
     }
