@@ -6,30 +6,32 @@ import UserNotifications
 struct ProPlanDisplay: Identifiable {
     let id: String
     let annual: Bool
+    let lifetime: Bool
     let price: Decimal
     let priceText: String
     let currency: String?
     let trialDays: Int?
     let package: Package?
-    var cadence: String { roomString(annual ? "pro_per_year" : "pro_per_month", priceText) }
+    var cadence: String { lifetime ? priceText : roomString(annual ? "pro_per_year" : "pro_per_month", priceText) }
 
     init(package: Package, eligibility: IntroEligibilityStatus?) {
         let product = package.storeProduct
         id = package.identifier
         annual = package.packageType == .annual
+        lifetime = package.packageType == .lifetime
         price = product.price
         priceText = product.localizedPriceString
         currency = product.currencyCode
         self.package = package
-        if let intro = product.introductoryDiscount,
+        if !lifetime, let intro = product.introductoryDiscount,
            ProPlanMath.canUseFreeTrial(eligibility: eligibility, mode: intro.paymentMode) {
             trialDays = ProPlanMath.days(intro.subscriptionPeriod, count: intro.numberOfPeriods)
         } else { trialDays = nil }
     }
 
-    init(id: String, annual: Bool, price: Decimal, priceText: String, currency: String?, trialDays: Int?) {
-        self.id = id; self.annual = annual; self.price = price; self.priceText = priceText
-        self.currency = currency; self.trialDays = trialDays; package = nil
+    init(id: String, annual: Bool, lifetime: Bool = false, price: Decimal, priceText: String, currency: String?, trialDays: Int?) {
+        self.id = id; self.annual = annual; self.lifetime = lifetime; self.price = price; self.priceText = priceText
+        self.currency = currency; self.trialDays = lifetime ? nil : trialDays; package = nil
     }
 }
 
@@ -38,14 +40,23 @@ enum ProPlanMath {
         eligibility == .eligible && mode == .freeTrial
     }
     static func defaultPlan(_ plans: [ProPlanDisplay]) -> ProPlanDisplay? {
-        plans.first { !$0.annual && ($0.trialDays ?? 0) > 0 } ??
+        plans.first { !$0.annual && !$0.lifetime && ($0.trialDays ?? 0) > 0 } ??
         plans.first { ($0.trialDays ?? 0) > 0 } ??
         plans.first(where: \.annual) ?? plans.first
     }
 
     static func ordered(_ plans: [ProPlanDisplay]) -> [ProPlanDisplay] {
         guard let first = defaultPlan(plans) else { return [] }
-        return [first] + plans.filter { $0.id != first.id }
+        let rest = plans.filter { $0.id != first.id }.sorted { lhs, rhs in
+            rank(lhs) < rank(rhs)
+        }
+        return [first] + rest
+    }
+
+    private static func rank(_ plan: ProPlanDisplay) -> Int {
+        if plan.annual { return 0 }
+        if plan.lifetime { return 1 }
+        return 2
     }
 
     static func storeAction(verifiedAccount: Bool, restoring: Bool = false) -> ProStoreAction {
@@ -67,7 +78,7 @@ enum ProPlanMath {
     }
 
     static func sameCurrency(_ annual: ProPlanDisplay?, _ monthly: ProPlanDisplay?) -> Bool {
-        guard let annual, annual.annual, let monthly, !monthly.annual,
+        guard let annual, annual.annual, let monthly, !monthly.annual, !monthly.lifetime,
               let currency = annual.currency, !currency.isEmpty else { return false }
         return currency == monthly.currency
     }
@@ -162,6 +173,7 @@ enum ProPaywallPreview {
         let trial = variant == "plain" ? nil : 14
         return ProPlanMath.ordered([
             .init(id: "preview_annual", annual: true, price: Decimal(string: "29.99")!, priceText: "$29.99", currency: "USD", trialDays: nil),
+            .init(id: "preview_lifetime", annual: false, lifetime: true, price: Decimal(string: "39.99")!, priceText: "$39.99", currency: "USD", trialDays: nil),
             .init(id: "preview_monthly", annual: false, price: Decimal(string: "4.99")!, priceText: "$4.99", currency: "USD", trialDays: trial)
         ])
     }

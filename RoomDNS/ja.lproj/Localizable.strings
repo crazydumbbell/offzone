@@ -398,3 +398,8 @@
 "feedback_message_too_short" = "送信前に3文字以上入力してください。";
 "feedback_send_failed" = "現在送信できません。接続を確認してもう一度お試しください。";
 "feedback_open_github" = "GitHub Issuesを開く";
+"pro_lifetime" = "買い切り";
+"pro_one_time_badge" = "1回払い";
+"pro_lifetime_sub" = "1回の購入でずっと使えます";
+"pro_buy_lifetime" = "買い切りを購入";
+"pro_legal_lifetime" = "Apple IDアカウントに1回課金されます。自動更新はありません。";

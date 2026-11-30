@@ -398,3 +398,8 @@
 "feedback_message_too_short" = "傳送前請至少輸入 3 個字元。";
 "feedback_send_failed" = "目前無法傳送意見回饋，請檢查連線後再試。";
 "feedback_open_github" = "開啟 GitHub Issues";
+"pro_lifetime" = "終身版";
+"pro_one_time_badge" = "一次購買";
+"pro_lifetime_sub" = "一次付費，永久使用";
+"pro_buy_lifetime" = "購買終身版";
+"pro_legal_lifetime" = "透過你的 Apple ID 帳號一次性扣款，不會自動續訂。";

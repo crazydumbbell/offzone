@@ -462,13 +462,19 @@ final class AccountStore: ObservableObject {
         do {
             let offerings = try await Purchases.shared.offerings()
             guard let offering = offerings.offering(identifier: offeringID) else { throw AccountError.unavailable }
-            let plans = [offering.annual, offering.monthly].compactMap { $0 }.filter { package in
+            let subscriptionPlans = [offering.annual, offering.monthly].compactMap { $0 }.filter { package in
                 guard let period = package.storeProduct.subscriptionPeriod, period.value == 1 else { return false }
                 return (package.packageType == .annual && period.unit == .year) ||
                     (package.packageType == .monthly && period.unit == .month)
             }
+            let lifetimePlans = [offering.lifetime].compactMap { $0 }.filter { package in
+                package.packageType == .lifetime && package.storeProduct.productType == .nonConsumable
+            }
+            let plans = subscriptionPlans + lifetimePlans
             guard !plans.isEmpty else { throw AccountError.unavailable }
-            let eligible = await Purchases.shared.checkTrialOrIntroDiscountEligibility(plans.map { $0.storeProduct.productIdentifier })
+            let eligible = subscriptionPlans.isEmpty
+                ? [:]
+                : await Purchases.shared.checkTrialOrIntroDiscountEligibility(subscriptionPlans.map { $0.storeProduct.productIdentifier })
             guard purchaseGeneration == generation, Purchases.shared.appUserID == storeID,
                   (isConfigured ? Auth.auth().currentUser?.uid : nil) == authUID else { return }
             packages = plans

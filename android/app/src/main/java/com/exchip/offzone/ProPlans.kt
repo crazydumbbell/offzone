@@ -11,7 +11,7 @@ import java.util.Locale
 /** One plan in the Pro funnel. Prices, periods and trials come from the store response and are never written in code (D-49). */
 data class ProPlan(
     val id: String, val annual: Boolean, val price: String, val micros: Long, val currency: String,
-    val trialDays: Int?, val pkg: Package? = null,
+    val trialDays: Int?, val pkg: Package? = null, val lifetime: Boolean = false,
 )
 
 internal object ProPlans {
@@ -20,10 +20,11 @@ internal object ProPlans {
     }
 
     fun of(pkg: Package): ProPlan {
-        val option = pkg.product.defaultOption
+        val isLifetime = pkg.packageType == PackageType.LIFETIME
+        val option = if (isLifetime) null else pkg.product.defaultOption
         val price = option?.fullPricePhase?.price ?: pkg.product.price
         return ProPlan(pkg.identifier, pkg.packageType == PackageType.ANNUAL, price.formatted, price.amountMicros, price.currencyCode,
-            option?.freePhase?.billingPeriod?.let(::days)?.takeIf { it > 0 }, pkg)
+            if (isLifetime) null else option?.freePhase?.billingPeriod?.let(::days)?.takeIf { it > 0 }, pkg, lifetime = isLifetime)
     }
 
     /** Money in a plan's own currency; null when the currency code is unknown. */
@@ -40,7 +41,7 @@ internal object ProPlans {
 
     /** Percent saved by paying yearly instead of twelve months, rounded down. Null unless both plans share a currency and yearly is cheaper. */
     fun savingsPercent(yearly: ProPlan?, monthly: ProPlan?): Int? {
-        if (yearly == null || monthly == null || yearly.currency != monthly.currency || monthly.micros <= 0) return null
+        if (yearly == null || !yearly.annual || monthly == null || monthly.annual || monthly.lifetime || yearly.currency != monthly.currency || monthly.micros <= 0) return null
         val full = monthly.micros * 12
         return if (yearly.micros < full) ((full - yearly.micros) * 100 / full).toInt() else null
     }
@@ -48,13 +49,20 @@ internal object ProPlans {
     /** The plan that is preselected, and whose trial the intro steps talk about: a plan with a store trial first (monthly wins a tie, D-50), then yearly, then the first plan. */
     fun defaultPlan(plans: List<ProPlan>): ProPlan? {
         val trials = plans.filter { it.trialDays != null }
-        return trials.firstOrNull { !it.annual } ?: trials.firstOrNull() ?: plans.firstOrNull { it.annual } ?: plans.firstOrNull()
+        return trials.firstOrNull { !it.annual && !it.lifetime } ?: trials.firstOrNull() ?: plans.firstOrNull { it.annual } ?: plans.firstOrNull()
     }
 
-    /** Cards in display order: the default plan on top, the others after it. */
+    /** Cards in display order: the default plan on top, the others after it (yearly -> lifetime -> monthly). */
     fun ordered(plans: List<ProPlan>): List<ProPlan> {
         val first = defaultPlan(plans) ?: return plans
-        return listOf(first) + plans.filter { it.id != first.id }
+        val rest = plans.filter { it.id != first.id }.sortedBy { plan ->
+            when {
+                plan.annual -> 0
+                plan.lifetime -> 1
+                else -> 2
+            }
+        }
+        return listOf(first) + rest
     }
 
     /** Timeline days: today, one reminder day when the trial is long enough, and the day the trial ends. */

@@ -118,6 +118,7 @@ fun ProPaywallScreen(
     // True once the first offerings request has finished, so a failed or empty answer shows the hard-paywall fallback.
     var loadedOnce by remember { mutableStateOf(false) }
     // D-50: prices are public, so the funnel reads them signed out too. Sign-in is asked for only when the purchase button is tapped.
+    LaunchedEffect(Unit) { if (preview == null) FunnelAnalytics.log(context, "paywall_opened") }
     LaunchedEffect(store.offersEnabled) { if (preview == null && store.offersEnabled) { store.loadOfferings().join(); loadedOnce = true } }
     LaunchedEffect(Unit) { delay(6000); loadedOnce = true } // never spin forever
     LaunchedEffect(effectivePro, plans.isEmpty()) {
@@ -660,7 +661,7 @@ private fun PlansStep(
     val largeFont = config.fontScale >= 1.3f
     val motion = LocalMotion.current
     val yearly = plans.firstOrNull { it.annual }
-    val monthly = plans.firstOrNull { !it.annual }
+    val monthly = plans.firstOrNull { !it.annual && !it.lifetime }
     val save = ProPlans.savingsPercent(yearly, monthly)
     var burst by remember { mutableIntStateOf(0) }
     LaunchedEffect(Unit) { if (motion) { delay(700); burst++ } }
@@ -680,7 +681,11 @@ private fun PlansStep(
                 textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
             PrimaryButton(onClick = onPurchase, enabled = !account.busy, modifier = Modifier.fillMaxWidth().reveal(rememberReveal(560)).shimmer(shimmer)) {
                 if (account.busy) CircularProgressIndicator(Modifier.size(24.dp), color = Butter, strokeWidth = 2.dp)
-                else Text(stringResource(if (trial != null) R.string.pro_start_trial else R.string.account_subscribe))
+                else Text(stringResource(when {
+                    selected.lifetime -> R.string.pro_buy_lifetime
+                    trial != null -> R.string.pro_start_trial
+                    else -> R.string.account_subscribe
+                }))
             }
         },
     ) {
@@ -697,15 +702,27 @@ private fun PlansStep(
         )
         plans.forEachIndexed { i, plan ->
             val badges = buildList {
-                if (plan.annual && save != null) { add(stringResource(R.string.pro_best_value)); add(stringResource(R.string.pro_save, save)) }
+                if (plan.lifetime) add(stringResource(R.string.pro_one_time_badge))
+                else if (plan.annual && save != null) { add(stringResource(R.string.pro_best_value)); add(stringResource(R.string.pro_save, save)) }
             }
             PlanCard(
                 selected = plan.id == selected.id, badges = badges, burst = if (plan.annual) burst else 0,
-                title = stringResource(if (plan.annual) R.string.pro_yearly else R.string.pro_monthly),
-                detail = if (plan.trialDays != null) stringResource(R.string.pro_free_then, pluralStringResource(R.plurals.pro_days, plan.trialDays, plan.trialDays),
-                    stringResource(if (plan.annual) R.string.pro_per_year else R.string.pro_per_month, plan.price))
-                else stringResource(if (plan.annual) R.string.pro_per_year else R.string.pro_per_month, plan.price),
-                extra = if (plan.annual) ProPlans.perMonth(plan, locale)?.let { stringResource(R.string.pro_per_month, it) } else null,
+                title = stringResource(when {
+                    plan.lifetime -> R.string.pro_lifetime
+                    plan.annual -> R.string.pro_yearly
+                    else -> R.string.pro_monthly
+                }),
+                detail = when {
+                    plan.lifetime -> plan.price
+                    plan.trialDays != null -> stringResource(R.string.pro_free_then, pluralStringResource(R.plurals.pro_days, plan.trialDays, plan.trialDays),
+                        stringResource(if (plan.annual) R.string.pro_per_year else R.string.pro_per_month, plan.price))
+                    else -> stringResource(if (plan.annual) R.string.pro_per_year else R.string.pro_per_month, plan.price)
+                },
+                extra = when {
+                    plan.lifetime -> stringResource(R.string.pro_lifetime_sub)
+                    plan.annual -> ProPlans.perMonth(plan, locale)?.let { stringResource(R.string.pro_per_month, it) }
+                    else -> null
+                },
                 compact = largeFont,
                 modifier = Modifier.reveal(rememberReveal(240 + 90 * i), 24.dp),
                 onClick = { onSelect(plan); if (plan.annual && plan.id != selected.id) burst++ },
@@ -716,7 +733,7 @@ private fun PlansStep(
         // D-23: before paying, say where Pro data lives; and that the store, not this screen, confirms eligibility and the final price.
         Text(
             listOf(
-                stringResource(R.string.pro_legal),
+                stringResource(if (selected.lifetime) R.string.pro_legal_lifetime else R.string.pro_legal),
                 stringResource(R.string.account_play_confirms),
                 stringResource(R.string.account_journal_local),
             ).joinToString(" "),

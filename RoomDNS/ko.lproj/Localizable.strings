@@ -398,3 +398,8 @@
 "feedback_message_too_short" = "보내기 전에 3자 이상 적어 주세요.";
 "feedback_send_failed" = "지금은 피드백을 보내지 못했어요. 연결을 확인하고 다시 시도해 주세요.";
 "feedback_open_github" = "GitHub Issues 열기";
+"pro_lifetime" = "평생 이용권";
+"pro_one_time_badge" = "1회 결제";
+"pro_lifetime_sub" = "한 번 결제하고 평생 사용";
+"pro_buy_lifetime" = "평생 이용권 구매";
+"pro_legal_lifetime" = "Apple ID 계정으로 1회 결제되며 자동 갱신되지 않습니다.";

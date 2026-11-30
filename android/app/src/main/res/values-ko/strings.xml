@@ -31,4 +31,9 @@
     <string name="location_disclosure_title">지속적인 장소 확인 허용</string>
     <string name="location_disclosure_body">Offzone은 정확한 위치로 선택한 장소 안에 있는지 확인하고, 장소를 벗어나거나 위치를 확인할 수 없으면 앱 접근을 복구해요. 장소 집중 또는 모니터링을 시작하면 Offzone 화면이 보이지 않을 때도 위치 확인이 계속돼요. 지속 알림에서 모니터링 상태를 확인하고 무료로 접근을 복구하여 중지할 수 있어요. 장소에 도착하는 것만으로 차단이 시작되지 않아요. 확인한 위치는 기기에만 보관하며 Offzone으로 전송하지 않아요. 장소 선택 지도를 열면 보고 있는 영역과 IP 주소가 OpenStreetMap으로 전송돼요.</string>
     <string name="location_disclosure_agree">동의하고 계속</string>
+    <string name="pro_lifetime">평생 이용권</string>
+    <string name="pro_one_time_badge">1회 결제</string>
+    <string name="pro_lifetime_sub">한 번 결제하고 평생 사용</string>
+    <string name="pro_buy_lifetime">평생 이용권 구매</string>
+    <string name="pro_legal_lifetime">Google Play 계정으로 1회 결제되며 자동 갱신되지 않습니다.</string>
 </resources>

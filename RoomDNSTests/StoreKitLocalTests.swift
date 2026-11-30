@@ -32,6 +32,7 @@ final class StoreKitLocalTests: XCTestCase {
         let prices: [String: Decimal] = [
             "com.exchip.roomdns.pro.monthly": Decimal(string: "4.99")!,
             "com.exchip.roomdns.pro.annual": Decimal(string: "29.99")!,
+            "com.exchip.roomdns.pro.lifetime": Decimal(string: "39.99")!,
             "com.exchip.roomdns.unlock.single": Decimal(string: "0.99")!
         ]
         let products = try await Product.products(for: Array(prices.keys))
@@ -41,8 +42,9 @@ final class StoreKitLocalTests: XCTestCase {
             session.clearTransactions()
             XCTAssertEqual(product.price, prices[product.id])
             let isPass = product.id.hasSuffix("unlock.single")
-            XCTAssertEqual(product.type, isPass ? .consumable : .autoRenewable)
-            if !isPass {
+            let isLifetime = product.id.hasSuffix("pro.lifetime")
+            XCTAssertEqual(product.type, isPass ? .consumable : (isLifetime ? .nonConsumable : .autoRenewable))
+            if !isPass && !isLifetime {
                 let period = try XCTUnwrap(product.subscription?.subscriptionPeriod)
                 XCTAssertEqual(period.value, 1)
                 XCTAssertEqual(period.unit, product.id.hasSuffix("monthly") ? .month : .year)
@@ -79,7 +81,7 @@ final class StoreKitLocalTests: XCTestCase {
             XCTAssertEqual(restoredIDs.contains(product.id), !isPass,
                            "Finished consumables are not restored; active subscriptions are")
 
-            if !isPass {
+            if !isPass && !isLifetime {
                 try session.expireSubscription(productIdentifier: product.id)
                 guard let expired = try await latest(product.id, matching: {
                     ($0.expirationDate ?? .distantFuture) <= Date()

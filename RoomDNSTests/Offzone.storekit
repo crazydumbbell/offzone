@@ -16,6 +16,21 @@
       "productID": "com.exchip.roomdns.unlock.single",
       "referenceName": "One Unlock Pass",
       "type": "Consumable"
+    },
+    {
+      "displayPrice": "39.99",
+      "familyShareable": false,
+      "internalID": "6840891470",
+      "localizations": [
+        {
+          "description": "One-time purchase to unlock Offzone Pro forever.",
+          "displayName": "Offzone Pro Lifetime",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "com.exchip.roomdns.pro.lifetime",
+      "referenceName": "Offzone Pro Lifetime",
+      "type": "NonConsumable"
     }
   ],
   "settings": {

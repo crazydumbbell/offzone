@@ -203,7 +203,10 @@ class MainActivity : ComponentActivity() {
             when (action) {
                 1 -> {
                     if (!ProAccessGate.canStartFocus(hasAppAccess)) openPaywall()
-                    else FocusController.startPlaceFocus(this)
+                    else {
+                        FunnelAnalytics.log(this, "focus_started")
+                        FocusController.startPlaceFocus(this)
+                    }
                 }
                 2 -> { FocusController.setNotificationsEnabled(true); FocusController.startPlaceMonitoring(this) }
                 else -> FocusController.checkArrival(this)
@@ -324,6 +327,7 @@ class MainActivity : ComponentActivity() {
             when (activeRoute) {
                 HardPaywallFlow.ROUTE_WELCOME -> OnboardingScreen(
                     onGetStarted = {
+                        FunnelAnalytics.log(this, "welcome_started")
                         if (hasAppAccess) enterAfterPro()
                         else openPaywall(returnTo = HardPaywallFlow.ROUTE_WELCOME)
                     },
@@ -341,6 +345,7 @@ class MainActivity : ComponentActivity() {
                     },
                     onSaved = { saved ->
                         error = null
+                        FunnelAnalytics.log(this, "rule_saved")
                         val firstTime = !onboardingCompleted
                         if (firstTime) {
                             OnboardingProfile.complete(this)
@@ -549,6 +554,7 @@ class MainActivity : ComponentActivity() {
                                                 onClick = {
                                                     if (!ProAccessGate.canActivateRule(hasAppAccess)) openPaywall()
                                                     else if (!FocusController.activateRule(rule.id)) error = R.string.save_error
+                                                    else FunnelAnalytics.log(this@MainActivity, "rule_activated")
                                                 },
                                                 modifier = Modifier.fillMaxWidth(),
                                             ) { Text(stringResource(R.string.home_activate_rule, rule.name)) }
@@ -631,6 +637,8 @@ class MainActivity : ComponentActivity() {
                                                     openPaywall()
                                                 } else if (!FocusController.activateRule(rule.id)) {
                                                     error = R.string.save_error
+                                                } else {
+                                                    FunnelAnalytics.log(this@MainActivity, "rule_activated")
                                                 }
                                             }) {
                                                 Text(stringResource(if (isAppliedAndCurrent) R.string.m_pause else R.string.m_apply))
@@ -876,7 +884,10 @@ private fun QuickFocus(
                         selected = selected.intersect(eligible)
                         if (selected.isEmpty()) error = R.string.select_hint
                         else if (!FocusController.start(selected, minutes, generation)) error = R.string.service_stopped
-                        else onBack()
+                        else {
+                            FunnelAnalytics.log(context, "quick_focus_started")
+                            onBack()
+                        }
                     } catch (_: Exception) { error = R.string.load_error } finally { busy = false }
                 }
             },

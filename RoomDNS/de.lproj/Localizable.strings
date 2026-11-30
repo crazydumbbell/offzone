@@ -398,3 +398,8 @@
 "feedback_message_too_short" = "Bitte schreibe vor dem Senden mindestens 3 Zeichen.";
 "feedback_send_failed" = "Feedback konnte gerade nicht gesendet werden. Prüfe deine Verbindung und versuche es erneut.";
 "feedback_open_github" = "GitHub Issues öffnen";
+"pro_lifetime" = "Lebenslang";
+"pro_one_time_badge" = "Einmalkauf";
+"pro_lifetime_sub" = "Einmal zahlen, dauerhaft nutzen";
+"pro_buy_lifetime" = "Lebenslang freischalten";
+"pro_legal_lifetime" = "Einmalkauf über deine Apple-ID. Keine automatische Verlängerung.";

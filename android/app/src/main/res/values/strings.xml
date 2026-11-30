@@ -31,4 +31,9 @@
     <string name="location_disclosure_title">Allow ongoing place checks</string>
     <string name="location_disclosure_body">Offzone uses precise location to confirm you are inside your chosen place and restore access when you leave or your location cannot be confirmed. After you start place focus or monitoring, checks continue even when Offzone is not visible. An ongoing notification shows monitoring and lets you restore access and stop it for free. Arrival never starts blocking automatically. Location fixes stay on this device and are not sent to Offzone. The place picker map sends the viewed area and your IP address to OpenStreetMap when opened.</string>
     <string name="location_disclosure_agree">Agree and continue</string>
+    <string name="pro_lifetime">Lifetime</string>
+    <string name="pro_one_time_badge">One-time</string>
+    <string name="pro_lifetime_sub">Pay once, keep forever</string>
+    <string name="pro_buy_lifetime">Unlock Lifetime</string>
+    <string name="pro_legal_lifetime">One-time purchase charged to your Google Play account. No recurring renewal.</string>
 </resources>

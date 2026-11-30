@@ -13,6 +13,7 @@ internal object ProPreview {
         return listOf(
             ProPlan("preview_monthly", false, ProPlans.money(4_990_000, "USD") ?: "$4.99", 4_990_000, "USD", trial),
             ProPlan("preview_annual", true, ProPlans.money(29_990_000, "USD") ?: "$29.99", 29_990_000, "USD", null),
+            ProPlan("preview_lifetime", false, ProPlans.money(39_990_000, "USD") ?: "$39.99", 39_990_000, "USD", null, lifetime = true),
         )
     }
 

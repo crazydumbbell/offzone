@@ -31,4 +31,9 @@
     <string name="location_disclosure_title">Permitir verificações contínuas de local</string>
     <string name="location_disclosure_body">O Offzone usa localização precisa para confirmar que você está dentro do local escolhido e restaurar o acesso quando sair ou quando sua localização não puder ser confirmada. Após iniciar o foco por local ou o monitoramento, as verificações continuam mesmo quando o Offzone não estiver visível. Uma notificação contínua mostra o monitoramento e permite restaurar o acesso e parar gratuitamente. A chegada nunca inicia o bloqueio automaticamente. As leituras de localização permanecem neste dispositivo e não são enviadas ao Offzone. Ao abrir o mapa de seleção de local, a área visualizada e seu endereço IP são enviados ao OpenStreetMap.</string>
     <string name="location_disclosure_agree">Concordar e continuar</string>
+    <string name="pro_lifetime">Vitalício</string>
+    <string name="pro_one_time_badge">Pagamento único</string>
+    <string name="pro_lifetime_sub">Pague uma vez, use para sempre</string>
+    <string name="pro_buy_lifetime">Desbloquear vitalício</string>
+    <string name="pro_legal_lifetime">Compra única cobrada na sua conta Google Play. Sem renovação automática.</string>
 </resources>

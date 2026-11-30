@@ -6,7 +6,7 @@
 
 - [Offzone Home](https://offzone.app/): Overview of Offzone for iOS and Android, app previews, 14-day free starter access, iOS vs Android specs, and frequently asked questions.
 - [How Offzone Works](https://offzone.app/how-it-works/): Detailed guide to two-step blocking rules, Apple Screen Time (Family Controls), Android AccessibilityService, optional 150 m map zones, Quick focus timers, and Restore access.
-- [Pricing & 14-Day Free Access](https://offzone.app/pricing/): Breakdown of 14-day free starter access without sign-in, Offzone Pro monthly ($4.99) and annual ($29.99) plans, and features that remain free after day 14.
+- [Pricing & 14-Day Free Access](https://offzone.app/pricing/): Breakdown of 14-day free starter access without sign-in, Offzone Pro monthly ($4.99), annual ($29.99), and one-time Lifetime ($39.99) plans, and features that remain free after day 14.
 - [About Offzone](https://offzone.app/about/): Product architecture, explicit Start focus design philosophy, on-device privacy model, supported languages, release versions, and verified store identifiers.
 - [Support & FAQ](https://offzone.app/support/): Troubleshooting for iOS Screen Time, Android AccessibilityService, place monitoring, OpenStreetMap tiles, journal JSON export/import, subscriptions, and account deletion.
 - [Privacy Policy](https://offzone.app/privacy/): Complete disclosure of on-device storage, permissions, Firebase Authentication, Cloud Firestore, RevenueCat, OpenStreetMap, analytics, and deletion controls.
@@ -25,7 +25,7 @@
 - Official store IDs: Apple App Store `id6809377856`; Google Play `com.exchip.roomdns`
 - Languages: 10 languages (English, Korean, Japanese, Simplified Chinese, Traditional Chinese, Spanish, French, German, Brazilian Portuguese, Italian)
 - Free starter access: 14 full days from first launch with no sign-in or payment required up front
-- Paid subscription: Offzone Pro — US$4.99/month or US$29.99/year (exact local prices shown in App Store and Google Play)
+- Paid plans: Offzone Pro — US$4.99/month, US$29.99/year, or US$39.99 one-time Lifetime (exact local prices shown in App Store and Google Play)
 - Always-free safeguards: Emergency Restore access during any active focus session, plus reading, exporting, and deleting saved local journal entries
 - Core differentiators: Manual Start focus (arriving at a 150 m place never locks the phone automatically), on-device-only storage for apps/rules/places/journal, no ads, and no cross-app tracking
 - Extended AI reference: https://offzone.app/llms-full.txt

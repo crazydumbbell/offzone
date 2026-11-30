@@ -61,6 +61,18 @@ final class ProPlansTests: XCTestCase {
         XCTAssertTrue(ProPlanMath.ordered([]).isEmpty)
     }
 
+    func testLifetimePlanOrderingCadenceAndSavingsExclusion() {
+        let monthly = plan("4.99")
+        let annual = plan("29.99", annual: true)
+        let lifetime = ProPlanDisplay(id: "lifetime", annual: false, lifetime: true, price: Decimal(string: "39.99")!, priceText: "$39.99", currency: "USD", trialDays: 14)
+        XCTAssertNil(lifetime.trialDays)
+        XCTAssertEqual(lifetime.cadence, "$39.99")
+        XCTAssertNil(ProPlanMath.savingsPercent(annual: annual, monthly: lifetime))
+        XCTAssertEqual(ProPlanMath.ordered([monthly, lifetime, annual]).map(\.id), ["annual", "lifetime", "monthly"])
+        let trialMonthly = plan("4.99", trial: 14)
+        XCTAssertEqual(ProPlanMath.ordered([lifetime, annual, trialMonthly]).map(\.id), ["monthly", "annual", "lifetime"])
+    }
+
     func testStoreActionsRequireVerifiedAccountBeforePurchaseOrRestore() {
         XCTAssertEqual(ProPlanMath.storeAction(verifiedAccount: false), .signIn)
         XCTAssertEqual(ProPlanMath.storeAction(verifiedAccount: false, restoring: true), .signIn)

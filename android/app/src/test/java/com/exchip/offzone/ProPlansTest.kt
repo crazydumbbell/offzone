@@ -36,6 +36,16 @@ class ProPlansTest {
         assertNull(ProPlans.defaultPlan(emptyList()))
     }
 
+    @Test fun lifetimePlanOrderingAndSavingsExclusion() {
+        val monthly = ProPlan("m", false, "$4.99", 4_990_000, "USD", null)
+        val yearly = ProPlan("a", true, "$29.99", 29_990_000, "USD", null)
+        val lifetime = ProPlan("l", false, "$39.99", 39_990_000, "USD", null, lifetime = true)
+        assertNull(ProPlans.savingsPercent(yearly, lifetime))
+        assertEquals(listOf("a", "l", "m"), ProPlans.ordered(listOf(monthly, lifetime, yearly)).map { it.id })
+        val trialMonthly = ProPlan("m", false, "$4.99", 4_990_000, "USD", 14)
+        assertEquals(listOf("m", "a", "l"), ProPlans.ordered(listOf(lifetime, yearly, trialMonthly)).map { it.id })
+    }
+
     @Test fun reminderIsOneDayBeforeTheTrialEndsAndSkippedForShortTrials() {
         assertEquals(2 * 86_400_000L + 1_000L, TrialReminder.reminderAt(1_000L, 3))
         assertNull(TrialReminder.reminderAt(1_000L, 1))

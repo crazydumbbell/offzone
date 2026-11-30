@@ -32,4 +32,9 @@
     <string name="location_disclosure_title">允许持续位置检查</string>
     <string name="location_disclosure_body">Offzone 使用精确位置来确认你是否位于所选地点内，并在你离开或无法确认位置时恢复访问。在你开始地点专注或地点监测后，即使 Offzone 未显示在屏幕上，位置检查仍会继续。常驻通知会显示监测状态，并允许你免费恢复访问和停止监测。到达地点绝不会自动开始屏蔽。位置记录仅留在此设备上，不会发送给 Offzone。打开地点选择地图时，会将当前查看区域和你的 IP 地址发送至 OpenStreetMap。</string>
     <string name="location_disclosure_agree">同意并继续</string>
+    <string name="pro_lifetime">终身版</string>
+    <string name="pro_one_time_badge">一次购买</string>
+    <string name="pro_lifetime_sub">一次付费，永久使用</string>
+    <string name="pro_buy_lifetime">购买终身版</string>
+    <string name="pro_legal_lifetime">通过你的 Google Play 账户一次性扣费，不会自动续期。</string>
 </resources>

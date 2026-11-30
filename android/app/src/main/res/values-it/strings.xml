@@ -31,4 +31,9 @@
     <string name="location_disclosure_title">Consenti controlli continui del luogo</string>
     <string name="location_disclosure_body">Offzone utilizza la posizione esatta per confermare che ti trovi nel luogo scelto e ripristinare l’accesso quando esci o la posizione non può essere confermata. Dopo aver avviato la concentrazione per luogo o il monitoraggio, i controlli continuano anche quando Offzone non è visibile. Una notifica fissa mostra il monitoraggio e ti consente di ripristinare l’accesso e interromperlo gratuitamente. L’arrivo non avvia mai il blocco automaticamente. I rilevamenti restano su questo dispositivo e non vengono inviati a Offzone. Quando apri la mappa di selezione del luogo, l’area visualizzata e il tuo indirizzo IP vengono inviati a OpenStreetMap.</string>
     <string name="location_disclosure_agree">Accetta e continua</string>
+    <string name="pro_lifetime">A vita</string>
+    <string name="pro_one_time_badge">Pagamento unico</string>
+    <string name="pro_lifetime_sub">Paga una volta, usalo per sempre</string>
+    <string name="pro_buy_lifetime">Sblocca a vita</string>
+    <string name="pro_legal_lifetime">Acquisto unico addebitato sul tuo account Google Play. Nessun rinnovo automatico.</string>
 </resources>

@@ -31,4 +31,9 @@
     <string name="location_disclosure_title">Laufende Ortsprüfungen erlauben</string>
     <string name="location_disclosure_body">Offzone nutzt den genauen Standort, um zu bestätigen, dass du dich an deinem gewählten Ort befindest, und den Zugriff freizugeben, wenn du ihn verlässt oder dein Standort nicht bestätigt werden kann. Nach dem Start von Ortsfokus oder Überwachung laufen die Prüfungen weiter, auch wenn Offzone nicht sichtbar ist. Eine dauerhafte Benachrichtigung zeigt die Überwachung an und lässt dich den Zugriff kostenlos freigeben und beenden. Die Ankunft startet nie automatisch eine Sperre. Standortdaten bleiben auf diesem Gerät und werden nicht an Offzone gesendet. Die Karte zur Ortsauswahl sendet beim Öffnen den sichtbaren Bereich und deine IP-Adresse an OpenStreetMap.</string>
     <string name="location_disclosure_agree">Zustimmen und weiter</string>
+    <string name="pro_lifetime">Lebenslang</string>
+    <string name="pro_one_time_badge">Einmalkauf</string>
+    <string name="pro_lifetime_sub">Einmal zahlen, dauerhaft nutzen</string>
+    <string name="pro_buy_lifetime">Lebenslang freischalten</string>
+    <string name="pro_legal_lifetime">Einmalkauf über dein Google Play-Konto. Keine automatische Verlängerung.</string>
 </resources>

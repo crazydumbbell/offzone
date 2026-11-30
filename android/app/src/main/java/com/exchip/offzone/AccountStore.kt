@@ -370,6 +370,7 @@ class AccountStore(context: Context, firebaseApp: FirebaseApp? = null) {
         auth?.currentUser?.uid?.let { payload["uid"] = it }
         return try {
             firestore.collection("userFeedback").add(payload).await()
+            FunnelAnalytics.log(context, "feedback_submitted")
             null
         } catch (_: Exception) {
             R.string.feedback_send_failed
@@ -405,7 +406,8 @@ class AccountStore(context: Context, firebaseApp: FirebaseApp? = null) {
         val uid = currentPurchaseUID(); val stamp = generation
         val offerings = Purchases.sharedInstance.awaitOfferings()
         val plans = offerings[BuildConfig.PRO_OFFERING_ID]?.availablePackages.orEmpty().filter {
-            it.packageType in setOf(PackageType.ANNUAL, PackageType.MONTHLY) && it.product.type == ProductType.SUBS
+            (it.packageType in setOf(PackageType.ANNUAL, PackageType.MONTHLY) && it.product.type == ProductType.SUBS) ||
+                (it.packageType == PackageType.LIFETIME && it.product.type == ProductType.INAPP)
         }
         val current = if (uid != null) same(uid, stamp) else generation == stamp && currentPurchaseUID() == null
         if (current) mutable.update { it.copy(packages = plans) }

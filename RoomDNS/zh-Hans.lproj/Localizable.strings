@@ -398,3 +398,8 @@
 "feedback_message_too_short" = "发送前请至少输入 3 个字符。";
 "feedback_send_failed" = "暂时无法发送反馈，请检查网络后重试。";
 "feedback_open_github" = "打开 GitHub Issues";
+"pro_lifetime" = "终身版";
+"pro_one_time_badge" = "一次购买";
+"pro_lifetime_sub" = "一次付费，永久使用";
+"pro_buy_lifetime" = "购买终身版";
+"pro_legal_lifetime" = "通过你的 Apple ID 账户一次性扣费，不会自动续期。";

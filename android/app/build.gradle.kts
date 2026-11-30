@@ -26,15 +26,16 @@ android {
         applicationId = "com.exchip.roomdns"
         minSdk = 26
         targetSdk = 36
-        versionCode = 12
-        versionName = "2.2.0"
+        versionCode = 13
+        versionName = "2.2.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        resValue("string", "google_app_id", "1:842668693484:android:90a67f18aa795dabf212c9")
         mapOf(
             "FIREBASE_API_KEY" to "", "FIREBASE_APP_ID" to "1:842668693484:android:90a67f18aa795dabf212c9",
             "FIREBASE_PROJECT_ID" to "roomdns-exchip", "GOOGLE_WEB_CLIENT_ID" to "",
             "REVENUECAT_PUBLIC_KEY" to "", "PRO_ENTITLEMENT_ID" to "offzone_pro",
             "PRO_OFFERING_ID" to "offzone_pro",
-            "TERMS_URL" to "", "PRIVACY_URL" to "https://crazydumbbell.github.io/offzone/privacy/",
+            "TERMS_URL" to "", "PRIVACY_URL" to "https://offzone.app/privacy/",
         ).forEach { (key, fallback) ->
             val value = providers.gradleProperty(key).orElse(fallback).get()
             buildConfigField("String", key, "\"${value.replace("\\", "\\\\").replace("\"", "\\\"")}\"")
@@ -55,6 +56,7 @@ android {
         }
         debug {
         applicationIdSuffix = ".debug"
+        resValue("string", "google_app_id", "1:842668693484:android:b484e4679cd99a9ef212c9")
         buildConfigField("String", "FIREBASE_APP_ID", "\"1:842668693484:android:b484e4679cd99a9ef212c9\"")
     } }
 }
@@ -66,6 +68,7 @@ dependencies {
     implementation("androidx.compose.material3:material3")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
     implementation(platform("com.google.firebase:firebase-bom:34.19.0"))
+    implementation("com.google.firebase:firebase-analytics")
     implementation("com.google.firebase:firebase-auth")
     implementation("com.google.firebase:firebase-firestore")
     implementation("androidx.credentials:credentials:1.3.0")

@@ -64,6 +64,7 @@ Concise index: https://offzone.app/llms.txt
 | Days 1–14 Free Starter Access | US$0 (no payment details) | No | Two-step blocking rules, optional 150 m place zones, 15/25/50 min Quick focus, weekly plans and daily reflections, emergency Restore access. A home banner appears 3 days before day 14 ends. |
 | Offzone Pro (Monthly) | US$4.99/month (local store pricing applies) | Yes (Apple, Google, or email) | Continued rule activation, scheduled focus, Quick focus, and writing new weekly plans and daily reflections. |
 | Offzone Pro (Annual) | US$29.99/year (local store pricing applies) | Yes (Apple, Google, or email) | Same full Pro access billed annually (~50% lower per month than monthly in USD). |
+| Offzone Pro (Lifetime) | US$39.99 one-time (local store pricing applies) | Yes (Apple, Google, or email) | Permanent Pro unlock with a single in-app purchase and no recurring renewal. |
 | After Day 14 (Without Pro) | US$0 | No | Emergency Restore access for any active session; reading, exporting, and deleting saved local journal entries. |
 
 - Subscriptions bill through Apple App Store (iOS) or Google Play (Android) and auto-renew unless cancelled at least 24 hours before the end of the current period in store settings.
@@ -75,7 +76,7 @@ Concise index: https://offzone.app/llms.txt
 - Android AccessibilityService scope: reads only the package identifier and event class of newly opened app windows during an active user-started focus session to display the pause screen. Does not read screen content, messages, passwords, or typed text, does not record the screen, and does not send accessibility events to Offzone servers.
 - Optional cloud account data: Firebase Authentication handles Apple, Google, or email/password sign-in; Cloud Firestore stores only account ID, selected high-level focus goal, and update timestamp.
 - Purchases: RevenueCat processes an anonymous app ID before sign-in and the Offzone account ID after sign-in, alongside store receipts and entitlement status. Offzone never receives payment card details.
-- Analytics & feedback: iOS uses Firebase Analytics (when configured) for basic milestone events (`welcome_started`, `rule_saved`, `focus_started`, `quick_focus_started`, `paywall_opened`, `feedback_submitted`) with no custom parameters containing rules, apps, or locations; Android does not currently include Firebase Analytics. Optional in-app `Send feedback` submits topic, message, optional contact email, platform, app version, OS version, app language, access tier, and account ID (if signed in) to Cloud Firestore.
+- Analytics & feedback: iOS and Android use Firebase Analytics (with advertising ID and ad personalization disabled) for basic milestone events (`welcome_started`, `rule_saved`, `rule_activated`, `focus_started`, `quick_focus_started`, `paywall_opened`, `feedback_submitted`) with no custom parameters containing rules, apps, or locations. Optional in-app `Send feedback` submits topic, message, optional contact email, platform, app version, OS version, app language, access tier, and account ID (if signed in) to Cloud Firestore.
 - Advertising & tracking: Offzone shows no ads, does not sell personal information, and does not track users across apps.
 
 ## Contact

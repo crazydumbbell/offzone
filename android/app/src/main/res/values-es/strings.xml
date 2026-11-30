@@ -31,4 +31,9 @@
     <string name="location_disclosure_title">Permitir comprobaciones continuas del lugar</string>
     <string name="location_disclosure_body">Offzone usa la ubicación precisa para confirmar que estás dentro del lugar elegido y restaurar el acceso cuando sales o no se puede confirmar tu ubicación. Tras iniciar la concentración por lugar o su supervisión, las comprobaciones continúan aunque Offzone no esté visible. Una notificación permanente muestra la supervisión y te permite restaurar el acceso y detenerla gratis. Llegar nunca inicia el bloqueo automáticamente. Los datos de ubicación se quedan en este dispositivo y no se envían a Offzone. Al abrir el mapa selector de lugar, se envían el área visible y tu dirección IP a OpenStreetMap.</string>
     <string name="location_disclosure_agree">Aceptar y continuar</string>
+    <string name="pro_lifetime">De por vida</string>
+    <string name="pro_one_time_badge">Pago único</string>
+    <string name="pro_lifetime_sub">Paga una vez, úsalo siempre</string>
+    <string name="pro_buy_lifetime">Desbloquear de por vida</string>
+    <string name="pro_legal_lifetime">Pago único en tu cuenta de Google Play. Sin renovación automática.</string>
 </resources>

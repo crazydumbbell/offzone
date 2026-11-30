@@ -312,7 +312,7 @@ private struct ProFunnelView: View {
                 for _ in steps.indices {
                     try await Task.sleep(for: .seconds(5))
                     if step == .plans {
-                        if let monthly = plans.first(where: { !$0.annual }) {
+                        if let monthly = plans.first(where: { !$0.annual && !$0.lifetime }) {
                             withAnimation(reduceMotion ? .linear(duration: 0.1) : ProMotion.state(duration: 0.22)) { selectedID = monthly.id }
                             try await Task.sleep(for: .seconds(2))
                         }
@@ -639,11 +639,12 @@ private struct ProPlansPage: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var burst = 0
     private var annual: ProPlanDisplay? { plans.first(where: \.annual) }
-    private var monthly: ProPlanDisplay? { plans.first { !$0.annual } }
+    private var monthly: ProPlanDisplay? { plans.first { !$0.annual && !$0.lifetime } }
 
     private var legalNoticeText: String {
         let intro: String?
-        if let package = selected.package,
+        if !selected.lifetime,
+           let package = selected.package,
            account.eligibility[package.storeProduct.productIdentifier]?.status == .eligible,
            let discount = package.storeProduct.introductoryDiscount,
            discount.paymentMode != .freeTrial {
@@ -654,7 +655,7 @@ private struct ProPlansPage: View {
         return ProPlansLegalNotice.combined(
             storage: roomString("Stored only on this iPhone, excluded from backup. Export before changing phones or deleting Offzone."),
             intro: intro,
-            legal: roomString("pro_legal")
+            legal: roomString(selected.lifetime ? "pro_legal_lifetime" : "pro_legal")
         )
     }
 
@@ -682,7 +683,7 @@ private struct ProPlansPage: View {
                         withAnimation(reduceMotion ? .linear(duration: 0.1) : ProMotion.state(duration: 0.22)) { select(plan) }
                     }
                     .disabled(busy).proReveal(delay: 200 + i * 90, rise: 24)
-                    .id(plan.annual ? "pro.plan.annual" : "pro.plan.monthly")
+                    .id(plan.lifetime ? "pro.plan.lifetime" : (plan.annual ? "pro.plan.annual" : "pro.plan.monthly"))
                 }
             }
             Text(legalNoticeText)
@@ -716,7 +717,7 @@ private struct ProPlansPage: View {
                 Group {
                     if busy { ProgressView().tint(Color.roomCanvas) }
                     else {
-                        Text(roomString(selected.trialDays != nil ? "pro_start_trial" : "Subscribe"))
+                        Text(roomString(selected.lifetime ? "pro_buy_lifetime" : (selected.trialDays != nil ? "pro_start_trial" : "Subscribe")))
                     }
                 }.frame(maxWidth: .infinity).multilineTextAlignment(.center)
             }.roomPrimaryAction().disabled(busy).proShimmer(disabled: busy).accessibilityIdentifier("pro.purchase")

@@ -31,4 +31,9 @@
     <string name="location_disclosure_title">Autoriser la vérification continue du lieu</string>
     <string name="location_disclosure_body">Offzone utilise la localisation précise pour confirmer que vous êtes dans le lieu choisi et rétablir l’accès lorsque vous partez ou si votre position ne peut pas être confirmée. Une fois la concentration par lieu ou la surveillance démarrée, les vérifications se poursuivent même si Offzone n’est pas visible. Une notification permanente indique la surveillance et vous permet de rétablir l’accès et de l’arrêter gratuitement. L’arrivée ne déclenche jamais le blocage automatiquement. Les positions relevées restent sur cet appareil et ne sont pas envoyées à Offzone. À l’ouverture, la carte de sélection du lieu envoie la zone affichée et votre adresse IP à OpenStreetMap.</string>
     <string name="location_disclosure_agree">Accepter et continuer</string>
+    <string name="pro_lifetime">À vie</string>
+    <string name="pro_one_time_badge">Paiement unique</string>
+    <string name="pro_lifetime_sub">Payez une fois, gardez-le à vie</string>
+    <string name="pro_buy_lifetime">Débloquer à vie</string>
+    <string name="pro_legal_lifetime">Achat unique facturé sur votre compte Google Play. Sans renouvellement automatique.</string>
 </resources>

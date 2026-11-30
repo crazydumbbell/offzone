@@ -244,13 +244,19 @@ struct ProPlanCard: View {
         Button(action: action) {
             HStack(alignment: .center, spacing: 12) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(roomString(plan.annual ? "pro_yearly" : "pro_monthly")).font(.suit(.headline, weight: .semibold))
-                    if let savings {
+                    Text(roomString(plan.lifetime ? "pro_lifetime" : (plan.annual ? "pro_yearly" : "pro_monthly"))).font(.suit(.headline, weight: .semibold))
+                    if plan.lifetime {
+                        oneTimeBadge
+                    } else if let savings {
                         badges(savings)
                     }
                     Text(plan.trialDays.map { roomString("pro_free_then", ProPlanMath.dayLabel($0), plan.cadence) } ?? plan.cadence)
                         .font(.suit(.subheadline)).fixedSize(horizontal: false, vertical: true)
-                    if let perMonth { Text(roomString("pro_per_month", perMonth)).font(.suit(.subheadline)).foregroundStyle(Color.roomInkSecondary) }
+                    if plan.lifetime {
+                        Text(roomString("pro_lifetime_sub")).font(.suit(.subheadline)).foregroundStyle(Color.roomInkSecondary)
+                    } else if let perMonth {
+                        Text(roomString("pro_per_month", perMonth)).font(.suit(.subheadline)).foregroundStyle(Color.roomInkSecondary)
+                    }
                 }.frame(maxWidth: .infinity, alignment: .leading)
                 ZStack {
                     Circle().strokeBorder(selected ? Color.roomAccent : Color.roomInkSecondary, lineWidth: 1.5)
@@ -264,12 +270,20 @@ struct ProPlanCard: View {
                 .animation(reduceMotion ? .linear(duration: 0.1) : ProMotion.state(duration: 0.22), value: selected)
         }.buttonStyle(.plain).scaleEffect(reduceMotion ? 1 : scale)
             .overlay { ProConfetti(trigger: burst) }
-            .accessibilityAddTraits(selected ? .isSelected : []).accessibilityIdentifier(plan.annual ? "pro.annual" : "pro.monthly")
+            .accessibilityAddTraits(selected ? .isSelected : []).accessibilityIdentifier(plan.lifetime ? "pro.lifetime" : (plan.annual ? "pro.annual" : "pro.monthly"))
             .task(id: selected) {
                 guard selected && !reduceMotion else { scale = 1; return }
                 withAnimation(ProMotion.spring) { scale = 1.03 }
                 do { try await Task.sleep(for: .milliseconds(110)); withAnimation(ProMotion.spring) { scale = 1 } } catch { }
             }
+    }
+    private var oneTimeBadge: some View {
+        Text(roomString("pro_one_time_badge"))
+            .padding(.horizontal, 8).padding(.vertical, 3)
+            .background(Color.roomButter, in: Capsule())
+            .font(.custom(Font.suitFace(.bold), size: 12, relativeTo: .caption2))
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
     }
     @ViewBuilder private func badges(_ savings: Int) -> some View {
         let content = Group {

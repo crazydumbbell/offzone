@@ -398,3 +398,8 @@
 "feedback_message_too_short" = "Saisissez au moins 3 caractères avant d’envoyer.";
 "feedback_send_failed" = "Envoi impossible pour le moment. Vérifiez votre connexion et réessayez.";
 "feedback_open_github" = "Ouvrir GitHub Issues";
+"pro_lifetime" = "À vie";
+"pro_one_time_badge" = "Paiement unique";
+"pro_lifetime_sub" = "Payez une fois, gardez-le à vie";
+"pro_buy_lifetime" = "Débloquer à vie";
+"pro_legal_lifetime" = "Achat unique facturé sur votre compte Apple ID. Sans renouvellement automatique.";
