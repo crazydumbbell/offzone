@@ -71,4 +71,39 @@ class RulePolicyTest {
         assertTrue(RulePolicy.scheduleActive(timeOnly, friday))
         assertFalse(RulePolicy.scheduleActive(timeOnly, friday.withHour(18)))
     }
+
+    @Test fun lockModeDefaultsAndFocusStatsStreaksWorkCleanly() {
+        assertEquals(FocusLockMode.DEEP_LOCK, FocusLockMode.fromWire("deepLock"))
+        assertEquals(FocusLockMode.COOLDOWN, FocusLockMode.fromWire("cooldown"))
+        assertEquals(FocusLockMode.FLEXIBLE, FocusLockMode.fromWire("flexible"))
+        // Missing wire key from pre-2.3 rules falls back cleanly to COOLDOWN.
+        assertEquals(FocusLockMode.COOLDOWN, FocusLockMode.fromWire(null))
+        assertEquals(FocusLockMode.COOLDOWN, FocusLockMode.fromWire(""))
+
+        val day1 = java.time.LocalDate.of(2026, 10, 1)
+        val day2 = day1.plusDays(1)
+        val day3 = day1.plusDays(2)
+        val day5 = day1.plusDays(4)
+
+        val daily = mapOf(
+            FocusStatsStore.dayKey(day1) to 25,
+            FocusStatsStore.dayKey(day2) to 50,
+        )
+        // Morning of day 3 before today's session: 2-day streak survives.
+        val morning = FocusStatsStore.computeSnapshot(daily, 2, day3)
+        assertEquals(0, morning.todayMinutes)
+        assertEquals(75, morning.totalMinutes)
+        assertEquals(2, morning.completedSessions)
+        assertEquals(2, morning.streakDays)
+
+        // Completing a session on day 3 advances streak to 3.
+        val after = FocusStatsStore.computeSnapshot(daily + (FocusStatsStore.dayKey(day3) to 15), 3, day3)
+        assertEquals(15, after.todayMinutes)
+        assertEquals(3, after.streakDays)
+
+        // Skipping day 4 breaks streak on day 5.
+        val broken = FocusStatsStore.computeSnapshot(daily + (FocusStatsStore.dayKey(day3) to 15), 3, day5)
+        assertEquals(0, broken.streakDays)
+        assertEquals(90, broken.totalMinutes)
+    }
 }

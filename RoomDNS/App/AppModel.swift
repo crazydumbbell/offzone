@@ -15,6 +15,29 @@ func roomString(_ key: String, _ arguments: CVarArg...) -> String {
 }
 
 @MainActor
+enum RoomHaptics {
+    static func selection() {
+        let generator = UISelectionFeedbackGenerator()
+        generator.selectionChanged()
+    }
+
+    static func focusStarted() {
+        let generator = UIImpactFeedbackGenerator(style: .medium)
+        generator.impactOccurred()
+    }
+
+    static func success() {
+        let generator = UINotificationFeedbackGenerator()
+        generator.notificationOccurred(.success)
+    }
+
+    static func warning() {
+        let generator = UINotificationFeedbackGenerator()
+        generator.notificationOccurred(.warning)
+    }
+}
+
+@MainActor
 final class AppModel: NSObject, ObservableObject {
     static let shared = AppModel()
     @Published var selection: FamilyActivitySelection
@@ -28,6 +51,7 @@ final class AppModel: NSObject, ObservableObject {
     @Published private(set) var draftHasPlace: Bool
     @Published private(set) var draftPlaceCoordinate: CLLocationCoordinate2D?
     @Published private(set) var isCheckingPlace = false
+    @Published var lockMode: FocusLockMode = .deepLock
     @Published var preventAppRemoval = false
     @Published var isPickerPresented = false
     @Published private(set) var screenTimeStatus = AuthorizationCenter.shared.authorizationStatus
@@ -35,8 +59,11 @@ final class AppModel: NSObject, ObservableObject {
     @Published private(set) var hasPreciseLocation = false
     @Published private(set) var isFocused = false
     @Published var quickSelection = QuickFocus.selection { didSet { QuickFocus.selection = quickSelection } }
+    @Published var quickLockMode = QuickFocus.lockMode { didSet { QuickFocus.lockMode = quickLockMode } }
     @Published var isQuickPickerPresented = false
+    @Published private(set) var quickStartedAt = QuickFocus.startedAt
     @Published private(set) var quickEndsAt = QuickFocus.endsAt
+    @Published private(set) var focusStats = FocusStatsStore.snapshot()
     @Published private(set) var placeMonitoringNeedsAttention = false
     @Published private(set) var notificationStatus: UNAuthorizationStatus = .notDetermined
     @Published private(set) var zoneNotificationsEnabled = SharedState.defaults.bool(forKey: RestrictionNotifications.enabledKey)
@@ -98,6 +125,7 @@ final class AppModel: NSObject, ObservableObject {
         draftPlaceCoordinate = active.flatMap { rule in
             rule.hasPlace ? CLLocationCoordinate2D(latitude: rule.placeLatitude, longitude: rule.placeLongitude) : nil
         }
+        lockMode = active?.effectiveLockMode ?? .deepLock
         preventAppRemoval = active?.preventAppRemoval == true
 #if targetEnvironment(simulator)
         simulatorScreenTimeAuthorized = state.enabled || !savedRules.isEmpty
@@ -154,6 +182,41 @@ final class AppModel: NSObject, ObservableObject {
 
     var activeRule: FocusRule? { SharedState.appliedRule }
 
+    var activeSessionLockMode: FocusLockMode? {
+        if quickEndsAt != nil { return QuickFocus.lockMode }
+        if isFocused { return activeRule?.effectiveLockMode }
+        return nil
+    }
+
+    var isActiveDeepLock: Bool {
+        activeSessionLockMode == .deepLock
+            && screenTimeAuthorized
+            && !SharedState.rulesStorageError
+            && !placeMonitoringNeedsAttention
+    }
+
+    var activeCooldownSeconds: Int {
+        activeSessionLockMode == .cooldown ? FocusLockMode.cooldownSeconds : 0
+    }
+
+    func isRuleLocked(_ id: UUID) -> Bool {
+        isFocused
+            && activeRuleID == id
+            && activeRule?.effectiveLockMode == .deepLock
+            && screenTimeAuthorized
+            && !SharedState.rulesStorageError
+            && !placeMonitoringNeedsAttention
+    }
+
+    var activeRuleSessionInterval: (start: Date, end: Date)? {
+        guard isFocused,
+              let rule = activeRule,
+              let occurrence = SharedState.runtime.placeFocusOccurrenceStart,
+              let end = RestrictionPolicy.nextScheduleEnd(after: occurrence, endMinutes: rule.endMinutes)
+        else { return nil }
+        return (occurrence, end)
+    }
+
     func hasUnappliedChanges(_ id: UUID) -> Bool {
         guard let saved = rules.first(where: { $0.id == id }), let applied = activeRule, applied.id == id else { return false }
         return saved.name != applied.name || saved.startMinutes != applied.startMinutes
@@ -166,6 +229,7 @@ final class AppModel: NSObject, ObservableObject {
             || saved.selection.webDomainTokens != applied.selection.webDomainTokens
             || saved.targetCount != applied.targetCount
             || (saved.preventAppRemoval == true) != (applied.preventAppRemoval == true)
+            || saved.effectiveLockMode != applied.effectiveLockMode
     }
 
     var currentStatusDetail: String? {
@@ -419,7 +483,8 @@ final class AppModel: NSObject, ObservableObject {
             placeLongitude: draftPlaceCoordinate?.longitude ?? 0,
             nfcConfigured: false,
             preventAppRemoval: preventAppRemoval,
-            days: days)
+            days: days,
+            lockMode: lockMode)
         do {
             var updated = try SharedState.readRules()
             if let index = updated.firstIndex(where: { $0.id == rule.id }) { updated[index] = rule }
@@ -428,6 +493,7 @@ final class AppModel: NSObject, ObservableObject {
             rules = updated
             editingRuleID = rule.id
             ruleName = rule.name
+            RoomHaptics.success()
             message = roomString("Saved. Activate the rule to apply it. Your current session has not changed.")
             return true
         } catch {
@@ -438,6 +504,11 @@ final class AppModel: NSObject, ObservableObject {
 
     @discardableResult
     func deleteRule(_ id: UUID) -> Bool {
+        if isRuleLocked(id) {
+            RoomHaptics.warning()
+            reportError(roomString("lock_mode_active_edit_blocked"))
+            return false
+        }
         do {
             let updated = try SharedState.readRules().filter { $0.id != id }
             if activeRuleID == id {
@@ -483,6 +554,7 @@ final class AppModel: NSObject, ObservableObject {
         days = activeRule?.activeDays ?? RestrictionPolicy.everyDay
         draftHasPlace = false
         draftPlaceCoordinate = nil
+        lockMode = .deepLock
         preventAppRemoval = false
 #if targetEnvironment(simulator)
         simulatorSelectionCount = activeRule?.targetCount ?? 0
@@ -615,6 +687,7 @@ final class AppModel: NSObject, ObservableObject {
         draftPlaceCoordinate = rule.hasPlace
             ? CLLocationCoordinate2D(latitude: rule.placeLatitude, longitude: rule.placeLongitude)
             : nil
+        lockMode = rule.effectiveLockMode
         preventAppRemoval = rule.preventAppRemoval == true
 #if targetEnvironment(simulator)
         simulatorSelectionCount = rule.targetCount
@@ -684,7 +757,7 @@ final class AppModel: NSObject, ObservableObject {
 
     // One session at a time: Quick focus cannot start over a rule session, and a rule cannot start over it.
     @discardableResult
-    func startQuickFocus(minutes: Int) -> Bool {
+    func startQuickFocus(minutes: Int, lockMode: FocusLockMode? = nil) -> Bool {
         guard QuickFocus.durations.contains(minutes), quickEndsAt == nil else { return false }
         cancelArrivalCheck()
         screenTimeStatus = AuthorizationCenter.shared.authorizationStatus
@@ -700,6 +773,8 @@ final class AppModel: NSObject, ObservableObject {
             reportError(roomString("End your current focus before starting Quick focus."))
             return false
         }
+        let resolvedLockMode = lockMode ?? quickLockMode
+        quickLockMode = resolvedLockMode
         let now = Date.now
         let end = now.addingTimeInterval(TimeInterval(minutes * 60))
 #if !targetEnvironment(simulator)
@@ -716,9 +791,13 @@ final class AppModel: NSObject, ObservableObject {
             return false
         }
 #endif
-        QuickFocus.begin(quickSelection, until: end)
+        QuickFocus.begin(quickSelection, until: end, lockMode: resolvedLockMode, startedAt: now)
+        RoomHaptics.focusStarted()
         refresh()
-        message = roomString("Quick focus is on until %@.", end.formatted(date: .omitted, time: .shortened))
+        let endText = end.formatted(date: .omitted, time: .shortened)
+        message = resolvedLockMode == .deepLock
+            ? roomString("quick_focus_deep_lock_started", endText)
+            : roomString("Quick focus is on until %@.", endText)
         return true
     }
 
@@ -726,13 +805,14 @@ final class AppModel: NSObject, ObservableObject {
 #if !targetEnvironment(simulator)
         DeviceActivityCenter().stopMonitoring([.quickFocus])
 #endif
-        QuickFocus.finish()
+        QuickFocus.finish(completed: false)
         refresh()
         message = roomString("Restrictions cleared. Check that your apps open.")
     }
 
     private func refreshQuickFocus() {
         QuickFocus.reconcile()
+        quickStartedAt = QuickFocus.startedAt
         quickEndsAt = QuickFocus.endsAt
         quickEndTask?.cancel()
         guard let end = quickEndsAt else { return }
@@ -761,10 +841,13 @@ final class AppModel: NSObject, ObservableObject {
         }
         do {
             try SharedState.startPlaceFocus(generation: state.generation)
+            RoomHaptics.focusStarted()
             if FirebaseApp.app() != nil {
                 Analytics.logEvent("focus_started", parameters: nil)
             }
-            message = roomString("Focus started. You can restore access at any time.")
+            message = state.rule?.effectiveLockMode == .deepLock
+                ? roomString("focus_deep_lock_started")
+                : roomString("Focus started. You can restore access at any time.")
         } catch {
             reportError(Self.localizedStorageOrActionError(error, fallbackKey: "Could not start focus. Please try again."))
         }
@@ -849,10 +932,13 @@ final class AppModel: NSObject, ObservableObject {
         if shouldStart && quickEndsAt == nil {
             do {
                 try SharedState.startPlaceFocus(generation: generation)
+                RoomHaptics.focusStarted()
                 if FirebaseApp.app() != nil {
                     Analytics.logEvent("focus_started", parameters: nil)
                 }
-                message = roomString("Focus started. You can restore access at any time.")
+                message = rule.effectiveLockMode == .deepLock
+                    ? roomString("focus_deep_lock_started")
+                    : roomString("Focus started. You can restore access at any time.")
             } catch {
                 reportError(Self.localizedStorageOrActionError(error, fallbackKey: "Could not start focus. Please try again."))
             }
@@ -865,7 +951,8 @@ final class AppModel: NSObject, ObservableObject {
 #if !targetEnvironment(simulator)
         DeviceActivityCenter().stopMonitoring([.quickFocus])
 #endif
-        QuickFocus.finish()
+        QuickFocus.finish(completed: false)
+        quickStartedAt = nil
         quickEndsAt = nil
         let pause = forcePause || !SharedState.ruleEnabled || !SharedState.scheduleActive || !screenTimeAuthorized
             || placeMonitoringNeedsAttention || SharedState.rulesStorageError
@@ -956,7 +1043,8 @@ final class AppModel: NSObject, ObservableObject {
 #if !targetEnvironment(simulator)
             DeviceActivityCenter().stopMonitoring([.roomDNS, .quickFocus])
 #endif
-            QuickFocus.finish()
+            QuickFocus.finish(completed: false)
+            quickStartedAt = nil
             quickEndsAt = nil
             stopLocationAutomation(forceCleanup: true)
             try? SharedState.restoreAccess(pause: true)
@@ -974,6 +1062,7 @@ final class AppModel: NSObject, ObservableObject {
 #else
         isFocused = screenTimeAuthorized && current.shouldShield(at: .now)
 #endif
+        focusStats = FocusStatsStore.snapshot()
         armScheduleBoundaryRefresh()
     }
 

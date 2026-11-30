@@ -832,5 +832,111 @@ final class RestrictionPolicyTests: XCTestCase {
         SharedState.setInsidePlace(true, generation: SharedState.runtime.generation, confirmed: true, observedAt: .now)
         XCTAssertNotNil(model.placeArrivalText)
     }
+
+    @MainActor
+    func testDeepLockBlocksDeletionAndHidesTopBarRestoreWhileLegacyRulesDecodeAsCooldown() async throws {
+        // Legacy rule JSON without lockMode decodes cleanly and defaults to .cooldown.
+        let legacy = sampleRule(mode: .anywhere)
+        var encoded = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(legacy)) as? [String: Any])
+        encoded.removeValue(forKey: "lockMode")
+        let decoded = try JSONDecoder().decode(FocusRule.self, from: JSONSerialization.data(withJSONObject: encoded))
+        XCTAssertNil(decoded.lockMode)
+        XCTAssertEqual(decoded.effectiveLockMode, .cooldown)
+        XCTAssertFalse(decoded.enforcesAppRemoval)
+
+        // New rule draft defaults to Deep Lock and enforces app removal protection.
+        let model = AppModel()
+        _ = await model.requestScreenTimeAuthorization()
+        model.beginNewRuleDraft()
+        XCTAssertEqual(model.lockMode, .deepLock)
+        model.requestTargetSelection()
+        model.startTime = .now.addingTimeInterval(-60)
+        model.endTime = .now.addingTimeInterval(60 * 60)
+        model.days = RestrictionPolicy.everyDay
+        model.ruleName = "Deep work"
+        XCTAssertTrue(model.saveRule(placeMode: .anywhere))
+        let id = try XCTUnwrap(model.editingRuleID)
+        let saved = try XCTUnwrap(model.rules.first { $0.id == id })
+        XCTAssertEqual(saved.effectiveLockMode, .deepLock)
+        XCTAssertTrue(saved.enforcesAppRemoval)
+
+        // Starting Deep Lock locks the active rule against deletion and hides Top Bar Restore.
+        XCTAssertTrue(model.activateRule(id))
+        model.startPlaceFocus()
+        XCTAssertTrue(model.isFocused)
+        XCTAssertTrue(model.isActiveDeepLock)
+        XCTAssertTrue(model.isRuleLocked(id))
+        XCTAssertFalse(model.deleteRule(id))
+        XCTAssertFalse(HomeViewPolicy.showsTopBarRestoreAccess(
+            onHomeScreen: true, hasActiveSession: true, quickFocusActive: false,
+            ruleFocused: true, shouldShield: true, deepLockActive: true
+        ))
+
+        // After safety release (e.g. emergency recovery), rule unlocks and can be deleted cleanly.
+        model.safetyRelease()
+        XCTAssertFalse(model.isFocused)
+        XCTAssertFalse(model.isRuleLocked(id))
+        XCTAssertTrue(model.deleteRule(id))
+    }
+
+    @MainActor
+    func testQuickFocusSupportsNinetyMinutesAndRecordsStatsOnlyOnNaturalCompletion() async throws {
+        let model = AppModel()
+        _ = await model.requestScreenTimeAuthorization()
+        model.requestQuickSelection()
+        XCTAssertTrue(QuickFocus.durations.contains(90))
+        XCTAssertTrue(model.startQuickFocus(minutes: 90, lockMode: .deepLock))
+        XCTAssertEqual(model.activeSessionLockMode, .deepLock)
+        XCTAssertNotNil(model.quickStartedAt)
+        // Early cancellation does NOT increment focus stats.
+        model.endQuickFocus()
+        XCTAssertEqual(model.focusStats.completedSessions, 0)
+
+        // Natural expiration records exactly one completed session (deduplicated).
+        let end = Date.now.addingTimeInterval(-5)
+        let start = end.addingTimeInterval(-25 * 60)
+        SharedState.defaults.set(start, forKey: "quickFocus.startedAt")
+        SharedState.defaults.set(end, forKey: "quickFocus.endsAt")
+        QuickFocus.reconcile()
+        QuickFocus.reconcile()
+        let stats = FocusStatsStore.snapshot()
+        XCTAssertEqual(stats.completedSessions, 1)
+        XCTAssertEqual(stats.todayMinutes, 25)
+        XCTAssertEqual(stats.streakDays, 1)
+    }
 #endif
+
+    func testFocusStatsStoreTracksConsecutiveStreakAndYesterdayGrace() throws {
+        let suiteName = "com.exchip.roomdns.stats-test.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        let day1 = try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: 10, day: 1, hour: 10)))
+        let day2 = try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: 10, day: 2, hour: 11)))
+        let day3 = try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: 10, day: 3, hour: 9)))
+        let day5 = try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: 10, day: 5, hour: 9)))
+
+        FocusStatsStore.recordCompletedSession(sessionKey: "s1", minutes: 25, endedAt: day1, calendar: calendar, defaults: defaults)
+        FocusStatsStore.recordCompletedSession(sessionKey: "s1", minutes: 25, endedAt: day1, calendar: calendar, defaults: defaults) // deduped
+        FocusStatsStore.recordCompletedSession(sessionKey: "s2", minutes: 50, endedAt: day2, calendar: calendar, defaults: defaults)
+
+        // On day 3 morning before today's session, 2-day streak from day 1-2 is still alive.
+        let morningSnap = FocusStatsStore.snapshot(at: day3, calendar: calendar, defaults: defaults)
+        XCTAssertEqual(morningSnap.completedSessions, 2)
+        XCTAssertEqual(morningSnap.todayMinutes, 0)
+        XCTAssertEqual(morningSnap.totalMinutes, 75)
+        XCTAssertEqual(morningSnap.streakDays, 2)
+
+        // Completing a session on day 3 advances streak to 3.
+        FocusStatsStore.recordCompletedSession(sessionKey: "s3", minutes: 15, endedAt: day3, calendar: calendar, defaults: defaults)
+        let afterSnap = FocusStatsStore.snapshot(at: day3, calendar: calendar, defaults: defaults)
+        XCTAssertEqual(afterSnap.todayMinutes, 15)
+        XCTAssertEqual(afterSnap.streakDays, 3)
+
+        // Skipping day 4 resets streak to 0 on day 5.
+        let brokenSnap = FocusStatsStore.snapshot(at: day5, calendar: calendar, defaults: defaults)
+        XCTAssertEqual(brokenSnap.streakDays, 0)
+        XCTAssertEqual(brokenSnap.totalMinutes, 90)
+    }
 }

@@ -1,8 +1,105 @@
 package com.exchip.offzone
 
+import android.content.Context
+import org.json.JSONArray
+import org.json.JSONObject
 import java.time.DayOfWeek
+import java.time.LocalDate
 import java.time.ZonedDateTime
 import java.util.UUID
+
+enum class FocusLockMode(val wire: String) {
+    DEEP_LOCK("deepLock"),
+    COOLDOWN("cooldown"),
+    FLEXIBLE("flexible");
+
+    companion object {
+        const val COOLDOWN_SECONDS = 45
+        fun fromWire(value: String?): FocusLockMode =
+            entries.firstOrNull { it.wire == value } ?: COOLDOWN
+    }
+}
+
+data class FocusStatsSnapshot(
+    val todayMinutes: Int = 0,
+    val totalMinutes: Int = 0,
+    val completedSessions: Int = 0,
+    val streakDays: Int = 0,
+)
+
+object FocusStatsStore {
+    private const val PREFS_NAME = "focus_stats"
+    private const val KEY_DAILY = "daily_minutes"
+    private const val KEY_SESSIONS = "total_sessions"
+    private const val KEY_RECORDED = "recorded_keys"
+
+    fun dayKey(date: LocalDate): String =
+        "%04d-%02d-%02d".format(date.year, date.monthValue, date.dayOfMonth)
+
+    fun recordCompletedSession(
+        context: Context,
+        sessionKey: String,
+        minutes: Int,
+        endedDate: LocalDate = LocalDate.now(),
+    ) {
+        val clamped = minutes.coerceIn(0, 24 * 60)
+        if (clamped <= 0 || sessionKey.isBlank()) return
+        val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val recordedJson = runCatching { JSONArray(prefs.getString(KEY_RECORDED, "[]") ?: "[]") }.getOrDefault(JSONArray())
+        val recorded = (0 until recordedJson.length()).map { recordedJson.optString(it) }.toMutableList()
+        if (sessionKey in recorded) return
+        recorded.add(sessionKey)
+        val trimmed = if (recorded.size > 96) recorded.takeLast(96) else recorded
+
+        val dailyJson = runCatching { JSONObject(prefs.getString(KEY_DAILY, "{}") ?: "{}") }.getOrDefault(JSONObject())
+        val key = dayKey(endedDate)
+        dailyJson.put(key, dailyJson.optInt(key, 0) + clamped)
+
+        prefs.edit()
+            .putString(KEY_RECORDED, JSONArray(trimmed).toString())
+            .putString(KEY_DAILY, dailyJson.toString())
+            .putInt(KEY_SESSIONS, prefs.getInt(KEY_SESSIONS, 0) + 1)
+            .apply()
+    }
+
+    fun snapshot(context: Context, today: LocalDate = LocalDate.now()): FocusStatsSnapshot {
+        val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val dailyJson = runCatching { JSONObject(prefs.getString(KEY_DAILY, "{}") ?: "{}") }.getOrDefault(JSONObject())
+        val daily = mutableMapOf<String, Int>()
+        val keys = dailyJson.keys()
+        while (keys.hasNext()) {
+            val k = keys.next()
+            daily[k] = dailyJson.optInt(k, 0).coerceAtLeast(0)
+        }
+        val completedSessions = prefs.getInt(KEY_SESSIONS, 0).coerceAtLeast(0)
+        return computeSnapshot(daily, completedSessions, today)
+    }
+
+    internal fun computeSnapshot(
+        dailyMinutes: Map<String, Int>,
+        completedSessions: Int,
+        today: LocalDate,
+    ): FocusStatsSnapshot {
+        val todayMinutes = dailyMinutes[dayKey(today)]?.coerceAtLeast(0) ?: 0
+        val totalMinutes = dailyMinutes.values.sumOf { it.coerceAtLeast(0) }
+        var streak = 0
+        var cursor: LocalDate? = when {
+            todayMinutes > 0 -> today
+            (dailyMinutes[dayKey(today.minusDays(1))] ?: 0) > 0 -> today.minusDays(1)
+            else -> null
+        }
+        while (cursor != null && (dailyMinutes[dayKey(cursor)] ?: 0) > 0) {
+            streak++
+            cursor = cursor.minusDays(1)
+        }
+        return FocusStatsSnapshot(
+            todayMinutes = todayMinutes,
+            totalMinutes = totalMinutes,
+            completedSessions = completedSessions.coerceAtLeast(0),
+            streakDays = streak,
+        )
+    }
+}
 
 data class FocusRule(
     val id: String = UUID.randomUUID().toString(),
@@ -17,6 +114,7 @@ data class FocusRule(
     val days: Int = RulePolicy.EVERY_DAY,
     /** Time-only rule: no place, never reads location; still starts only with an explicit Start focus inside its schedule. */
     val anywhere: Boolean = false,
+    val lockMode: FocusLockMode = FocusLockMode.DEEP_LOCK,
 ) {
     fun valid(): Boolean = id.isNotBlank() && name.isNotBlank() && name.length <= 120 &&
         packages.isNotEmpty() && packages.none { it.isBlank() } &&

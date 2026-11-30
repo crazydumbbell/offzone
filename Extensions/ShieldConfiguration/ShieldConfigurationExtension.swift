@@ -13,8 +13,20 @@ final class RoomDNSShieldConfiguration: ShieldConfigurationDataSource {
         let ink = UIColor(red: 31 / 255, green: 42 / 255, blue: 34 / 255, alpha: 1)
         let secondary = UIColor(red: 94 / 255, green: 102 / 255, blue: 96 / 255, alpha: 1)
         let pine = UIColor(red: 61 / 255, green: 91 / 255, blue: 63 / 255, alpha: 1)
+        let defaults = UserDefaults(suiteName: "group.com.exchip.roomdns")
+        let lockMode = defaults?.string(forKey: "shield.activeLockMode")
+        let isDeepLock = lockMode == "deepLock"
+        let isCooldown = lockMode == "cooldown"
+
+        let iconName = isDeepLock ? "lock.fill" : isCooldown ? "wind" : "line.3.horizontal.decrease"
+        let titleKey = isDeepLock ? "shield_deep_lock_title" : "Your rule is active"
+        let subtitleKey = isDeepLock
+            ? "shield_deep_lock_subtitle"
+            : isCooldown
+                ? "shield_cooldown_subtitle"
+                : "You chose to put this app or website aside. Open Offzone to review your rule or restore access."
         let buttonTitle = if #available(iOS 26.5, *) {
-            localized("View rule")
+            localized(isDeepLock ? "Done" : "View rule")
         } else {
             localized("Done")
         }
@@ -22,12 +34,9 @@ final class RoomDNSShieldConfiguration: ShieldConfigurationDataSource {
         return ShieldConfiguration(
             backgroundBlurStyle: .systemUltraThinMaterialLight,
             backgroundColor: background,
-            icon: UIImage(systemName: "line.3.horizontal.decrease")?.withTintColor(ink, renderingMode: .alwaysOriginal),
-            title: .init(text: localized("Your rule is active"), color: ink),
-            subtitle: .init(
-                text: localized("You chose to put this app or website aside. Open Offzone to review your rule or restore access."),
-                color: secondary
-            ),
+            icon: UIImage(systemName: iconName)?.withTintColor(ink, renderingMode: .alwaysOriginal),
+            title: .init(text: localized(titleKey), color: ink),
+            subtitle: .init(text: localized(subtitleKey), color: secondary),
             primaryButtonLabel: .init(text: buttonTitle, color: background),
             primaryButtonBackgroundColor: pine
         )

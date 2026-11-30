@@ -10,7 +10,7 @@ final class RoomDNSMonitor: DeviceActivityMonitor {
 
     override func intervalDidEnd(for activity: DeviceActivityName) {
         super.intervalDidEnd(for: activity)
-        if activity == .quickFocus { QuickFocus.finish(); return }
+        if activity == .quickFocus { QuickFocus.finish(completed: true); return }
         guard activity == .roomDNS else { return }
         SharedState.reconcileRestrictions(locationAllowed: nil, intervalEnded: true, waitForNotifications: true)
     }

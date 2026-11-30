@@ -30,6 +30,7 @@ import android.widget.ScrollView
 class FocusAccessibilityService : AccessibilityService() {
     private val handler = Handler(Looper.getMainLooper())
     private var overlay: View? = null
+    private var overlayLockMode: FocusLockMode? = null
     private var timeLabel: TextView? = null
     private var foreground: String? = null
     private var receiverRegistered = false
@@ -87,16 +88,19 @@ class FocusAccessibilityService : AccessibilityService() {
         val packageName = foreground
         val unlocked = !getSystemService(KeyguardManager::class.java).isKeyguardLocked &&
             getSystemService(PowerManager::class.java).isInteractive
-        val block = unlocked && packageName != null && state.session?.blocks(
+        val session = state.session
+        val block = unlocked && packageName != null && session?.blocks(
             packageName, SystemClock.elapsedRealtime(), AppSelection.protectedPackages(this)
         ) == true
-        if (!block) { hideOverlay(); return }
-        if (overlay == null) showOverlay()
+        if (!block || session == null) { hideOverlay(); return }
+        val lockMode = session.lockMode
+        if (overlay != null && overlayLockMode != lockMode) hideOverlay()
+        if (overlay == null) showOverlay(lockMode)
         val seconds = (state.remaining + 999) / 1000
         timeLabel?.text = getString(R.string.remaining, "%d:%02d".format(seconds / 60, seconds % 60))
     }
 
-    private fun showOverlay() {
+    private fun showOverlay(lockMode: FocusLockMode) {
         val pad = (24 * resources.displayMetrics.density).toInt()
         val layout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -115,8 +119,14 @@ class FocusAccessibilityService : AccessibilityService() {
             layout.addView(this, LinearLayout.LayoutParams(-1, -2))
         }
         label(getString(R.string.app_name), 18f)
-        label(getString(R.string.blocked_title), 30f)
-        label(getString(R.string.blocked_body), 17f)
+        val titleRes = if (lockMode == FocusLockMode.DEEP_LOCK) R.string.shield_deep_lock_title else R.string.blocked_title
+        val bodyRes = when (lockMode) {
+            FocusLockMode.DEEP_LOCK -> R.string.shield_deep_lock_subtitle
+            FocusLockMode.COOLDOWN -> R.string.shield_cooldown_subtitle
+            FocusLockMode.FLEXIBLE -> R.string.blocked_body
+        }
+        label(getString(titleRes), 30f)
+        label(getString(bodyRes), 17f)
         timeLabel = label("", 22f)
         fun button(text: Int, primary: Boolean, action: () -> Unit) {
             val density = resources.displayMetrics.density
@@ -138,10 +148,12 @@ class FocusAccessibilityService : AccessibilityService() {
             }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = (12 * density).toInt() })
         }
         button(R.string.go_home, primary = true) {
-            // Keep the shield if Android rejects navigation; free restore remains available.
+            // Keep the shield if Android rejects navigation.
             if (performGlobalAction(GLOBAL_ACTION_HOME)) { foreground = null; hideOverlay() }
         }
-        button(R.string.restore, primary = false) { FocusController.stop() }
+        if (lockMode == FocusLockMode.FLEXIBLE) {
+            button(R.string.restore, primary = false) { FocusController.stop() }
+        }
         val scroll = ScrollView(this).apply {
             isFillViewport = true
             setBackgroundColor(BUTTER)
@@ -171,8 +183,10 @@ class FocusAccessibilityService : AccessibilityService() {
             ))
             scroll.post { scroll.requestApplyInsets() }
             overlay = scroll
+            overlayLockMode = lockMode
         } catch (_: RuntimeException) {
             timeLabel = null
+            overlayLockMode = null
             FocusController.stop(R.string.blocking_error)
         }
     }
@@ -180,6 +194,7 @@ class FocusAccessibilityService : AccessibilityService() {
     private fun hideOverlay() {
         overlay?.let { view -> runCatching { windows.removeViewImmediate(view) } }
         overlay = null
+        overlayLockMode = null
         timeLabel = null
     }
 

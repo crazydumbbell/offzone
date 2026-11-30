@@ -21,8 +21,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -82,6 +84,77 @@ private fun EditorCard(title: String, detail: String, onClick: () -> Unit) {
     }
 }
 
+@Composable
+internal fun lockModeTitle(mode: FocusLockMode): String = when (mode) {
+    FocusLockMode.DEEP_LOCK -> stringResource(R.string.lock_mode_deep_title)
+    FocusLockMode.COOLDOWN -> stringResource(R.string.lock_mode_cooldown_title)
+    FocusLockMode.FLEXIBLE -> stringResource(R.string.lock_mode_flexible_title)
+}
+
+@Composable
+internal fun LockModeSelector(
+    selected: FocusLockMode,
+    onSelect: (FocusLockMode) -> Unit,
+    isQuickFocus: Boolean = false,
+) {
+    val haptic = LocalHapticFeedback.current
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(
+            stringResource(R.string.lock_mode_section_title),
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = Ink,
+        )
+        FocusLockMode.entries.forEach { mode ->
+            val isSelected = selected == mode
+            val descRes = when (mode) {
+                FocusLockMode.DEEP_LOCK -> if (isQuickFocus) R.string.lock_mode_deep_desc_quick else R.string.lock_mode_deep_desc_android
+                FocusLockMode.COOLDOWN -> R.string.lock_mode_cooldown_desc
+                FocusLockMode.FLEXIBLE -> R.string.lock_mode_flexible_desc
+            }
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(18.dp))
+                    .clickable {
+                        if (selected != mode) {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onSelect(mode)
+                        }
+                    },
+                color = if (isSelected) Mint else WarmIvory,
+                shape = RoundedCornerShape(18.dp),
+                border = BorderStroke(if (isSelected) 1.5.dp else 1.dp, if (isSelected) Pine else PineHairline),
+            ) {
+                Row(
+                    Modifier.fillMaxWidth().padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    RadioButton(
+                        selected = isSelected,
+                        onClick = null,
+                        colors = RadioButtonDefaults.colors(selectedColor = Pine, unselectedColor = InkMuted),
+                    )
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            lockModeTitle(mode),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Ink,
+                        )
+                        Text(
+                            stringResource(descRes),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = InkMuted,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun RuleEditorScreen(
@@ -92,6 +165,7 @@ fun RuleEditorScreen(
     defaultEnd: Int = (defaultStart + 60) % 1440,
 ) {
     val context = LocalContext.current
+    val haptic = LocalHapticFeedback.current
     val locale = LocalConfiguration.current.locales[0]
     val suggestedName = when (OnboardingProfile.goal(context)) {
         "rest" -> R.string.editor_name_rest
@@ -109,7 +183,9 @@ fun RuleEditorScreen(
     var latitude by rememberSaveable { mutableStateOf(if (rule?.anywhere == false) rule.latitude else null) }
     var longitude by rememberSaveable { mutableStateOf(if (rule?.anywhere == false) rule.longitude else null) }
     var label by rememberSaveable { mutableStateOf(if (rule?.anywhere == false) rule.placeLabel else "") }
-    var anywhere by rememberSaveable { mutableStateOf(rule?.anywhere ?: true) }
+    var anywhere by rememberSaveable { mutableStateOf(rule?.anywhere ?: false) }
+    var lockModeWire by rememberSaveable { mutableStateOf((rule?.lockMode ?: FocusLockMode.DEEP_LOCK).wire) }
+    val lockMode = FocusLockMode.fromWire(lockModeWire)
     var step by rememberSaveable { mutableIntStateOf(0) }
     var picker by remember { mutableStateOf(false) }
     var place by rememberSaveable { mutableStateOf(false) }
@@ -124,7 +200,8 @@ fun RuleEditorScreen(
     val overnight = end < start
     val windowTooShort = RulePolicy.intervalMinutes(start, end) < 15
     val durationValid = !windowTooShort && days != 0
-    val saveValid = name.isNotBlank() && packages.isNotEmpty() && durationValid
+    val placeValid = anywhere || hasPlace
+    val saveValid = name.isNotBlank() && packages.isNotEmpty() && durationValid && placeValid
     val compactDays = LocalConfiguration.current.fontScale < 1.3f
     val nextEnabled = if (step == 0) packages.isNotEmpty() else saveValid
     val nextLabel = if (step == 0) R.string.onboarding_continue else R.string.m_save_rule
@@ -156,9 +233,13 @@ fun RuleEditorScreen(
                                 longitude = if (hasPlace) longitude!! else 0.0,
                                 placeLabel = if (hasPlace) label else "",
                                 days = days,
-                                anywhere = !hasPlace,
+                                anywhere = anywhere || !hasPlace,
+                                lockMode = lockMode,
                             )
-                            if (FocusController.ruleStore.save(draft)) onSaved(draft) else failed = true
+                            if (FocusController.ruleStore.save(draft)) {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                onSaved(draft)
+                            } else failed = true
                         }
                     },
                     enabled = nextEnabled,
@@ -299,24 +380,70 @@ fun RuleEditorScreen(
                     }
                 }
                 Surface(
-                    color = WarmIvory,
+                    color = if (!anywhere) Mint else WarmIvory,
                     shape = RoundedCornerShape(24.dp),
-                    border = BorderStroke(1.dp, PineHairline),
+                    border = BorderStroke(1.dp, if (!anywhere) PineLine else PineHairline),
                 ) {
                     Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text(stringResource(R.string.editor_place_optional), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = Ink)
-                        Text(placeName, style = MaterialTheme.typography.bodyLarge, color = Ink)
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            SecondaryButton(onClick = { place = true }) { Text(stringResource(R.string.m_choose_place)) }
-                            if (hasPlace) {
-                                TextButton(
-                                    onClick = { anywhere = true; latitude = null; longitude = null; label = "" },
-                                    modifier = Modifier.heightIn(min = 56.dp),
-                                ) { Text(stringResource(R.string.editor_clear_place)) }
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Text(
+                                stringResource(R.string.editor_place_optional),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Ink,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Switch(
+                                checked = !anywhere,
+                                colors = SwitchDefaults.colors(
+                                    checkedThumbColor = Butter,
+                                    checkedTrackColor = Pine,
+                                    uncheckedThumbColor = InkMuted,
+                                    uncheckedTrackColor = WarmIvory,
+                                    uncheckedBorderColor = PineLine,
+                                ),
+                                onCheckedChange = { usePlace ->
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    anywhere = !usePlace
+                                },
+                            )
+                        }
+                        if (!anywhere) {
+                            Text(placeName, style = MaterialTheme.typography.bodyLarge, color = Ink)
+                            if (!hasPlace) {
+                                Text(
+                                    stringResource(R.string.editor_place_required_hint),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = Warning,
+                                )
                             }
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                SecondaryButton(onClick = { place = true }) { Text(stringResource(R.string.m_choose_place)) }
+                                if (hasPlace) {
+                                    TextButton(
+                                        onClick = { anywhere = true; latitude = null; longitude = null; label = "" },
+                                        modifier = Modifier.heightIn(min = 56.dp),
+                                    ) { Text(stringResource(R.string.editor_clear_place)) }
+                                }
+                            }
+                        } else {
+                            Text(
+                                stringResource(R.string.editor_time_only_place),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = InkMuted,
+                            )
                         }
                     }
                 }
+                LockModeSelector(
+                    selected = lockMode,
+                    onSelect = { lockModeWire = it.wire },
+                    isQuickFocus = false,
+                )
                 if (failed) Text(stringResource(R.string.save_error), color = MaterialTheme.colorScheme.error)
             }
         }

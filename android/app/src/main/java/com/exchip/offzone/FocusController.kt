@@ -40,16 +40,39 @@ object FocusController {
     private var endWallMillis: Long? = null
     private val mutableNotifications = MutableStateFlow(false)
     val notificationsEnabled = mutableNotifications.asStateFlow()
+    private val mutableStats = MutableStateFlow(FocusStatsSnapshot())
+    val stats = mutableStats.asStateFlow()
 
     fun initialize(context: Context) {
         if (this.context != null) return
         this.context = context.applicationContext
         ruleStore = RuleStore(context)
         mutableNotifications.value = AppSelection.preferences(context).getBoolean("zoneNotifications", false)
+        mutableStats.value = FocusStatsStore.snapshot(context)
         // Applied configuration survives; intent to block never survives process death/reboot.
         runCatching { ruleStore.applied() }.onSuccess {
             mutableState.value = state.value.copy(appliedRule = it, ruleEnabled = it != null)
         }.onFailure { mutableState.value = state.value.copy(message = R.string.engine_storage_error) }
+    }
+    fun quickLockMode(context: Context): FocusLockMode {
+        val raw = AppSelection.preferences(context).getString("quickLockMode", null)
+        return if (raw == null) FocusLockMode.DEEP_LOCK else FocusLockMode.fromWire(raw)
+    }
+    fun setQuickLockMode(context: Context, mode: FocusLockMode) {
+        AppSelection.preferences(context).edit { putString("quickLockMode", mode.wire) }
+    }
+    fun isActiveDeepLock(): Boolean {
+        val current = state.value
+        val storageOk = !::ruleStore.isInitialized || !ruleStore.error.value
+        return current.session?.lockMode == FocusLockMode.DEEP_LOCK && current.connected && storageOk
+    }
+    fun isRuleLocked(id: String): Boolean {
+        val current = state.value
+        return current.session != null && !current.quickSession &&
+            current.appliedRule?.id == id &&
+            current.session.lockMode == FocusLockMode.DEEP_LOCK &&
+            current.connected &&
+            (!::ruleStore.isInitialized || !ruleStore.error.value)
     }
     fun setNotificationsEnabled(enabled: Boolean) {
         context?.let { AppSelection.preferences(it).edit { putBoolean("zoneNotifications", enabled) } }
@@ -94,13 +117,20 @@ object FocusController {
         val first = ruleStore.rules.value.firstOrNull() ?: return false
         return activateRule(first.id)
     }
-    fun start(packages: Set<String>, minutes: Int, expectedGeneration: Long = generation): Boolean {
+    fun start(
+        packages: Set<String>,
+        minutes: Int,
+        expectedGeneration: Long = generation,
+        lockMode: FocusLockMode? = null,
+    ): Boolean {
         if (expectedGeneration != generation || !state.value.connected || state.value.session != null || packages.isEmpty()) return false
         if (minutes !in FocusSession.durations) return false
         val safe = context?.let { packages - AppSelection.protectedPackages(it) } ?: packages
         if (safe.isEmpty()) return false
+        val resolvedLockMode = lockMode ?: context?.let { quickLockMode(it) } ?: FocusLockMode.DEEP_LOCK
+        context?.let { setQuickLockMode(it, resolvedLockMode) }
         stopInternal(null)
-        val session = FocusSession.start(safe, minutes, SystemClock.elapsedRealtime())
+        val session = FocusSession.start(safe, minutes, SystemClock.elapsedRealtime(), resolvedLockMode)
         mutableState.value = state.value.copy(
             session = session, remaining = session.remaining(SystemClock.elapsedRealtime()), message = null,
             placeSession = false, timeOnlySession = false, quickSession = true,
@@ -164,7 +194,7 @@ object FocusController {
         val end = RulePolicy.scheduleEnd(rule, wallNow).toInstant().toEpochMilli()
         val duration = end - wallNow.toInstant().toEpochMilli()
         endWallMillis = end
-        val session = FocusSession(packages.toSet(), now, now + duration)
+        val session = FocusSession(packages.toSet(), now, now + duration, rule.lockMode)
         mutableState.value = state.value.copy(session = session, remaining = duration, timeOnlySession = true,
             placeSession = false, quickSession = false, checkingPlace = false, message = R.string.engine_started)
         FunnelAnalytics.log(context, "focus_started")
@@ -225,7 +255,7 @@ object FocusController {
         val end = RulePolicy.scheduleEnd(rule, wallNow).toInstant().toEpochMilli()
         val duration = end - wallNow.toInstant().toEpochMilli()
         endWallMillis = end
-        val session = FocusSession(packages.toSet(), now, now + duration)
+        val session = FocusSession(packages.toSet(), now, now + duration, rule.lockMode)
         mutableState.value = state.value.copy(session = session, remaining = duration, placeSession = true, timeOnlySession = false, quickSession = false, message = R.string.engine_started)
         context?.let { FunnelAnalytics.log(it, "focus_started") }
         onChange?.invoke()
@@ -253,19 +283,32 @@ object FocusController {
             }
             if (current.placeSession && (current.appliedRule?.let { RulePolicy.scheduleActive(it) } != true ||
                 endWallMillis?.let { System.currentTimeMillis() >= it } == true)) {
+                recordNaturalCompletion(current, now)
                 finishPlaceFocus(R.string.session_finished); return
             }
         }
         if (current.timeOnlySession && (current.appliedRule?.let { RulePolicy.scheduleActive(it) } != true ||
                 endWallMillis?.let { System.currentTimeMillis() >= it } == true)) {
+            recordNaturalCompletion(current, now)
             stop(R.string.session_finished); return
         }
         val session = current.session ?: return
         val remaining = session.remaining(now)
         if (remaining == 0L) {
+            recordNaturalCompletion(current, now)
             if (current.placeSession) finishPlaceFocus(R.string.session_finished) else stop(R.string.session_finished)
         }
         else mutableState.value = current.copy(remaining = remaining)
+    }
+    private fun recordNaturalCompletion(current: FocusState, nowElapsed: Long) {
+        val ctx = context ?: return
+        val session = current.session ?: return
+        val elapsedMillis = (nowElapsed - session.startedAt).coerceAtLeast(60_000L)
+        val minutes = ((elapsedMillis + 30_000L) / 60_000L).toInt().coerceAtLeast(1)
+        val kind = if (current.quickSession) "quick" else "rule-${current.appliedRule?.id.orEmpty()}"
+        val key = "$kind|${session.startedAt}|${session.endsAt}"
+        FocusStatsStore.recordCompletedSession(ctx, key, minutes)
+        mutableStats.value = FocusStatsStore.snapshot(ctx)
     }
     private fun notify(message: Int) { if (notificationsEnabled.value) context?.let { EngineNotifications.send(it, message) } }
 }

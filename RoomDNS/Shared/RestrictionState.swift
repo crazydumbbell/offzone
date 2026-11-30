@@ -16,15 +16,117 @@ extension ManagedSettingsStore.Name {
     static let quickFocus = Self("roomdns.quick-focus")
 }
 
+enum FocusLockMode: String, Codable, CaseIterable, Identifiable {
+    case deepLock
+    case cooldown
+    case flexible
+
+    var id: String { rawValue }
+    static let cooldownSeconds = 45
+
+    var enforcesAppRemovalLock: Bool { self == .deepLock }
+    var allowsEarlyExit: Bool { self != .deepLock }
+}
+
+struct FocusStatsSnapshot: Equatable {
+    let todayMinutes: Int
+    let totalMinutes: Int
+    let completedSessions: Int
+    let streakDays: Int
+}
+
+enum FocusStatsStore {
+    private static let dailyMinutesKey = "focusStats.dailyMinutes"
+    private static let totalSessionsKey = "focusStats.totalSessions"
+    private static let recordedKeysKey = "focusStats.recordedSessionKeys"
+
+    static func dayKey(for date: Date, calendar: Calendar = .current) -> String {
+        let c = calendar.dateComponents([.year, .month, .day], from: date)
+        return String(format: "%04d-%02d-%02d", c.year ?? 0, c.month ?? 0, c.day ?? 0)
+    }
+
+    static func recordCompletedSession(
+        sessionKey: String,
+        minutes: Int,
+        endedAt: Date = .now,
+        calendar: Calendar = .current,
+        defaults: UserDefaults = SharedState.defaults
+    ) {
+        let clamped = min(max(minutes, 0), 24 * 60)
+        guard clamped > 0, !sessionKey.isEmpty else { return }
+        var recorded = defaults.stringArray(forKey: recordedKeysKey) ?? []
+        guard !recorded.contains(sessionKey) else { return }
+        recorded.append(sessionKey)
+        if recorded.count > 96 { recorded = Array(recorded.suffix(96)) }
+        defaults.set(recorded, forKey: recordedKeysKey)
+
+        let key = dayKey(for: endedAt, calendar: calendar)
+        var daily = (defaults.dictionary(forKey: dailyMinutesKey) as? [String: Int]) ?? [:]
+        daily[key, default: 0] += clamped
+        defaults.set(daily, forKey: dailyMinutesKey)
+        defaults.set(defaults.integer(forKey: totalSessionsKey) + 1, forKey: totalSessionsKey)
+    }
+
+    static func snapshot(
+        at now: Date = .now,
+        calendar: Calendar = .current,
+        defaults: UserDefaults = SharedState.defaults
+    ) -> FocusStatsSnapshot {
+        let daily = (defaults.dictionary(forKey: dailyMinutesKey) as? [String: Int]) ?? [:]
+        let todayStart = calendar.startOfDay(for: now)
+        let todayKey = dayKey(for: todayStart, calendar: calendar)
+        let todayMinutes = max(0, daily[todayKey] ?? 0)
+        let totalMinutes = daily.values.reduce(0) { $0 + max(0, $1) }
+        let completedSessions = max(0, defaults.integer(forKey: totalSessionsKey))
+
+        var streak = 0
+        var cursor: Date?
+        if todayMinutes > 0 {
+            cursor = todayStart
+        } else if let yesterday = calendar.date(byAdding: .day, value: -1, to: todayStart),
+                  (daily[dayKey(for: yesterday, calendar: calendar)] ?? 0) > 0 {
+            cursor = yesterday
+        }
+        while let day = cursor, (daily[dayKey(for: day, calendar: calendar)] ?? 0) > 0 {
+            streak += 1
+            cursor = calendar.date(byAdding: .day, value: -1, to: day)
+        }
+
+        return FocusStatsSnapshot(
+            todayMinutes: todayMinutes,
+            totalMinutes: totalMinutes,
+            completedSessions: completedSessions,
+            streakDays: streak
+        )
+    }
+}
+
 // A timed, placeless session in its own store, so rule changes never touch it and it never touches rules.
 // A one-shot OS schedule ends it in the monitor extension even if the app is not running.
 enum QuickFocus {
-    static let durations = [15, 25, 50] // DeviceActivity rejects intervals shorter than 15 minutes.
+    static let durations = [15, 25, 50, 90] // DeviceActivity rejects intervals shorter than 15 minutes.
+    private static let startKey = "quickFocus.startedAt"
     private static let endKey = "quickFocus.endsAt"
     private static let selectionKey = "quickFocus.selection"
+    private static let lockModeKey = "quickFocus.lockMode"
+
+    static var startedAt: Date? {
+        guard endsAt != nil else { return nil }
+        return SharedState.defaults.object(forKey: startKey) as? Date
+    }
 
     static var endsAt: Date? {
         (SharedState.defaults.object(forKey: endKey) as? Date).flatMap { $0 > .now ? $0 : nil }
+    }
+
+    static var lockMode: FocusLockMode {
+        get {
+            SharedState.defaults.string(forKey: lockModeKey)
+                .flatMap(FocusLockMode.init(rawValue:)) ?? .deepLock
+        }
+        set {
+            SharedState.defaults.set(newValue.rawValue, forKey: lockModeKey)
+        }
     }
 
     static var selection: FamilyActivitySelection {
@@ -35,22 +137,50 @@ enum QuickFocus {
         set { SharedState.defaults.set(try? JSONEncoder().encode(newValue), forKey: selectionKey) }
     }
 
-    static func begin(_ selection: FamilyActivitySelection, until end: Date) {
+    static func begin(
+        _ selection: FamilyActivitySelection,
+        until end: Date,
+        lockMode: FocusLockMode = QuickFocus.lockMode,
+        startedAt: Date = .now
+    ) {
+        SharedState.defaults.set(startedAt, forKey: startKey)
         SharedState.defaults.set(end, forKey: endKey)
+        SharedState.defaults.set(lockMode.rawValue, forKey: lockModeKey)
+        SharedState.setShieldMetadata(lockMode: lockMode, endsAt: end)
         let store = ManagedSettingsStore(named: .quickFocus)
+        store.application.denyAppRemoval = lockMode.enforcesAppRemovalLock ? true : nil
         store.shield.applications = selection.applicationTokens.isEmpty ? nil : selection.applicationTokens
         store.shield.applicationCategories = selection.categoryTokens.isEmpty ? nil : .specific(selection.categoryTokens)
         store.shield.webDomains = selection.webDomainTokens.isEmpty ? nil : selection.webDomainTokens
         store.shield.webDomainCategories = selection.categoryTokens.isEmpty ? nil : .specific(selection.categoryTokens)
     }
 
-    static func finish() {
+    static func finish(completed: Bool = false) {
+        if completed, let rawEnd = SharedState.defaults.object(forKey: endKey) as? Date {
+            let rawStart = SharedState.defaults.object(forKey: startKey) as? Date
+            let minutes = rawStart.map { max(1, Int(round(rawEnd.timeIntervalSince($0) / 60))) } ?? 15
+            FocusStatsStore.recordCompletedSession(
+                sessionKey: "quick|\(Int(rawEnd.timeIntervalSince1970))",
+                minutes: minutes,
+                endedAt: rawEnd
+            )
+        }
         ManagedSettingsStore(named: .quickFocus).clearAllSettings()
         SharedState.defaults.removeObject(forKey: endKey)
+        SharedState.defaults.removeObject(forKey: startKey)
+        SharedState.syncShieldMetadata()
     }
 
     /// Clears a session whose end time has passed, whoever notices first.
-    static func reconcile() { if endsAt == nil { finish() } }
+    static func reconcile() {
+        guard let rawEnd = SharedState.defaults.object(forKey: endKey) as? Date else {
+            finish(completed: false)
+            return
+        }
+        if rawEnd <= .now {
+            finish(completed: true)
+        }
+    }
 }
 
 enum PlaceMode: String, Codable {
@@ -73,8 +203,11 @@ struct FocusRule: Codable, Identifiable {
     var nfcConfigured: Bool
     var preventAppRemoval: Bool? = nil // Missing in existing rules: opt-in stays off.
     var days: Int? = nil // Missing in existing rules: every day. Same bits as Android, Monday = 1.
+    var lockMode: FocusLockMode? = nil // Missing in existing rules: defaults to Mindful Delay (.cooldown).
 
     var activeDays: Int { days ?? RestrictionPolicy.everyDay }
+    var effectiveLockMode: FocusLockMode { lockMode ?? .cooldown }
+    var enforcesAppRemoval: Bool { preventAppRemoval == true || effectiveLockMode == .deepLock }
 }
 
 enum RestrictionPolicy {
@@ -694,6 +827,17 @@ enum SharedState {
                     // iOS timer coalescing can fire intervalDidEnd seconds before the end minute.
                     let endingImminently = intervalEnded && !RestrictionPolicy.isScheduleActive(at: now.addingTimeInterval(60), rule: rule)
                     if inactiveNow || endingImminently {
+                        if let occurrence = state.placeFocusOccurrenceStart,
+                           state.enabled, !state.recoveryPaused,
+                           !(state.safetyReleaseUntil.map { $0 > now } ?? false) {
+                            let scheduled = RestrictionPolicy.intervalMinutes(start: rule.startMinutes, end: rule.endMinutes)
+                            let elapsed = max(1, min(scheduled, Int(round(now.timeIntervalSince(occurrence) / 60))))
+                            FocusStatsStore.recordCompletedSession(
+                                sessionKey: "rule|\(rule.id.uuidString)|\(Int(occurrence.timeIntervalSince1970))",
+                                minutes: elapsed,
+                                endedAt: now
+                            )
+                        }
                         state.placeFocusOccurrenceStart = nil
                     }
                 }
@@ -701,25 +845,62 @@ enum SharedState {
         } catch { clearRestrictions() }
     }
 
-    static func clearRestrictions() { ManagedSettingsStore(named: .roomDNS).clearAllSettings() }
+    static let activeLockModeKey = "shield.activeLockMode"
+    static let activeSessionEndKey = "shield.activeSessionEnd"
+
+    static func setShieldMetadata(lockMode: FocusLockMode?, endsAt: Date?) {
+        if let lockMode {
+            defaults.set(lockMode.rawValue, forKey: activeLockModeKey)
+        } else {
+            defaults.removeObject(forKey: activeLockModeKey)
+        }
+        if let endsAt {
+            defaults.set(endsAt, forKey: activeSessionEndKey)
+        } else {
+            defaults.removeObject(forKey: activeSessionEndKey)
+        }
+    }
+
+    static func syncShieldMetadata(runtimeState: RuntimeState? = nil, at now: Date = .now) {
+        if let quickEnd = QuickFocus.endsAt {
+            setShieldMetadata(lockMode: QuickFocus.lockMode, endsAt: quickEnd)
+            return
+        }
+        if let state = runtimeState, state.shouldShield(at: now), let rule = state.rule {
+            let end = RestrictionPolicy.nextScheduleEnd(after: now, endMinutes: rule.endMinutes)
+            setShieldMetadata(lockMode: rule.effectiveLockMode, endsAt: end)
+            return
+        }
+        setShieldMetadata(lockMode: nil, endsAt: nil)
+    }
+
+    static func clearRestrictions() {
+        ManagedSettingsStore(named: .roomDNS).clearAllSettings()
+        if QuickFocus.endsAt == nil {
+            setShieldMetadata(lockMode: nil, endsAt: nil)
+        }
+    }
 
     static func clearAllRestrictions() {
         ManagedSettingsStore(named: .roomDNS).clearAllSettings()
-        QuickFocus.finish()
+        QuickFocus.finish(completed: false)
+        setShieldMetadata(lockMode: nil, endsAt: nil)
     }
 
     private static func apply(_ state: RuntimeState, at now: Date) {
         let store = ManagedSettingsStore(named: .roomDNS)
         guard state.shouldShield(at: now), let rule = state.rule else {
             store.clearAllSettings()
+            syncShieldMetadata(runtimeState: state, at: now)
             return
         }
         // Screen Time authorization can be revoked by the device owner. This is not a device lock.
-        store.application.denyAppRemoval = rule.preventAppRemoval == true ? true : nil
+        store.application.denyAppRemoval = rule.enforcesAppRemoval ? true : nil
         let value = rule.selection
         store.shield.applications = value.applicationTokens.isEmpty ? nil : value.applicationTokens
         store.shield.applicationCategories = value.categoryTokens.isEmpty ? nil : .specific(value.categoryTokens)
         store.shield.webDomains = value.webDomainTokens.isEmpty ? nil : value.webDomainTokens
         store.shield.webDomainCategories = value.categoryTokens.isEmpty ? nil : .specific(value.categoryTokens)
+        syncShieldMetadata(runtimeState: state, at: now)
     }
 }

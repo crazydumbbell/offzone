@@ -1,3 +1,4 @@
+import Foundation
 import ManagedSettings
 
 final class RoomDNSShieldAction: ShieldActionDelegate {
@@ -9,7 +10,8 @@ final class RoomDNSShieldAction: ShieldActionDelegate {
             completionHandler(.close)
             return
         }
-        if #available(iOS 26.5, *) {
+        let isDeepLock = UserDefaults(suiteName: "group.com.exchip.roomdns")?.string(forKey: "shield.activeLockMode") == "deepLock"
+        if !isDeepLock, #available(iOS 26.5, *) {
             completionHandler(.openParentalControlsApp)
         } else {
             completionHandler(.close)

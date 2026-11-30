@@ -33,6 +33,7 @@ class RuleStore(context: Context) {
     }
     fun delete(id: String): Boolean {
         if (error.value) return false
+        if (FocusController.isRuleLocked(id)) return false
         if (FocusController.state.value.appliedRule?.id == id) FocusController.pauseRule()
         return write(rules.value.filterNot { it.id == id })
     }
@@ -55,13 +56,14 @@ class RuleStore(context: Context) {
         internal fun encode(rule: FocusRule) = JSONObject().put("id", rule.id).put("name", rule.name)
             .put("packages", JSONArray(rule.packages.sorted())).put("start", rule.startMinutes).put("end", rule.endMinutes)
             .put("latitude", rule.latitude).put("longitude", rule.longitude).put("placeLabel", rule.placeLabel)
-            .put("days", rule.days).put("anywhere", rule.anywhere)
+            .put("days", rule.days).put("anywhere", rule.anywhere).put("lockMode", rule.lockMode.wire)
         internal fun decode(value: JSONObject): FocusRule {
             val apps = value.getJSONArray("packages")
             return FocusRule(value.getString("id"), value.getString("name"),
                 (0 until apps.length()).map { apps.getString(it) }.toSet(), value.getInt("start"), value.getInt("end"),
                 value.getDouble("latitude"), value.getDouble("longitude"), value.optString("placeLabel"),
-                value.optInt("days", RulePolicy.EVERY_DAY), value.optBoolean("anywhere", false))
+                value.optInt("days", RulePolicy.EVERY_DAY), value.optBoolean("anywhere", false),
+                FocusLockMode.fromWire(value.optString("lockMode", "")))
                 .also { require(it.valid()) }
         }
     }

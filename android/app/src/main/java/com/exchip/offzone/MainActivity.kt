@@ -15,11 +15,19 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -31,8 +39,10 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -97,6 +107,9 @@ class MainActivity : ComponentActivity() {
         val storageError by FocusController.ruleStore.error.collectAsState()
         val identity by account.state.collectAsState()
         val notifications by FocusController.notificationsEnabled.collectAsState()
+        val stats by FocusController.stats.collectAsState()
+        val deepLockHealthy = FocusController.isActiveDeepLock() && !storageError
+        var cooldownRestorePresented by remember { mutableStateOf(false) }
         val hasProAccess = remember(identity, debugProVersion) { account.hasProAccessEffective }
         val starterRemainingDays = remember(identity, debugProVersion, foreground) { account.starterRemainingDays }
         val starterAccessActive = !hasProAccess && starterRemainingDays > 0
@@ -162,6 +175,16 @@ class MainActivity : ComponentActivity() {
         var paywallResumeRemind by rememberSaveable { mutableStateOf(false) }
         var disclosure by rememberSaveable { mutableStateOf(false) }
         var error by remember { mutableStateOf<Int?>(null) }
+
+        fun requestRestoreSession() {
+            if (deepLockHealthy) return
+            if (state.session?.lockMode == FocusLockMode.COOLDOWN && state.connected && !storageError) {
+                cooldownRestorePresented = true
+            } else {
+                FocusController.stop()
+                error = null
+            }
+        }
         val scope = rememberCoroutineScope()
         var pendingLocationAction by rememberSaveable { mutableIntStateOf(-1) }
         var pendingLocationRoute by rememberSaveable { mutableStateOf(HardPaywallFlow.ROUTE_HOME) }
@@ -384,8 +407,15 @@ class MainActivity : ComponentActivity() {
                 HardPaywallFlow.ROUTE_ACCOUNT -> AccountScreen(
                     store = account,
                     hasProAccess = hasProAccess,
-                    hasActiveSession = state.session != null,
-                    onRestoreSession = { FocusController.stop(); error = null },
+                    hasActiveSession = state.session != null && (!hasAppAccess || !deepLockHealthy),
+                    onRestoreSession = {
+                        if (!hasAppAccess) {
+                            FocusController.stop()
+                            error = null
+                        } else {
+                            requestRestoreSession()
+                        }
+                    },
                     onBack = {
                         route = HardPaywallFlow.accountBackRoute(
                             returnRoute = accountReturnRoute,
@@ -434,13 +464,16 @@ class MainActivity : ComponentActivity() {
                     onOpenAppSettings = {
                         runCatching { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, "package:$packageName".toUri())) }
                     },
-                    onRestore = { FocusController.stop(); error = null },
+                    canRestore = state.session != null && !deepLockHealthy,
+                    onRestore = { requestRestoreSession() },
                 )
                 HardPaywallFlow.ROUTE_QUICK -> QuickFocus(
                     hasProAccess = hasAppAccess,
+                    deepLockHealthy = deepLockHealthy,
                     onBack = { route = HardPaywallFlow.ROUTE_HOME },
                     onEnable = { disclosure = true },
                     onRequirePro = { openPaywall() },
+                    onRequestRestore = { requestRestoreSession() },
                 )
                 else -> {
                     var deleting by remember { mutableStateOf<FocusRule?>(null) }
@@ -509,13 +542,45 @@ class MainActivity : ComponentActivity() {
                             }
                             Surface(color = cardColor, contentColor = foreground, shape = RoundedCornerShape(24.dp)) {
                                 Column(Modifier.fillMaxWidth().padding(22.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                                    if (focused) {
+                                        val session = state.session!!
+                                        Row(
+                                            Modifier.fillMaxWidth(),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        ) {
+                                            Surface(
+                                                color = Butter.copy(alpha = 0.18f),
+                                                contentColor = Butter,
+                                                shape = CircleShape,
+                                            ) {
+                                                Text(
+                                                    lockModeTitle(session.lockMode),
+                                                    style = MaterialTheme.typography.labelLarge,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                                                )
+                                            }
+                                            Text(
+                                                stringResource(R.string.focus_targets_paused, session.packages.size),
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = Butter.copy(alpha = 0.84f),
+                                            )
+                                        }
+                                    }
                                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                             sessionLabel?.let { Text(it, style = MaterialTheme.typography.bodyLarge) }
                                             Text(stringResource(title), style = MaterialTheme.typography.headlineMedium)
                                             if (focused) {
                                                 val seconds = (state.remaining + 999) / 1000
-                                                Text("%d:%02d".format(seconds / 60, seconds % 60), style = MaterialTheme.typography.headlineLarge.copy(fontSize = 44.sp))
+                                                Text(
+                                                    "%d:%02d".format(seconds / 60, seconds % 60),
+                                                    style = MaterialTheme.typography.headlineLarge.copy(
+                                                        fontSize = 42.sp,
+                                                        fontFeatureSettings = "tnum",
+                                                    ),
+                                                )
                                             } else if (scheduled) {
                                                 RulePolicy.nextStart(active!!)?.let { next ->
                                                     val time = timeLabel(this@MainActivity, next.hour * 60 + next.minute)
@@ -533,9 +598,25 @@ class MainActivity : ComponentActivity() {
                                             )
                                         }
                                     }
+                                    if (focused) {
+                                        val session = state.session!!
+                                        LinearProgressIndicator(
+                                            progress = { session.progress(homeClock) },
+                                            modifier = Modifier.fillMaxWidth().height(5.dp),
+                                            color = Butter,
+                                            trackColor = Butter.copy(alpha = 0.24f),
+                                            gapSize = 0.dp,
+                                            drawStopIndicator = {},
+                                        )
+                                    }
                                     when {
+                                        focused && deepLockHealthy -> Text(
+                                            stringResource(R.string.lock_active_footer),
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = Butter.copy(alpha = 0.88f),
+                                        )
                                         focused -> Button(
-                                            onClick = { FocusController.stop(); error = null },
+                                            onClick = { requestRestoreSession() },
                                             colors = ButtonDefaults.buttonColors(containerColor = Butter, contentColor = Ink),
                                             modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
                                         ) { Text(stringResource(R.string.restore)) }
@@ -557,7 +638,12 @@ class MainActivity : ComponentActivity() {
                                             ) { Text(stringResource(R.string.home_activate_rule, rule.name)) }
                                         }
                                         canStart -> PrimaryButton(onClick = { requestPlace(1) }, modifier = Modifier.fillMaxWidth()) {
-                                            Text(stringResource(R.string.start_focus))
+                                            Text(
+                                                stringResource(
+                                                    if (active.lockMode == FocusLockMode.DEEP_LOCK) R.string.lock_start_deep_lock
+                                                    else R.string.start_focus,
+                                                ),
+                                            )
                                         }
                                     }
                                     (error ?: state.message)?.takeUnless {
@@ -570,6 +656,9 @@ class MainActivity : ComponentActivity() {
                                     if (state.checkingPlace) LinearProgressIndicator(Modifier.fillMaxWidth(), trackColor = PineHairline)
                                 }
                             }
+                        }
+                        if (stats.completedSessions > 0) item {
+                            FocusProgressStrip(stats)
                         }
                         if (StarterAccess.showsExpiryReminderBanner(hasProAccess, starterRemainingDays)) item {
                             Surface(color = SoftButter, shape = RoundedCornerShape(16.dp)) {
@@ -608,7 +697,8 @@ class MainActivity : ComponentActivity() {
                             val applied = state.appliedRule
                             val unapplied = applied?.id == rule.id && applied != rule
                             val isAppliedAndCurrent = applied?.id == rule.id && !unapplied
-                            val showApplyOrPause = isAppliedAndCurrent || rule.id != suggestedRuleId
+                            val ruleLocked = FocusController.isRuleLocked(rule.id)
+                            val showApplyOrPause = !ruleLocked && (isAppliedAndCurrent || rule.id != suggestedRuleId)
                             Card(
                                 Modifier.fillMaxWidth(),
                                 colors = CardDefaults.cardColors(containerColor = WarmIvory),
@@ -617,32 +707,44 @@ class MainActivity : ComponentActivity() {
                             ) {
                                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Text(rule.name, style = MaterialTheme.typography.titleLarge)
-                                    Text(scheduleLabel(rule), style = MaterialTheme.typography.bodyLarge)
+                                    Text("${scheduleLabel(rule)} · ${lockModeTitle(rule.lockMode)}", style = MaterialTheme.typography.bodyLarge)
                                     Text(
                                         if (rule.anywhere) stringResource(R.string.editor_time_only_place) else rule.placeLabel.ifBlank { stringResource(R.string.audit_saved_place) },
                                         style = MaterialTheme.typography.bodyMedium,
                                     )
                                     Text(stringResource(R.string.apps_selected, rule.packages.size))
                                     if (unapplied) Text(stringResource(R.string.m_unapplied))
-                                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        TextButton(onClick = { editing = rule.id; route = HardPaywallFlow.ROUTE_EDIT }) { Text(stringResource(R.string.m_edit)) }
-                                        if (showApplyOrPause) {
-                                            OutlinedButton(onClick = {
-                                                if (isAppliedAndCurrent) {
-                                                    FocusController.pauseRule()
-                                                } else if (!ProAccessGate.canActivateRule(hasAppAccess)) {
-                                                    openPaywall()
-                                                } else if (!FocusController.activateRule(rule.id)) {
-                                                    error = R.string.save_error
-                                                } else {
-                                                    FunnelAnalytics.log(this@MainActivity, "rule_activated")
+                                    if (ruleLocked) {
+                                        Text(
+                                            stringResource(R.string.lock_mode_active_edit_blocked),
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = Pine,
+                                        )
+                                    } else {
+                                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            TextButton(onClick = { editing = rule.id; route = HardPaywallFlow.ROUTE_EDIT }) { Text(stringResource(R.string.m_edit)) }
+                                            if (showApplyOrPause) {
+                                                OutlinedButton(onClick = {
+                                                    if (isAppliedAndCurrent) {
+                                                        if (focused && state.session?.lockMode == FocusLockMode.COOLDOWN) {
+                                                            requestRestoreSession()
+                                                        } else {
+                                                            FocusController.pauseRule()
+                                                        }
+                                                    } else if (!ProAccessGate.canActivateRule(hasAppAccess)) {
+                                                        openPaywall()
+                                                    } else if (!FocusController.activateRule(rule.id)) {
+                                                        error = R.string.save_error
+                                                    } else {
+                                                        FunnelAnalytics.log(this@MainActivity, "rule_activated")
+                                                    }
+                                                }) {
+                                                    Text(stringResource(if (isAppliedAndCurrent) R.string.m_pause else R.string.m_apply))
                                                 }
-                                            }) {
-                                                Text(stringResource(if (isAppliedAndCurrent) R.string.m_pause else R.string.m_apply))
                                             }
-                                        }
-                                        TextButton(onClick = { deleting = rule }, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) {
-                                            Text(stringResource(R.string.m_delete))
+                                            TextButton(onClick = { deleting = rule }, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) {
+                                                Text(stringResource(R.string.m_delete))
+                                            }
                                         }
                                     }
                                 }
@@ -670,6 +772,16 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
+        }
+        if (cooldownRestorePresented && state.session != null) {
+            CooldownReleaseDialog(
+                onKeepFocusing = { cooldownRestorePresented = false },
+                onRestoreNow = {
+                    cooldownRestorePresented = false
+                    FocusController.stop()
+                    error = null
+                },
+            )
         }
         if (locationDisclosure) AlertDialog(
             onDismissRequest = { cancelPlaceRequest() },
@@ -753,6 +865,7 @@ private fun SettingsScreen(
     onToggleMonitor: () -> Unit,
     onCheckArrival: () -> Unit,
     onOpenAppSettings: () -> Unit,
+    canRestore: Boolean,
     onRestore: () -> Unit,
 ) {
     val hasPlaceRule = state.ruleEnabled && state.appliedRule?.anywhere != true
@@ -815,7 +928,7 @@ private fun SettingsScreen(
                 SettingsLinkRow(R.string.m_settings, onOpenAppSettings)
             }
         }
-        if (ProAccessGate.canRestoreActiveSession(state.session != null)) {
+        if (ProAccessGate.canRestoreActiveSession(canRestore)) {
             PrimaryButton(onClick = onRestore, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.restore))
             }
@@ -840,19 +953,144 @@ private fun SettingsLinkRow(labelRes: Int, onClick: () -> Unit) {
     }
 }
 
+@Composable
+private fun FocusProgressStrip(stats: FocusStatsSnapshot) {
+    val todayText = if (stats.todayMinutes >= 60) {
+        val h = stats.todayMinutes / 60
+        val m = stats.todayMinutes % 60
+        if (m == 0) stringResource(R.string.stats_hours_short, h)
+        else stringResource(R.string.stats_hours_minutes_short, h, m)
+    } else {
+        stringResource(R.string.minutes, stats.todayMinutes)
+    }
+    val compact = LocalConfiguration.current.fontScale < 1.35f
+    Surface(
+        color = WarmIvory,
+        shape = RoundedCornerShape(20.dp),
+        border = BorderStroke(1.dp, PineHairline),
+    ) {
+        if (compact) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                FocusStatCell(todayText, stringResource(R.string.stats_today_label), Modifier.weight(1f))
+                FocusStatCell(stringResource(R.string.stats_streak_days, stats.streakDays), stringResource(R.string.stats_streak_label), Modifier.weight(1f))
+                FocusStatCell(stats.completedSessions.toString(), stringResource(R.string.stats_sessions_label), Modifier.weight(1f))
+            }
+        } else {
+            Column(
+                Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                FocusStatCell(todayText, stringResource(R.string.stats_today_label), Modifier.fillMaxWidth())
+                FocusStatCell(stringResource(R.string.stats_streak_days, stats.streakDays), stringResource(R.string.stats_streak_label), Modifier.fillMaxWidth())
+                FocusStatCell(stats.completedSessions.toString(), stringResource(R.string.stats_sessions_label), Modifier.fillMaxWidth())
+            }
+        }
+    }
+}
+
+@Composable
+private fun FocusStatCell(value: String, label: String, modifier: Modifier = Modifier) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(
+            value,
+            style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
+            fontWeight = FontWeight.SemiBold,
+            color = Pine,
+        )
+        Text(label, style = MaterialTheme.typography.bodySmall, color = InkMuted)
+    }
+}
+
+@Composable
+private fun CooldownReleaseDialog(
+    onKeepFocusing: () -> Unit,
+    onRestoreNow: () -> Unit,
+) {
+    var remaining by remember { mutableIntStateOf(FocusLockMode.COOLDOWN_SECONDS) }
+    LaunchedEffect(Unit) {
+        while (remaining > 0) {
+            delay(1_000)
+            remaining = (remaining - 1).coerceAtLeast(0)
+        }
+    }
+    val infinite = rememberInfiniteTransition(label = "cooldownBreath")
+    val pulse by infinite.animateFloat(
+        initialValue = 0.94f,
+        targetValue = 1.07f,
+        animationSpec = infiniteRepeatable(tween(3600), RepeatMode.Reverse),
+        label = "pulse",
+    )
+    AlertDialog(
+        onDismissRequest = onKeepFocusing,
+        containerColor = Butter,
+        titleContentColor = Ink,
+        textContentColor = Ink,
+        title = { Text(stringResource(R.string.cooldown_title), style = MaterialTheme.typography.headlineSmall) },
+        text = {
+            Column(
+                Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                Text(stringResource(R.string.cooldown_body), style = MaterialTheme.typography.bodyMedium, color = InkMuted)
+                Box(
+                    modifier = Modifier
+                        .size(144.dp)
+                        .scale(if (remaining > 0) pulse else 1f)
+                        .background(Mint, CircleShape)
+                        .border(2.dp, Pine.copy(alpha = 0.35f), CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    NookCatView(NookExpression.READY_FULL, Modifier.size(96.dp))
+                }
+                Text(
+                    "%d:%02d".format(remaining / 60, remaining % 60),
+                    style = MaterialTheme.typography.headlineLarge.copy(fontFeatureSettings = "tnum"),
+                    color = Pine,
+                )
+            }
+        },
+        confirmButton = {
+            PrimaryButton(onClick = onKeepFocusing, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.cooldown_keep_focusing))
+            }
+        },
+        dismissButton = {
+            TextButton(
+                onClick = onRestoreNow,
+                enabled = remaining == 0,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+            ) {
+                Text(
+                    if (remaining > 0) stringResource(R.string.cooldown_wait_button, remaining)
+                    else stringResource(R.string.cooldown_restore_now),
+                    color = if (remaining > 0) InkMuted.copy(alpha = 0.45f) else Warning,
+                )
+            }
+        },
+    )
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun QuickFocus(
     hasProAccess: Boolean,
+    deepLockHealthy: Boolean,
     onBack: () -> Unit,
     onEnable: () -> Unit,
     onRequirePro: () -> Unit,
+    onRequestRestore: () -> Unit,
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val state by FocusController.state.collectAsState()
     var selected by remember { mutableStateOf(AppSelection.selected(context)) }
     var picker by remember { mutableStateOf(false) }
     var minutes by rememberSaveable { mutableIntStateOf(25) }
+    var lockModeWire by rememberSaveable { mutableStateOf(FocusController.quickLockMode(context).wire) }
+    val lockMode = FocusLockMode.fromWire(lockModeWire)
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<Int?>(null) }
     val scope = rememberCoroutineScope()
@@ -860,7 +1098,7 @@ private fun QuickFocus(
         TextButton(onClick = onBack) { Text(stringResource(R.string.m_back)) }
         Text(stringResource(R.string.m_quick), style = MaterialTheme.typography.headlineLarge)
         if (!state.connected) PrimaryButton(onClick = onEnable, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.enable)) }
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             FocusSession.durations.forEach { value ->
                 OffzoneChip(minutes == value, onClick = { minutes = value }) { Text(stringResource(R.string.minutes, value)) }
             }
@@ -868,6 +1106,14 @@ private fun QuickFocus(
         SecondaryButton(onClick = { picker = true }, modifier = Modifier.fillMaxWidth()) {
             Text(stringResource(R.string.choose_apps)); Text(" · ${selected.size}")
         }
+        LockModeSelector(
+            selected = lockMode,
+            onSelect = {
+                lockModeWire = it.wire
+                FocusController.setQuickLockMode(context, it)
+            },
+            isQuickFocus = true,
+        )
         PrimaryButton(
             onClick = {
                 if (!ProAccessGate.canQuickFocus(hasProAccess)) {
@@ -880,7 +1126,7 @@ private fun QuickFocus(
                         val eligible = withContext(Dispatchers.IO) { AppSelection.load(context).map { it.packageName }.toSet() }
                         selected = selected.intersect(eligible)
                         if (selected.isEmpty()) error = R.string.select_hint
-                        else if (!FocusController.start(selected, minutes, generation)) error = R.string.service_stopped
+                        else if (!FocusController.start(selected, minutes, generation, lockMode)) error = R.string.service_stopped
                         else {
                             FunnelAnalytics.log(context, "quick_focus_started")
                             onBack()
@@ -890,10 +1136,17 @@ private fun QuickFocus(
             },
             enabled = state.connected && selected.isNotEmpty() && state.session == null && !busy,
             modifier = Modifier.fillMaxWidth(),
-        ) { Text(stringResource(R.string.start_focus)) }
+        ) {
+            Text(
+                stringResource(
+                    if (lockMode == FocusLockMode.DEEP_LOCK) R.string.lock_start_deep_lock
+                    else R.string.start_focus,
+                ),
+            )
+        }
         error?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.error) }
-        if (ProAccessGate.canRestoreActiveSession(state.session != null)) {
-            TextButton(onClick = { FocusController.stop() }) { Text(stringResource(R.string.restore)) }
+        if (ProAccessGate.canRestoreActiveSession(state.session != null && !deepLockHealthy)) {
+            TextButton(onClick = onRequestRestore) { Text(stringResource(R.string.restore)) }
         }
     }
     if (picker) AppPicker(selected, onClose = { picker = false }) { values ->

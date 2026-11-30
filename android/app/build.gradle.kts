@@ -26,8 +26,8 @@ android {
         applicationId = "com.exchip.roomdns"
         minSdk = 26
         targetSdk = 36
-        versionCode = 13
-        versionName = "2.2.1"
+        versionCode = 14
+        versionName = "2.3.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         resValue("string", "google_app_id", "1:842668693484:android:90a67f18aa795dabf212c9")
         mapOf(
