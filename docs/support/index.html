@@ -35,7 +35,7 @@
       "description": "Troubleshooting and FAQ for Offzone on iOS 18+ and Android 8.0+: Screen Time rules, AccessibilityService permissions, 150 m place zones, 14-day free access, journal backup, and account deletion.",
       "inLanguage": "en",
       "datePublished": "2026-11-24",
-      "dateModified": "2026-11-30",
+      "dateModified": "2026-12-01",
       "isPartOf": {
         "@id": "https://offzone.app/#website"
       },
@@ -79,10 +79,10 @@
         },
         {
           "@type": "Question",
-          "name": "How do I restore access immediately during a block?",
+          "name": "How do Focus Lock modes and Restore access work during a block?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Open Offzone or the calm pause screen and choose Restore access to end an active focus session right away. Emergency recovery in Offzone is always free with no payment or forced wait timer, even after the 14-day starter period without Offzone Pro. Your saved rule stays intact unless you delete it."
+            "text": "Offzone 2.3.0 supports three Focus Lock modes per rule and Quick focus session. Flexible lets you tap Restore access immediately from Home or the pause screen. 45s delay requires a 45-second breathing pause before unlocking early. Deep Lock (default) hides early unlock and rule editing until the session ends (and enables app-removal protection on iOS). Free emergency recovery remains available if permissions break or a subscription ends, and your saved rule stays intact unless you delete it."
           }
         },
         {
@@ -90,7 +90,7 @@
           "name": "How does starting focus at a place work in current Offzone versions?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Current Offzone versions (iOS 2.2 and Android 2.2.0) combine optional 150 m map place conditions and daily time windows with an explicit Start focus action. NFC setup from older versions is no longer available on iOS or Android. Add a place in Step 2 of your rule, apply the rule from Home, confirm arrival during the scheduled window, and tap Start focus."
+            "text": "Current Offzone versions (Android 2.3.0 live and iOS 2.3.0 rolling out) combine optional 150 m map place conditions and daily time windows with an explicit Start focus action. NFC setup from older versions is no longer available on iOS or Android. New rules start with the place toggle enabled (switchable to time-only in one tap); apply the rule from Home, confirm arrival during the scheduled window, and tap Start focus."
           }
         },
         {
@@ -98,7 +98,7 @@
           "name": "How do 14-day free starter access, accounts, and Offzone Pro work?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Every new Offzone install includes 14 days of free starter access from first launch with no sign-in or subscription required up front. After 14 days, sign in with Apple, Google, or email and subscribe to Offzone Pro (US$4.99/month or US$29.99/year in the US) to continue activating rules, starting focus, and writing reflections. Verify an email account before saving account changes or purchasing, and use Forgot password? on the email sign-in screen if you need a reset. To add another sign-in method to an existing account, sign in first and open Linked sign-in methods. Manage iOS subscriptions through your Apple account and Android subscriptions through Google Play; deleting your Offzone account does not cancel a store subscription. Restore access for active sessions and reading, exporting, or deleting saved journal entries always stay free."
+            "text": "Every new Offzone install includes 14 days of free starter access from first launch with no sign-in or subscription required up front. After 14 days, sign in with Apple, Google, or email and unlock Offzone Pro (US$4.99/month, US$29.99/year, or US$39.99 one-time Lifetime in the US) to continue activating rules, starting focus, and writing reflections. Verify an email account before saving account changes or purchasing, and use Forgot password? on the email sign-in screen if you need a reset. To add another sign-in method to an existing account, sign in first and open Linked sign-in methods. Manage iOS subscriptions through your Apple account and Android subscriptions through Google Play; deleting your Offzone account does not cancel a store subscription. Emergency recovery and reading, exporting, or deleting saved journal entries always stay free."
           }
         },
         {
@@ -263,8 +263,8 @@ footer a:hover{color:var(--pine);text-decoration:underline}
 <main>
   <p class="kicker">Help &amp; FAQ</p>
   <h1>Offzone Support</h1>
-  <p class="meta">Last updated <time datetime="2026-11-30">November 30, 2026</time> · Applies to iOS 2.2 and Android 2.2.0</p>
-  <p class="intro">Troubleshooting steps and direct answers for iOS Screen Time rules, Android AccessibilityService permissions, optional 150 m place focus, journal exports, subscriptions, and account deletion. For full architecture details, read <a href="../how-it-works/">How Offzone works</a> or <a href="../pricing/">Pricing &amp; 14-day free access</a>.</p>
+  <p class="meta">Last updated <time datetime="2026-12-01">December 1, 2026</time> · Applies to Android 2.3.0 (live) and iOS 2.3.0 (rolling out)</p>
+  <p class="intro">Troubleshooting steps and direct answers for iOS Screen Time rules, Android AccessibilityService permissions, Focus Lock modes, optional 150 m place focus, journal exports, subscriptions, and account deletion. For full architecture details, read <a href="../how-it-works/">How Offzone works</a> or <a href="../pricing/">Pricing &amp; 14-day free access</a>.</p>
 
   <section id="ios-rules">
     <h2>Why is a rule not activating on iOS?</h2>
@@ -272,18 +272,18 @@ footer a:hover{color:var(--pine);text-decoration:underline}
   </section>
 
   <section id="restore-access">
-    <h2>How do I restore access immediately during a block?</h2>
-    <p class="support-answer">Open Offzone or the calm pause screen and choose Restore access to end an active focus session right away. Emergency recovery in Offzone is always free with no payment or forced wait timer, even after the 14-day starter period without Offzone Pro. Your saved rule stays intact unless you delete it.</p>
+    <h2>How do Focus Lock modes and Restore access work during a block?</h2>
+    <p class="support-answer">Offzone 2.3.0 supports three Focus Lock modes per rule and Quick focus session. Flexible lets you tap Restore access immediately from Home or the pause screen. 45s delay requires a 45-second breathing pause before unlocking early. Deep Lock (default) hides early unlock and rule editing until the session ends (and enables app-removal protection on iOS). Free emergency recovery remains available if permissions break or a subscription ends, and your saved rule stays intact unless you delete it.</p>
   </section>
 
   <section id="place-focus">
     <h2>How does starting focus at a place work in current Offzone versions?</h2>
-    <p class="support-answer">Current Offzone versions (iOS 2.2 and Android 2.2.0) combine optional 150 m map place conditions and daily time windows with an explicit Start focus action. NFC setup from older versions is no longer available on iOS or Android. Add a place in Step 2 of your rule, apply the rule from Home, confirm arrival during the scheduled window, and tap Start focus.</p>
+    <p class="support-answer">Current Offzone versions (Android 2.3.0 live and iOS 2.3.0 rolling out) combine optional 150 m map place conditions and daily time windows with an explicit Start focus action. NFC setup from older versions is no longer available on iOS or Android. New rules start with the place toggle enabled (switchable to time-only in one tap); apply the rule from Home, confirm arrival during the scheduled window, and tap Start focus.</p>
   </section>
 
   <section id="account-purchases">
     <h2>How do 14-day free starter access, accounts, and Offzone Pro work?</h2>
-    <p class="support-answer">Every new Offzone install includes 14 days of free starter access from first launch with no sign-in or subscription required up front. After 14 days, sign in with Apple, Google, or email and subscribe to Offzone Pro (US$4.99/month or US$29.99/year in the US) to continue activating rules, starting focus, and writing reflections. Verify an email account before saving account changes or purchasing, and use Forgot password? on the email sign-in screen if you need a reset. To add another sign-in method to an existing account, sign in first and open Linked sign-in methods. Manage iOS subscriptions through your Apple account and Android subscriptions through Google Play; deleting your Offzone account does not cancel a store subscription. Restore access for active sessions and reading, exporting, or deleting saved journal entries always stay free.</p>
+    <p class="support-answer">Every new Offzone install includes 14 days of free starter access from first launch with no sign-in or subscription required up front. After 14 days, sign in with Apple, Google, or email and unlock Offzone Pro (US$4.99/month, US$29.99/year, or US$39.99 one-time Lifetime in the US) to continue activating rules, starting focus, and writing reflections. Verify an email account before saving account changes or purchasing, and use Forgot password? on the email sign-in screen if you need a reset. To add another sign-in method to an existing account, sign in first and open Linked sign-in methods. Manage iOS subscriptions through your Apple account and Android subscriptions through Google Play; deleting your Offzone account does not cancel a store subscription. Emergency recovery and reading, exporting, or deleting saved journal entries always stay free.</p>
   </section>
 
   <section id="android-rules">

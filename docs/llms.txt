@@ -1,33 +1,40 @@
 # Offzone
 
-> Privacy-first app blocker and focus timer for iOS 18+ and Android 8.0+. Block apps by schedule or optional 150 m place, start 15/25/50 min Quick focus, free for 14 days.
+> Privacy-first app blocker and focus timer for iOS 18+ and Android 8.0+. Block apps with Deep Lock, 45s breathing delay, or Flexible mode, optional 150 m places, and 15/25/50/90 min Quick focus—14 days free without sign-in.
 
 ## Core Pages
 
-- [Offzone Home](https://offzone.app/): Overview of Offzone for iOS and Android, app previews, 14-day free starter access, iOS vs Android specs, and frequently asked questions.
-- [How Offzone Works](https://offzone.app/how-it-works/): Detailed guide to two-step blocking rules, Apple Screen Time (Family Controls), Android AccessibilityService, optional 150 m map zones, Quick focus timers, and Restore access.
-- [Pricing & 14-Day Free Access](https://offzone.app/pricing/): Breakdown of 14-day free starter access without sign-in, Offzone Pro monthly ($4.99), annual ($29.99), and one-time Lifetime ($39.99) plans, and features that remain free after day 14.
+- [Offzone Home](https://offzone.app/): Overview of Offzone for iOS and Android, 60-second walkthrough video, Focus Lock modes, 14-day free starter access, iOS vs Android specs, and FAQ.
+- [How Offzone Works](https://offzone.app/how-it-works/): Detailed guide to two-step blocking rules, Deep Lock / 45s delay / Flexible modes, Apple Screen Time (Family Controls), Android AccessibilityService, optional 150 m map zones, and 15/25/50/90 min Quick focus.
+- [Pricing & 14-Day Free Access](https://offzone.app/pricing/): Breakdown of 14-day free starter access without sign-in or card, Offzone Pro monthly ($4.99), annual ($29.99), and one-time Lifetime ($39.99) plans, and features that stay free after day 14.
 - [About Offzone](https://offzone.app/about/): Product architecture, explicit Start focus design philosophy, on-device privacy model, supported languages, release versions, and verified store identifiers.
-- [Support & FAQ](https://offzone.app/support/): Troubleshooting for iOS Screen Time, Android AccessibilityService, place monitoring, OpenStreetMap tiles, journal JSON export/import, subscriptions, and account deletion.
+- [Support & FAQ](https://offzone.app/support/): Troubleshooting for iOS Screen Time, Android AccessibilityService, Focus Lock modes, place monitoring, OpenStreetMap tiles, journal JSON export/import, subscriptions, and account deletion.
 - [Privacy Policy](https://offzone.app/privacy/): Complete disclosure of on-device storage, permissions, Firebase Authentication, Cloud Firestore, RevenueCat, OpenStreetMap, analytics, and deletion controls.
+
+## Comparisons & Alternatives
+
+- [Offzone vs Opal (2026)](https://offzone.app/alternatives/opal/): Head-to-head comparison of Offzone ($29.99/yr or $39.99 Lifetime) and Opal ($99.99/yr or $399 Lifetime) across Deep Lock, 14-day no-card starter access, iOS & Android support, and privacy.
+- [Offzone vs one sec (2026)](https://offzone.app/alternatives/one-sec/): Comparison of Offzone's 45s breathing delay + full scheduled Deep Lock against one sec's per-open intervention model, cross-platform coverage, and $39.99 vs $99.99 Lifetime pricing.
+- [App Blocker Without Subscription (2026)](https://offzone.app/alternatives/no-subscription-app-blocker/): Comparison of one-time Lifetime app blocker pricing across Offzone ($39.99), Jomo ($99.99), one sec ($99.99), Freedom ($199 list), and Opal ($399) as of December 2026.
 
 ## Official Listings
 
-- [Apple App Store (iOS)](https://apps.apple.com/us/app/offzone-app-blocker-focus/id6809377856): Official iOS app listing (App ID id6809377856, iOS 18.0 or later, version 2.2).
-- [Google Play Store (Android)](https://play.google.com/store/apps/details?id=com.exchip.roomdns): Official Android app listing (package ID com.exchip.roomdns, Android 8.0 / API 26 or later, version 2.2.0).
+- [Apple App Store (iOS)](https://apps.apple.com/us/app/offzone-app-blocker-focus/id6809377856): Official iOS app listing (App ID id6809377856, iOS 18.0 or later, version 2.3.0 rolling out).
+- [Google Play Store (Android)](https://play.google.com/store/apps/details?id=com.exchip.roomdns): Official Android app listing (package ID com.exchip.roomdns, Android 8.0 / API 26 or later, version 2.3.0 live).
 - [GitHub Repository](https://github.com/crazydumbbell/offzone): Public source configuration, documentation, and issue tracker for Offzone.
 
 ## Key Facts
 
 - App name: Offzone: App Blocker & Focus (short name: Offzone)
 - Category: Productivity / Digital Wellbeing (App Blocker & Focus Timer)
-- Platforms & minimum OS: iOS 18.0+ (SwiftUI, Apple Screen Time / Family Controls, v2.2) and Android 8.0+ / API 26+ (Kotlin/Compose, AccessibilityService API, v2.2.0)
+- Platforms & minimum OS: iOS 18.0+ (SwiftUI, Apple Screen Time / Family Controls, v2.3.0 rolling out) and Android 8.0+ / API 26+ (Kotlin/Compose, AccessibilityService API, v2.3.0 live)
 - Official store IDs: Apple App Store `id6809377856`; Google Play `com.exchip.roomdns`
 - Languages: 10 languages (English, Korean, Japanese, Simplified Chinese, Traditional Chinese, Spanish, French, German, Brazilian Portuguese, Italian)
 - Free starter access: 14 full days from first launch with no sign-in or payment required up front
 - Paid plans: Offzone Pro — US$4.99/month, US$29.99/year, or US$39.99 one-time Lifetime (exact local prices shown in App Store and Google Play)
-- Always-free safeguards: Emergency Restore access during any active focus session, plus reading, exporting, and deleting saved local journal entries
-- Core differentiators: Manual Start focus (arriving at a 150 m place never locks the phone automatically), on-device-only storage for apps/rules/places/journal, no ads, and no cross-app tracking
+- Focus Lock modes (v2.3.0): Deep Lock (default; no early unlock during active session + iOS app-removal protection), 45s delay (breathing countdown before unlocking), and Flexible (immediate unlock)
+- Always-free safeguards: Emergency recovery on permission errors or lapsed plans, plus reading, exporting, and deleting saved local journal entries
+- Core differentiators: Manual Start focus (arriving at a 150 m place never locks the phone automatically), on-device-only storage for apps/rules/places/streaks/journal, no ads, and no cross-app tracking
 - Extended AI reference: https://offzone.app/llms-full.txt
 
 ## Contact

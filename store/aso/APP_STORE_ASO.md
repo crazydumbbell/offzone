@@ -6,28 +6,29 @@
 - **Subtitle (29/30)**: `Screen Time, Schedule & Timer`
 - **Keywords (100/100)**: `website,social,lock,limit,distraction,pomodoro,study,detox,habit,location,journal,phone,scroll,sleep`
 - **Promotional Text (163/170)**: 14 days free from first launch — no sign-in upfront. Pick apps, set a schedule or optional 150 m zone, and tap Start focus. Continue with Offzone Pro after day 14.
-- **What’s New**: Start using Offzone right away with 14 days of free access from your first launch—no upfront paywall or sign-in required. After 14 days, continue with Offzone Pro (or restore purchases anytime). Added an in-app Send feedback screen for bug reports and feature requests, plus native in-app review prompts after completed focus sessions.
+- **What’s New**: Added three Focus Lock modes (Deep Lock, 45s delay, and Flexible) for rules and Quick focus, plus a 90-minute Quick focus option, live session progress bars, local focus streak stats, and place trigger enabled by default when creating new rules.
 
-### Description (1848/4000)
+### Description (2187/4000)
 
-Start with 14 days free from first launch — no sign-in upfront. Offzone blocks distracting apps and websites on your schedule so you can stay with your work, study, or rest.
+Start with 14 days free from first launch — no sign-in or card upfront. Offzone blocks distracting apps and websites on your schedule with Deep Lock, a 45-second breathing delay, optional 150 m place zones, and Quick focus timers.
 
 What you can do
+• Choose your Focus Lock strength: Deep Lock (hides early unlock and edits until the session ends, with app-removal protection), 45s delay (breathing countdown before unlocking), or Flexible.
 • Pick apps, categories, and websites with Apple's Screen Time selector.
 • Build rules in two steps: choose apps first, then set your time window, weekdays, and an optional 150 m map zone.
-• Tap Start focus during your scheduled window (and inside your saved 150 m zone when added), or launch 15, 25, or 50 minute Quick focus anywhere without a place.
-• Write weekly plans and daily reflections stored locally on your device.
-• Restore access remains available at no extra charge whenever a session or shield is active.
+• Tap Start focus during your scheduled window (and inside your saved 150 m zone when added), or launch 15, 25, 50, or 90 minute Quick focus anywhere without a place.
+• Track local focus minutes, streaks, weekly plans, and daily reflections stored privately on your device.
+• Emergency recovery stays free if permissions break or a subscription ends.
 
 Permissions and privacy
 • Screen Time (Family Controls) shields your chosen apps and websites on-device. Your app list stays on your device and is never uploaded.
 • Location access is optional and used only for rules with a saved 150 m zone. Those rules require Always and Precise Location in Settings. Radius detection is approximate, varies with system conditions, and does not identify specific rooms. Arrival never starts blocking on its own.
 
-Subscriptions
-Every new install includes 14 days of full free access from first launch. After 14 days, an Offzone account sign-in and an Offzone Pro subscription are required to continue activating blocking rules, starting scheduled focus, launching Quick focus, and writing weekly plans or daily reflections. Payment is charged to your Apple ID account at confirmation of purchase and renews automatically unless cancelled at least 24 hours before the end of the current period. Manage or cancel anytime in App Store account settings.
+Subscriptions & Lifetime
+Every new install includes 14 days of full free access from first launch. After 14 days, an Offzone account sign-in and Offzone Pro (monthly, annual, or one-time Lifetime) are required to continue activating blocking rules, starting scheduled focus, launching Quick focus, and writing weekly plans or daily reflections. Subscriptions are charged to your Apple ID account at confirmation of purchase and renew automatically unless cancelled at least 24 hours before the end of the current period. Manage or cancel anytime in App Store account settings; Lifetime is a one-time purchase with no renewal.
 
 Terms of Use (EULA): https://www.apple.com/legal/internet-services/itunes/dev/stdeula/
-Privacy Policy: https://crazydumbbell.github.io/offzone/privacy/
+Privacy Policy: https://offzone.app/privacy/
 
 ---
 
@@ -37,9 +38,9 @@ Privacy Policy: https://crazydumbbell.github.io/offzone/privacy/
 - **Subtitle (19/30)**: `스크린타임 · 일정 · 장소별 차단`
 - **Keywords (99/100)**: `공부,앱잠금,폰잠금,웹사이트,뽀모도로,포모도로,사용시간,시간관리,화면제한,스마트폰중독,디지털디톡스,방해금지,습관,루틴,회고,몰입,수험생,위치,자기관리,SNS,계획,업무,독서,수면`
 - **Promotional Text (99/170)**: 첫 실행 14일 무료, 사전 로그인 없이 바로 시작해요. 2단계로 차단 앱과 일정·선택형 150m 장소를 정해 집중을 켜고 14일 뒤 Offzone Pro로 이어 갈 수 있어요.
-- **What’s New**: 첫 실행부터 14일 동안 결제나 로그인 없이 차단 규칙, 바로 집중, 주간 계획·일간 회고를 바로 쓸 수 있어요. 14일 뒤에는 Offzone Pro로 이어 갈 수 있으며 진행 중인 집중은 언제든 해제할 수 있어요. 앱 안에서 버그와 의견을 바로 남기는 피드백 화면과 집중 완료 뒤 자연스러운 리뷰 안내도 추가했어요.
+- **What’s New**: 규칙과 바로 집중에 잠금 강도 3단계(완전 잠금·45초 대기·자유 해제)를 추가하고, 바로 집중 90분 옵션, 실시간 진행률 바, 오늘의 집중 시간과 연속 기록 표시, 새 규칙 생성 시 장소 옵션 기본 켜짐을 반영했어요.
 
-### Description (990/4000)
+### Description (970/4000)
 
 첫 실행부터 14일 무료, 로그인 없이 바로 써 보세요. 정한 일정에 맞춰 산만한 앱과 웹사이트를 내려놓고 사용자가 직접 집중을 시작하는 스크린타임 관리 앱이에요.
 
@@ -58,7 +59,7 @@ Privacy Policy: https://crazydumbbell.github.io/offzone/privacy/
 첫 실행부터 14일 동안 무료로 모든 기능을 이용할 수 있어요. 14일 뒤 계속 규칙을 활성화하고 예정 집중·바로 집중·주간 계획·일간 회고를 쓰려면 Offzone 계정 로그인과 Offzone Pro 구독이 필요해요. 결제는 구매 확인 시 Apple ID로 청구되고 현재 기간이 끝나기 최소 24시간 전에 해지하지 않으면 자동 갱신돼요. App Store 계정 설정에서 언제든 관리하거나 해지할 수 있어요.
 
 이용약관(EULA): https://www.apple.com/legal/internet-services/itunes/dev/stdeula/
-개인정보 처리방침: https://crazydumbbell.github.io/offzone/privacy/
+개인정보 처리방침: https://offzone.app/privacy/
 
 ---
 
@@ -68,9 +69,9 @@ Privacy Policy: https://crazydumbbell.github.io/offzone/privacy/
 - **Subtitle (19/30)**: `スクリーンタイム・予定と場所でブロック`
 - **Keywords (100/100)**: `ロック,スマホ依存,勉強,ポモドーロ,SNS,使いすぎ防止,習慣,受験,作業,時間管理,ふりかえり,記録,位置情報,ウェブサイト,デジタルデトックス,先延ばし,ルーティン,遮断,計画,読書,資格,自習`
 - **Promotional Text (86/170)**: 初回14日間無料・事前登録なしですぐ開始。2ステップでアプリと予定、任意の150mエリアを設定して手動で集中を始められます。14日後はOffzone Proで継続できます。
-- **What’s New**: 初回起動から14日間、事前ログインや登録なしで制限ルール・クイック集中・日々のふりかえりをすぐ試せるようになりました。14日後はOffzone Proで継続できます（進行中の集中解除は常に無料です）。不具合報告や要望を送れるアプリ内フィードバック画面と、集中完了後のレビュー案内も追加しました。
+- **What’s New**: ルールとクイック集中に3段階のロック強度（完全ロック・45秒待機・いつでも解除）を追加しました。90分のクイック集中、進捗バー、ローカル集中記録と連続日数、新規ルール作成時の場所トリガー初期オンに対応しました。
 
-### Description (991/4000)
+### Description (971/4000)
 
 初回起動から14日間は無料・事前登録なしですぐ試せます。決めたスケジュールに合わせて気になるアプリやWebサイトを一時停止し、自分の操作で集中を始められるアプリです。
 
@@ -89,7 +90,7 @@ Privacy Policy: https://crazydumbbell.github.io/offzone/privacy/
 初回起動から14日間は全機能を無料で利用できます。14日後に制限ルールの有効化、スケジュール集中、クイック集中、週間計画・毎日のふりかえりを継続するには、OffzoneアカウントでのログインとOffzone Proのサブスクリプションが必要です。お支払いは購入確定時にApple IDアカウントに請求され、現在の期間が終了する少なくとも24時間前までに解約しない限り自動更新されます。App Storeのアカウント設定からいつでも管理・解約できます。
 
 利用規約（EULA）: https://www.apple.com/legal/internet-services/itunes/dev/stdeula/
-プライバシーポリシー: https://crazydumbbell.github.io/offzone/privacy/
+プライバシーポリシー: https://offzone.app/privacy/
 
 ---
 
@@ -99,9 +100,9 @@ Privacy Policy: https://crazydumbbell.github.io/offzone/privacy/
 - **Subtitle (14/30)**: `屏幕使用时间·日程与地点拦截`
 - **Keywords (98/100)**: `App锁,应用锁,网站,自律,番茄钟,戒手机,防沉迷,学习,工作,备考,考研,复盘,习惯,时间管理,手机控,位置,数字排毒,自控,日记,规划,社交,作息,自习,极简,拖延症,分心,学生,办公,睡眠`
 - **Promotional Text (77/170)**: 首次启动免费体验 14 天，无需提前登录。两步选定分心应用、日程与可选 150 米地点后手动开启专注，14 天后可订阅 Offzone Pro 继续使用。
-- **What’s New**: 首次启动即可免费完整体验 14 天，无需提前登录或订阅就能设置屏蔽规则、快速专注和每日回顾。14 天后可通过 Offzone Pro 继续使用，进行中的专注仍可随时免费恢复访问。新增应用内反馈入口方便提交问题与建议，并加入专注完成后的原生评分提示。
+- **What’s New**: 为规则和快速专注新增 3 档锁定强度（深度锁定、45 秒缓冲、随时解除），加入 90 分钟快速专注、实时进度条与本地专注统计和连续天数，新建规则默认开启地点选项。
 
-### Description (752/4000)
+### Description (732/4000)
 
 首次启动即享 14 天完整免费体验，无需提前登录。按你的日程暂搁分心应用与网站，两步设好规则，每次专注都由你手动开启。
 
@@ -120,7 +121,7 @@ Privacy Policy: https://crazydumbbell.github.io/offzone/privacy/
 首次启动包含 14 天完整免费体验。14 天后继续启用屏蔽规则、开始定时专注、使用快速专注以及编写每周目标与每日回顾，需登录 Offzone 账户并订阅 Offzone Pro。费用在确认购买时向你的 Apple ID 账户收取；除非在当前订阅期结束前至少 24 小时取消，否则将自动续期。你随时可在 App Store 账户设置中管理或取消订阅。
 
 使用条款 (EULA): https://www.apple.com/legal/internet-services/itunes/dev/stdeula/
-隐私政策: https://crazydumbbell.github.io/offzone/privacy/
+隐私政策: https://offzone.app/privacy/
 
 ---
 
@@ -130,9 +131,9 @@ Privacy Policy: https://crazydumbbell.github.io/offzone/privacy/
 - **Subtitle (14/30)**: `螢幕使用時間・排程與地點限制`
 - **Keywords (98/100)**: `鎖手機,上鎖,網站,番茄鐘,戒手機,防沉迷,讀書,學習,自律,習慣,工作,考試,備考,時間管理,回顧,日誌,位置,專心,阻擋,數位排毒,規劃,社群,作息,自習,拖延症,分心,學生,辦公,極簡,睡眠`
 - **Promotional Text (82/170)**: 首次啟動免費體驗 14 天，無須提前登入。2 步驟選取分心 App、排程與選填 150 公尺地點後手動開始專注，14 天後可訂閱 Offzone Pro 繼續使用。
-- **What’s New**: 首次啟動即可免費完整體驗 14 天，無須提前登入或訂閱就能設定封鎖規則、快速專注與每日回顧。14 天後可透過 Offzone Pro 繼續使用，進行中的專注仍可隨時免費恢復存取。新增 App 內意見回饋畫面方便回報問題與建議，並加入專注完成後的原生評分提示。
+- **What’s New**: 為規則與快速專注新增 3 檔鎖定強度（深度鎖定、45 秒緩衝、隨時解除），加入 90 分鐘快速專注、即時進度條與本機專注統計和連續天數，建立新規則預設開啟地點選項。
 
-### Description (797/4000)
+### Description (777/4000)
 
 首次啟動即享 14 天完整免費體驗，無須提前登入。依照你的排程暫時放下分心的 App 與網站，2 步驟設好規則，每次專注都由你手動開始。
 
@@ -151,7 +152,7 @@ Privacy Policy: https://crazydumbbell.github.io/offzone/privacy/
 首次啟動包含 14 天完整免費體驗。14 天後繼續啟用封鎖規則、開始排程專注、使用快速專注以及撰寫每週目標與每日回顧，須登入 Offzone 帳號並訂閱 Offzone Pro。費用將於確認購買時向你的 Apple ID 帳號收取；除非在目前訂閱期結束前至少 24 小時取消，否則將會自動續訂。你隨時可在 App Store 帳號設定中管理或取消訂閱。
 
 使用條款（EULA）：https://www.apple.com/legal/internet-services/itunes/dev/stdeula/
-隱私權政策：https://crazydumbbell.github.io/offzone/privacy/
+隱私權政策：https://offzone.app/privacy/
 
 ---
 
@@ -161,9 +162,9 @@ Privacy Policy: https://crazydumbbell.github.io/offzone/privacy/
 - **Subtitle (29/30)**: `Tiempo de uso y Concentración`
 - **Keywords (97/100)**: `bloquear,web,pantalla,horario,temporizador,pomodoro,estudio,hábito,rutina,detox,lugar,diario,foco`
 - **Promotional Text (167/170)**: 14 días gratis desde el primer inicio, sin registro previo. Elige apps, horario y zona opcional de 150 m, y pulsa Iniciar concentración. Después sigue con Offzone Pro.
-- **What’s New**: Empieza a usar Offzone de inmediato con 14 días de acceso gratuito desde el primer inicio, sin registro ni pago previo. Después de 14 días, continúa con Offzone Pro (Restaurar acceso sigue siempre disponible en sesiones activas). Añadimos una pantalla de comentarios dentro de la app y avisos nativos de reseña tras completar sesiones.
+- **What’s New**: Añadimos tres modos de bloqueo (Bloqueo total, Espera de 45 s y Flexible) para reglas y Concentración rápida, opción de 90 minutos, barra de progreso en vivo, racha local y activación de lugar por defecto al crear reglas.
 
-### Description (2052/4000)
+### Description (2032/4000)
 
 Empieza con 14 días gratis desde el primer inicio, sin registro previo. Offzone pausa apps y sitios web que distraen según tu horario para que te centres en estudiar, trabajar o descansar.
 
@@ -182,7 +183,7 @@ Suscripciones
 Cada nueva instalación incluye 14 días de acceso gratuito completo desde el primer inicio. Después de 14 días, para seguir activando reglas, iniciando sesiones programadas, usando Concentración rápida y escribiendo propósitos o reflexiones necesitas una cuenta de Offzone y una suscripción a Offzone Pro. El pago se carga a tu cuenta de Apple ID al confirmar la compra y se renueva automáticamente salvo que canceles al menos 24 horas antes del final del periodo vigente. Puedes gestionar o cancelar la suscripción en cualquier momento en los ajustes de tu cuenta del App Store.
 
 Condiciones de uso (EULA): https://www.apple.com/legal/internet-services/itunes/dev/stdeula/
-Política de privacidad: https://crazydumbbell.github.io/offzone/privacy/
+Política de privacidad: https://offzone.app/privacy/
 
 ---
 
@@ -192,9 +193,9 @@ Política de privacidad: https://crazydumbbell.github.io/offzone/privacy/
 - **Subtitle (29/30)**: `Temps d’écran & Concentration`
 - **Keywords (98/100)**: `bloquer,site,minuteur,pomodoro,étude,focus,habitude,routine,détox,distraction,horaire,lieu,journal`
 - **Promotional Text (169/170)**: 14 jours gratuits dès le premier lancement, sans inscription préalable. Choisissez apps, horaire et zone 150 m facultative, puis lancez la concentration. Suite avec Pro.
-- **What’s New**: Utilisez Offzone immédiatement grâce à 14 jours d’accès gratuit dès le premier lancement, sans inscription préalable. Au bout de 14 jours, poursuivez avec Offzone Pro (Rétablir l’accès reste toujours disponible pendant une session active). Ajout d’un écran d’avis intégré pour signaler des bugs ou idées et d’invites d’évaluation natives après les sessions terminées.
+- **What’s New**: Ajout de trois modes de verrouillage (Verrouillage strict, Délai 45 s et Flexible) pour les règles et la Concentration rapide, option 90 minutes, barre de progression, série locale et déclenchement par lieu activé par défaut.
 
-### Description (2116/4000)
+### Description (2096/4000)
 
 Profitez de 14 jours gratuits dès le premier lancement, sans inscription préalable. Offzone met en pause les apps et sites web distrayants selon votre emploi du temps.
 
@@ -213,7 +214,7 @@ Abonnements
 Chaque nouvelle installation inclut 14 jours d’accès gratuit complet dès le premier lancement. Après 14 jours, la connexion à un compte Offzone et un abonnement Offzone Pro sont requis pour continuer à activer des règles, lancer la concentration ou rédiger des réflexions. Le paiement est débité de votre compte Apple ID lors de la confirmation d’achat et l’abonnement est renouvelé automatiquement sauf annulation au moins 24 heures avant la fin de la période en cours. Gérez ou annulez votre abonnement à tout moment dans les réglages de votre compte App Store.
 
 Conditions d’utilisation (EULA) : https://www.apple.com/legal/internet-services/itunes/dev/stdeula/
-Politique de confidentialité : https://crazydumbbell.github.io/offzone/privacy/
+Politique de confidentialité : https://offzone.app/privacy/
 
 ---
 
@@ -223,9 +224,9 @@ Politique de confidentialité : https://crazydumbbell.github.io/offzone/privacy/
 - **Subtitle (27/30)**: `Bildschirmzeit, Timer & Ort`
 - **Keywords (97/100)**: `sperren,sperre,website,ablenkung,konzentration,pomodoro,lernen,routine,detox,zeitplan,limit,handy`
 - **Promotional Text (166/170)**: 14 Tage kostenlos ab dem ersten Start — ohne Anmeldung vorab. Apps, Zeitplan und optionale 150-m-Zone wählen und Fokus starten. Danach geht es mit Offzone Pro weiter.
-- **What’s New**: Starte direkt mit 14 Tagen kostenlosem Zugang ab dem ersten Start — ohne vorherige Anmeldung oder Bezahlschranke. Nach 14 Tagen kannst du mit Offzone Pro weitermachen (Zugriff freigeben bleibt bei laufender Sitzung immer kostenlos). Neu: Feedback-Ansicht direkt in der App für Fehler und Ideen sowie native Bewertungsabfragen nach abgeschlossenen Fokussitzungen.
+- **What’s New**: Neu: Drei Sperrmodi (Strikte Sperre, 45 s Pause und Flexibel) für Regeln und Schnellfokus, 90-Minuten-Option, Fortschrittsbalken, lokale Fokus-Serie sowie standardmäßig aktivierte Ortsoption bei neuen Regeln.
 
-### Description (1980/4000)
+### Description (1960/4000)
 
 Starte mit 14 Tagen kostenlos ab dem ersten Start — ohne Anmeldung vorab. Offzone pausiert ablenkende Apps und Websites nach deinem Zeitplan, damit du dranbleibst.
 
@@ -244,7 +245,7 @@ Abonnements
 Jede Neuinstallation enthält 14 Tage vollen kostenlosen Zugang ab dem ersten Start. Nach 14 Tagen sind ein Offzone-Konto und ein Offzone Pro Abo erforderlich, um Sperrregeln, geplante Fokussitzungen, Schnellfokus sowie Wochenvorsätze und Tagesreflexionen weiter zu nutzen. Die Zahlung wird bei Kaufbestätigung deinem Apple-ID-Konto belastet und verlängert sich automatisch, wenn nicht mindestens 24 Stunden vor Ablauf des aktuellen Zeitraums gekündigt wird. Verwalten oder kündigen kannst du jederzeit in den App-Store-Kontoeinstellungen.
 
 Nutzungsbedingungen (EULA): https://www.apple.com/legal/internet-services/itunes/dev/stdeula/
-Datenschutzerklärung: https://crazydumbbell.github.io/offzone/privacy/
+Datenschutzerklärung: https://offzone.app/privacy/
 
 ---
 
@@ -254,9 +255,9 @@ Datenschutzerklärung: https://crazydumbbell.github.io/offzone/privacy/
 - **Subtitle (27/30)**: `Tempo de Uso, Agenda e Foco`
 - **Keywords (100/100)**: `bloquear,site,tela,aplicativos,distração,pomodoro,estudo,hábito,rotina,detox,timer,local,diário,meta`
 - **Promotional Text (170/170)**: 14 dias grátis desde a primeira abertura, sem cadastro prévio. Escolha apps, horário e zona opcional de 150 m, e toque em Iniciar foco. Depois continue com o Offzone Pro.
-- **What’s New**: Comece a usar o Offzone imediatamente com 14 dias de acesso gratuito desde o primeiro uso, sem cadastro ou pagamento antecipado. Após 14 dias, continue com o Offzone Pro (Restaurar acesso continua sempre disponível em sessões ativas). Adicionamos envio de feedback no app para erros e ideias, além de pedidos nativos de avaliação após sessões concluídas.
+- **What’s New**: Adicionamos três modos de bloqueio (Bloqueio total, Espera de 45 s e Flexível) para regras e Foco rápido, opção de 90 minutos, barra de progresso ao vivo, sequência local e opção de local ativada por padrão em novas regras.
 
-### Description (1925/4000)
+### Description (1905/4000)
 
 Comece com 14 dias grátis desde a primeira abertura, sem cadastro prévio. O Offzone pausa apps e sites que distraem no seu horário para você estudar, trabalhar ou descansar melhor.
 
@@ -275,7 +276,7 @@ Assinaturas
 Toda nova instalação inclui 14 dias de acesso gratuito completo a partir da primeira abertura. Após 14 dias, é necessário fazer login em uma conta Offzone e ter uma assinatura Offzone Pro para continuar usando regras, foco agendado, Foco rápido e reflexões. A cobrança é feita na sua conta Apple ID na confirmação da compra, com renovação automática, salvo cancelamento pelo menos 24 horas antes do fim do período atual. Gerencie ou cancele quando quiser nos ajustes da conta da App Store.
 
 Termos de Uso (EULA): https://www.apple.com/legal/internet-services/itunes/dev/stdeula/
-Política de Privacidade: https://crazydumbbell.github.io/offzone/privacy/
+Política de Privacidade: https://offzone.app/privacy/
 
 ---
 
@@ -285,9 +286,9 @@ Política de Privacidade: https://crazydumbbell.github.io/offzone/privacy/
 - **Subtitle (25/30)**: `Tempo di utilizzo e Orari`
 - **Keywords (100/100)**: `blocco,siti,schermo,concentrazione,timer,pomodoro,studio,abitudine,routine,detox,luogo,diario,lavoro`
 - **Promotional Text (166/170)**: 14 giorni gratis dal primo avvio, senza accesso iniziale. Scegli app, orario e zona opzionale di 150 m, poi tocca Avvia concentrazione. Dopo continua con Offzone Pro.
-- **What’s New**: Inizia subito a usare Offzone con 14 giorni di accesso gratuito dal primo avvio, senza pagamento o accesso anticipato. Dopo 14 giorni puoi continuare con Offzone Pro (Ripristina accesso resta sempre gratuito durante le sessioni attive). Aggiunta la schermata Invia feedback in-app per bug e suggerimenti, oltre ai prompt nativi di recensione dopo le sessioni completate.
+- **What’s New**: Aggiunte tre modalità di blocco (Blocco totale, Attesa 45 s e Flessibile) per regole e Concentrazione rapida, opzione 90 minuti, barra di avanzamento, serie locale e opzione luogo attiva di default nelle nuove regole.
 
-### Description (2052/4000)
+### Description (2032/4000)
 
 Inizia con 14 giorni gratis dal primo avvio, senza accesso iniziale. Offzone mette in pausa app e siti web che distraggono secondo i tuoi orari, per studio, lavoro o riposo.
 
@@ -306,6 +307,6 @@ Abbonamenti
 Ogni nuova installazione include 14 giorni di accesso gratuito completo dal primo avvio. Dopo 14 giorni, per continuare ad attivare regole di blocco, avviare sessioni programmate, usare Concentrazione rapida e scrivere riflessioni sono necessari un account Offzone e un abbonamento Offzone Pro. Il pagamento viene addebitato sul tuo account Apple ID alla conferma dell’acquisto e si rinnova automaticamente se non annullato almeno 24 ore prima della scadenza del periodo in corso. Gestisci o annulla in qualsiasi momento dalle impostazioni dell’account App Store.
 
 Termini di utilizzo (EULA): https://www.apple.com/legal/internet-services/itunes/dev/stdeula/
-Informativa sulla privacy: https://crazydumbbell.github.io/offzone/privacy/
+Informativa sulla privacy: https://offzone.app/privacy/
 
 ---

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Offzone — App Blocker &amp; Focus Timer for iOS and Android</title>
-<meta name="description" content="Offzone is a privacy-first app blocker and focus timer for iOS 18+ and Android 8.0+. Try it free for 14 days without sign-in. Restore access stays free.">
+<meta name="description" content="Offzone is a privacy-first app blocker and focus timer for iOS 18+ and Android 8.0+ with Deep Lock, 45s delay, and 14 days free without sign-in.">
 <meta name="robots" content="index,follow">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="theme-color" content="#F7F0C7">
@@ -17,7 +17,7 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Offzone">
 <meta property="og:title" content="Offzone — App Blocker &amp; Focus Timer for iOS and Android">
-<meta property="og:description" content="Start with 14 days free on iOS 18+ and Android 8.0+. Set two-step rules, add an optional 150 m place, run 15/25/50 min Quick focus, and restore access anytime for free.">
+<meta property="og:description" content="Start with 14 days free on iOS 18+ and Android 8.0+. Choose Deep Lock, 45s delay, or Flexible mode, run 15/25/50/90 min Quick focus, and unlock Pro monthly, yearly, or one-time Lifetime.">
 <meta property="og:url" content="https://offzone.app/">
 <meta property="og:image" content="https://offzone.app/assets/og-card.png">
 <meta property="og:image:width" content="1200">
@@ -81,7 +81,7 @@
       "name": "Offzone: App Blocker & Focus",
       "alternateName": "Offzone",
       "operatingSystem": "iOS 18.0 or later, Android 8.0 or later",
-      "softwareVersion": "2.2",
+      "softwareVersion": "2.3.0",
       "applicationCategory": "ProductivityApplication",
       "inLanguage": ["en", "ko", "ja", "zh-Hans", "zh-Hant", "es", "fr", "de", "pt-BR", "it"],
       "url": "https://offzone.app/",
@@ -93,15 +93,15 @@
         "https://offzone.app/assets/screen-pause.webp",
         "https://offzone.app/assets/screen-journal.webp"
       ],
-      "description": "Offzone is a privacy-first app blocker and focus timer for iOS 18+ and Android 8.0+. Create two-step rules by schedule or optional 150 m place, start 15, 25, or 50 minute Quick focus timers, keep weekly plans and daily reflections on-device, and use emergency Restore access for free.",
+      "description": "Offzone is a privacy-first app blocker and focus timer for iOS 18+ and Android 8.0+. Create two-step rules by schedule or optional 150 m place, choose Deep Lock, 45s breathing delay, or Flexible lock mode, run 15, 25, 50, or 90 minute Quick focus timers, and keep focus streaks and daily reflections on-device.",
       "featureList": [
         "14 days of free starter access from first launch with no sign-in or payment up front",
+        "Three Focus Lock modes: Deep Lock (no early unlock during active focus), 45s breathing delay, and Flexible",
         "Two-step blocking rules for apps, plus categories and websites on iOS via Apple Screen Time",
         "Optional 150 m map radius zones with explicit manual Start focus (never auto-locks on arrival)",
-        "15, 25, and 50 minute Quick focus timer without requiring a saved place",
-        "Always-free emergency Restore access during any active session",
-        "On-device weekly plans and daily reflections excluded from cloud backups",
-        "10 supported languages with no ads and no cross-app tracking"
+        "15, 25, 50, and 90 minute Quick focus timer without requiring a saved place",
+        "On-device focus streak stats, weekly plans, and daily reflections excluded from cloud backups",
+        "Free emergency recovery on permission or subscription errors and 10 supported languages with no ads"
       ],
       "downloadUrl": [
         "https://apps.apple.com/us/app/offzone-app-blocker-focus/id6809377856",
@@ -165,7 +165,7 @@
       "description": "Offzone is a privacy-first app blocker and focus timer for iOS 18+ and Android 8.0+. Try it free for 14 days without sign-in. Restore access stays free.",
       "inLanguage": "en",
       "datePublished": "2026-11-27",
-      "dateModified": "2026-11-30",
+      "dateModified": "2026-12-01",
       "isPartOf": {
         "@id": "https://offzone.app/#website"
       },
@@ -186,7 +186,7 @@
           "name": "What is Offzone?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Offzone is an app blocker and focus timer for iOS 18+ and Android 8.0+ that pauses distracting apps on your schedule or inside an optional 150 m map zone. It also includes 15, 25, and 50 minute Quick focus timers, on-device weekly plans and daily reflections, and 14 days of free starter access from first launch with no sign-in required."
+            "text": "Offzone is an app blocker and focus timer for iOS 18+ and Android 8.0+ that pauses distracting apps on your schedule or inside an optional 150 m map zone. It includes three Focus Lock modes (Deep Lock, 45s breathing delay, and Flexible), 15/25/50/90 minute Quick focus timers, local focus streaks and daily reflections, and 14 days of free starter access from first launch with no sign-in required."
           }
         },
         {
@@ -215,10 +215,10 @@
         },
         {
           "@type": "Question",
-          "name": "How do I unblock apps in an emergency?",
+          "name": "How do Deep Lock, 45s delay, and Flexible unlock modes work?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Open Offzone or the pause screen over any blocked app and tap Restore access. Emergency recovery is always free in every tier—including after day 14 without Offzone Pro—with no payment requirement and no forced countdown delay. Your saved rule stays in your list unless you delete it."
+            "text": "Every rule and Quick focus session lets you choose one of three Focus Lock modes (v2.3.0). Deep Lock (default) hides early unlock and rule editing until the session ends, and prevents app deletion on iOS while active. 45s delay requires a 45-second breathing pause before unlocking early. Flexible lets you tap Restore access immediately. Free emergency recovery remains available if permissions fail or a subscription ends."
           }
         },
         {
@@ -833,7 +833,7 @@ footer a:hover{
     <div>
       <p class="badge-pill">14 days free from first launch</p>
       <h1 id="hero-title">Block distracting apps on your schedule.</h1>
-      <p class="lead hero-summary">Offzone is an app blocker and focus timer for iOS 18+ and Android 8.0+. Build a rule in two steps, add an optional 150 m place, or run a 15, 25, or 50 minute Quick focus timer with no sign-in or payment up front.</p>
+      <p class="lead hero-summary">Offzone is an app blocker and focus timer for iOS 18+ and Android 8.0+. Build a rule in two steps, choose Deep Lock, 45s breathing delay, or Flexible mode, or run a 15, 25, 50, or 90 minute Quick focus timer with no sign-in or card up front.</p>
       <div class="cta-group" id="hero-ctas">
         <a class="cta primary" data-platform="ios" href="https://apps.apple.com/us/app/offzone-app-blocker-focus/id6809377856">
           <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16.37 12.63c-.02-2.26 1.84-3.35 1.92-3.4-1.05-1.54-2.68-1.74-3.26-1.77-1.38-.14-2.7.82-3.4.82-.71 0-1.79-.8-2.95-.78-1.51.02-2.92.88-3.7 2.24-1.58 2.75-.4 6.82 1.13 9.04.75 1.09 1.65 2.31 2.83 2.27 1.14-.05 1.57-.73 2.95-.73 1.37 0 1.76.73 2.96.71 1.23-.02 2-.1 2.74-1.2.86-1.26 1.21-2.49 1.23-2.55-.03-.01-2.43-.94-2.45-3.65zM14.12 5.95c.63-.76 1.05-1.82.93-2.88-.9.04-2 .6-2.64 1.36-.58.67-1.08 1.75-.95 2.79 1.01.08 2.04-.51 2.66-1.27z"/></svg>
@@ -844,7 +844,7 @@ footer a:hover{
           <span>Get on Android</span>
         </a>
       </div>
-      <p class="hero-note">Available in 10 languages. Restore access stays free whenever a session is active.</p>
+      <p class="hero-note">10 languages · Monthly, annual, or $39.99 one-time Lifetime Pro after day 14.</p>
     </div>
 
     <div class="hero-stage">
@@ -880,7 +880,7 @@ footer a:hover{
   <section class="section" aria-labelledby="screens-title">
     <div class="section-head">
       <h2 id="screens-title">Inside the app</h2>
-      <p>Four screens from the live iOS 2.2 and Android 2.2.0 app.</p>
+      <p>Four screens from Offzone for iOS and Android.</p>
     </div>
     <div class="screens">
       <article class="screen-card">
@@ -888,28 +888,28 @@ footer a:hover{
           <img src="assets/screen-schedule.webp" alt="Two-step rule schedule screen with weekday buttons, start and end times, and an optional place toggle" width="540" height="1173" loading="lazy">
         </div>
         <h3>Two-step schedule</h3>
-        <p>Pick apps first, then set weekdays, hours, and an optional 150 m map zone.</p>
+        <p>Pick apps first, then set weekdays, hours, lock strictness, and an optional 150 m map zone.</p>
       </article>
       <article class="screen-card">
         <div class="screen-shot">
-          <img src="assets/screen-quick.webp" alt="Quick focus screen with 15, 25, and 50 minute options" width="540" height="1173" loading="lazy">
+          <img src="assets/screen-quick.webp" alt="Quick focus screen with timer presets" width="540" height="1173" loading="lazy">
         </div>
         <h3>Quick focus</h3>
-        <p>Run a 15, 25, or 50 minute block anywhere without setting up a place.</p>
+        <p>Run a 15, 25, 50, or 90 minute block anywhere without setting up a place.</p>
       </article>
       <article class="screen-card">
         <div class="screen-shot">
-          <img src="assets/screen-pause.webp" alt="Calm pause screen over a blocked app showing remaining time, Back to home screen, and Restore access" width="540" height="1200" loading="lazy">
+          <img src="assets/screen-pause.webp" alt="Calm pause screen over a blocked app showing remaining time and Back to home screen" width="540" height="1200" loading="lazy">
         </div>
         <h3>Calm pause screen</h3>
-        <p>Paused apps show time left, a return button, and free emergency Restore access.</p>
+        <p>Paused apps respect your chosen lock mode: Deep Lock, 45s breathing delay, or Flexible.</p>
       </article>
       <article class="screen-card">
         <div class="screen-shot">
           <img src="assets/screen-journal.webp" alt="Plans and reflections screen showing weekly overview counters and on-device privacy notice" width="540" height="1200" loading="lazy">
         </div>
-        <h3>Plans &amp; reflections</h3>
-        <p>Write a weekly intention and short daily check-ins kept only on your device.</p>
+        <h3>Streaks &amp; reflections</h3>
+        <p>Track local focus minutes, streaks, weekly intentions, and daily check-ins on your device.</p>
       </article>
     </div>
   </section>
@@ -920,20 +920,20 @@ footer a:hover{
     </div>
     <div class="features">
       <article class="feature-card">
+        <h3>Three lock modes (v2.3.0)</h3>
+        <p>Pick Deep Lock (no early unlock until the timer ends, plus app-removal protection on iOS), 45s delay (a 45-second breathing pause before unlocking), or Flexible (unlock anytime).</p>
+      </article>
+      <article class="feature-card">
         <h3>You start every session</h3>
         <p>During a saved window (and inside your 150 m map zone if you added one), tap Start focus. Arriving at a place never locks your phone automatically.</p>
       </article>
       <article class="feature-card">
-        <h3>Restore access stays free</h3>
-        <p>If something urgent comes up while a block is active, open Offzone or the pause screen and tap Restore access. Emergency recovery never requires payment.</p>
-      </article>
-      <article class="feature-card">
         <h3>Private on your phone</h3>
-        <p>Selected apps, schedules, saved places, weekly plans, and daily reflections stay on your device. Offzone runs no ads and does not track you across apps.</p>
+        <p>Selected apps, schedules, saved places, focus streaks, weekly plans, and daily reflections stay on your device. Offzone runs no ads and does not track you across apps.</p>
       </article>
       <article class="feature-card">
-        <h3>Weekly plans &amp; reflections</h3>
-        <p>Jot down a short weekly intention and check in after focus sessions. Journal notes are stored locally and can be exported or deleted anytime.</p>
+        <h3>No forced paywall traps</h3>
+        <p>Every install starts with 14 days free with no card. After day 14, choose monthly, annual, or $39.99 one-time Lifetime Pro. Emergency recovery and journal export stay free.</p>
       </article>
     </div>
   </section>
@@ -974,8 +974,13 @@ footer a:hover{
         <tbody>
           <tr>
             <th scope="row">Minimum OS &amp; version</th>
-            <td>iOS 18.0 or later (v2.2)</td>
-            <td>Android 8.0 / API 26 or later (v2.2.0)</td>
+            <td>iOS 18.0 or later (v2.3.0 rolling out)</td>
+            <td>Android 8.0 / API 26 or later (v2.3.0 live)</td>
+          </tr>
+          <tr>
+            <th scope="row">Focus Lock modes</th>
+            <td>Deep Lock (with app-removal protection), 45s delay, Flexible</td>
+            <td>Deep Lock, 45s delay, Flexible</td>
           </tr>
           <tr>
             <th scope="row">Blocking engine</th>
@@ -994,13 +999,13 @@ footer a:hover{
           </tr>
           <tr>
             <th scope="row">Quick focus presets</th>
-            <td>15, 25, or 50 minutes (no place needed)</td>
-            <td>15, 25, or 50 minutes (no place needed)</td>
+            <td>15, 25, 50, or 90 minutes (no place needed)</td>
+            <td>15, 25, 50, or 90 minutes (no place needed)</td>
           </tr>
           <tr>
-            <th scope="row">Journal backup</th>
-            <td>On-device file, excluded from backup; export &amp; delete</td>
-            <td>On-device file, excluded from backup; JSON export, import &amp; delete</td>
+            <th scope="row">Focus stats &amp; journal</th>
+            <td>On-device streaks, minutes &amp; journal; export &amp; delete</td>
+            <td>On-device streaks, minutes &amp; journal; JSON export, import &amp; delete</td>
           </tr>
           <tr>
             <th scope="row">Store identifier</th>
@@ -1010,18 +1015,18 @@ footer a:hover{
         </tbody>
       </table>
     </div>
-    <p class="section-links">Read the full <a href="how-it-works/">How Offzone works guide</a>, inspect <a href="pricing/">pricing and starter access</a>, or learn more <a href="about/">about Offzone</a>.</p>
+    <p class="section-links">Read <a href="how-it-works/">How Offzone works</a>, inspect <a href="pricing/">pricing</a>, or compare Offzone against <a href="alternatives/opal/">Opal</a>, <a href="alternatives/one-sec/">one sec</a>, and <a href="alternatives/no-subscription-app-blocker/">subscription-based blockers</a>.</p>
   </section>
 
   <section class="section" id="faq" aria-labelledby="faq-title">
     <div class="section-head">
       <h2 id="faq-title">Frequently asked questions</h2>
-      <p>Direct answers on blocking rules, permissions, pricing, and local privacy.</p>
+      <p>Direct answers on lock modes, permissions, pricing, and local privacy.</p>
     </div>
     <div class="faq-grid">
       <article class="faq-card">
         <h3>What is Offzone?</h3>
-        <p class="faq-answer">Offzone is an app blocker and focus timer for iOS 18+ and Android 8.0+ that pauses distracting apps on your schedule or inside an optional 150 m map zone. It also includes 15, 25, and 50 minute Quick focus timers, on-device weekly plans and daily reflections, and 14 days of free starter access from first launch with no sign-in required.</p>
+        <p class="faq-answer">Offzone is an app blocker and focus timer for iOS 18+ and Android 8.0+ that pauses distracting apps on your schedule or inside an optional 150 m map zone. It includes three Focus Lock modes (Deep Lock, 45s breathing delay, and Flexible), 15/25/50/90 minute Quick focus timers, local focus streaks and daily reflections, and 14 days of free starter access from first launch with no sign-in required.</p>
       </article>
       <article class="faq-card">
         <h3>How does Offzone block apps on iOS and Android?</h3>
@@ -1036,12 +1041,12 @@ footer a:hover{
         <p class="faq-answer">Every new install includes 14 full days of free access from first launch without signing in or adding a card. After day 14, continuing to activate rules, start focus sessions, and write new reflections requires signing in and unlocking Offzone Pro (US$4.99/month, US$29.99/year, or US$39.99 one-time Lifetime). Without Pro, you can still read, export, or delete saved reflections and use Restore access on any active session for free.</p>
       </article>
       <article class="faq-card">
-        <h3>How do I unblock apps in an emergency?</h3>
-        <p class="faq-answer">Open Offzone or the pause screen over any blocked app and tap Restore access. Emergency recovery is always free in every tier—including after day 14 without Offzone Pro—with no payment requirement and no forced countdown delay. Your saved rule stays in your list unless you delete it.</p>
+        <h3>How do Deep Lock, 45s delay, and Flexible unlock modes work?</h3>
+        <p class="faq-answer">Every rule and Quick focus session lets you choose one of three Focus Lock modes (v2.3.0). Deep Lock (default) hides early unlock and rule editing until the session ends, and prevents app deletion on iOS while active. 45s delay requires a 45-second breathing pause before unlocking early. Flexible lets you tap Restore access immediately. Free emergency recovery remains available if permissions fail or a subscription ends.</p>
       </article>
       <article class="faq-card">
         <h3>What data stays on my device instead of uploading to servers?</h3>
-        <p class="faq-answer">Selected apps, iOS websites, Screen Time tokens, rules, schedules, saved 150 m place coordinates, weekly plans, and daily reflections stay strictly on your device and are excluded from backups. Offzone runs no ads and does not track you across apps. Optional sign-in uses Firebase Authentication and stores only your account ID and high-level focus goal in Cloud Firestore.</p>
+        <p class="faq-answer">Selected apps, iOS websites, Screen Time tokens, rules, schedules, saved 150 m place coordinates, focus streaks, weekly plans, and daily reflections stay strictly on your device and are excluded from backups. Offzone runs no ads and does not track you across apps. Optional sign-in uses Firebase Authentication and stores only your account ID and high-level focus goal in Cloud Firestore.</p>
       </article>
     </div>
   </section>
@@ -1062,10 +1067,13 @@ footer a:hover{
 
 <footer>
   <div class="wrap foot-inner">
-    <span>Offzone · Updated <time datetime="2026-11-30">November 30, 2026</time></span>
+    <span>Offzone · Updated <time datetime="2026-12-01">December 1, 2026</time></span>
     <nav class="foot-links" aria-label="Footer links">
       <a href="how-it-works/">How it works</a>
       <a href="pricing/">Pricing</a>
+      <a href="alternatives/opal/">vs Opal</a>
+      <a href="alternatives/one-sec/">vs one sec</a>
+      <a href="alternatives/no-subscription-app-blocker/">Lifetime option</a>
       <a href="about/">About</a>
       <a href="support/">Support</a>
       <a href="privacy/">Privacy Policy</a>

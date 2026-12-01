@@ -16,7 +16,7 @@
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Offzone">
 <meta property="og:title" content="How Offzone Works — iOS Screen Time, Android Accessibility &amp; Quick Focus">
-<meta property="og:description" content="Step-by-step guide to two-step blocking rules, optional 150 m place zones, 15/25/50 min Quick focus timers, local reflections, and always-free Restore access.">
+<meta property="og:description" content="Step-by-step guide to two-step blocking rules, Deep Lock and 45s breathing delay modes, optional 150 m place zones, 15/25/50/90 min Quick focus timers, and local streaks.">
 <meta property="og:url" content="https://offzone.app/how-it-works/">
 <meta property="og:image" content="https://offzone.app/assets/og-card.png">
 <meta name="twitter:card" content="summary_large_image">
@@ -35,7 +35,7 @@
       "image": "https://offzone.app/assets/og-card.png",
       "inLanguage": "en",
       "datePublished": "2026-11-30",
-      "dateModified": "2026-11-30",
+      "dateModified": "2026-12-01",
       "mainEntityOfPage": "https://offzone.app/how-it-works/",
       "author": {
         "@type": "Organization",
@@ -206,18 +206,29 @@ footer a:hover{color:var(--pine);text-decoration:underline}
 <main>
   <p class="kicker">Product Guide</p>
   <h1>How Offzone Works</h1>
-  <p class="meta">Updated <time datetime="2026-11-30">November 30, 2026</time> · Covers Offzone iOS 2.2 (iOS 18+) and Android 2.2.0 (Android 8.0+)</p>
-  <p class="lead-answer">Offzone is a native app blocker and focus timer for iOS 18+ and Android 8.0+ that pauses chosen apps during a user-started session. Every new install starts with 14 days of free starter access with no sign-in required, and emergency Restore access stays free permanently.</p>
+  <p class="meta">Updated <time datetime="2026-12-01">December 1, 2026</time> · Covers Offzone Android 2.3.0 (live) and iOS 2.3.0 (rolling out)</p>
+  <p class="lead-answer">Offzone is a native app blocker and focus timer for iOS 18+ and Android 8.0+ that pauses chosen apps during a user-started session. Every new install starts with 14 days of free starter access with no sign-in required, three Focus Lock modes (Deep Lock, 45s delay, Flexible), and free emergency recovery on errors or lapsed plans.</p>
 
   <section id="two-step-rules">
     <h2>How does a two-step blocking rule work in Offzone?</h2>
     <p class="guide-answer">A blocking rule in Offzone is a saved pair of target apps and active conditions that waits on your device until you apply the rule and tap Start focus. Saving or applying a rule never locks your phone immediately, which prevents accidental lockouts while you configure weekdays or hours.</p>
     <ol>
       <li><strong>Step 1 — Pick apps:</strong> On iOS 18+, select apps, app categories, and websites with Apple's Screen Time picker. On Android 8.0+, pick installed apps from a local list showing app icons and a live selection count.</li>
-      <li><strong>Step 2 — Set schedule and optional place:</strong> Choose recurring weekdays, a daily start and end time, and optionally attach a 150 m map zone.</li>
+      <li><strong>Step 2 — Set schedule, lock mode, and optional place:</strong> Choose recurring weekdays, a daily start and end time, a Focus Lock mode (Deep Lock, 45s delay, or Flexible), and an optional 150 m map zone (toggleable in one tap).</li>
       <li><strong>Step 3 — Apply and tap Start focus:</strong> Apply the saved rule from the Offzone Home screen. During the saved time window (and inside the 150 m zone if added), tap Start focus to shield the selected apps.</li>
     </ol>
-    <p>Editing an already applied rule on Android keeps the applied version active until you tap Apply again. Rules, schedules, selected apps, and coordinates stay on your phone rather than syncing to Offzone servers.</p>
+    <p>Editing an already applied rule on Android keeps the applied version active until you tap Apply again. Rules, schedules, selected apps, focus stats, and coordinates stay on your phone rather than syncing to Offzone servers.</p>
+  </section>
+
+  <section id="lock-modes">
+    <h2>How do Deep Lock, 45s delay, and Flexible lock modes work?</h2>
+    <p class="guide-answer">Offzone 2.3.0 lets you set a Focus Lock mode on every rule and Quick focus session so you can match blocking strength to the task instead of choosing between zero friction and permanent lockout.</p>
+    <ul>
+      <li><strong>Deep Lock (default):</strong> Hides early unlock, rule edits, and deletion while the session is active, and automatically enforces Apple Screen Time app-removal protection on iOS until the session finishes.</li>
+      <li><strong>45s delay:</strong> Keeps a calm breathing countdown before unlocking early so impulsive mid-task app checks lose momentum without locking you out of genuine changes.</li>
+      <li><strong>Flexible:</strong> Shows Restore access immediately on the Home screen and blocked-app pause screen whenever you want to end the session early.</li>
+    </ul>
+    <p>Emergency recovery stays free if permissions fail, storage errors occur, or a subscription ends while a shield is active.</p>
   </section>
 
   <section id="ios-vs-android">
@@ -229,8 +240,8 @@ footer a:hover{color:var(--pine);text-decoration:underline}
         <thead>
           <tr>
             <th scope="col">Capability</th>
-            <th scope="col">Offzone on iOS (v2.2)</th>
-            <th scope="col">Offzone on Android (v2.2.0)</th>
+            <th scope="col">Offzone on iOS (v2.3.0 rolling out)</th>
+            <th scope="col">Offzone on Android (v2.3.0 live)</th>
           </tr>
         </thead>
         <tbody>
@@ -282,14 +293,14 @@ footer a:hover{color:var(--pine);text-decoration:underline}
 
   <section id="quick-focus">
     <h2>How does Quick focus work without a schedule or place?</h2>
-    <p class="guide-answer">Quick focus is a one-tap focus timer with 15, 25, and 50 minute presets that blocks your chosen apps anywhere without configuring weekdays or a 150 m map zone. Those three durations match common Pomodoro intervals, short study sprints, and full deep-work blocks while still respecting your selected app list.</p>
-    <p>Quick focus is unlocked from day one during the 14-day free starter period without creating an account, and continues with Offzone Pro ($4.99/month or $29.99/year in the US) after day 14. Opening a paused app during Quick focus displays the calm pause screen with the remaining countdown, a button back to your home screen, and always-free Restore access. Once a session ends, you can jot down a short daily reflection stored locally on your device.</p>
+    <p class="guide-answer">Quick focus is a one-tap focus timer with 15, 25, 50, and 90 minute presets that blocks your chosen apps anywhere without configuring weekdays or a 150 m map zone. Those durations cover short sprints, Pomodoro blocks, and full 90-minute deep-work sessions using your chosen Focus Lock mode.</p>
+    <p>Quick focus is unlocked from day one during the 14-day free starter period without creating an account, and continues with Offzone Pro ($4.99/month, $29.99/year, or $39.99 one-time Lifetime in the US) after day 14. Opening a paused app during Quick focus displays the calm pause screen with the remaining countdown, a button back to your home screen, and unlock controls matching your selected lock mode. Completed sessions update your local daily minutes and focus streak on-device.</p>
   </section>
 
   <section id="restore-and-journal">
-    <h2>How do emergency Restore access and local daily reflections work?</h2>
-    <p class="guide-answer">Restore access is Offzone's emergency unblock control, available on both the Home screen and the pause screen over any blocked app whenever a session is active. Restoring access never costs money, never triggers a paywall, and never forces a countdown delay—even after day 14 if you do not subscribe to Offzone Pro.</p>
-    <p>Weekly plans and daily reflections live in a protected local file excluded from cloud and device backups so personal notes never leave your phone. Writing a weekly plan does not schedule app blocking automatically; plans serve as a brief check-in alongside your focus sessions. Even without an active Pro subscription, you keep permanent access to read, export, and delete saved reflections. On Android, you can also import a valid Offzone journal JSON export, where conflicting records are rejected rather than overwriting existing notes. See <a href="../pricing/">Pricing &amp; 14-day free access</a>, <a href="../support/">Support &amp; FAQ</a>, or our <a href="../privacy/">Privacy Policy</a> for full terms.</p>
+    <h2>How do emergency Restore access, focus streaks, and local reflections work?</h2>
+    <p class="guide-answer">In Flexible mode, Restore access appears directly on the Home screen and blocked-app pause screen. In 45s delay mode, a 45-second breathing pause precedes unlocking. In Deep Lock mode, early unlock stays hidden during normal active sessions so distractions cannot break focus, while free emergency recovery remains available if permissions fail or a subscription ends—never behind a paywall.</p>
+    <p>Focus streaks, weekly plans, and daily reflections live in protected local storage excluded from cloud and device backups so personal notes never leave your phone. Writing a weekly plan does not schedule app blocking automatically; plans serve as a brief check-in alongside your focus sessions. Even without an active Pro subscription, you keep permanent access to read, export, and delete saved reflections. On Android, you can also import a valid Offzone journal JSON export, where conflicting records are rejected rather than overwriting existing notes. See <a href="../pricing/">Pricing &amp; 14-day free access</a>, <a href="../alternatives/opal/">Offzone vs Opal</a>, <a href="../support/">Support &amp; FAQ</a>, or our <a href="../privacy/">Privacy Policy</a>.</p>
     <div class="cta-row">
       <a class="btn primary" href="https://apps.apple.com/us/app/offzone-app-blocker-focus/id6809377856">Download for iOS</a>
       <a class="btn" href="https://play.google.com/store/apps/details?id=com.exchip.roomdns">Get on Android</a>
