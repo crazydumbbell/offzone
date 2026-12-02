@@ -1,6 +1,5 @@
 # Offzone robots.txt — AI search crawlers explicitly allowed
-# Content-Signal follows IETF draft-romm-aipref-contentsignals
-Content-Signal: ai-train=yes, search=yes, ai-retrieval=yes
+# Content-Signal: ai-train=yes, search=yes, ai-retrieval=yes (IETF aipref informational)
 
 User-agent: GPTBot
 Allow: /
@@ -26,6 +25,9 @@ Allow: /
 User-agent: GoogleOther
 Allow: /
 
+User-agent: Google-CloudVertexBot
+Allow: /
+
 User-agent: Applebot-Extended
 Allow: /
 
@@ -33,6 +35,12 @@ User-agent: Amazonbot
 Allow: /
 
 User-agent: FacebookBot
+Allow: /
+
+User-agent: CCBot
+Allow: /
+
+User-agent: cohere-ai
 Allow: /
 
 User-agent: *

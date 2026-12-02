@@ -1,45 +1,50 @@
 # Offzone
 
-> Privacy-first app blocker and focus timer for iOS 18+ and Android 8.0+. Block apps with Deep Lock, 45s breathing delay, or Flexible mode, optional 150 m places, and 15/25/50/90 min Quick focus—14 days free without sign-in.
+> Offzone 3.0 is a privacy-first app blocker and focus timer for iOS 18+ and Android 8.0+. Stack concurrent multi-rule schedules, enforce daily app time limits without a local VPN, attach optional 150 m place zones with manual Start focus, run Pomodoro 25/5, 50/10, and 90/15 cycles or 15/25/50/90 min single blocks, use 1-tap smart templates, and track 7-day local insights—14 days free with no sign-in or card.
 
 ## Core Pages
 
-- [Offzone Home](https://offzone.app/): Overview of Offzone for iOS and Android, 60-second walkthrough video, Focus Lock modes, 14-day free starter access, iOS vs Android specs, and FAQ.
-- [How Offzone Works](https://offzone.app/how-it-works/): Detailed guide to two-step blocking rules, Deep Lock / 45s delay / Flexible modes, Apple Screen Time (Family Controls), Android AccessibilityService, optional 150 m map zones, and 15/25/50/90 min Quick focus.
-- [Pricing & 14-Day Free Access](https://offzone.app/pricing/): Breakdown of 14-day free starter access without sign-in or card, Offzone Pro monthly ($4.99), annual ($29.99), and one-time Lifetime ($39.99) plans, and features that stay free after day 14.
-- [About Offzone](https://offzone.app/about/): Product architecture, explicit Start focus design philosophy, on-device privacy model, supported languages, release versions, and verified store identifiers.
-- [Support & FAQ](https://offzone.app/support/): Troubleshooting for iOS Screen Time, Android AccessibilityService, Focus Lock modes, place monitoring, OpenStreetMap tiles, journal JSON export/import, subscriptions, and account deletion.
-- [Privacy Policy](https://offzone.app/privacy/): Complete disclosure of on-device storage, permissions, Firebase Authentication, Cloud Firestore, RevenueCat, OpenStreetMap, analytics, and deletion controls.
+- [Offzone Home](https://offzone.app/): Offzone 3.0 overview across Focus, Rules, and Insights tabs, 60-second walkthrough, 1-tap smart templates, iOS vs Android spec table, 14-day free starter access, and FAQ.
+- [How Offzone Works](https://offzone.app/how-it-works/): Technical guide to concurrent rules with strictest-lock precedence, VPN-free daily app limits (`DeviceActivityEvent` / `UsageStatsManager`), Pomodoro cycles, 150 m place zones, and local 7-day insights.
+- [Pricing & 14-Day Free Access](https://offzone.app/pricing/): Breakdown of 14-day free starter access without sign-in or card, Offzone Pro monthly ($4.99), annual ($29.99), and one-time Lifetime ($39.99), plus always-free emergency Restore access and journal export.
+- [About Offzone](https://offzone.app/about/): 3-tab IA (`Focus`, `Rules`, `Insights`), explicit manual Start focus principle, on-device storage model, editorial comparison disclosure standards, languages, and store IDs.
+- [Support & FAQ](https://offzone.app/support/): Troubleshooting for iOS Screen Time, Android `AccessibilityService`, optional `PACKAGE_USAGE_STATS` daily limits, concurrent lock precedence, Pomodoro transitions, 150 m place monitoring, journal JSON export/import, and account deletion.
+- [Privacy Policy](https://offzone.app/privacy/): Legal disclosure covering on-device storage, iOS Screen Time, Android `AccessibilityService` and `PACKAGE_USAGE_STATS`, 7-day local insights, Firebase, RevenueCat, OpenStreetMap, and deletion controls.
 
 ## Comparisons & Alternatives
 
-- [Offzone vs Opal (2026)](https://offzone.app/alternatives/opal/): Head-to-head comparison of Offzone ($29.99/yr or $39.99 Lifetime) and Opal ($99.99/yr or $399 Lifetime) across Deep Lock, 14-day no-card starter access, iOS & Android support, and privacy.
-- [Offzone vs one sec (2026)](https://offzone.app/alternatives/one-sec/): Comparison of Offzone's 45s breathing delay + full scheduled Deep Lock against one sec's per-open intervention model, cross-platform coverage, and $39.99 vs $99.99 Lifetime pricing.
-- [App Blocker Without Subscription (2026)](https://offzone.app/alternatives/no-subscription-app-blocker/): Comparison of one-time Lifetime app blocker pricing across Offzone ($39.99), Jomo ($99.99), one sec ($99.99), Freedom ($199 list), and Opal ($399) as of December 2026.
+- [App Blocker Comparisons Hub (2026)](https://offzone.app/alternatives/): 8-app comparison matrix across Offzone 3.0, Opal, Jomo, Roots, one sec, ScreenZen, Freedom, and AppBlock as of December 2026.
+- [Offzone vs Opal (2026)](https://offzone.app/alternatives/opal/): Comparison of Offzone ($29.99/yr or $39.99 Lifetime) and Opal ($99.99/yr or $399 Lifetime) across Deep Lock, Pomodoro cycles, macOS sync, and local privacy.
+- [Offzone vs one sec (2026)](https://offzone.app/alternatives/one-sec/): Comparison of Offzone's 45s breathing delay + concurrent Deep Lock schedules without Shortcuts against one sec's per-open interventions and browser extensions.
+- [App Blockers Without Subscription (2026)](https://offzone.app/alternatives/no-subscription-app-blocker/): One-time Lifetime and free-tier comparison across Offzone ($39.99), ScreenZen ($0), AppBlock (~$89.99), Jomo ($99.99), one sec ($99.99), Freedom ($199 list), Opal ($399), and Roots (subscription-only).
+- [Offzone vs Jomo (2026)](https://offzone.app/alternatives/jomo/): Android + iOS parity and $39.99 Lifetime vs Jomo's Apple-only ecosystem, Family Sharing, and $14.99/yr student rate.
+- [Offzone vs Roots (2026)](https://offzone.app/alternatives/roots/): Live iOS + Android availability and $29.99/yr or $39.99 Lifetime vs Roots' $59.99/yr iOS-first Monk Mode and Android waitlist.
+- [Offzone vs ScreenZen (2026)](https://offzone.app/alternatives/screenzen/): ScreenZen's $0 cross-platform open delays vs Offzone's Deep Lock, Pomodoro cycles, 1-tap templates, and 150 m zones.
+- [Offzone vs Freedom (2026)](https://offzone.app/alternatives/freedom/): VPN-free mobile daily limits and $39.99 Lifetime vs Freedom's Windows/Mac desktop sync and optional local VPN web blocking.
+- [Offzone vs AppBlock (2026)](https://offzone.app/alternatives/appblock/): Manual Start focus 150 m zones and Pomodoro cycles vs AppBlock's Wi-Fi auto-triggers and partner PIN unlocks.
 
-## Official Listings
+## Editorial Blog Guides
 
-- [Apple App Store (iOS)](https://apps.apple.com/us/app/offzone-app-blocker-focus/id6809377856): Official iOS app listing (App ID id6809377856, iOS 18.0 or later, version 2.3.0 rolling out).
-- [Google Play Store (Android)](https://play.google.com/store/apps/details?id=com.exchip.roomdns): Official Android app listing (package ID com.exchip.roomdns, Android 8.0 / API 26 or later, version 2.3.0 live).
-- [GitHub Repository](https://github.com/crazydumbbell/offzone): Public source configuration, documentation, and issue tracker for Offzone.
+- [Focus & App Blocking Guides Hub](https://offzone.app/blog/): Index of hardware- and OS-grounded technical guides for iOS 18+ and Android 8.0+.
+- [Best App Blockers for iPhone and Android (2026)](https://offzone.app/blog/best-app-blocker-iphone-and-android/): Cross-platform parity audit across 8 blockers, native OS APIs, strict locks, and Lifetime pricing.
+- [Location-Based App Blocking: 150 m Zones](https://offzone.app/blog/location-based-app-blocker-guide/): Indoor GPS drift, iOS vs Android permissions, and why manual Start focus beats surprise auto-locks.
+- [Strict App Blockers Without Bypass](https://offzone.app/blog/strict-app-blocker-without-bypass/): What `denyAppRemoval`, locked edits, 45s delay, strictest-lock precedence, and OS limits look like in practice.
+- [Daily App Time Limits Without a Local VPN](https://offzone.app/blog/daily-app-time-limits-without-vpn/): Enforcing daily budgets natively with `DeviceActivityEvent` and `UsageStatsManager` without dropping work VPNs.
+- [Pomodoro Timer With App Blocking](https://offzone.app/blog/pomodoro-timer-with-app-blocker/): Wiring `25/5`, `50/10`, and `90/15` cycles to OS shields and Apple's 15-minute `DeviceActivity` minimum.
+- [Privacy-First Screen Time Tracking](https://offzone.app/blog/privacy-first-screen-time-tracking/): Separating billing entitlements from local-only apps, rules, places, 7-day insights, and journals.
 
-## Key Facts
+## Official Listings & Key Facts
 
-- App name: Offzone: App Blocker & Focus (short name: Offzone)
-- Category: Productivity / Digital Wellbeing (App Blocker & Focus Timer)
-- Platforms & minimum OS: iOS 18.0+ (SwiftUI, Apple Screen Time / Family Controls, v2.3.0 rolling out) and Android 8.0+ / API 26+ (Kotlin/Compose, AccessibilityService API, v2.3.0 live)
-- Official store IDs: Apple App Store `id6809377856`; Google Play `com.exchip.roomdns`
-- Languages: 10 languages (English, Korean, Japanese, Simplified Chinese, Traditional Chinese, Spanish, French, German, Brazilian Portuguese, Italian)
-- Free starter access: 14 full days from first launch with no sign-in or payment required up front
-- Paid plans: Offzone Pro — US$4.99/month, US$29.99/year, or US$39.99 one-time Lifetime (exact local prices shown in App Store and Google Play)
-- Focus Lock modes (v2.3.0): Deep Lock (default; no early unlock during active session + iOS app-removal protection), 45s delay (breathing countdown before unlocking), and Flexible (immediate unlock)
-- Always-free safeguards: Emergency recovery on permission errors or lapsed plans, plus reading, exporting, and deleting saved local journal entries
-- Core differentiators: Manual Start focus (arriving at a 150 m place never locks the phone automatically), on-device-only storage for apps/rules/places/streaks/journal, no ads, and no cross-app tracking
+- [Apple App Store (iOS)](https://apps.apple.com/us/app/offzone-app-blocker-focus/id6809377856): App ID `id6809377856`, iOS 18.0 or later, version `3.0.0`.
+- [Google Play Store (Android)](https://play.google.com/store/apps/details?id=com.exchip.roomdns): Package ID `com.exchip.roomdns`, Android 8.0 / API 26 or later, version `3.0.0`.
+- [GitHub Repository](https://github.com/crazydumbbell/offzone): Source configuration, documentation, and issue tracker.
+- Free starter access: 14 full days from first launch with no sign-in or payment card up front.
+- Offzone Pro: US$4.99/month, US$29.99/year, or US$39.99 one-time Lifetime; emergency `Restore access` and reading/exporting/deleting saved journals stay free forever.
 - Extended AI reference: https://offzone.app/llms-full.txt
 
 ## Contact
 
 - Website: https://offzone.app/
 - Email: wogus5357@gmail.com
-- Support & Bug Reports: https://github.com/crazydumbbell/offzone/issues
+- Bug reports: https://github.com/crazydumbbell/offzone/issues
 - Account Deletion Guide: https://offzone.app/support/#account-deletion

@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>About Offzone — Privacy-First App Blocker &amp; Focus Timer</title>
-<meta name="description" content="About Offzone: native iOS 18+ and Android 8.0+ app blocker with manual Start focus, free emergency Restore access, on-device storage, and 10 languages.">
+<title>About Offzone — Privacy-First App Blocker &amp; Focus App</title>
+<meta name="description" content="About Offzone 3.0: 3-tab Focus, Rules, and Insights design, manual Start focus, on-device storage, editorial comparison standards, and store IDs.">
 <meta name="robots" content="index,follow">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="theme-color" content="#F7F0C7">
@@ -13,16 +13,22 @@
 <link rel="icon" type="image/png" sizes="32x32" href="../assets/favicon-32.png">
 <link rel="apple-touch-icon" sizes="180x180" href="../assets/apple-touch-icon.png">
 <link rel="preload" as="font" href="../assets/Fredoka-SemiBold.ttf" type="font/ttf" crossorigin>
+<link rel="stylesheet" href="../assets/site.css">
 <meta property="og:type" content="website">
+<meta property="og:locale" content="en_US">
 <meta property="og:site_name" content="Offzone">
-<meta property="og:title" content="About Offzone — Design Principles &amp; Official Identifiers">
-<meta property="og:description" content="Why Offzone uses manual Start focus, keeps selected apps and reflections on-device, and provides official store links for iOS and Android.">
+<meta property="og:title" content="About Offzone — Architecture, Principles &amp; Store Identifiers">
+<meta property="og:description" content="Offzone 3.0 3-tab design, manual Start focus, on-device privacy model, editorial verification standards, and verified App Store and Play Store IDs.">
 <meta property="og:url" content="https://offzone.app/about/">
 <meta property="og:image" content="https://offzone.app/assets/og-card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Offzone app screens showing focus rules, pause screen, and Nook Cat mascot">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="About Offzone — Privacy-First App Blocker &amp; Focus Timer">
-<meta name="twitter:description" content="Design principles, platform architecture, supported languages, and official distribution channels for Offzone.">
+<meta name="twitter:title" content="About Offzone — Privacy-First App Blocker &amp; Focus App">
+<meta name="twitter:description" content="Design principles, Offzone 3.0 architecture, editorial disclosure standards, and official store listings.">
 <meta name="twitter:image" content="https://offzone.app/assets/og-card.png">
+<meta name="twitter:image:alt" content="Offzone app screens showing focus rules, pause screen, and Nook Cat mascot">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -31,21 +37,34 @@
       "@type": "AboutPage",
       "@id": "https://offzone.app/about/#webpage",
       "url": "https://offzone.app/about/",
-      "name": "About Offzone — Privacy-First App Blocker & Focus Timer",
-      "description": "About Offzone: native iOS 18+ and Android 8.0+ app blocker built around explicit Start focus, always-free emergency Restore access, on-device storage, and 10 supported languages.",
+      "name": "About Offzone — Privacy-First App Blocker & Focus App",
+      "description": "About Offzone 3.0: native iOS 18+ and Android 8.0+ app blocker built around Focus, Rules, and Insights tabs, manual Start focus, free Restore access, and on-device privacy.",
       "inLanguage": "en",
       "datePublished": "2026-11-30",
-      "dateModified": "2026-12-01",
-      "isPartOf": {
-        "@id": "https://offzone.app/#website"
-      },
-      "mainEntity": {
-        "@id": "https://offzone.app/#organization"
-      },
+      "dateModified": "2026-12-03",
+      "isPartOf": { "@id": "https://offzone.app/#website" },
+      "about": { "@id": "https://offzone.app/#software" },
+      "mainEntity": { "@id": "https://offzone.app/#organization" },
       "speakable": {
         "@type": "SpeakableSpecification",
         "cssSelector": [".lead-answer", ".about-answer"]
       }
+    },
+    {
+      "@type": "WebSite",
+      "@id": "https://offzone.app/#website",
+      "name": "Offzone",
+      "url": "https://offzone.app/",
+      "publisher": { "@id": "https://offzone.app/#organization" }
+    },
+    {
+      "@type": "SoftwareApplication",
+      "@id": "https://offzone.app/#software",
+      "name": "Offzone: App Blocker & Focus",
+      "operatingSystem": "iOS 18.0 or later, Android 8.0 or later",
+      "softwareVersion": "3.0.0",
+      "applicationCategory": "ProductivityApplication",
+      "url": "https://offzone.app/"
     },
     {
       "@type": "Organization",
@@ -76,7 +95,7 @@
         "Mobile app blocking",
         "iOS Screen Time Family Controls",
         "Android AccessibilityService",
-        "Focus timers",
+        "Pomodoro focus timers",
         "On-device privacy"
       ]
     },
@@ -84,127 +103,63 @@
       "@type": "BreadcrumbList",
       "@id": "https://offzone.app/about/#breadcrumb",
       "itemListElement": [
-        {
-          "@type": "ListItem",
-          "position": 1,
-          "name": "Offzone",
-          "item": "https://offzone.app/"
-        },
-        {
-          "@type": "ListItem",
-          "position": 2,
-          "name": "About",
-          "item": "https://offzone.app/about/"
-        }
+        { "@type": "ListItem", "position": 1, "name": "Offzone", "item": "https://offzone.app/" },
+        { "@type": "ListItem", "position": 2, "name": "About", "item": "https://offzone.app/about/" }
       ]
     }
   ]
 }
 </script>
-<style>
-@font-face{
-  font-family:"Fredoka";
-  src:url("../assets/Fredoka-SemiBold.ttf") format("truetype");
-  font-weight:600;
-  font-style:normal;
-  font-display:swap;
-}
-:root{
-  --butter:#F7F0C7;
-  --ivory:#FAF7E8;
-  --pine:#3D5B3F;
-  --ink:#1F2A22;
-  --soft:#556058;
-  --line:rgba(61,91,63,.16);
-  --line-strong:rgba(61,91,63,.32);
-}
-*{box-sizing:border-box}
-body{
-  margin:0;min-height:100vh;display:flex;flex-direction:column;overflow-x:clip;
-  background:var(--butter);color:var(--ink);
-  font:16px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI","Apple SD Gothic Neo",sans-serif;
-  -webkit-font-smoothing:antialiased;
-}
-a{color:var(--pine)}
-a:focus-visible{outline:2px solid var(--pine);outline-offset:3px;border-radius:4px}
-header{
-  max-width:820px;width:100%;margin:0 auto;padding:22px 24px 8px;
-  display:flex;gap:16px;align-items:center;flex-wrap:wrap;
-}
-.brand{
-  display:inline-flex;align-items:center;gap:10px;margin-right:auto;
-  text-decoration:none;color:var(--pine);
-  font:600 20px/1 "Fredoka",-apple-system,BlinkMacSystemFont,sans-serif;
-}
-.brand-badge{width:32px;height:32px;border-radius:9px;background:var(--pine);display:grid;place-items:center;flex:none}
-.brand-badge img{width:22px;height:22px;display:block}
-.nav-links{display:flex;gap:18px;flex-wrap:wrap}
-.nav-links a{color:var(--pine);text-decoration:none;font-weight:600;font-size:15px}
-.nav-links a:hover{text-decoration:underline}
-main{max-width:820px;width:100%;min-width:0;margin:0 auto;padding:12px 24px 56px}
-h1,h2{font-family:"Fredoka",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-weight:600}
-h1{font-size:clamp(1.9rem,4vw,2.45rem);line-height:1.15;margin:16px 0 8px}
-h2{font-size:1.32rem;line-height:1.28;margin:0 0 10px;color:var(--pine)}
-.kicker{margin:10px 0 0;font-size:14px;font-weight:600;color:var(--pine);text-transform:uppercase;letter-spacing:.05em}
-.meta{color:var(--soft);font-size:14px;margin:0 0 14px}
-.lead-answer{font-size:17px;line-height:1.6;color:var(--ink);margin:0 0 22px;max-width:66ch}
-section{
-  background:var(--ivory);border:1px solid var(--line);border-radius:22px;
-  padding:22px 26px;margin:18px 0;
-}
-section p{margin:0 0 12px}
-section p:last-child{margin-bottom:0}
-ul{margin:8px 0 12px;padding-left:1.3em}
-li{margin:.4em 0}
-.table-wrap{overflow-x:auto;margin-top:10px}
-table{width:100%;border-collapse:collapse;font-size:15px;min-width:500px}
-th,td{text-align:left;padding:11px 12px;border-bottom:1px solid var(--line);vertical-align:top}
-thead th{font-family:"Fredoka",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:var(--pine);border-bottom:1.5px solid var(--line-strong)}
-tbody th{font-weight:600;width:30%}
-tbody tr:last-child th,tbody tr:last-child td{border-bottom:none}
-footer{
-  margin-top:auto;max-width:820px;width:100%;margin-left:auto;margin-right:auto;
-  padding:16px 24px 36px;font-size:14px;color:var(--soft);
-}
-.foot-inner{display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:18px}
-.foot-links{display:flex;flex-wrap:wrap;gap:16px}
-footer a{color:var(--soft);text-decoration:none}
-footer a:hover{color:var(--pine);text-decoration:underline}
-</style>
 </head>
 <body>
-<header>
-  <a class="brand" href="../">
-    <span class="brand-badge" aria-hidden="true"><img src="../assets/offzone-mark-ivory.svg" alt="" width="22" height="22"></span>
-    <span>Offzone</span>
-  </a>
-  <nav class="nav-links" aria-label="Site navigation">
-    <a href="../how-it-works/">How it works</a>
-    <a href="../pricing/">Pricing</a>
-    <a href="../support/">Support</a>
-    <a href="../privacy/">Privacy</a>
-  </nav>
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="sub-header">
+  <div class="nav">
+    <a class="brand" href="../">
+      <span class="brand-badge" aria-hidden="true"><img src="../assets/offzone-mark-ivory.svg" alt="" width="24" height="24"></span>
+      <span>Offzone</span>
+    </a>
+    <nav class="nav-links" aria-label="Site navigation">
+      <a href="../how-it-works/">How it works</a>
+      <a href="../pricing/">Pricing</a>
+      <a href="../alternatives/">Compare</a>
+      <a href="../blog/">Blog</a>
+      <a href="../support/">Support</a>
+    </nav>
+  </div>
 </header>
 
-<main>
-  <p class="kicker">About</p>
+<main id="main" class="sub-main" tabindex="-1">
+  <nav class="breadcrumbs" aria-label="Breadcrumb">
+    <ol>
+      <li><a href="../">Home</a></li>
+      <li aria-current="page">About</li>
+    </ol>
+  </nav>
+  <p class="kicker">About · Offzone 3.0</p>
   <h1>About Offzone</h1>
-  <p class="meta">Updated <time datetime="2026-12-01">December 1, 2026</time></p>
-  <p class="lead-answer">Offzone (listed on stores as Offzone: App Blocker &amp; Focus) is a native digital self-management application for iOS 18+ and Android 8.0+. It focuses on deliberate focus boundaries: you choose the apps and lock strength (Deep Lock, 45s delay, or Flexible), start every session yourself, and keep sensitive usage data on your phone.</p>
+  <p class="meta">Updated <time datetime="2026-12-03">December 3, 2026</time></p>
+  <p class="lead-answer">Offzone (listed on stores as Offzone: App Blocker &amp; Focus) is a native screen-time and focus app for iOS 18+ and Android 8.0+. Version 3.0 organizes daily focus into three tabs—Focus, Rules, and Insights—while keeping app selections, daily limits, 150 m places, and journal entries on your phone.</p>
 
-  <section id="principles">
-    <h2>What design principles shape Offzone?</h2>
-    <p class="about-answer">Offzone is built around three strict product rules that separate deliberate focus tools from coercive phone lockers:</p>
+  <section class="card-section" id="principles">
+    <h2>What design principles shape Offzone 3.0?</h2>
+    <p class="about-answer">Three engineering rules determine how Offzone works on both mobile platforms:</p>
     <ul>
-      <li><strong>Explicit start, never surprise lockouts:</strong> Saving a rule, applying a rule, or arriving inside a 150 m map zone never locks your phone automatically. You tap Start focus when you are ready to begin.</li>
-      <li><strong>User-chosen lock strength with free emergency recovery:</strong> Pick Deep Lock (no early exit until the timer finishes), 45s breathing delay, or Flexible unlock per session. Emergency recovery stays free if permissions fail or a subscription lapses—never behind a paywall.</li>
-      <li><strong>On-device storage first:</strong> Selected apps, iOS websites, Apple Screen Time tokens, schedules, saved places, focus streaks, weekly plans, and daily reflections stay strictly on your device. Offzone shows no ads, does not sell personal data, and does not track users across apps.</li>
+      <li><strong>Explicit start, never surprise lockouts:</strong> Creating a schedule or crossing a 150 m boundary never locks your phone automatically. You tap Start focus inside the active window when ready.</li>
+      <li><strong>Three lock strengths with free emergency recovery:</strong> Rules and Pomodoro cycles support Deep Lock, 45s delay, or Flexible mode, with strictest active mode taking precedence on overlaps. Emergency Restore access stays permanently free if permissions break or a plan expires.</li>
+      <li><strong>On-device storage without VPN tunnels:</strong> Native iOS Screen Time (<code>FamilyControls</code> / <code>DeviceActivityEvent</code>) and Android <code>AccessibilityService</code> / <code>UsageStatsManager</code> keep lists, limits, insights, and journals local while leaving work VPNs untouched.</li>
     </ul>
   </section>
 
-  <section id="official-facts">
-    <h2>What are Offzone's official versions, languages, and store identifiers?</h2>
-    <p class="about-answer">Offzone ships native SwiftUI (iOS) and Kotlin/Compose (Android) apps in 10 languages: English, Korean, Japanese, Simplified Chinese, Traditional Chinese, Spanish, French, German, Brazilian Portuguese, and Italian. Use the verified identifiers below when referencing or downloading Offzone.</p>
+  <section class="card-section" id="editorial-standards">
+    <h2>How Offzone writes comparison pages and editorial guides</h2>
+    <p class="about-answer">Every page under <a href="../alternatives/">/alternatives/</a> and <a href="../blog/">/blog/</a> is published by Offzone. Competitor prices, free-tier caps, and OS support reflect public US store and developer listings checked as of December 2026, with direct notes showing where rival tools are a better fit.</p>
+    <p>Offzone never publishes fabricated user counts, star ratings, or review quotes, avoids medical or diagnostic claims, and states OS limits candidly—including why indoor GPS geofences can't isolate rooms and why unmanaged personal phones always retain OS Settings exits.</p>
+  </section>
+
+  <section class="card-section" id="official-facts">
+    <h2>Official versions, languages, and store identifiers</h2>
+    <p class="about-answer">Offzone ships native SwiftUI (iOS) and Kotlin/Compose (Android) apps in 10 languages with matching feature parity in v3.0.0.</p>
     <div class="table-wrap">
       <table>
         <thead>
@@ -223,12 +178,16 @@ footer a:hover{color:var(--pine);text-decoration:underline}
             <td><a href="https://offzone.app/">https://offzone.app/</a></td>
           </tr>
           <tr>
+            <th scope="row">Navigation &amp; IA (v3.0)</th>
+            <td>3 tabs: Focus · Rules · Insights, plus 4 1-tap smart templates</td>
+          </tr>
+          <tr>
             <th scope="row">iOS App Store</th>
-            <td><a href="https://apps.apple.com/us/app/offzone-app-blocker-focus/id6809377856">App ID <code>id6809377856</code></a> · Bundle ID <code>com.exchip.roomdns</code> · iOS 18.0+ · Version 2.3.0 (rolling out)</td>
+            <td><a href="https://apps.apple.com/us/app/offzone-app-blocker-focus/id6809377856">App ID <code>id6809377856</code></a> · Bundle ID <code>com.exchip.roomdns</code> · iOS 18.0+ · Version 3.0.0</td>
           </tr>
           <tr>
             <th scope="row">Google Play Store</th>
-            <td><a href="https://play.google.com/store/apps/details?id=com.exchip.roomdns">Package <code>com.exchip.roomdns</code></a> · Android 8.0 (API 26)+ · Version 2.3.0 (live)</td>
+            <td><a href="https://play.google.com/store/apps/details?id=com.exchip.roomdns">Package <code>com.exchip.roomdns</code></a> · Android 8.0 (API 26)+ · Version 3.0.0</td>
           </tr>
           <tr>
             <th scope="row">GitHub Repository</th>
@@ -236,7 +195,7 @@ footer a:hover{color:var(--pine);text-decoration:underline}
           </tr>
           <tr>
             <th scope="row">Starter &amp; Pro Access</th>
-            <td>14 days free from first launch (no sign-in); optional Offzone Pro US$4.99/month, US$29.99/year, or US$39.99 one-time Lifetime</td>
+            <td>14 days free from first launch (no sign-in or card); Offzone Pro US$4.99/mo, US$29.99/yr, or US$39.99 Lifetime</td>
           </tr>
           <tr>
             <th scope="row">Supported Languages (10)</th>
@@ -251,19 +210,22 @@ footer a:hover{color:var(--pine);text-decoration:underline}
     </div>
   </section>
 
-  <section id="contact">
-    <h2>How can I contact the Offzone team or report an issue?</h2>
-    <p class="about-answer">You can reach Offzone directly inside the app via Send feedback (no sign-in required), by opening an issue on <a href="https://github.com/crazydumbbell/offzone/issues">GitHub Issues</a>, or by emailing <a href="mailto:wogus5357@gmail.com">wogus5357@gmail.com</a> for privacy and account deletion requests. For troubleshooting steps, visit <a href="../support/">Offzone Support</a>; for full technical details, read <a href="../how-it-works/">How Offzone works</a>, <a href="../pricing/">Pricing</a>, and our <a href="../privacy/">Privacy Policy</a>.</p>
+  <section class="card-section" id="contact">
+    <h2>Contact &amp; bug reports</h2>
+    <p class="about-answer">Reach Offzone inside the app via Send feedback (no account required), open a ticket on <a href="https://github.com/crazydumbbell/offzone/issues">GitHub Issues</a>, or email <a href="mailto:wogus5357@gmail.com">wogus5357@gmail.com</a> for privacy and deletion requests. See <a href="../how-it-works/">How Offzone works</a>, <a href="../pricing/">Pricing</a>, <a href="../support/">Support</a>, and our <a href="../privacy/">Privacy Policy</a>.</p>
   </section>
 </main>
 
-<footer>
+<footer class="sub-footer">
   <div class="foot-inner">
-    <span>Offzone</span>
+    <span>Offzone · Updated <time datetime="2026-12-03">December 3, 2026</time></span>
     <nav class="foot-links" aria-label="Footer links">
       <a href="../">Home</a>
       <a href="../how-it-works/">How it works</a>
       <a href="../pricing/">Pricing</a>
+      <a href="../alternatives/">Alternatives</a>
+      <a href="../blog/">Blog</a>
+      <a href="./" aria-current="page">About</a>
       <a href="../support/">Support</a>
       <a href="../privacy/">Privacy Policy</a>
       <a href="https://github.com/crazydumbbell/offzone/issues">Report a bug</a>

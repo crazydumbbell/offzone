@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Location-Based App Blocker Guide: 150 m Zones | Offzone</title>
+<meta name="description" content="How GPS app blocking works on iOS and Android, why 150 m geofences cannot tell rooms apart, and why manual Start focus beats surprise auto-locks.">
+<meta name="robots" content="index,follow">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="theme-color" content="#F7F0C7">
+<link rel="canonical" href="https://offzone.app/blog/location-based-app-blocker-guide/">
+<link rel="alternate" type="text/plain" title="LLMs.txt" href="https://offzone.app/llms.txt">
+<link rel="icon" type="image/png" sizes="32x32" href="../../assets/favicon-32.png">
+<link rel="apple-touch-icon" sizes="180x180" href="../../assets/apple-touch-icon.png">
+<link rel="preload" as="font" href="../../assets/Fredoka-SemiBold.ttf" type="font/ttf" crossorigin>
+<link rel="stylesheet" href="../../assets/site.css">
+<meta property="og:type" content="article">
+<meta property="og:locale" content="en_US">
+<meta property="og:site_name" content="Offzone">
+<meta property="og:title" content="Location-Based App Blocker Guide: 150 m Zones | Offzone">
+<meta property="og:description" content="How GPS geofence app blocking behaves indoors on iOS and Android, why automatic locks misfire mid-commute, and how Offzone 150 m place rules stay predictable.">
+<meta property="og:url" content="https://offzone.app/blog/location-based-app-blocker-guide/">
+<meta property="og:image" content="https://offzone.app/assets/og-card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Offzone app screens showing focus rules, pause screen, and Nook Cat mascot">
+<meta property="article:published_time" content="2026-12-03">
+<meta property="article:modified_time" content="2026-12-03">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Location-Based App Blocker Guide: 150 m Zones | Offzone">
+<meta name="twitter:description" content="Why 150 m GPS zones can't separate rooms indoors, and why manual Start focus beats surprise auto-locks on arrival.">
+<meta name="twitter:image" content="https://offzone.app/assets/og-card.png">
+<meta name="twitter:image:alt" content="Offzone app screens showing focus rules, pause screen, and Nook Cat mascot">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Organization",
+      "@id": "https://offzone.app/#organization",
+      "name": "Offzone",
+      "url": "https://offzone.app/",
+      "logo": {
+        "@type": "ImageObject",
+        "url": "https://offzone.app/assets/apple-touch-icon.png",
+        "width": 180,
+        "height": 180
+      },
+      "sameAs": [
+        "https://github.com/crazydumbbell/offzone",
+        "https://apps.apple.com/us/app/offzone-app-blocker-focus/id6809377856",
+        "https://play.google.com/store/apps/details?id=com.exchip.roomdns"
+      ]
+    },
+    {
+      "@type": "WebSite",
+      "@id": "https://offzone.app/#website",
+      "name": "Offzone",
+      "url": "https://offzone.app/",
+      "publisher": { "@id": "https://offzone.app/#organization" }
+    },
+    {
+      "@type": "SoftwareApplication",
+      "@id": "https://offzone.app/#software",
+      "name": "Offzone: App Blocker & Focus",
+      "operatingSystem": "iOS 18.0 or later, Android 8.0 or later",
+      "softwareVersion": "3.0.0",
+      "applicationCategory": "ProductivityApplication",
+      "url": "https://offzone.app/"
+    },
+    {
+      "@type": "Article",
+      "@id": "https://offzone.app/blog/location-based-app-blocker-guide/#article",
+      "headline": "Location-Based App Blocking: How 150 m Zones Actually Work",
+      "description": "Engineering field guide to geofence app blocking on iOS and Android: indoor GPS drift, OS permissions, manual Start focus vs automatic locks, and OpenStreetMap privacy.",
+      "image": "https://offzone.app/assets/og-card.png",
+      "inLanguage": "en",
+      "datePublished": "2026-12-03",
+      "dateModified": "2026-12-03",
+      "mainEntityOfPage": "https://offzone.app/blog/location-based-app-blocker-guide/",
+      "author": { "@id": "https://offzone.app/#organization" },
+      "publisher": { "@id": "https://offzone.app/#organization" },
+      "isPartOf": { "@id": "https://offzone.app/#website" },
+      "about": { "@id": "https://offzone.app/#software" },
+      "speakable": {
+        "@type": "SpeakableSpecification",
+        "cssSelector": [".geo-answer"]
+      }
+    },
+    {
+      "@type": "BreadcrumbList",
+      "@id": "https://offzone.app/blog/location-based-app-blocker-guide/#breadcrumb",
+      "itemListElement": [
+        { "@type": "ListItem", "position": 1, "name": "Offzone", "item": "https://offzone.app/" },
+        { "@type": "ListItem", "position": 2, "name": "Blog", "item": "https://offzone.app/blog/" },
+        { "@type": "ListItem", "position": 3, "name": "Location-Based App Blocker Guide", "item": "https://offzone.app/blog/location-based-app-blocker-guide/" }
+      ]
+    }
+  ]
+}
+</script>
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="sub-header">
+  <div class="nav">
+    <a class="brand" href="../../">
+      <span class="brand-badge" aria-hidden="true"><img src="../../assets/offzone-mark-ivory.svg" alt="" width="24" height="24"></span>
+      <span>Offzone</span>
+    </a>
+    <nav class="nav-links" aria-label="Site navigation">
+      <a href="../../how-it-works/">How it works</a>
+      <a href="../../pricing/">Pricing</a>
+      <a href="../../alternatives/">Compare</a>
+      <a href="../" aria-current="page">Blog</a>
+      <a href="../../support/">Support</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main" class="sub-main" tabindex="-1">
+  <nav class="breadcrumbs" aria-label="Breadcrumb">
+    <ol>
+      <li><a href="../../">Home</a></li>
+      <li><a href="../">Blog</a></li>
+      <li aria-current="page">Location-Based App Blocker Guide</li>
+    </ol>
+  </nav>
+  <p class="kicker">Geofencing &amp; Places · Published by Offzone · As of December 2026</p>
+  <h1>Location-Based App Blocking: How 150 m Zones Actually Work</h1>
+  <p class="meta">Updated <time datetime="2026-12-03">December 3, 2026</time> · Covers iOS 18+ and Android 8.0+ location mechanics</p>
+
+  <p class="geo-answer">A location-based app blocker lets you tie app restrictions to a physical place such as a library, campus building, or office using GPS geofencing—typically an approximate 150-meter radius on iOS and Android. Because consumer GPS signals drift indoors by tens of meters, no phone app can reliably separate a living room from a home study inside the same building, and fully automatic arrival triggers often lock people out mid-commute when they still need maps or transit passes. Offzone solves this by pairing optional 150 m place zones with recurring time windows and an explicit <code>Start focus</code> tap: walking into your zone within your schedule marks the rule ready without trapping your phone automatically, while Android only loads OpenStreetMap tiles if you open the map view. If you want silent auto-activation on Wi-Fi or arrival instead, AppBlock offers automated triggers.</p>
+
+  <section class="card-section" id="commute-failure">
+    <h2>The failure nobody mentions: stepping off the train 120 meters from your office</h2>
+    <p>On paper, an automatic geofence blocker sounds clean: draw a pin over your library or workplace, and distracting apps vanish the moment you sit down. In reality, anyone who sets a strict automatic arrival rule discovers the snag on day two. You walk out of a subway exit or parking deck 120 meters from the front door, your phone crosses the outer ring of the GPS circle, and a strict lock snaps shut while you are still trying to pull up a building QR pass, text a colleague where to meet, or check a two-factor authenticator prompt.</p>
+    <p>That exact failure happened often enough during real-world testing that we refused to ship arrival auto-lockouts in Offzone. Once a blocker locks you out during an errand twice in one week, you don't become more disciplined—you revoke the app's location permission and stop trusting location rules altogether.</p>
+  </section>
+
+  <section class="card-section" id="physics-of-150m">
+    <h2>What a 150-meter geofence can and cannot tell apart</h2>
+    <p>Smartphone geofencing operates on physics limits set by Apple CoreLocation and Android Fused Location Provider, not wishful marketing copy.</p>
+    <p>Outdoors under clear sky, modern dual-frequency GPS fixes within a few meters. Walk into a concrete university library, an apartment building, or a multi-floor office tower, and satellite signals attenuate or bounce off glass facades. The operating system falls back to Wi-Fi BSSID databases and cell tower triangulation, expanding horizontal uncertainty to 30–100+ meters. Both Apple and Google recommend a minimum geofence radius around 100–150 meters because smaller circles fire phantom exit-and-reentry events just from signal jitter while your phone sits flat on a desk.</p>
+    <ul>
+      <li><strong>What 150 m works well for:</strong> Separating distinct neighborhoods or buildings—home vs university library, home vs coworking office, or apartment vs gym.</li>
+      <li><strong>What 150 m cannot do:</strong> Distinguish a bedroom desk from a living room couch inside the same house, or tell floor 3 of an office building apart from a coffee shop directly across the street.</li>
+      <li><strong>Why Offzone retired legacy NFC tags:</strong> Earlier versions included NFC tag scanning, which promised desk-level precision. In practice, stickers got left behind on trips, iOS background tag limitations made multi-rule management brittle, and users lost track of which sticker matched which rule. Offzone retired NFC setup completely rather than overselling physical taps.</li>
+    </ul>
+    <h3>iOS Always + Precise vs Android Foreground Service</h3>
+    <p>Permissions work differently on each mobile OS as well. On iOS 18+, CoreLocation region monitoring requires <code>Always</code> and <code>Precise Location</code> turned on in Settings so the OS wakes Offzone when your phone enters the 150 m perimeter. Without Precise Location, iOS passes city-block fuzzy bubbles spanning several kilometers, breaking library-scale boundaries completely.</p>
+    <p>On Android 8.0+ (API 26+), Offzone takes an explicit privacy-minded route: instead of requesting silent unrestricted background location tracking (`ACCESS_BACKGROUND_LOCATION`), explicit place monitoring runs with Precise Location inside a foreground service carrying a persistent notification ("monitoring place arrival"). You always know when location monitoring is running, and tapping <code>Restore access</code> stops that service immediately.</p>
+  </section>
+
+  <section class="card-section" id="trigger-model-table">
+    <h2>Trigger Model Comparison (December 2026)</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">App</th>
+            <th scope="col">Location / Physical Trigger</th>
+            <th scope="col">Activation Style</th>
+            <th scope="col">Indoor Room Precision?</th>
+            <th scope="col">Fallback When Away</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row">Offzone 3.0</th>
+            <td>Optional 150 m map zone + recurring weekday schedule</td>
+            <td>Marks rule ready; waits for explicit <code>Start focus</code> tap</td>
+            <td>No (150 m radius; NFC retired)</td>
+            <td>1-tap place toggle OFF for schedule-only, or Pomodoro/Quick focus</td>
+          </tr>
+          <tr>
+            <th scope="row"><a href="../../alternatives/appblock/">AppBlock</a></th>
+            <td>GPS geofence + Wi-Fi network SSID trigger</td>
+            <td>Automatic activation on connection or geofence entry</td>
+            <td>Wi-Fi SSID works per router; GPS has standard drift</td>
+            <td>Schedule profiles &amp; Quick Block</td>
+          </tr>
+          <tr>
+            <th scope="row"><a href="../../alternatives/screenzen/">ScreenZen</a></th>
+            <td>Optional $49 Halo physical puck (US shipping)</td>
+            <td>Hardware tap to lock/unlock physical decoupling</td>
+            <td>Yes (physical proximity to puck)</td>
+            <td>Open delays &amp; schedules</td>
+          </tr>
+          <tr>
+            <th scope="row"><a href="../../alternatives/opal/">Opal</a> / <a href="../../alternatives/freedom/">Freedom</a></th>
+            <td>None (schedule, daily limit, or manual sessions only)</td>
+            <td>Time schedule or manual start</td>
+            <td>N/A</td>
+            <td>Recurring schedules everywhere</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="card-section" id="setup-and-privacy">
+    <h2>Configuring Study Zone and protecting location privacy in Offzone 3.0</h2>
+    <p>In Offzone 3.0, you don't need to build location rules from blank fields. Open the Rules tab and tap the <em>Study Zone</em> smart template, which pairs a schedule window with an optional 150 m map pin.</p>
+    <p>Three practical habits keep location-based blocking smooth instead of frustrating:</p>
+    <ol>
+      <li><strong>Leave place toggles off for work-from-home rules:</strong> Use time-only rules like <em>Deep Work</em> or <em>Sleep Shield</em> when your desk sits 4 meters from your bed. Switching place ON/OFF takes one tap on any rule.</li>
+      <li><strong>Use manual coordinates on Android if you skip map tiles:</strong> Android address search calls your device geocoder, and tapping <code>Show map</code> loads OpenStreetMap tiles (sending the viewed coordinates and IP address to OpenStreetMap Foundation). If you'd rather send zero map tile requests externally, type your library's latitude and longitude directly—no OpenStreetMap fetch occurs.</li>
+      <li><strong>Pair 150 m zones with Deep Lock or 45s delay purposefully:</strong> Once you sit down inside your study spot and tap <code>Start focus</code>, your chosen lock strength holds the boundary—even if overlapping rules like <em>Social 30m Limit</em> run concurrently (where strictest lock precedence always wins). See <a href="../strict-app-blocker-without-bypass/">how strict lock precedence works</a>.</li>
+    </ol>
+    <p>All saved 150 m coordinates, rule names, and arrival checks stay strictly on your phone excluded from cloud backups—never sent to Offzone servers. Review full location disclosures in our <a href="../../privacy/">Privacy Policy</a> or architecture overview in <a href="../../how-it-works/#place-zones">How Offzone works</a>.</p>
+  </section>
+
+  <section class="card-section" id="arrival-exit-and-wifi">
+    <h2>What happens on arrival, exit, and Wi-Fi edge cases</h2>
+    <p>Understanding how location-aware rules transition throughout a day prevents the two mistakes people hit most often: expecting Wi-Fi precision from GPS, and expecting automatic unlocks when battery optimization kills background GPS checks.</p>
+    <p>First, why not combine GPS with Wi-Fi SSID names everywhere? On Android, Wi-Fi triggers like AppBlock's work reliably when your office runs a dedicated router—yet iOS restricts third-party apps from reading surrounding Wi-Fi network names arbitrarily in the background without strict local entitlement flows, and many public libraries, coffee shops, and campus mesh networks share generic SSIDs across wide city footprints. Relying on an optional 150 m coordinate fence paired with your schedule gives consistent behavior across both iPhone and Android.</p>
+    <p>Second, trace what happens inside Offzone 3.0 from commute to desk:</p>
+    <ol>
+      <li><strong>Before you enter the 150 m boundary:</strong> Even if your rule window (say, 9:00 AM–5:00 PM) is open, <em>Study Zone</em> stays waiting so you still have full access to maps, messaging, and transit tickets while walking or driving.</li>
+      <li><strong>Inside the boundary during scheduled hours:</strong> Your OS region monitor (or Android's explicit foreground monitoring service) marks the rule ready. Nothing locks automatically; you sit down, open Offzone's Focus tab, and tap <code>Start focus</code> once.</li>
+      <li><strong>After tapping <code>Restore access</code> or finishing the schedule:</strong> Shields lift cleanly, Android stops its explicit place-monitoring foreground service notification, and any concurrent schedule without a place requirement (like <em>Sleep Shield</em> overnight) keeps running uninterrupted.</li>
+    </ol>
+    <p>If your study spot has weak indoor cell signal or you simply prefer zero location overhead, flip the place toggle off in one tap—your schedule, daily app time limits, and Pomodoro timers keep working identically anywhere.</p>
+  </section>
+
+  <section class="card-section" id="qa">
+    <h2>Frequently asked questions</h2>
+    <div class="qa-item">
+      <h3>Can a geofence tell my desk apart from my bedroom?</h3>
+      <p>No. Because consumer phone GPS drifts 30–100+ meters indoors under roofs and concrete, a 150 m radius works for separating distinct buildings (like home vs library or office), not two rooms inside the same apartment or house.</p>
+    </div>
+    <div class="qa-item">
+      <h3>Does Offzone store my location history in the cloud?</h3>
+      <p>No. Saved 150 m coordinates and place monitoring state remain strictly on-device and are never uploaded to Offzone's backend or included in analytics events.</p>
+    </div>
+    <div class="qa-item">
+      <h3>How does Android place monitoring affect battery and notifications?</h3>
+      <p>Explicit place monitoring runs as a visible foreground service with an ongoing notification only while active. It stops immediately when you tap <code>Restore access</code> and does not request unrestricted silent background tracking.</p>
+    </div>
+    <div class="qa-item">
+      <h3>Can I run Offzone rules by schedule alone without location?</h3>
+      <p>Yes. Every rule lets you toggle place conditions off in one tap, smart templates like <em>Deep Work</em> and <em>Sleep Shield</em> run by time/limits alone, and Pomodoro cycles work anywhere with zero location access.</p>
+    </div>
+  </section>
+
+  <section class="card-section" id="cta">
+    <h2>Try location-ready rules without surprise lockouts</h2>
+    <p>Test <em>Study Zone</em> alongside <em>Deep Work</em> free for 14 days with no sign-in or card—then continue on US$4.99/month, US$29.99/year, or US$39.99 one-time Lifetime (<a href="../../pricing/">see full pricing</a>).</p>
+    <div class="cta-row">
+      <a class="btn primary" href="https://apps.apple.com/us/app/offzone-app-blocker-focus/id6809377856">Download for iOS</a>
+      <a class="btn" href="https://play.google.com/store/apps/details?id=com.exchip.roomdns">Get on Android</a>
+    </div>
+  </section>
+</main>
+
+<footer class="sub-footer">
+  <div class="foot-inner">
+    <span>Offzone · Updated <time datetime="2026-12-03">December 3, 2026</time></span>
+    <nav class="foot-links" aria-label="Footer links">
+      <a href="../../">Home</a>
+      <a href="../../how-it-works/">How it works</a>
+      <a href="../../pricing/">Pricing</a>
+      <a href="../../alternatives/">Alternatives</a>
+      <a href="../" aria-current="page">Blog</a>
+      <a href="../../about/">About</a>
+      <a href="../../support/">Support</a>
+      <a href="../../privacy/">Privacy Policy</a>
+      <a href="https://github.com/crazydumbbell/offzone/issues">Report a bug</a>
+    </nav>
+  </div>
+</footer>
+</body>
+</html>

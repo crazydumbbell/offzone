@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Privacy Policy — Offzone</title>
-<meta name="description" content="Offzone Privacy Policy: on-device storage for rules, selected apps, 150 m places, and journals, plus Screen Time, Android Accessibility, and Firebase disclosures.">
+<title>Offzone Privacy Policy — On-Device Storage</title>
+<meta name="description" content="Offzone Privacy Policy: on-device storage for rules, daily limits, 150 m places, 7-day insights, and journals, plus Screen Time and Android permissions.">
 <meta name="robots" content="index,follow">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="theme-color" content="#F7F0C7">
@@ -13,170 +13,180 @@
 <link rel="icon" type="image/png" sizes="32x32" href="../assets/favicon-32.png">
 <link rel="apple-touch-icon" sizes="180x180" href="../assets/apple-touch-icon.png">
 <link rel="preload" as="font" href="../assets/Fredoka-SemiBold.ttf" type="font/ttf" crossorigin>
+<link rel="stylesheet" href="../assets/site.css">
 <meta property="og:type" content="website">
+<meta property="og:locale" content="en_US">
 <meta property="og:site_name" content="Offzone">
-<meta property="og:title" content="Privacy Policy — Offzone">
-<meta property="og:description" content="How Offzone keeps selected apps, schedules, saved places, and daily reflections on your device, and what optional service providers process.">
+<meta property="og:title" content="Offzone Privacy Policy — On-Device Storage">
+<meta property="og:description" content="How Offzone 3.0 keeps selected apps, daily limits, saved places, 7-day insights, and reflections on-device, and what service providers process.">
 <meta property="og:url" content="https://offzone.app/privacy/">
 <meta property="og:image" content="https://offzone.app/assets/og-card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Offzone app screens showing focus rules, pause screen, and Nook Cat mascot">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Privacy Policy — Offzone">
-<meta name="twitter:description" content="On-device privacy policy and permissions disclosure for Offzone on iOS and Android.">
+<meta name="twitter:title" content="Offzone Privacy Policy — On-Device Storage">
+<meta name="twitter:description" content="On-device privacy policy and OS permissions disclosure for Offzone 3.0 on iOS and Android.">
 <meta name="twitter:image" content="https://offzone.app/assets/og-card.png">
+<meta name="twitter:image:alt" content="Offzone app screens showing focus rules, pause screen, and Nook Cat mascot">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
   "@graph": [
     {
+      "@type": "Organization",
+      "@id": "https://offzone.app/#organization",
+      "name": "Offzone",
+      "url": "https://offzone.app/",
+      "logo": {
+        "@type": "ImageObject",
+        "url": "https://offzone.app/assets/apple-touch-icon.png",
+        "width": 180,
+        "height": 180
+      },
+      "sameAs": [
+        "https://github.com/crazydumbbell/offzone",
+        "https://apps.apple.com/us/app/offzone-app-blocker-focus/id6809377856",
+        "https://play.google.com/store/apps/details?id=com.exchip.roomdns"
+      ]
+    },
+    {
+      "@type": "WebSite",
+      "@id": "https://offzone.app/#website",
+      "name": "Offzone",
+      "url": "https://offzone.app/",
+      "publisher": { "@id": "https://offzone.app/#organization" }
+    },
+    {
+      "@type": "SoftwareApplication",
+      "@id": "https://offzone.app/#software",
+      "name": "Offzone: App Blocker & Focus",
+      "operatingSystem": "iOS 18.0 or later, Android 8.0 or later",
+      "softwareVersion": "3.0.0",
+      "applicationCategory": "ProductivityApplication",
+      "url": "https://offzone.app/"
+    },
+    {
       "@type": "WebPage",
       "@id": "https://offzone.app/privacy/#webpage",
       "url": "https://offzone.app/privacy/",
-      "name": "Privacy Policy — Offzone",
-      "description": "Offzone Privacy Policy explaining on-device data storage, iOS Screen Time and Android AccessibilityService permissions, optional account data, purchases, service providers, and deletion controls.",
+      "name": "Offzone Privacy Policy — On-Device Storage",
+      "description": "Offzone 3.0 Privacy Policy explaining on-device storage, Apple Screen Time, Android AccessibilityService and PACKAGE_USAGE_STATS, local 7-day insights, and deletion controls.",
       "inLanguage": "en",
-      "dateModified": "2026-11-27",
-      "isPartOf": {
-        "@id": "https://offzone.app/#website"
-      },
-      "publisher": {
-        "@id": "https://offzone.app/#organization"
-      }
+      "datePublished": "2026-11-27",
+      "dateModified": "2026-12-03",
+      "isPartOf": { "@id": "https://offzone.app/#website" },
+      "about": { "@id": "https://offzone.app/#software" },
+      "publisher": { "@id": "https://offzone.app/#organization" }
     },
     {
       "@type": "BreadcrumbList",
       "@id": "https://offzone.app/privacy/#breadcrumb",
       "itemListElement": [
-        {
-          "@type": "ListItem",
-          "position": 1,
-          "name": "Offzone",
-          "item": "https://offzone.app/"
-        },
-        {
-          "@type": "ListItem",
-          "position": 2,
-          "name": "Privacy Policy",
-          "item": "https://offzone.app/privacy/"
-        }
+        { "@type": "ListItem", "position": 1, "name": "Offzone", "item": "https://offzone.app/" },
+        { "@type": "ListItem", "position": 2, "name": "Privacy Policy", "item": "https://offzone.app/privacy/" }
       ]
     }
   ]
 }
 </script>
-<style>
-@font-face{
-  font-family:"Fredoka";
-  src:url("../assets/Fredoka-SemiBold.ttf") format("truetype");
-  font-weight:600;
-  font-style:normal;
-  font-display:swap;
-}
-:root{--butter:#F7F0C7;--ivory:#FAF7E8;--pine:#3D5B3F;--ink:#1F2A22;--soft:#556058;--line:rgba(61,91,63,.16)}
-*{box-sizing:border-box}
-body{margin:0;min-height:100vh;display:flex;flex-direction:column;background:var(--butter);color:var(--ink);font:16px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI","Apple SD Gothic Neo",sans-serif;-webkit-font-smoothing:antialiased}
-a{color:var(--pine)}
-a:focus-visible{outline:2px solid var(--pine);outline-offset:3px;border-radius:4px}
-header{max-width:780px;width:100%;margin:0 auto;padding:22px 24px 8px;display:flex;gap:16px;align-items:center;flex-wrap:wrap}
-.brand{display:inline-flex;align-items:center;gap:10px;margin-right:auto;text-decoration:none;color:var(--pine);font:600 20px/1 "Fredoka",-apple-system,BlinkMacSystemFont,sans-serif}
-.brand-badge{width:32px;height:32px;border-radius:9px;background:var(--pine);display:grid;place-items:center;flex:none}
-.brand-badge img{width:22px;height:22px;display:block}
-.nav-links{display:flex;gap:18px;flex-wrap:wrap}
-.nav-links a{color:var(--pine);text-decoration:none;font-weight:600;font-size:15px}
-.nav-links a:hover{text-decoration:underline}
-main{max-width:780px;width:100%;margin:0 auto;padding:12px 24px 56px}
-h1,h2{font-family:"Fredoka",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-weight:600}
-h1{font-size:clamp(1.9rem,4vw,2.35rem);line-height:1.18;margin:18px 0 8px}
-h2{font-size:1.2rem;margin:0 0 8px;color:var(--pine)}
-h2 .n{opacity:.55;margin-right:.6em;font-variant-numeric:tabular-nums}
-.kicker{margin:10px 0 0;font-size:14px;font-weight:600;color:var(--pine);text-transform:uppercase;letter-spacing:.05em}
-p,li{color:var(--ink)}
-p.meta{color:var(--soft);font-size:14px;margin:0 0 12px}
-ul{padding-left:1.2em}
-li{margin:.35em 0}
-section{background:var(--ivory);border:1px solid var(--line);border-radius:20px;padding:20px 24px;margin:16px 0}
-section p:last-child{margin-bottom:0}
-footer{margin-top:auto;max-width:780px;width:100%;margin-left:auto;margin-right:auto;padding:16px 24px 36px;font-size:14px;color:var(--soft)}
-.foot-inner{display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:18px}
-.foot-links{display:flex;flex-wrap:wrap;gap:16px}
-footer a{color:var(--soft);text-decoration:none}
-footer a:hover{color:var(--pine);text-decoration:underline}
-</style>
 </head>
 <body>
-<header>
-  <a class="brand" href="../">
-    <span class="brand-badge" aria-hidden="true"><img src="../assets/offzone-mark-ivory.svg" alt="" width="22" height="22"></span>
-    <span>Offzone</span>
-  </a>
-  <nav class="nav-links" aria-label="Site navigation">
-    <a href="../how-it-works/">How it works</a>
-    <a href="../pricing/">Pricing</a>
-    <a href="../support/">Support</a>
-    <a href="./" aria-current="page">Privacy</a>
-  </nav>
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="sub-header">
+  <div class="nav">
+    <a class="brand" href="../">
+      <span class="brand-badge" aria-hidden="true"><img src="../assets/offzone-mark-ivory.svg" alt="" width="24" height="24"></span>
+      <span>Offzone</span>
+    </a>
+    <nav class="nav-links" aria-label="Site navigation">
+      <a href="../how-it-works/">How it works</a>
+      <a href="../pricing/">Pricing</a>
+      <a href="../alternatives/">Compare</a>
+      <a href="../blog/">Blog</a>
+      <a href="../support/">Support</a>
+    </nav>
+  </div>
 </header>
-<main>
-<p class="kicker">Legal</p>
-<h1>Privacy policy</h1>
-<p class="meta">Last updated <time datetime="2026-11-27">November 27, 2026</time></p>
-<p>Offzone is designed to keep sensitive focus information on your device. This policy explains what the app processes, what may be sent to service providers, and the controls available to you.</p>
-<section>
-<h2><span class="n">01</span>Information kept on your device</h2>
-<p>Your saved rules, schedules, selected apps, configured places, location coordinates, and restriction state stay on your device. On iOS, local data also includes selected websites and Apple Screen Time tokens in the app and its App Group container. Legacy NFC identifiers from older versions may remain in local storage; current versions do not offer NFC setup. On Android, app selections use installed app names and package identifiers. Offzone does not upload your app selection or location history to its account backend.</p>
-<p>Where available, Pro weekly plans and personal reflections are saved in a protected local file, excluded from device backups. They are not synced to your account or sent to Offzone. If you choose to export them, your operating system saves or shares a copy with the destination you select. Android can also import an Offzone journal JSON file that you choose; the import is processed locally. Exported copies may be stored by your chosen file or sharing provider under its own policy.</p>
-</section>
-<section>
-<h2><span class="n">02</span>Device permissions and maps</h2>
-<p>On iOS, location access helps check arrival at a configured place. You explicitly choose Start focus while inside the place and within the rule’s time window; arrival alone does not start blocking. Screen Time access applies restrictions to the apps and websites you choose. You can change these permissions in iOS Settings.</p>
-<p>On Android, you can choose to enable an AccessibilityService after reading and accepting the in-app explanation. It reads the package identifier and event class of a newly opened app window to show a blocking screen for your selected apps during active focus. It does not retrieve window content, read messages or passwords, record your screen, or send accessibility events to Offzone servers. You can disable the service in Android Accessibility settings; Restore access remains free.</p>
-<p>Android requests location permission for place selection, arrival checks, and optional place monitoring. Place checks require precise location; approximate access alone is insufficient. After you explicitly start place monitoring or place-based focus, a location foreground service can continue while the app is not on screen and shows an ongoing notification. Restore access stops this monitoring. Offzone does not request unrestricted background-location permission or upload a location history to its backend. Your operating system and its location provider may process location requests under their own policies.</p>
-<p>Android address search uses your device geocoding service, which may send the search text to its provider. The optional map is loaded only after you choose Show map. Map tiles are requested from OpenStreetMap; these requests disclose your IP address and the viewed map area, which may include the place you selected or your current location if you use it to center the map. See the OpenStreetMap Foundation privacy policy. Manual coordinate entry is available without loading the map.</p>
-</section>
-<section>
-<h2><span class="n">03</span>Optional account data</h2>
-<p>You can use Offzone without signing in. Depending on your app version, account options include Apple, Google, or email and password. Firebase Authentication processes your account identifier, sign-in credentials, email address and verification status. Google sign-in may also provide your basic profile, such as your name and profile image. Offzone does not request your name or email address from Apple in the current iOS flow. The Android Apple sign-in flow requests your name and email; Apple may provide a private relay address if you choose Hide My Email. Email accounts use verification and password-reset messages. Passwords are handled by Firebase Authentication and are not stored in Offzone’s goal database. Offzone stores your account identifier, selected high-level focus goal, and an update timestamp in Cloud Firestore. Linking sign-in methods associates them with your existing account.</p>
-</section>
-<section>
-<h2><span class="n">04</span>Purchases</h2>
-<p>When you open the Pro screen, RevenueCat receives an anonymous app identifier so the app can show plans and prices. When you sign in, it links purchases to your Offzone account identifier. If you buy Offzone Pro, Apple processes iOS payments and Google Play processes Android payments. RevenueCat may process your anonymous or Offzone account identifier, purchase history, entitlement status, and related receipt information to validate purchases, prevent fraud, provide app features, and produce purchase analytics. Offzone does not receive your payment card details. Where an optional unlock-pass feature is available, an account-linked transaction/session identifier and pass ledger may be processed by Offzone and RevenueCat to reconcile the transaction; this does not include your selected apps or place coordinates.</p>
-</section>
-<section>
-<h2><span class="n">05</span>Service providers and purposes</h2>
-<ul>
-<li>Apple provides Sign in with Apple, Screen Time, location services, and in-app purchase infrastructure.</li>
-<li>Google and Firebase provide Android platform services, Google Play billing, Google sign-in, email/password authentication, account verification and password-reset messages, and storage of your account-linked focus goal.</li>
-<li>RevenueCat provides purchase validation and entitlement management, using an anonymous identifier until you sign in and your account identifier afterward.</li>
-<li>OpenStreetMap Foundation serves Android map tiles only when you choose to show the map. Your device geocoding provider handles address searches.</li>
-</ul>
-<p>The iOS and Android apps use Firebase Analytics with advertising ID and ad personalization disabled. When Firebase is configured, basic product milestones (welcome started, rule saved, rule activated, focus started, quick focus started, paywall opened, and feedback submitted) may be sent without custom parameters. These events do not contain rule names, selected apps, or place coordinates. Firebase Analytics may also collect automatic app events, app-instance identifiers, and device information for product analytics. These identifiers can associate events with an app instance; we do not describe this information as anonymous.</p>
-<p>If you choose to submit in-app feedback, Offzone sends your selected topic, message, optional contact email, platform, app version, OS version, app language, access tier, and your Firebase account identifier (only if signed in) to Cloud Firestore so we can diagnose bugs and improve the app. In-app feedback never includes your selected apps, rules, journal entries, or locations.</p>
-<p>Service providers may process technical information such as IP addresses, device or app information, and service diagnostics to deliver, secure, and troubleshoot their services. Offzone does not use this information for advertising or cross-app tracking.</p>
-<p>Offzone does not sell personal information, serve third-party advertising, or use your data for cross-app tracking.</p>
-</section>
-<section>
-<h2><span class="n">06</span>Retention and deletion</h2>
-<p>Local data remains on your device until you delete it in the app or remove the app. If you delete an Offzone account in the app, Offzone deletes its Firebase Authentication account and associated cloud goal. Local rules remain on the device until you remove them. Purchase records may be retained by Apple, Google Play, and RevenueCat as required for transaction, fraud-prevention, accounting, and legal purposes. Deleting an Offzone account does not cancel an App Store or Google Play subscription. Manage cancellation in the store where you subscribed.</p>
-<p>To request account deletion without using the app, email <a href="mailto:wogus5357@gmail.com">wogus5357@gmail.com</a> from your account email address with the subject “Offzone account deletion.” We may ask you to verify account ownership before processing the request. Do not send passwords or payment details. This request covers your Offzone authentication account and cloud goal, not copies exported to another provider or transaction records that must be retained.</p>
-<p>Plans and reflections stay on the device when you sign out, delete your account, or your subscription expires. You can still read, export, or delete existing journal records without an active subscription. Use the journal deletion control to remove them; copies you previously exported must be deleted separately.</p>
-</section>
-<section>
-<h2><span class="n">07</span>Security, children, and changes</h2>
-<p>We use reasonable technical and organizational safeguards, but no electronic service can guarantee absolute security. Offzone is intended for adults and is not directed to children under 13. We may update this policy when the app or its service providers change; the date above will show the latest revision.</p>
-</section>
-<section>
-<h2><span class="n">08</span>Contact</h2>
-<p>Questions or privacy requests can be sent to <a href="mailto:wogus5357@gmail.com">wogus5357@gmail.com</a>.</p>
-</section>
+
+<main id="main" class="sub-main" tabindex="-1">
+  <nav class="breadcrumbs" aria-label="Breadcrumb">
+    <ol>
+      <li><a href="../">Home</a></li>
+      <li aria-current="page">Privacy Policy</li>
+    </ol>
+  </nav>
+  <p class="kicker">Legal · Offzone 3.0</p>
+  <h1>Privacy policy</h1>
+  <p class="meta">Last updated <time datetime="2026-12-03">December 3, 2026</time></p>
+  <p>Offzone is designed to keep sensitive focus information on your device. This policy explains what the app processes in Offzone 3.0, what may be sent to service providers, and the controls available to you.</p>
+
+  <section class="card-section">
+    <h2><span class="n">01</span> Information kept on your device</h2>
+    <p>Your saved rules, concurrent schedules, daily app time limit thresholds, selected apps, configured places, location coordinates, Pomodoro preferences, and restriction state stay on your device. On iOS, local data also includes selected websites and Apple Screen Time tokens in the app and its App Group container. Legacy NFC identifiers from older versions may remain in local storage; current versions do not offer NFC setup. On Android, app selections use installed app names and package identifiers. Offzone does not upload your app selection or location history to its account backend.</p>
+    <p>Local 7-day focus insights (daily focused minutes, completion rate, and active focus streaks), Pro weekly plans, and personal reflections are saved in protected local storage on your device, excluded from device and cloud backups. They are never synced to your Offzone account or sent to Offzone servers. If you choose to export journal records, your operating system saves or shares a copy with the destination you select. Android can also import an Offzone journal JSON file locally. Exported copies may be stored by your chosen destination under its own privacy policy.</p>
+  </section>
+
+  <section class="card-section">
+    <h2><span class="n">02</span> Device permissions and maps</h2>
+    <p>On iOS, location access helps check arrival at a configured 150 m place. You explicitly choose Start focus while inside the place and within the rule’s time window; arrival alone does not start blocking. Screen Time (<code>FamilyControls</code> and <code>DeviceActivityEvent</code>) applies restrictions and daily usage thresholds locally to the apps, categories, and websites you pick. Change permissions anytime in iOS Settings.</p>
+    <p>On Android, you can choose to enable an <code>AccessibilityService</code> after reading and accepting the in-app explanation. It reads only the package identifier and event class of a newly opened app window to show a blocking screen for your selected apps during active focus. It does not retrieve window content, read messages or passwords, record your screen, or send accessibility events to Offzone servers. You can also optionally grant Usage Access (<code>PACKAGE_USAGE_STATS</code> via <code>UsageStatsManager</code>) so Offzone can check daily foreground app time locally against daily app budgets without installing a VPN. Usage Access data stays strictly on-device and is never uploaded. You can disable either permission in Android Settings; emergency Restore access remains free.</p>
+    <p>Android requests location permission for place selection, arrival checks, and optional place monitoring. Place checks require precise location; approximate access alone is insufficient. After you explicitly start place monitoring or place-based focus, a location foreground service can continue while the app is not on screen and shows an ongoing notification. Restore access stops this monitoring. Offzone does not request unrestricted background-location permission or upload location history to its backend.</p>
+    <p>Android address search uses your device geocoding service, which may send search text to its provider. The optional map loads only after you tap Show map. Map tiles are requested from OpenStreetMap; these requests disclose your IP address and the viewed map area, which may include the place you selected or your current location if used to center the map. See the OpenStreetMap Foundation privacy policy. Manual coordinate entry is available without loading external map tiles.</p>
+  </section>
+
+  <section class="card-section">
+    <h2><span class="n">03</span> Optional account data</h2>
+    <p>You can use Offzone without signing in during the 14-day free starter period. Account options include Apple, Google, or email and password. Firebase Authentication processes your account identifier, sign-in credentials, email address, and verification status. Google sign-in may also provide your basic profile, such as name and profile image. On iOS, Offzone does not request your name or email from Apple; Android Apple sign-in requests name and email (or Apple private relay). Passwords are handled by Firebase Authentication and are not stored in Offzone’s goal database. Cloud Firestore stores only your account identifier, selected high-level focus goal, and an update timestamp.</p>
+  </section>
+
+  <section class="card-section">
+    <h2><span class="n">04</span> Purchases</h2>
+    <p>When you open the Pro screen, RevenueCat receives an anonymous app identifier so the app can display plans and prices. When you sign in, it links purchases to your Offzone account identifier. Apple processes iOS payments and Google Play processes Android payments. RevenueCat processes your identifier, purchase history, entitlement status, and receipt metadata to validate purchases and prevent fraud. Offzone never receives payment card details.</p>
+  </section>
+
+  <section class="card-section">
+    <h2><span class="n">05</span> Service providers and purposes</h2>
+    <ul>
+      <li>Apple provides Sign in with Apple, Screen Time, location services, and in-app purchase infrastructure.</li>
+      <li>Google and Firebase provide Android platform services, Google Play billing, Google sign-in, email authentication, and storage of your account-linked focus goal.</li>
+      <li>RevenueCat provides purchase validation and entitlement management.</li>
+      <li>OpenStreetMap Foundation serves Android map tiles only when you choose to show the map.</li>
+    </ul>
+    <p>The iOS and Android apps use Firebase Analytics with advertising ID and ad personalization disabled. Basic milestone events (such as rule saved, focus started, or paywall opened) are logged without custom parameters containing rule names, selected apps, daily usage counts, or place coordinates. Firebase Analytics may collect app-instance identifiers and device information for product analytics.</p>
+    <p>If you choose to submit in-app feedback, Offzone sends your selected topic, message, optional contact email, platform, app version, OS version, app language, access tier, and Firebase account identifier (only if signed in) to Cloud Firestore for bug diagnosis. Feedback never includes selected apps, rules, journal entries, or locations.</p>
+    <p>Offzone does not sell personal information, serve third-party advertising, or track users across apps.</p>
+  </section>
+
+  <section class="card-section">
+    <h2><span class="n">06</span> Retention and deletion</h2>
+    <p>Local rules, daily limits, 7-day insights, and journal entries stay on your phone until deleted in the app or when you uninstall Offzone. Deleting your Offzone account in-app removes your Firebase Authentication account and associated cloud goal. Purchase records may be retained by Apple, Google Play, and RevenueCat as required for accounting, fraud prevention, and legal compliance. Deleting your Offzone account does not cancel an active store subscription.</p>
+    <p>To request account deletion without the app, email <a href="mailto:wogus5357@gmail.com">wogus5357@gmail.com</a> from your account email with the subject “Offzone account deletion.” Do not send passwords or payment details. Saved plans, insights, and reflections stay on your device when you sign out, delete your account, or end a subscription, and remain readable, exportable, and deletable.</p>
+  </section>
+
+  <section class="card-section">
+    <h2><span class="n">07</span> Security, children, and changes</h2>
+    <p>We use reasonable technical and organizational safeguards, though no electronic service guarantees absolute security. Offzone is intended for adults and is not directed to children under 13. Updates to this policy appear here with the latest revision date above.</p>
+  </section>
+
+  <section class="card-section">
+    <h2><span class="n">08</span> Contact</h2>
+    <p>Privacy questions or account deletion requests can be sent to <a href="mailto:wogus5357@gmail.com">wogus5357@gmail.com</a>, or review troubleshooting steps in <a href="../support/">Offzone Support</a> and our architecture guide on <a href="../blog/privacy-first-screen-time-tracking/">local-first screen time storage</a>.</p>
+  </section>
 </main>
-<footer>
+
+<footer class="sub-footer">
   <div class="foot-inner">
-    <span>Offzone</span>
+    <span>Offzone · Updated <time datetime="2026-12-03">December 3, 2026</time></span>
     <nav class="foot-links" aria-label="Footer links">
       <a href="../">Home</a>
       <a href="../how-it-works/">How it works</a>
       <a href="../pricing/">Pricing</a>
+      <a href="../alternatives/">Alternatives</a>
+      <a href="../blog/">Blog</a>
       <a href="../about/">About</a>
       <a href="../support/">Support</a>
+      <a href="./" aria-current="page">Privacy Policy</a>
       <a href="https://github.com/crazydumbbell/offzone/issues">Report a bug</a>
     </nav>
   </div>

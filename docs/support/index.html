@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Support &amp; FAQ — Offzone App Blocker &amp; Focus Timer</title>
-<meta name="description" content="Offzone Support &amp; FAQ for iOS Screen Time, Android AccessibilityService, 150 m place focus, 14-day free access, local journal backup, and account deletion.">
+<meta name="description" content="Offzone 3.0 Support for iOS Screen Time, Android AccessibilityService, Usage Access daily limits, Pomodoro cycles, 150 m zones, and account deletion.">
 <meta name="robots" content="index,follow">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="theme-color" content="#F7F0C7">
@@ -13,35 +13,71 @@
 <link rel="icon" type="image/png" sizes="32x32" href="../assets/favicon-32.png">
 <link rel="apple-touch-icon" sizes="180x180" href="../assets/apple-touch-icon.png">
 <link rel="preload" as="font" href="../assets/Fredoka-SemiBold.ttf" type="font/ttf" crossorigin>
+<link rel="stylesheet" href="../assets/site.css">
 <meta property="og:type" content="website">
+<meta property="og:locale" content="en_US">
 <meta property="og:site_name" content="Offzone">
-<meta property="og:title" content="Support &amp; FAQ — Offzone">
-<meta property="og:description" content="Answers for iOS Screen Time, Android AccessibilityService, 150 m place focus, journal JSON export/import, 14-day starter access, and account deletion.">
+<meta property="og:title" content="Support &amp; FAQ — Offzone App Blocker &amp; Focus Timer">
+<meta property="og:description" content="Troubleshooting for iOS Screen Time, Android AccessibilityService, Usage Access daily limits, concurrent rule precedence, Pomodoro cycles, and account deletion.">
 <meta property="og:url" content="https://offzone.app/support/">
 <meta property="og:image" content="https://offzone.app/assets/og-card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Offzone app screens showing focus rules, pause screen, and Nook Cat mascot">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Support &amp; FAQ — Offzone">
-<meta name="twitter:description" content="Troubleshooting and account deletion steps for Offzone on iOS and Android.">
+<meta name="twitter:description" content="Troubleshooting and account deletion steps for Offzone 3.0 on iOS and Android.">
 <meta name="twitter:image" content="https://offzone.app/assets/og-card.png">
+<meta name="twitter:image:alt" content="Offzone app screens showing focus rules, pause screen, and Nook Cat mascot">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
   "@graph": [
     {
+      "@type": "Organization",
+      "@id": "https://offzone.app/#organization",
+      "name": "Offzone",
+      "url": "https://offzone.app/",
+      "logo": {
+        "@type": "ImageObject",
+        "url": "https://offzone.app/assets/apple-touch-icon.png",
+        "width": 180,
+        "height": 180
+      },
+      "sameAs": [
+        "https://github.com/crazydumbbell/offzone",
+        "https://apps.apple.com/us/app/offzone-app-blocker-focus/id6809377856",
+        "https://play.google.com/store/apps/details?id=com.exchip.roomdns"
+      ]
+    },
+    {
+      "@type": "WebSite",
+      "@id": "https://offzone.app/#website",
+      "name": "Offzone",
+      "url": "https://offzone.app/",
+      "publisher": { "@id": "https://offzone.app/#organization" }
+    },
+    {
+      "@type": "SoftwareApplication",
+      "@id": "https://offzone.app/#software",
+      "name": "Offzone: App Blocker & Focus",
+      "operatingSystem": "iOS 18.0 or later, Android 8.0 or later",
+      "softwareVersion": "3.0.0",
+      "applicationCategory": "ProductivityApplication",
+      "url": "https://offzone.app/"
+    },
+    {
       "@type": "WebPage",
       "@id": "https://offzone.app/support/#webpage",
       "url": "https://offzone.app/support/",
       "name": "Support & FAQ — Offzone App Blocker & Focus Timer",
-      "description": "Troubleshooting and FAQ for Offzone on iOS 18+ and Android 8.0+: Screen Time rules, AccessibilityService permissions, 150 m place zones, 14-day free access, journal backup, and account deletion.",
+      "description": "Troubleshooting and FAQ for Offzone 3.0 on iOS 18+ and Android 8.0+: Screen Time, AccessibilityService, Usage Access daily limits, concurrent rule precedence, Pomodoro cycles, and account deletion.",
       "inLanguage": "en",
       "datePublished": "2026-11-24",
-      "dateModified": "2026-12-01",
-      "isPartOf": {
-        "@id": "https://offzone.app/#website"
-      },
-      "publisher": {
-        "@id": "https://offzone.app/#organization"
-      },
+      "dateModified": "2026-12-03",
+      "isPartOf": { "@id": "https://offzone.app/#website" },
+      "about": { "@id": "https://offzone.app/#software" },
+      "publisher": { "@id": "https://offzone.app/#organization" },
       "speakable": {
         "@type": "SpeakableSpecification",
         "cssSelector": [".support-answer"]
@@ -51,18 +87,8 @@
       "@type": "BreadcrumbList",
       "@id": "https://offzone.app/support/#breadcrumb",
       "itemListElement": [
-        {
-          "@type": "ListItem",
-          "position": 1,
-          "name": "Offzone",
-          "item": "https://offzone.app/"
-        },
-        {
-          "@type": "ListItem",
-          "position": 2,
-          "name": "Support",
-          "item": "https://offzone.app/support/"
-        }
+        { "@type": "ListItem", "position": 1, "name": "Offzone", "item": "https://offzone.app/" },
+        { "@type": "ListItem", "position": 2, "name": "Support", "item": "https://offzone.app/support/" }
       ]
     },
     {
@@ -74,55 +100,39 @@
           "name": "Why is a rule not activating on iOS?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "An iOS rule requires Apple Screen Time access, at least one selected app or website, and an applied rule state before you tap Start focus. Open Offzone to confirm Screen Time is connected and the rule is applied. For rules with an optional 150 m place, confirm Always and Precise Location permissions in iOS Settings, verify that you are inside the selected area during its daily window, and then tap Start focus—arrival alone never starts blocking."
+            "text": "An iOS rule requires Apple Screen Time access, at least one selected app or website, and an applied rule state before you tap Start focus. For rules with an optional 150 m place, confirm Always and Precise Location permissions in iOS Settings and tap Start focus inside the scheduled window."
           }
         },
         {
           "@type": "Question",
-          "name": "How do Focus Lock modes and Restore access work during a block?",
+          "name": "How does Android Usage Access (PACKAGE_USAGE_STATS) work for daily app limits?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Offzone 2.3.0 supports three Focus Lock modes per rule and Quick focus session. Flexible lets you tap Restore access immediately from Home or the pause screen. 45s delay requires a 45-second breathing pause before unlocking early. Deep Lock (default) hides early unlock and rule editing until the session ends (and enables app-removal protection on iOS). Free emergency recovery remains available if permissions break or a subscription ends, and your saved rule stays intact unless you delete it."
+            "text": "Daily app time limits on Android 8.0+ require optional Usage Access (PACKAGE_USAGE_STATS) in Android Settings so Offzone can sum local foreground minutes without installing a VPN. If Usage Access is declined, scheduled blocks and Pomodoro timers still run normally."
           }
         },
         {
           "@type": "Question",
-          "name": "How does starting focus at a place work in current Offzone versions?",
+          "name": "Which lock mode wins when concurrent rules overlap?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Current Offzone versions (Android 2.3.0 live and iOS 2.3.0 rolling out) combine optional 150 m map place conditions and daily time windows with an explicit Start focus action. NFC setup from older versions is no longer available on iOS or Android. New rules start with the place toggle enabled (switchable to time-only in one tap); apply the rule from Home, confirm arrival during the scheduled window, and tap Start focus."
+            "text": "Offzone 3.0 merges targets from all active rules and applies the strictest active lock mode: Deep Lock overrides 45s delay, and 45s delay overrides Flexible. Early unlock stays hidden whenever Deep Lock is active on any overlapping rule."
           }
         },
         {
           "@type": "Question",
-          "name": "How do 14-day free starter access, accounts, and Offzone Pro work?",
+          "name": "How do Pomodoro focus/break transitions behave on iOS and Android?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Every new Offzone install includes 14 days of free starter access from first launch with no sign-in or subscription required up front. After 14 days, sign in with Apple, Google, or email and unlock Offzone Pro (US$4.99/month, US$29.99/year, or US$39.99 one-time Lifetime in the US) to continue activating rules, starting focus, and writing reflections. Verify an email account before saving account changes or purchasing, and use Forgot password? on the email sign-in screen if you need a reset. To add another sign-in method to an existing account, sign in first and open Linked sign-in methods. Manage iOS subscriptions through your Apple account and Android subscriptions through Google Play; deleting your Offzone account does not cancel a store subscription. Emergency recovery and reading, exporting, or deleting saved journal entries always stay free."
+            "text": "Pomodoro 25/5, 50/10, and 90/15 cycles unlock chosen apps automatically during rest windows and shield them again when the next focus interval starts. On iOS, Offzone coordinates transitions cleanly around Apple's 15-minute minimum for DeviceActivity schedules."
           }
         },
         {
           "@type": "Question",
-          "name": "How do Android rules and AccessibilityService permissions work?",
+          "name": "How are local 7-day focus insights calculated?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "On Android 8.0+ (API 26+), save a rule and then tap Apply from Home; saving or applying a rule never starts blocking automatically. Enable app blocking after reading the AccessibilityService explanation, then start focus explicitly. Offzone checks only the foreground app package name during an active session and does not read screen content, messages, or passwords. Place-based focus also requires precise location, arrival within the selected 150 m area, and the daily window, while Quick focus works anywhere without a place. Editing a rule leaves its applied version unchanged until you tap Apply."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "How do Android place monitoring and OpenStreetMap maps work?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Android place monitoring is started explicitly when you want arrival and exit notifications for a saved 150 m zone. It runs with an ongoing foreground notification, never starts focus automatically, and stops when you tap Restore access. Android can stop focus if its service is terminated, and split-screen or picture-in-picture mode can limit shielding. Address search uses your device geocoder, and tapping Show map loads OpenStreetMap tiles (which sends the viewed area and your IP address to OpenStreetMap Foundation); you can also enter latitude and longitude manually without loading the map."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "How do I back up, export, or import my Offzone journal?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Offzone weekly plans and daily reflections stay strictly on your device in a protected local file excluded from cloud and device backups. Export a copy before changing devices or uninstalling Offzone. You can read, export, and delete existing journal entries anytime—even without Offzone Pro. Android can also import a valid Offzone journal JSON export locally; conflicting entries are rejected instead of replacing existing records. Writing a journal plan does not schedule app blocking."
+            "text": "The Insights tab computes your 7-day focused minutes chart, completion rate, and active streak from completed sessions saved locally on-device. Emergency restores or interrupted sessions do not inflate completed focus minutes."
           }
         },
         {
@@ -130,15 +140,7 @@
           "name": "How do I delete my Offzone account?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Use Delete account inside the Offzone account screen to remove your Firebase Authentication account and cloud focus goal. To request deletion without the app, email wogus5357@gmail.com from your account email with the subject \"Offzone account deletion.\" We may verify account ownership before completing the request. Local rules and journal entries stay on your phone until you delete them or uninstall Offzone, store subscriptions must be cancelled separately in Apple or Google Play settings, and transaction records may be retained for legal and fraud-prevention purposes. Never send passwords or payment details by email."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "How do I report a bug or send feedback to Offzone?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Use Send feedback inside the Offzone app (no sign-in required) or open a bug report or feature request on GitHub Issues. Include your device model, iOS or Android version, and the exact step where the issue occurred. Do not post Screen Time tokens, precise locations, passwords, or payment details."
+            "text": "Tap Delete account in the Offzone account screen or email wogus5357@gmail.com from your account address with subject 'Offzone account deletion'. Cancel active App Store or Google Play subscriptions separately in store settings."
           }
         }
       ]
@@ -146,180 +148,114 @@
   ]
 }
 </script>
-<style>
-@font-face{
-  font-family:"Fredoka";
-  src:url("../assets/Fredoka-SemiBold.ttf") format("truetype");
-  font-weight:600;
-  font-style:normal;
-  font-display:swap;
-}
-:root{
-  --butter:#F7F0C7;
-  --ivory:#FAF7E8;
-  --pine:#3D5B3F;
-  --ink:#1F2A22;
-  --soft:#556058;
-  --line:rgba(61,91,63,.16);
-}
-*{box-sizing:border-box}
-body{
-  margin:0;
-  min-height:100vh;
-  display:flex;
-  flex-direction:column;
-  background:var(--butter);
-  color:var(--ink);
-  font:16px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI","Apple SD Gothic Neo",sans-serif;
-  -webkit-font-smoothing:antialiased;
-}
-a{color:var(--pine)}
-a:focus-visible{outline:2px solid var(--pine);outline-offset:3px;border-radius:4px}
-header{
-  max-width:780px;
-  width:100%;
-  margin:0 auto;
-  padding:22px 24px 8px;
-  display:flex;
-  gap:16px;
-  align-items:center;
-  flex-wrap:wrap;
-}
-.brand{
-  display:inline-flex;
-  align-items:center;
-  gap:10px;
-  margin-right:auto;
-  text-decoration:none;
-  color:var(--pine);
-  font:600 20px/1 "Fredoka",-apple-system,BlinkMacSystemFont,sans-serif;
-}
-.brand-badge{
-  width:32px;
-  height:32px;
-  border-radius:9px;
-  background:var(--pine);
-  display:grid;
-  place-items:center;
-  flex:none;
-}
-.brand-badge img{width:22px;height:22px;display:block}
-.nav-links{display:flex;gap:18px;flex-wrap:wrap}
-.nav-links a{color:var(--pine);text-decoration:none;font-weight:600;font-size:15px}
-.nav-links a:hover{text-decoration:underline}
-main{max-width:780px;width:100%;margin:0 auto;padding:12px 24px 56px}
-h1,h2{font-family:"Fredoka",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-weight:600}
-h1{font-size:clamp(1.9rem,4vw,2.35rem);line-height:1.18;margin:18px 0 8px}
-h2{font-size:1.22rem;line-height:1.3;margin:0 0 8px;color:var(--pine)}
-.kicker{margin:10px 0 0;font-size:14px;font-weight:600;color:var(--pine);text-transform:uppercase;letter-spacing:.05em}
-.meta{color:var(--soft);font-size:14px;margin:0 0 12px}
-.intro{color:var(--soft);margin:0 0 20px;max-width:60ch}
-section{
-  background:var(--ivory);
-  border:1px solid var(--line);
-  border-radius:20px;
-  padding:20px 24px;
-  margin:16px 0;
-}
-section p{margin:0 0 10px}
-section p:last-child{margin-bottom:0}
-footer{
-  margin-top:auto;
-  max-width:780px;
-  width:100%;
-  margin-left:auto;
-  margin-right:auto;
-  padding:16px 24px 36px;
-  font-size:14px;
-  color:var(--soft);
-}
-.foot-inner{
-  display:flex;
-  justify-content:space-between;
-  gap:14px;
-  flex-wrap:wrap;
-  border-top:1px solid var(--line);
-  padding-top:18px;
-}
-.foot-links{display:flex;flex-wrap:wrap;gap:16px}
-footer a{color:var(--soft);text-decoration:none}
-footer a:hover{color:var(--pine);text-decoration:underline}
-</style>
 </head>
 <body>
-<header>
-  <a class="brand" href="../">
-    <span class="brand-badge" aria-hidden="true"><img src="../assets/offzone-mark-ivory.svg" alt="" width="22" height="22"></span>
-    <span>Offzone</span>
-  </a>
-  <nav class="nav-links" aria-label="Site navigation">
-    <a href="../how-it-works/">How it works</a>
-    <a href="../pricing/">Pricing</a>
-    <a href="./" aria-current="page">Support</a>
-    <a href="../privacy/">Privacy</a>
-  </nav>
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="sub-header">
+  <div class="nav">
+    <a class="brand" href="../">
+      <span class="brand-badge" aria-hidden="true"><img src="../assets/offzone-mark-ivory.svg" alt="" width="24" height="24"></span>
+      <span>Offzone</span>
+    </a>
+    <nav class="nav-links" aria-label="Site navigation">
+      <a href="../how-it-works/">How it works</a>
+      <a href="../pricing/">Pricing</a>
+      <a href="../alternatives/">Compare</a>
+      <a href="../blog/">Blog</a>
+      <a href="./" aria-current="page">Support</a>
+    </nav>
+  </div>
 </header>
 
-<main>
-  <p class="kicker">Help &amp; FAQ</p>
+<main id="main" class="sub-main" tabindex="-1">
+  <nav class="breadcrumbs" aria-label="Breadcrumb">
+    <ol>
+      <li><a href="../">Home</a></li>
+      <li aria-current="page">Support</li>
+    </ol>
+  </nav>
+  <p class="kicker">Help &amp; FAQ · Offzone 3.0</p>
   <h1>Offzone Support</h1>
-  <p class="meta">Last updated <time datetime="2026-12-01">December 1, 2026</time> · Applies to Android 2.3.0 (live) and iOS 2.3.0 (rolling out)</p>
-  <p class="intro">Troubleshooting steps and direct answers for iOS Screen Time rules, Android AccessibilityService permissions, Focus Lock modes, optional 150 m place focus, journal exports, subscriptions, and account deletion. For full architecture details, read <a href="../how-it-works/">How Offzone works</a> or <a href="../pricing/">Pricing &amp; 14-day free access</a>.</p>
+  <p class="meta">Updated <time datetime="2026-12-03">December 3, 2026</time> · Applies to Offzone 3.0.0 on iOS 18+ and Android 8.0+</p>
+  <p class="lead-answer">Troubleshooting steps for iOS Screen Time, Android AccessibilityService, optional Usage Access daily limits, concurrent rules, Pomodoro transitions, 150 m place zones, local insights, journal exports, and account deletion. See <a href="../how-it-works/">How Offzone works</a> or <a href="../pricing/">Pricing</a> for plan terms.</p>
 
-  <section id="ios-rules">
+  <section class="card-section" id="ios-rules">
     <h2>Why is a rule not activating on iOS?</h2>
-    <p class="support-answer">An iOS rule requires Apple Screen Time access, at least one selected app or website, and an applied rule state before you tap Start focus. Open Offzone to confirm Screen Time is connected and the rule is applied. For rules with an optional 150 m place, confirm Always and Precise Location permissions in iOS Settings, verify that you are inside the selected area during its daily window, and then tap Start focus—arrival alone never starts blocking.</p>
+    <p class="support-answer">An iOS rule needs Apple Screen Time access, at least one selected app, category, or website, and an applied rule state before you tap Start focus. Open Offzone to verify Screen Time is connected and the rule is applied in the Rules tab. If the rule includes a 150 m place, confirm Always and Precise Location permissions in iOS Settings, verify you are inside the boundary during its scheduled hours, and tap Start focus.</p>
   </section>
 
-  <section id="restore-access">
+  <section class="card-section" id="android-usage-access">
+    <h2>How does Android Usage Access (<code>PACKAGE_USAGE_STATS</code>) work for daily limits?</h2>
+    <p class="support-answer">Daily app time limits on Android 8.0+ rely on optional Usage Access (<code>PACKAGE_USAGE_STATS</code>) in Android Settings so Offzone can count daily foreground minutes locally without installing a loopback VPN. If you skip Usage Access, scheduled rules, Pomodoro cycles, and manual Quick focus sessions still block apps normally through <code>AccessibilityService</code>—only per-app daily minute allowances stay paused until Usage Access is granted.</p>
+  </section>
+
+  <section class="card-section" id="concurrent-precedence">
+    <h2>Which lock mode wins when multiple rules overlap?</h2>
+    <p class="support-answer">Offzone 3.0 runs concurrent rules simultaneously. When two or more active rules or a Pomodoro session overlap, Offzone combines their target apps and enforces the strictest active lock mode: <code>Deep Lock</code> overrides <code>45s delay</code>, and <code>45s delay</code> overrides <code>Flexible</code>. Early unlock stays hidden on the Focus tab and pause screen until the Deep Lock session finishes or emergency recovery is triggered.</p>
+  </section>
+
+  <section class="card-section" id="pomodoro-transitions">
+    <h2>How do Pomodoro focus and break transitions behave?</h2>
+    <p class="support-answer">Pomodoro <code>25/5</code>, <code>50/10</code>, and <code>90/15</code> cycles keep selected apps shielded during each focus block, lift shields automatically during the break countdown, and relock when the next focus cycle begins. Because Apple's <code>DeviceActivity</code> API enforces a 15-minute minimum on system-scheduled intervals, Offzone coordinates short break boundaries inside active session state on iOS while keeping overlapping scheduled rules intact.</p>
+  </section>
+
+  <section class="card-section" id="insights-calculation">
+    <h2>How are local 7-day insights and completion rates calculated?</h2>
+    <p class="support-answer">The Insights tab builds your 7-day bar chart, completion rate, and active streak strictly on your device from finished sessions recorded by the app. Aborted sessions cleared through Restore access do not count toward finished streaks or daily focus totals. No usage charts or reflection text upload to Offzone servers.</p>
+  </section>
+
+  <section class="card-section" id="restore-access">
     <h2>How do Focus Lock modes and Restore access work during a block?</h2>
-    <p class="support-answer">Offzone 2.3.0 supports three Focus Lock modes per rule and Quick focus session. Flexible lets you tap Restore access immediately from Home or the pause screen. 45s delay requires a 45-second breathing pause before unlocking early. Deep Lock (default) hides early unlock and rule editing until the session ends (and enables app-removal protection on iOS). Free emergency recovery remains available if permissions break or a subscription ends, and your saved rule stays intact unless you delete it.</p>
+    <p class="support-answer">Flexible mode shows Restore access right away. 45s delay requires a 45-second breathing pause before unlocking early. Deep Lock hides early unlock and rule editing until the session ends (and activates iOS <code>denyAppRemoval</code> while blocking). Free emergency recovery stays accessible if OS permissions fail or a Pro plan expires, and saved rules remain intact.</p>
   </section>
 
-  <section id="place-focus">
-    <h2>How does starting focus at a place work in current Offzone versions?</h2>
-    <p class="support-answer">Current Offzone versions (Android 2.3.0 live and iOS 2.3.0 rolling out) combine optional 150 m map place conditions and daily time windows with an explicit Start focus action. NFC setup from older versions is no longer available on iOS or Android. New rules start with the place toggle enabled (switchable to time-only in one tap); apply the rule from Home, confirm arrival during the scheduled window, and tap Start focus.</p>
+  <section class="card-section" id="place-focus">
+    <h2>How does starting focus at a 150 m place work?</h2>
+    <p class="support-answer">Optional 150 m place rules combine a map boundary and daily time window with an explicit Start focus tap inside the Focus tab. Legacy NFC tag triggers are retired on both iOS and Android. Walking inside a saved 150 m pin never locks apps automatically; you confirm focus manually, or toggle place off in one tap for schedule-only rules.</p>
   </section>
 
-  <section id="account-purchases">
+  <section class="card-section" id="account-purchases">
     <h2>How do 14-day free starter access, accounts, and Offzone Pro work?</h2>
-    <p class="support-answer">Every new Offzone install includes 14 days of free starter access from first launch with no sign-in or subscription required up front. After 14 days, sign in with Apple, Google, or email and unlock Offzone Pro (US$4.99/month, US$29.99/year, or US$39.99 one-time Lifetime in the US) to continue activating rules, starting focus, and writing reflections. Verify an email account before saving account changes or purchasing, and use Forgot password? on the email sign-in screen if you need a reset. To add another sign-in method to an existing account, sign in first and open Linked sign-in methods. Manage iOS subscriptions through your Apple account and Android subscriptions through Google Play; deleting your Offzone account does not cancel a store subscription. Emergency recovery and reading, exporting, or deleting saved journal entries always stay free.</p>
+    <p class="support-answer">Every install begins with 14 days free with no sign-in or card. Afterward, sign in with Apple, Google, or a verified email and unlock Offzone Pro (US$4.99/mo, US$29.99/yr, or US$39.99 Lifetime) to continue running rules and logging new reflections. Use Forgot password? on email sign-in if needed, or Linked sign-in methods after signing in to add another provider. Manage iOS plans in Apple ID Settings and Android plans in Google Play.</p>
   </section>
 
-  <section id="android-rules">
+  <section class="card-section" id="android-rules">
     <h2>How do Android rules and AccessibilityService permissions work?</h2>
-    <p class="support-answer">On Android 8.0+ (API 26+), save a rule and then tap Apply from Home; saving or applying a rule never starts blocking automatically. Enable app blocking after reading the AccessibilityService explanation, then start focus explicitly. Offzone checks only the foreground app package name during an active session and does not read screen content, messages, or passwords. Place-based focus also requires precise location, arrival within the selected 150 m area, and the daily window, while Quick focus works anywhere without a place. Editing a rule leaves its applied version unchanged until you tap Apply.</p>
+    <p class="support-answer">On Android 8.0+ (API 26+), save a rule and tap Apply in the Rules tab; saving or applying never starts blocking automatically. Enable <code>AccessibilityService</code> after reviewing the disclosure, then tap Start focus. Offzone reads only the foreground app package name during sessions you start—never messages, passwords, or screen content. Split-screen and picture-in-picture mode can limit shielding, and editing a rule leaves the active snapshot unchanged until you tap Apply.</p>
   </section>
 
-  <section id="android-maps">
+  <section class="card-section" id="android-maps">
     <h2>How do Android place monitoring and OpenStreetMap maps work?</h2>
-    <p class="support-answer">Android place monitoring is started explicitly when you want arrival and exit notifications for a saved 150 m zone. It runs with an ongoing foreground notification, never starts focus automatically, and stops when you tap Restore access. Android can stop focus if its service is terminated, and split-screen or picture-in-picture mode can limit shielding. Address search uses your device geocoder, and tapping Show map loads OpenStreetMap tiles (which sends the viewed area and your IP address to OpenStreetMap Foundation); you can also enter latitude and longitude manually without loading the map.</p>
+    <p class="support-answer">Explicit Android place monitoring shows an ongoing foreground notification for arrival/exit reminders, never starts focus automatically, and stops when you tap Restore access. Address search calls your device geocoder, and tapping Show map loads OpenStreetMap tiles (disclosing the viewed area and IP address to OpenStreetMap Foundation); manual latitude/longitude entry avoids external map requests.</p>
   </section>
 
-  <section id="journal-backup">
+  <section class="card-section" id="journal-backup">
     <h2>How do I back up, export, or import my Offzone journal?</h2>
-    <p class="support-answer">Offzone weekly plans and daily reflections stay strictly on your device in a protected local file excluded from cloud and device backups. Export a copy before changing devices or uninstalling Offzone. You can read, export, and delete existing journal entries anytime—even without Offzone Pro. Android can also import a valid Offzone journal JSON export locally; conflicting entries are rejected instead of replacing existing records. Writing a journal plan does not schedule app blocking.</p>
+    <p class="support-answer">Weekly plans, daily reflections, and 7-day insights live on-device excluded from cloud backups. Export a copy from the Insights tab before switching phones or uninstalling. Reading, exporting, and deleting existing entries stay free even without Pro. Android supports local JSON import, rejecting conflicting entries rather than overwriting existing ones.</p>
   </section>
 
-  <section id="account-deletion">
+  <section class="card-section" id="account-deletion">
     <h2>How do I delete my Offzone account?</h2>
-    <p class="support-answer">Use Delete account inside the Offzone account screen to remove your Firebase Authentication account and cloud focus goal. To request deletion without the app, email <a href="mailto:wogus5357@gmail.com">wogus5357@gmail.com</a> from your account email with the subject “Offzone account deletion.” We may verify account ownership before completing the request. Local rules and journal entries stay on your phone until you delete them or uninstall Offzone, store subscriptions must be cancelled separately in Apple or Google Play settings, and transaction records may be retained for legal and fraud-prevention purposes. Never send passwords or payment details by email.</p>
+    <p class="support-answer">Tap Delete account inside the Offzone account screen to remove your Firebase Authentication account and cloud focus goal. Without the app, email <a href="mailto:wogus5357@gmail.com">wogus5357@gmail.com</a> from your account address with subject “Offzone account deletion.” Local rules and journal entries stay on your phone until deleted or uninstalled, and active App Store or Google Play subscriptions must be cancelled separately in store settings.</p>
   </section>
 
-  <section id="report-bug">
-    <h2>How do I report a bug or send feedback to Offzone?</h2>
-    <p class="support-answer">Use Send feedback inside the Offzone app (no sign-in required) or open a bug report or feature request on <a href="https://github.com/crazydumbbell/offzone/issues">GitHub Issues</a>. Include your device model, iOS or Android version, and the exact step where the issue occurred. Do not post Screen Time tokens, precise locations, passwords, or payment details.</p>
+  <section class="card-section" id="report-bug">
+    <h2>How do I report a bug or send feedback?</h2>
+    <p class="support-answer">Use Send feedback inside Offzone (no sign-in required) or open an issue on <a href="https://github.com/crazydumbbell/offzone/issues">GitHub Issues</a> with your device model, OS version, and reproduction steps. Never post passwords, Screen Time tokens, or precise home coordinates.</p>
   </section>
 </main>
 
-<footer>
+<footer class="sub-footer">
   <div class="foot-inner">
-    <span>Offzone</span>
+    <span>Offzone · Updated <time datetime="2026-12-03">December 3, 2026</time></span>
     <nav class="foot-links" aria-label="Footer links">
       <a href="../">Home</a>
       <a href="../how-it-works/">How it works</a>
       <a href="../pricing/">Pricing</a>
+      <a href="../alternatives/">Alternatives</a>
+      <a href="../blog/">Blog</a>
       <a href="../about/">About</a>
+      <a href="./" aria-current="page">Support</a>
       <a href="../privacy/">Privacy Policy</a>
       <a href="https://github.com/crazydumbbell/offzone/issues">Report a bug</a>
     </nav>

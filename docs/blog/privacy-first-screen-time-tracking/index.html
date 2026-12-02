@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Privacy-First App Blocker: On-Device Tracking | Offzone</title>
+<meta name="description" content="Many screen time apps upload your installed apps, schedules, and focus scores. Here is what local-first storage keeps on your device instead.">
+<meta name="robots" content="index,follow">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="theme-color" content="#F7F0C7">
+<link rel="canonical" href="https://offzone.app/blog/privacy-first-screen-time-tracking/">
+<link rel="alternate" type="text/plain" title="LLMs.txt" href="https://offzone.app/llms.txt">
+<link rel="icon" type="image/png" sizes="32x32" href="../../assets/favicon-32.png">
+<link rel="apple-touch-icon" sizes="180x180" href="../../assets/apple-touch-icon.png">
+<link rel="preload" as="font" href="../../assets/Fredoka-SemiBold.ttf" type="font/ttf" crossorigin>
+<link rel="stylesheet" href="../../assets/site.css">
+<meta property="og:type" content="article">
+<meta property="og:locale" content="en_US">
+<meta property="og:site_name" content="Offzone">
+<meta property="og:title" content="Privacy-First App Blocker: On-Device Tracking | Offzone">
+<meta property="og:description" content="What screen-time telemetry actually exposes, how Offzone isolates rules, places, 7-day charts, and journals on-device, and how to verify Android permissions.">
+<meta property="og:url" content="https://offzone.app/blog/privacy-first-screen-time-tracking/">
+<meta property="og:image" content="https://offzone.app/assets/og-card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Offzone app screens showing focus rules, pause screen, and Nook Cat mascot">
+<meta property="article:published_time" content="2026-12-03">
+<meta property="article:modified_time" content="2026-12-03">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Privacy-First App Blocker: On-Device Tracking | Offzone">
+<meta name="twitter:description" content="Keeping blocked apps, 150 m coordinates, 7-day focus charts, and daily journals strictly on your phone.">
+<meta name="twitter:image" content="https://offzone.app/assets/og-card.png">
+<meta name="twitter:image:alt" content="Offzone app screens showing focus rules, pause screen, and Nook Cat mascot">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Organization",
+      "@id": "https://offzone.app/#organization",
+      "name": "Offzone",
+      "url": "https://offzone.app/",
+      "logo": {
+        "@type": "ImageObject",
+        "url": "https://offzone.app/assets/apple-touch-icon.png",
+        "width": 180,
+        "height": 180
+      },
+      "sameAs": [
+        "https://github.com/crazydumbbell/offzone",
+        "https://apps.apple.com/us/app/offzone-app-blocker-focus/id6809377856",
+        "https://play.google.com/store/apps/details?id=com.exchip.roomdns"
+      ]
+    },
+    {
+      "@type": "WebSite",
+      "@id": "https://offzone.app/#website",
+      "name": "Offzone",
+      "url": "https://offzone.app/",
+      "publisher": { "@id": "https://offzone.app/#organization" }
+    },
+    {
+      "@type": "SoftwareApplication",
+      "@id": "https://offzone.app/#software",
+      "name": "Offzone: App Blocker & Focus",
+      "operatingSystem": "iOS 18.0 or later, Android 8.0 or later",
+      "softwareVersion": "3.0.0",
+      "applicationCategory": "ProductivityApplication",
+      "url": "https://offzone.app/"
+    },
+    {
+      "@type": "Article",
+      "@id": "https://offzone.app/blog/privacy-first-screen-time-tracking/#article",
+      "headline": "Why Your App Blocker Does Not Need Cloud Usage Tracking",
+      "description": "Data-flow architecture showing why app selections, schedules, 150 m coordinates, 7-day focus insights, and written journals belong on-device rather than in cloud user profiles.",
+      "image": "https://offzone.app/assets/og-card.png",
+      "inLanguage": "en",
+      "datePublished": "2026-12-03",
+      "dateModified": "2026-12-03",
+      "mainEntityOfPage": "https://offzone.app/blog/privacy-first-screen-time-tracking/",
+      "author": { "@id": "https://offzone.app/#organization" },
+      "publisher": { "@id": "https://offzone.app/#organization" },
+      "isPartOf": { "@id": "https://offzone.app/#website" },
+      "about": { "@id": "https://offzone.app/#software" },
+      "speakable": {
+        "@type": "SpeakableSpecification",
+        "cssSelector": [".geo-answer"]
+      }
+    },
+    {
+      "@type": "BreadcrumbList",
+      "@id": "https://offzone.app/blog/privacy-first-screen-time-tracking/#breadcrumb",
+      "itemListElement": [
+        { "@type": "ListItem", "position": 1, "name": "Offzone", "item": "https://offzone.app/" },
+        { "@type": "ListItem", "position": 2, "name": "Blog", "item": "https://offzone.app/blog/" },
+        { "@type": "ListItem", "position": 3, "name": "Privacy-First Screen Time Tracking", "item": "https://offzone.app/blog/privacy-first-screen-time-tracking/" }
+      ]
+    }
+  ]
+}
+</script>
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="sub-header">
+  <div class="nav">
+    <a class="brand" href="../../">
+      <span class="brand-badge" aria-hidden="true"><img src="../../assets/offzone-mark-ivory.svg" alt="" width="24" height="24"></span>
+      <span>Offzone</span>
+    </a>
+    <nav class="nav-links" aria-label="Site navigation">
+      <a href="../../how-it-works/">How it works</a>
+      <a href="../../pricing/">Pricing</a>
+      <a href="../../alternatives/">Compare</a>
+      <a href="../" aria-current="page">Blog</a>
+      <a href="../../support/">Support</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main" class="sub-main" tabindex="-1">
+  <nav class="breadcrumbs" aria-label="Breadcrumb">
+    <ol>
+      <li><a href="../../">Home</a></li>
+      <li><a href="../">Blog</a></li>
+      <li aria-current="page">Privacy-First Screen Time Tracking</li>
+    </ol>
+  </nav>
+  <p class="kicker">Local Privacy · Published by Offzone · As of December 2026</p>
+  <h1>Why Your App Blocker Does Not Need Cloud Usage Tracking</h1>
+  <p class="meta">Updated <time datetime="2026-12-03">December 3, 2026</time> · Honest data-flow boundary for iOS 18+ and Android 8.0+</p>
+
+  <p class="geo-answer">An app blocker sees sensitive behavioral data on your phone: which apps you install, when you get distracted, where you work, and whatever you write in a daily focus journal. Many commercial blockers upload those app lists, focus scores, and leaderboards to cloud servers so accounts look identical across devices. A privacy-first design keeps billing entitlements separate from behavioral logs. In Offzone 3.0, your selected apps, iOS websites, Apple Screen Time tokens, rules, 150 m place coordinates, 7-day focus insights, completion rates, and written reflections stay strictly on-device and excluded from backups. On Android, <code>AccessibilityService</code> checks only the foreground package name during active user-started sessions—never reading screen contents, messages, or passwords—while optional Firebase sign-in and RevenueCat store only an account ID, high-level focus goal, basic milestone counts with advertising ID disabled, and store receipt status.</p>
+
+  <section class="card-section" id="what-a-profile-leaks">
+    <h2>What an app-usage cloud profile actually leaks</h2>
+    <p>When people ask whether a screen-time app is private, they usually check for third-party ad banners—and stop there. Even an ad-free productivity subscription can quietly assemble an unusually intimate portrait of your daily life if it syncs everything to the cloud by default.</p>
+    <p>Consider what sits inside a typical blocker's database when it runs full server sync: your installed package list (revealing dating apps, health tools, banking apps, or religious communities), exact latitude/longitude pins for home, office, and campus buildings, timestamped bursts showing when you struggled to stop scrolling at 2:00 AM, and free-text daily reflections summarizing work stress or personal habits. None of that telemetry is necessary just to keep Instagram shielded for 50 minutes or to count your 7-day focus streak.</p>
+  </section>
+
+  <section class="card-section" id="narrow-cloud-boundary">
+    <h2>Drawing a sharp wall between billing and behavioral data</h2>
+    <p>Offzone separates what must touch a server (verifying store subscriptions after day 14 and optional account sign-in) from everything sensitive that belongs solely on your hardware. Even then, during Days 1–14 Free Starter Access, you don't create an account or link any login at all.</p>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Data Category</th>
+            <th scope="col">Offzone 3.0 Storage</th>
+            <th scope="col">Typical Cloud-Sync Blocker</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row">Selected apps, iOS websites &amp; Screen Time tokens</th>
+            <td><strong>Strictly on-device</strong> (App Group / local storage; never synced)</td>
+            <td>Uploaded or hashed per account for cross-device dashboards</td>
+          </tr>
+          <tr>
+            <th scope="row">Rules, schedules &amp; daily time thresholds</th>
+            <td><strong>Strictly on-device</strong> (excluded from cloud backups)</td>
+            <td>Stored on developer servers</td>
+          </tr>
+          <tr>
+            <th scope="row">150 m saved place coordinates</th>
+            <td><strong>Strictly on-device</strong> (OpenStreetMap loads only on manual <code>Show map</code>)</td>
+            <td>Often logged in server location profiles</td>
+          </tr>
+          <tr>
+            <th scope="row">7-day insights, completion rate, streak &amp; journal</th>
+            <td><strong>Strictly on-device</strong> (excluded from backups; local JSON export/import on Android)</td>
+            <td>Calculated in cloud Focus Score / social leaderboard backends</td>
+          </tr>
+          <tr>
+            <th scope="row">Android Accessibility &amp; Usage Stats</th>
+            <td><strong>On-device only</strong>; checks package ID during active sessions; no screen/text capture</td>
+            <td>Varies; some tools upload raw foreground usage timelines</td>
+          </tr>
+          <tr>
+            <th scope="row">Optional account &amp; purchases</th>
+            <td><strong>Minimal cloud</strong>: Firebase Auth ID + focus goal + RevenueCat entitlement status</td>
+            <td>Full profile + behavioral analytics + email marketing</td>
+          </tr>
+          <tr>
+            <th scope="row">Product analytics</th>
+            <td>Basic milestone events only (advertising ID disabled; zero apps, rules, or locations)</td>
+            <td>Ad attribution SDKs or detailed behavioral cohorts</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p>See the complete breakdown—including Firebase, RevenueCat, and Apple/Google disclosures—in our <a href="../../privacy/">Privacy Policy</a> and <a href="../../about/">About Offzone</a>.</p>
+  </section>
+
+  <section class="card-section" id="verifying-and-backing-up">
+    <h2>Verifying Android permissions, exporting journals, and deleting accounts cleanly</h2>
+    <p>Trusting privacy claims shouldn't rely on blind faith. Three built-in behaviors let you verify and control your data directly:</p>
+    <ol>
+      <li><strong>Android permissions stay narrow and optional:</strong> You only turn on <code>AccessibilityService</code> after reviewing the explicit in-app disclosure explaining that Offzone checks foreground package identifiers solely during active focus sessions. Granting Usage Access (<code>PACKAGE_USAGE_STATS</code>) is optional—used strictly to count daily limits like <em>Social 30m Limit</em> locally without installing a VPN (<a href="../daily-app-time-limits-without-vpn/">see why VPN-free limits matter</a>). Even Android place configuration lets you type coordinates directly without loading OpenStreetMap tiles. For step-by-step Android checks, read <a href="../../support/#android-rules">Support: Android rules &amp; AccessibilityService</a>.</li>
+      <li><strong>Local backups stay in your hands:</strong> Because Offzone intentionally excludes your 7-day insights, weekly plans, and daily reflections from automatic iCloud and Google Drive device backups, you stay in full charge of backups. On iOS and Android, you can export your journal anytime from Insights—even after day 14 without paying for Pro. On Android, you can also import a valid Offzone JSON export locally (where conflicting dates are rejected rather than overwriting existing notes, protecting newer reflections from stale files).</li>
+      <li><strong>Deleting an account leaves local control intact:</strong> Tapping Delete account removes your Firebase Authentication record and cloud focus goal immediately (or email <code>wogus5357@gmail.com</code>). Local rules, insights, and written notes remain safely on your phone until you delete them or uninstall the app. Cancel any active App Store or Google Play plan in store settings beforehand.</li>
+    </ol>
+    <p>Contrast this local-first approach against cloud-score apps like Opal in <a href="../../alternatives/opal/">Offzone vs Opal</a>, or check <a href="../../pricing/">Pricing</a> to see how Offzone keeps emergency recovery and journal exports $0 forever.</p>
+  </section>
+
+  <section class="card-section" id="exact-provider-audit">
+    <h2>Exact field audit: what Firebase, RevenueCat, and OpenStreetMap receive</h2>
+    <p>Saying "minimal cloud data" means nothing unless you can read every exact field that crosses the wire. Here is the complete inventory across Offzone 3.0's optional network services:</p>
+    <ul>
+      <li><strong>Firebase Authentication (optional after day 14):</strong> Processes your login method (Apple, Google, or email/password), account UID, email address, and verification status. During Days 1–14 Free Starter Access, no sign-in occurs at all. On iOS, Sign in with Apple does not request your name or email; on Android, Apple sign-in requests name/email (or Hide My Email relay).</li>
+      <li><strong>Cloud Firestore (goal + opt-in feedback only):</strong> Stores only your account ID, one selected high-level focus goal, and an update timestamp—never app lists, rules, daily budgets, places, or journal notes. Only if you manually submit <em>Send feedback</em> does Offzone transmit your selected topic, message, optional contact email, platform, app version, OS version, language, tier, and account ID (if signed in).</li>
+      <li><strong>RevenueCat (purchases only):</strong> Uses an anonymous app ID until you sign in and your Offzone account ID afterward to validate App Store and Google Play receipts and entitlement state ($4.99/mo, $29.99/yr, $39.99 Lifetime). Offzone never touches payment card numbers.</li>
+      <li><strong>Firebase Analytics (milestones, zero ads):</strong> Advertising ID and ad personalization are completely disabled. Only basic milestone events (<code>welcome_started</code>, <code>rule_saved</code>, <code>rule_activated</code>, <code>focus_started</code>, <code>quick_focus_started</code>, <code>paywall_opened</code>, <code>feedback_submitted</code>) are logged with zero custom parameters containing rule names, selected apps, daily minutes, or locations.</li>
+      <li><strong>OpenStreetMap Foundation (Android map view only):</strong> Loaded strictly when you tap <code>Show map</code> while picking a 150 m location zone—sending the viewed area and your IP address for tiles. Entering latitude and longitude manually sends zero requests to OpenStreetMap.</li>
+    </ul>
+  </section>
+
+  <section class="card-section" id="five-checks-before-installing">
+    <h2>Five quick checks before trusting any app blocker with permissions</h2>
+    <p>You can audit most privacy gaps on any screen-time app in under two minutes before granting Screen Time or Android Accessibility permissions:</p>
+    <ol>
+      <li><strong>Check whether sign-in is forced on launch:</strong> Tools that demand an email or Google login just to show the first rule screen usually tie behavioral profiles to cloud accounts upfront.</li>
+      <li><strong>Look at the VPN Settings screen:</strong> If an app claims "no cloud tracking" yet installs a local VPN profile you didn't expect, understand what DNS or traffic inspection that local proxy actually performs (<a href="../daily-app-time-limits-without-vpn/">read our VPN vs native API breakdown</a>).</li>
+      <li><strong>Read the Android Accessibility prompt carefully:</strong> Google Play strictly limits AccessibilityService to explicit user-visible purposes. Reject blockers asking to capture window content, screenshots, or keystrokes when package-name matching is all blocking requires.</li>
+      <li><strong>Test offline behavior:</strong> Put your phone in Airplane Mode and start a focus block or write a reflection. Local-first apps like Offzone run rules, Pomodoro timers, 7-day charts, and journals reliably offline without requiring a network ping before activating shields.</li>
+      <li><strong>Verify exit rights:</strong> Check whether emergency unlock on permission failures and exporting your own notes stay permanently free when a subscription ends, or whether personal reflections get locked behind a monthly paywall once your free window finishes.</li>
+    </ol>
+  </section>
+
+  <section class="card-section" id="qa">
+    <h2>Frequently asked questions</h2>
+    <div class="qa-item">
+      <h3>Does Offzone send my blocked app list or websites to a server?</h3>
+      <p>No. Selected apps, Android package names, iOS website selections, Apple Screen Time tokens, rules, and daily limits never upload to Offzone servers or appear in analytics parameters.</p>
+    </div>
+    <div class="qa-item">
+      <h3>Can Android AccessibilityService capture messages or passwords?</h3>
+      <p>No. Offzone's <code>AccessibilityService</code> inspects only the foreground package identifier and window event class during active focus sessions you started—never reading screen text, typed keys, messages, or passwords.</p>
+    </div>
+    <div class="qa-item">
+      <h3>What happens to my local journal if I delete my Offzone account?</h3>
+      <p>Deleting your Offzone account erases your Firebase Authentication login and cloud focus goal, while leaving local rules, 7-day charts, and daily reflections untouched on your phone until you export, clear, or uninstall them.</p>
+    </div>
+    <div class="qa-item">
+      <h3>When does Android contact OpenStreetMap?</h3>
+      <p>OpenStreetMap tiles are requested only if you tap <code>Show map</code> while configuring an optional 150 m place zone—disclosing the viewed map area and IP address to OpenStreetMap Foundation. Typing latitude and longitude manually skips external map tile requests completely.</p>
+    </div>
+  </section>
+
+  <section class="card-section" id="next-steps">
+    <h2>Try a local-first blocker without creating an account</h2>
+    <p>Start Offzone 3.0 with 14 unrestricted days free—zero sign-in, zero credit card, zero cloud behavioral tracking.</p>
+    <div class="cta-row">
+      <a class="btn primary" href="https://apps.apple.com/us/app/offzone-app-blocker-focus/id6809377856">Download for iOS</a>
+      <a class="btn" href="https://play.google.com/store/apps/details?id=com.exchip.roomdns">Get on Android</a>
+      <a class="btn" href="../../privacy/">Read full Privacy Policy</a>
+    </div>
+  </section>
+</main>
+
+<footer class="sub-footer">
+  <div class="foot-inner">
+    <span>Offzone · Updated <time datetime="2026-12-03">December 3, 2026</time></span>
+    <nav class="foot-links" aria-label="Footer links">
+      <a href="../../">Home</a>
+      <a href="../../how-it-works/">How it works</a>
+      <a href="../../pricing/">Pricing</a>
+      <a href="../../alternatives/">Alternatives</a>
+      <a href="../" aria-current="page">Blog</a>
+      <a href="../../about/">About</a>
+      <a href="../../support/">Support</a>
+      <a href="../../privacy/">Privacy Policy</a>
+      <a href="https://github.com/crazydumbbell/offzone/issues">Report a bug</a>
+    </nav>
+  </div>
+</footer>
+</body>
+</html>

@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Offzone Pricing — 14-Day Free Starter Access &amp; Offzone Pro</title>
-<meta name="description" content="Offzone pricing: 14 days free from first launch without sign-in, optional Offzone Pro ($4.99/mo, $29.99/yr, or $39.99 Lifetime), and free Restore access.">
+<title>Offzone Pricing — 14 Days Free &amp; Offzone Pro Plans</title>
+<meta name="description" content="Offzone pricing: 14 days free from first launch without a card, Offzone Pro ($4.99/mo, $29.99/yr, or $39.99 Lifetime), and free Restore access.">
 <meta name="robots" content="index,follow">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="theme-color" content="#F7F0C7">
@@ -13,38 +13,71 @@
 <link rel="icon" type="image/png" sizes="32x32" href="../assets/favicon-32.png">
 <link rel="apple-touch-icon" sizes="180x180" href="../assets/apple-touch-icon.png">
 <link rel="preload" as="font" href="../assets/Fredoka-SemiBold.ttf" type="font/ttf" crossorigin>
+<link rel="stylesheet" href="../assets/site.css">
 <meta property="og:type" content="website">
+<meta property="og:locale" content="en_US">
 <meta property="og:site_name" content="Offzone">
-<meta property="og:title" content="Offzone Pricing — 14 Days Free &amp; Offzone Pro">
-<meta property="og:description" content="Try Offzone free for 14 days without signing in or adding a card. Continue afterward with Offzone Pro ($4.99/month, $29.99/year, or $39.99 one-time Lifetime).">
+<meta property="og:title" content="Offzone Pricing — 14 Days Free &amp; Offzone Pro Plans">
+<meta property="og:description" content="Try Offzone 3.0 free for 14 days without signing in or adding a card. Continue afterward with Offzone Pro ($4.99/month, $29.99/year, or $39.99 Lifetime).">
 <meta property="og:url" content="https://offzone.app/pricing/">
 <meta property="og:image" content="https://offzone.app/assets/og-card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Offzone app screens showing focus rules, pause screen, and Nook Cat mascot">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Offzone Pricing — 14 Days Free &amp; Offzone Pro">
-<meta name="twitter:description" content="14 days free from first launch, then optional Offzone Pro ($4.99/month, $29.99/year, or $39.99 Lifetime). Emergency recovery and journal export stay free.">
+<meta name="twitter:title" content="Offzone Pricing — 14 Days Free &amp; Offzone Pro Plans">
+<meta name="twitter:description" content="14 days free from first launch, then optional Offzone Pro ($4.99/mo, $29.99/yr, or $39.99 Lifetime). Restore access and journal export stay free.">
 <meta name="twitter:image" content="https://offzone.app/assets/og-card.png">
+<meta name="twitter:image:alt" content="Offzone app screens showing focus rules, pause screen, and Nook Cat mascot">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
   "@graph": [
     {
+      "@type": "Organization",
+      "@id": "https://offzone.app/#organization",
+      "name": "Offzone",
+      "url": "https://offzone.app/",
+      "logo": {
+        "@type": "ImageObject",
+        "url": "https://offzone.app/assets/apple-touch-icon.png",
+        "width": 180,
+        "height": 180
+      },
+      "sameAs": [
+        "https://github.com/crazydumbbell/offzone",
+        "https://apps.apple.com/us/app/offzone-app-blocker-focus/id6809377856",
+        "https://play.google.com/store/apps/details?id=com.exchip.roomdns"
+      ]
+    },
+    {
+      "@type": "WebSite",
+      "@id": "https://offzone.app/#website",
+      "name": "Offzone",
+      "url": "https://offzone.app/",
+      "publisher": { "@id": "https://offzone.app/#organization" }
+    },
+    {
+      "@type": "SoftwareApplication",
+      "@id": "https://offzone.app/#software",
+      "name": "Offzone: App Blocker & Focus",
+      "operatingSystem": "iOS 18.0 or later, Android 8.0 or later",
+      "softwareVersion": "3.0.0",
+      "applicationCategory": "ProductivityApplication",
+      "url": "https://offzone.app/"
+    },
+    {
       "@type": "WebPage",
       "@id": "https://offzone.app/pricing/#webpage",
       "url": "https://offzone.app/pricing/",
-      "name": "Offzone Pricing — 14-Day Free Starter Access & Offzone Pro",
-      "description": "Offzone pricing for iOS and Android: 14 days of free starter access from first launch without sign-in, optional Offzone Pro at US$4.99/month, US$29.99/year, or US$39.99 one-time Lifetime, and always-free emergency recovery and journal export.",
+      "name": "Offzone Pricing — 14 Days Free & Offzone Pro Plans",
+      "description": "Offzone 3.0 pricing for iOS and Android: 14 days free from first launch without sign-in, optional Offzone Pro ($4.99/mo, $29.99/yr, $39.99 Lifetime), and free Restore access.",
       "inLanguage": "en",
       "datePublished": "2026-11-30",
-      "dateModified": "2026-12-01",
-      "isPartOf": {
-        "@id": "https://offzone.app/#website"
-      },
-      "about": {
-        "@id": "https://offzone.app/#software"
-      },
-      "publisher": {
-        "@id": "https://offzone.app/#organization"
-      },
+      "dateModified": "2026-12-03",
+      "isPartOf": { "@id": "https://offzone.app/#website" },
+      "about": { "@id": "https://offzone.app/#software" },
+      "publisher": { "@id": "https://offzone.app/#organization" },
       "speakable": {
         "@type": "SpeakableSpecification",
         "cssSelector": [".lead-answer", ".pricing-answer"]
@@ -54,18 +87,8 @@
       "@type": "BreadcrumbList",
       "@id": "https://offzone.app/pricing/#breadcrumb",
       "itemListElement": [
-        {
-          "@type": "ListItem",
-          "position": 1,
-          "name": "Offzone",
-          "item": "https://offzone.app/"
-        },
-        {
-          "@type": "ListItem",
-          "position": 2,
-          "name": "Pricing",
-          "item": "https://offzone.app/pricing/"
-        }
+        { "@type": "ListItem", "position": 1, "name": "Offzone", "item": "https://offzone.app/" },
+        { "@type": "ListItem", "position": 2, "name": "Pricing", "item": "https://offzone.app/pricing/" }
       ]
     },
     {
@@ -77,7 +100,7 @@
           "name": "How does the 14-day free starter access work?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Every new Offzone install includes 14 full days of free starter access from first launch with no account sign-in, no credit card, and no auto-converting trial subscription. During days 1 through 14, you can create and apply blocking rules with Deep Lock, 45s delay, or Flexible mode, add optional 150 m map zones, start 15, 25, 50, or 90 minute Quick focus sessions, and write local weekly plans and daily reflections. Starting 3 days before day 14 ends, Offzone displays a reminder banner on the Home screen."
+            "text": "Every new Offzone install includes 14 full days of free starter access from first launch with no account sign-in, no credit card, and no auto-converting subscription. During days 1 through 14, you can use concurrent blocking rules, daily app time limits, Pomodoro 25/5, 50/10, and 90/15 cycles, 1-tap smart templates, optional 150 m zones, Deep Lock, 45s delay, and local 7-day insights. A reminder banner appears 3 days before day 14 ends."
           }
         },
         {
@@ -85,7 +108,7 @@
           "name": "How much does Offzone Pro cost after 14 days?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Offzone Pro costs US$4.99 per month, US$29.99 per year, or US$39.99 as a one-time Lifetime purchase in the United States, with exact local currency pricing shown inside the Apple App Store and Google Play before purchase confirmation. The annual plan lowers the effective monthly rate to about US$2.50 per month compared with US$4.99 billed monthly, while Lifetime requires no recurring renewal. After day 14, an Offzone account (Apple, Google, or verified email) and Offzone Pro access are required to keep activating blocking rules, starting scheduled or Quick focus sessions, and writing new reflections."
+            "text": "Offzone Pro costs US$4.99 per month, US$29.99 per year, or US$39.99 as a one-time Lifetime purchase in the United States, with local currency prices shown inside the App Store and Google Play before purchase confirmation."
           }
         },
         {
@@ -93,7 +116,7 @@
           "name": "What remains free if I do not subscribe to Offzone Pro?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Emergency Restore access and full access to existing local journal records remain free permanently, even after day 14 without Offzone Pro. If a blocking shield or focus session is still active when starter access or a subscription ends, tapping Restore access clears restrictions at $0 with no wait timer. Your saved weekly plans and daily reflections also remain readable, exportable, and deletable on your device at any time."
+            "text": "Emergency Restore access and full access to existing local journal records stay free permanently. Tapping Restore access clears active shields at $0 with no wait timer, and saved weekly plans and daily reflections stay readable, exportable, and deletable anytime."
           }
         },
         {
@@ -101,7 +124,7 @@
           "name": "How do I manage or cancel an Offzone Pro subscription?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Manage or cancel Offzone Pro directly in your Apple App Store account settings on iOS or Google Play subscription settings on Android at least 24 hours before the current billing period renews. Payments are processed by Apple and Google Play while RevenueCat validates subscription entitlements; Offzone never receives your card details. Deleting your Offzone account removes your Firebase Authentication account and cloud focus goal, but does not cancel an active App Store or Google Play subscription."
+            "text": "Manage or cancel Offzone Pro in Apple App Store subscription settings on iOS or Google Play subscription settings on Android at least 24 hours before renewal. Deleting an Offzone account removes your Firebase account and cloud focus goal, not an active store subscription."
           }
         }
       ]
@@ -109,114 +132,40 @@
   ]
 }
 </script>
-<style>
-@font-face{
-  font-family:"Fredoka";
-  src:url("../assets/Fredoka-SemiBold.ttf") format("truetype");
-  font-weight:600;
-  font-style:normal;
-  font-display:swap;
-}
-:root{
-  --butter:#F7F0C7;
-  --ivory:#FAF7E8;
-  --mint:#E8EEDD;
-  --pine:#3D5B3F;
-  --pine-hover:#2F4831;
-  --ink:#1F2A22;
-  --soft:#556058;
-  --line:rgba(61,91,63,.16);
-  --line-strong:rgba(61,91,63,.32);
-}
-*{box-sizing:border-box}
-body{
-  margin:0;
-  min-height:100vh;
-  display:flex;
-  flex-direction:column;
-  overflow-x:clip;
-  background:var(--butter);
-  color:var(--ink);
-  font:16px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI","Apple SD Gothic Neo",sans-serif;
-  -webkit-font-smoothing:antialiased;
-}
-a{color:var(--pine)}
-a:focus-visible{outline:2px solid var(--pine);outline-offset:3px;border-radius:4px}
-header{
-  max-width:820px;width:100%;margin:0 auto;padding:22px 24px 8px;
-  display:flex;gap:16px;align-items:center;flex-wrap:wrap;
-}
-.brand{
-  display:inline-flex;align-items:center;gap:10px;margin-right:auto;
-  text-decoration:none;color:var(--pine);
-  font:600 20px/1 "Fredoka",-apple-system,BlinkMacSystemFont,sans-serif;
-}
-.brand-badge{width:32px;height:32px;border-radius:9px;background:var(--pine);display:grid;place-items:center;flex:none}
-.brand-badge img{width:22px;height:22px;display:block}
-.nav-links{display:flex;gap:18px;flex-wrap:wrap}
-.nav-links a{color:var(--pine);text-decoration:none;font-weight:600;font-size:15px}
-.nav-links a:hover{text-decoration:underline}
-main{max-width:820px;width:100%;min-width:0;margin:0 auto;padding:12px 24px 56px}
-h1,h2{font-family:"Fredoka",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-weight:600}
-h1{font-size:clamp(1.9rem,4vw,2.45rem);line-height:1.15;margin:16px 0 8px}
-h2{font-size:1.32rem;line-height:1.28;margin:0 0 10px;color:var(--pine)}
-.kicker{margin:10px 0 0;font-size:14px;font-weight:600;color:var(--pine);text-transform:uppercase;letter-spacing:.05em}
-.meta{color:var(--soft);font-size:14px;margin:0 0 14px}
-.lead-answer{font-size:17px;line-height:1.6;color:var(--ink);margin:0 0 22px;max-width:66ch}
-section{
-  background:var(--ivory);border:1px solid var(--line);border-radius:22px;
-  padding:22px 26px;margin:18px 0;
-}
-section p{margin:0 0 12px}
-section p:last-child{margin-bottom:0}
-.table-wrap{overflow-x:auto;margin-top:10px}
-table{width:100%;border-collapse:collapse;font-size:15px;min-width:560px}
-th,td{text-align:left;padding:11px 12px;border-bottom:1px solid var(--line);vertical-align:top}
-thead th{font-family:"Fredoka",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:var(--pine);border-bottom:1.5px solid var(--line-strong)}
-tbody th{font-weight:600;width:28%}
-tbody tr:last-child th,tbody tr:last-child td{border-bottom:none}
-.cta-row{display:flex;flex-wrap:wrap;gap:12px;margin-top:16px}
-.btn{
-  display:inline-flex;align-items:center;justify-content:center;
-  min-height:48px;padding:0 20px;border-radius:999px;
-  font-weight:600;text-decoration:none;font-size:15px;
-  border:1.5px solid var(--line-strong);background:var(--butter);color:var(--ink);
-}
-.btn.primary{background:var(--pine);border-color:var(--pine);color:var(--butter)}
-.btn.primary:hover{background:var(--pine-hover);border-color:var(--pine-hover)}
-footer{
-  margin-top:auto;max-width:820px;width:100%;margin-left:auto;margin-right:auto;
-  padding:16px 24px 36px;font-size:14px;color:var(--soft);
-}
-.foot-inner{display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:18px}
-.foot-links{display:flex;flex-wrap:wrap;gap:16px}
-footer a{color:var(--soft);text-decoration:none}
-footer a:hover{color:var(--pine);text-decoration:underline}
-</style>
 </head>
 <body>
-<header>
-  <a class="brand" href="../">
-    <span class="brand-badge" aria-hidden="true"><img src="../assets/offzone-mark-ivory.svg" alt="" width="22" height="22"></span>
-    <span>Offzone</span>
-  </a>
-  <nav class="nav-links" aria-label="Site navigation">
-    <a href="../how-it-works/">How it works</a>
-    <a href="./" aria-current="page">Pricing</a>
-    <a href="../support/">Support</a>
-    <a href="../privacy/">Privacy</a>
-  </nav>
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="sub-header">
+  <div class="nav">
+    <a class="brand" href="../">
+      <span class="brand-badge" aria-hidden="true"><img src="../assets/offzone-mark-ivory.svg" alt="" width="24" height="24"></span>
+      <span>Offzone</span>
+    </a>
+    <nav class="nav-links" aria-label="Site navigation">
+      <a href="../how-it-works/">How it works</a>
+      <a href="./" aria-current="page">Pricing</a>
+      <a href="../alternatives/">Compare</a>
+      <a href="../blog/">Blog</a>
+      <a href="../support/">Support</a>
+    </nav>
+  </div>
 </header>
 
-<main>
-  <p class="kicker">Plans &amp; Access</p>
+<main id="main" class="sub-main" tabindex="-1">
+  <nav class="breadcrumbs" aria-label="Breadcrumb">
+    <ol>
+      <li><a href="../">Home</a></li>
+      <li aria-current="page">Pricing</li>
+    </ol>
+  </nav>
+  <p class="kicker">Plans &amp; Access · Offzone 3.0</p>
   <h1>Offzone Pricing &amp; 14-Day Free Access</h1>
-  <p class="meta">Updated <time datetime="2026-12-01">December 1, 2026</time> · US prices listed; exact local prices appear in the App Store and Google Play</p>
-  <p class="lead-answer">Offzone gives every new iOS and Android install 14 days of full free access from first launch with no sign-in or payment card required. After day 14, Offzone Pro is US$4.99/month, US$29.99/year, or US$39.99 one-time Lifetime, while emergency recovery and reading, exporting, or deleting saved journal entries stay free.</p>
+  <p class="meta">Updated <time datetime="2026-12-03">December 3, 2026</time> · US pricing shown; exact local currency appears inside App Store and Google Play</p>
+  <p class="lead-answer">Every new iOS and Android install of Offzone 3.0 includes 14 full days free from first launch with no sign-in and no payment card required. After day 14, Offzone Pro is US$4.99/month, US$29.99/year, or US$39.99 one-time Lifetime, while emergency Restore access and reading, exporting, or deleting saved journal records stay free permanently.</p>
 
-  <section id="tier-comparison">
+  <section class="card-section" id="tier-comparison">
     <h2>What is included in each Offzone access tier?</h2>
-    <p class="pricing-answer">The table below compares what is unlocked during Days 1–14 Free Starter Access, with an active Offzone Pro subscription, and after day 14 without Pro.</p>
+    <p class="pricing-answer">The table compares capabilities unlocked across Days 1–14 Free Starter Access, Offzone Pro, and day 15 onward if you choose not to upgrade.</p>
     <div class="table-wrap">
       <table>
         <thead>
@@ -229,16 +178,34 @@ footer a:hover{color:var(--pine);text-decoration:underline}
         </thead>
         <tbody>
           <tr>
-            <th scope="row">Account or payment upfront</th>
+            <th scope="row">Sign-in or payment card upfront</th>
             <td>Not required</td>
-            <td>Offzone sign-in + store subscription</td>
+            <td>Offzone sign-in + store purchase</td>
             <td>Not required</td>
           </tr>
           <tr>
-            <th scope="row">Two-step blocking rules &amp; schedules</th>
+            <th scope="row">Concurrent multi-rule schedules</th>
             <td>Included</td>
             <td>Included</td>
             <td>Requires Pro to activate</td>
+          </tr>
+          <tr>
+            <th scope="row">Daily app time limits (no VPN)</th>
+            <td>Included</td>
+            <td>Included</td>
+            <td>Requires Pro to enforce</td>
+          </tr>
+          <tr>
+            <th scope="row">1-tap Smart Templates</th>
+            <td>Included (4 templates)</td>
+            <td>Included (4 templates)</td>
+            <td>Requires Pro to activate</td>
+          </tr>
+          <tr>
+            <th scope="row">Pomodoro (25/5, 50/10, 90/15) &amp; 15/25/50/90 min blocks</th>
+            <td>Included</td>
+            <td>Included</td>
+            <td>Requires Pro to start</td>
           </tr>
           <tr>
             <th scope="row">Optional 150 m place zones</th>
@@ -253,22 +220,10 @@ footer a:hover{color:var(--pine);text-decoration:underline}
             <td>Requires Pro to start</td>
           </tr>
           <tr>
-            <th scope="row">15 / 25 / 50 / 90 min Quick focus</th>
+            <th scope="row">Local 7-day insights, plans &amp; reflections</th>
             <td>Included</td>
             <td>Included</td>
-            <td>Requires Pro to start</td>
-          </tr>
-          <tr>
-            <th scope="row">Write new weekly plans &amp; reflections</th>
-            <td>Included</td>
-            <td>Included</td>
-            <td>Requires Pro</td>
-          </tr>
-          <tr>
-            <th scope="row">Read, export &amp; delete saved reflections</th>
-            <td>Included</td>
-            <td>Included</td>
-            <td>Always free</td>
+            <td>Read, export &amp; delete anytime; writing new entries requires Pro</td>
           </tr>
           <tr>
             <th scope="row">Emergency Restore access</th>
@@ -281,41 +236,45 @@ footer a:hover{color:var(--pine);text-decoration:underline}
     </div>
   </section>
 
-  <section id="starter-access">
+  <section class="card-section" id="starter-access">
     <h2>How does the 14-day free starter access work?</h2>
-    <p class="pricing-answer">Every new Offzone install includes 14 full days of free starter access from first launch with no account sign-in, no credit card, and no auto-converting trial subscription. During days 1 through 14, you can create and apply blocking rules with Deep Lock, 45s delay, or Flexible mode, add optional 150 m map zones, start 15, 25, 50, or 90 minute Quick focus sessions, and write local weekly plans and daily reflections. Starting 3 days before day 14 ends, Offzone displays a reminder banner on the Home screen.</p>
-    <p>Because starter access does not ask for Apple ID or Google Play billing upfront, you are never charged automatically when day 14 finishes. If you decide not to continue, nothing bills and your device data stays under your control.</p>
+    <p class="pricing-answer">Every new install unlocks 14 days of full access from first launch with no account, no credit card, and no auto-converting trial subscription. During those two weeks you can test concurrent schedules, daily limits, Pomodoro cycles, smart templates, 150 m places, Deep Lock, and local 7-day insights across real workdays. Starting three days before day 14 ends, a home banner reminds you of the remaining days.</p>
+    <p>Because Offzone doesn't collect App Store or Google Play payment tokens upfront, nothing bills automatically when day 14 finishes.</p>
   </section>
 
-  <section id="offzone-pro">
+  <section class="card-section" id="offzone-pro">
     <h2>How much does Offzone Pro cost after 14 days?</h2>
-    <p class="pricing-answer">Offzone Pro costs US$4.99 per month, US$29.99 per year, or US$39.99 as a one-time Lifetime purchase in the United States, with exact local currency pricing shown inside the Apple App Store and Google Play before purchase confirmation. The annual plan lowers the effective monthly rate to about US$2.50 per month compared with US$4.99 billed monthly, while Lifetime requires no recurring renewal. After day 14, an Offzone account (Apple, Google, or verified email) and Offzone Pro access are required to keep activating blocking rules, starting scheduled or Quick focus sessions, and writing new reflections.</p>
-    <p>Offzone supports 10 interface languages across Android 2.3.0 and iOS 2.3.0, and includes no advertisements or third-party ad tracking on either free starter access or Offzone Pro. Compare Offzone's one-time Lifetime option with subscription blockers on our <a href="../alternatives/no-subscription-app-blocker/">no-subscription app blocker comparison</a> or <a href="../alternatives/opal/">Offzone vs Opal</a>.</p>
+    <p class="pricing-answer">Offzone Pro costs US$4.99 per month, US$29.99 per year (~US$2.50/month), or US$39.99 once for Lifetime Pro with no recurring renewal. Your purchase unlocks across both iOS and Android when signed into the same Offzone account (Apple, Google, or verified email).</p>
+    <p>Offzone shows zero ads and skips cross-app ad tracking across both starter and Pro tiers. Compare how $39.99 Lifetime stacks up against competing blockers in <a href="../alternatives/">App Blocker Comparisons</a>, <a href="../alternatives/no-subscription-app-blocker/">App Blockers Without Subscription</a>, and our guide to the <a href="../blog/best-app-blocker-iphone-and-android/">best app blockers for iPhone and Android</a>.</p>
   </section>
 
-  <section id="always-free">
+  <section class="card-section" id="always-free">
     <h2>What remains free if I do not subscribe to Offzone Pro?</h2>
-    <p class="pricing-answer">Emergency Restore access and full access to existing local journal records remain free permanently, even after day 14 without Offzone Pro. If a blocking shield or focus session is still active when starter access or a subscription ends, tapping Restore access clears restrictions at $0 with no wait timer. Your saved weekly plans and daily reflections also remain readable, exportable, and deletable on your device at any time.</p>
-    <p>Keeping safety recovery and user-written data outside the paywall ensures you are never locked out of your own phone or personal notes if a subscription lapses.</p>
+    <p class="pricing-answer">Emergency Restore access and existing local journal records stay free permanently, even without an active subscription. If a shield is still running when your starter window or plan ends, tapping Restore access lifts restrictions immediately at $0.</p>
+    <p>Your saved weekly plans, daily reflections, and local records remain readable, exportable, and deletable on your device so personal notes are never held behind a paywall.</p>
   </section>
 
-  <section id="cancel-billing">
+  <section class="card-section" id="cancel-billing">
     <h2>How do I manage or cancel an Offzone Pro subscription?</h2>
-    <p class="pricing-answer">Manage or cancel Offzone Pro directly in your Apple App Store account settings on iOS or Google Play subscription settings on Android at least 24 hours before the current billing period renews. Payments are processed by Apple and Google Play while RevenueCat validates subscription entitlements; Offzone never receives your card details. Deleting your Offzone account removes your Firebase Authentication account and cloud focus goal, but does not cancel an active App Store or Google Play subscription.</p>
-    <p>For billing troubleshooting or account deletion instructions, check <a href="../support/#account-deletion">Offzone Support</a> or review <a href="../privacy/">our Privacy Policy</a>. Want to inspect how blocking works before installing? Read <a href="../how-it-works/">How Offzone works</a>.</p>
+    <p class="pricing-answer">Cancel or switch plans directly inside Apple App Store subscription settings (iOS) or Google Play subscriptions (Android) at least 24 hours before your billing period ends. Apple and Google handle card processing while RevenueCat checks entitlement status; Offzone never receives your payment details.</p>
+    <p>Note that deleting an Offzone account removes your Firebase login and cloud focus goal, not a store subscription—cancel the store plan separately first. See <a href="../support/#account-deletion">Offzone Support</a>, <a href="../how-it-works/">How Offzone works</a>, or our <a href="../privacy/">Privacy Policy</a>.</p>
     <div class="cta-row">
       <a class="btn primary" href="https://apps.apple.com/us/app/offzone-app-blocker-focus/id6809377856">Start 14 days free on iOS</a>
       <a class="btn" href="https://play.google.com/store/apps/details?id=com.exchip.roomdns">Start 14 days free on Android</a>
+      <a class="btn" href="../alternatives/">Compare vs 7 blockers</a>
     </div>
   </section>
 </main>
 
-<footer>
+<footer class="sub-footer">
   <div class="foot-inner">
-    <span>Offzone</span>
+    <span>Offzone · Updated <time datetime="2026-12-03">December 3, 2026</time></span>
     <nav class="foot-links" aria-label="Footer links">
       <a href="../">Home</a>
       <a href="../how-it-works/">How it works</a>
+      <a href="./" aria-current="page">Pricing</a>
+      <a href="../alternatives/">Alternatives</a>
+      <a href="../blog/">Blog</a>
       <a href="../about/">About</a>
       <a href="../support/">Support</a>
       <a href="../privacy/">Privacy Policy</a>
