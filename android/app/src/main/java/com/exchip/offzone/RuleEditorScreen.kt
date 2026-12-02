@@ -2,6 +2,8 @@ package com.exchip.offzone
 
 import android.app.TimePickerDialog
 import android.content.Context
+import android.content.Intent
+import android.provider.Settings
 import android.text.format.DateFormat
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
@@ -14,6 +16,8 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.listSaver
@@ -31,7 +35,12 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import java.time.DayOfWeek
 import java.time.format.TextStyle
 import java.util.Calendar
@@ -155,6 +164,42 @@ internal fun LockModeSelector(
     }
 }
 
+@Composable
+internal fun UsageAccessDisclosureDialog(
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.android_usage_disclosure_title)) },
+        text = {
+            Text(
+                stringResource(R.string.android_usage_disclosure_body),
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = onConfirm, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text(stringResource(R.string.agree))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text(stringResource(R.string.not_now))
+            }
+        },
+    )
+}
+
+internal fun openUsageAccessSettings(context: Context): Boolean {
+    val scoped = Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS).apply {
+        data = "package:${context.packageName}".toUri()
+    }
+    return listOf(scoped, Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)).any {
+        runCatching { context.startActivity(it) }.isSuccess
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun RuleEditorScreen(
@@ -163,33 +208,76 @@ fun RuleEditorScreen(
     onBack: () -> Unit,
     onSaved: (FocusRule) -> Unit,
     defaultEnd: Int = (defaultStart + 60) % 1440,
+    template: SmartRuleTemplate? = null,
 ) {
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
     val locale = LocalConfiguration.current.locales[0]
+    val lifecycleOwner = LocalLifecycleOwner.current
     val suggestedName = when (OnboardingProfile.goal(context)) {
         "rest" -> R.string.editor_name_rest
         "presence" -> R.string.editor_name_presence
         "personal" -> R.string.editor_name_personal
         else -> R.string.editor_name_work
     }
-    var name by rememberSaveable { mutableStateOf(rule?.name ?: context.getString(suggestedName)) }
-    var start by rememberSaveable { mutableIntStateOf(rule?.startMinutes ?: defaultStart) }
-    var end by rememberSaveable { mutableIntStateOf(rule?.endMinutes ?: defaultEnd) }
-    var days by rememberSaveable { mutableIntStateOf(rule?.days ?: RulePolicy.EVERY_DAY) }
-    var packages by rememberSaveable(stateSaver = listSaver<Set<String>, String>(save = { it.toList() }, restore = { it.toSet() })) {
+    val initialKey = "${rule?.id.orEmpty()}|${template?.id.orEmpty()}"
+    var name by rememberSaveable(initialKey) {
+        mutableStateOf(
+            rule?.name ?: template?.let { context.getString(it.titleRes) } ?: context.getString(suggestedName),
+        )
+    }
+    var kindWire by rememberSaveable(initialKey) {
+        mutableStateOf((rule?.kind ?: template?.kind ?: RuleKind.SCHEDULE).wire)
+    }
+    val kind = RuleKind.fromWire(kindWire)
+    var dailyLimitMinutes by rememberSaveable(initialKey) {
+        mutableIntStateOf(rule?.dailyLimitMinutes ?: template?.dailyLimitMinutes ?: 30)
+    }
+    var autoStart by rememberSaveable(initialKey) {
+        mutableStateOf(rule?.autoStart ?: template?.autoStart ?: false)
+    }
+    var start by rememberSaveable(initialKey) {
+        mutableIntStateOf(rule?.startMinutes ?: template?.startMinutes ?: defaultStart)
+    }
+    var end by rememberSaveable(initialKey) {
+        mutableIntStateOf(rule?.endMinutes ?: template?.endMinutes ?: defaultEnd)
+    }
+    var days by rememberSaveable(initialKey) {
+        mutableIntStateOf(rule?.days ?: template?.days ?: RulePolicy.EVERY_DAY)
+    }
+    var packages by rememberSaveable(
+        initialKey,
+        stateSaver = listSaver<Set<String>, String>(save = { it.toList() }, restore = { it.toSet() }),
+    ) {
         mutableStateOf(rule?.packages ?: emptySet())
     }
-    var latitude by rememberSaveable { mutableStateOf(if (rule?.anywhere == false) rule.latitude else null) }
-    var longitude by rememberSaveable { mutableStateOf(if (rule?.anywhere == false) rule.longitude else null) }
-    var label by rememberSaveable { mutableStateOf(if (rule?.anywhere == false) rule.placeLabel else "") }
-    var anywhere by rememberSaveable { mutableStateOf(rule?.anywhere ?: false) }
-    var lockModeWire by rememberSaveable { mutableStateOf((rule?.lockMode ?: FocusLockMode.DEEP_LOCK).wire) }
+    var latitude by rememberSaveable(initialKey) { mutableStateOf(if (rule?.anywhere == false) rule.latitude else null) }
+    var longitude by rememberSaveable(initialKey) { mutableStateOf(if (rule?.anywhere == false) rule.longitude else null) }
+    var label by rememberSaveable(initialKey) { mutableStateOf(if (rule?.anywhere == false) rule.placeLabel else "") }
+    var anywhere by rememberSaveable(initialKey) {
+        mutableStateOf(rule?.anywhere ?: template?.anywhereDefault ?: false)
+    }
+    var lockModeWire by rememberSaveable(initialKey) {
+        mutableStateOf((rule?.lockMode ?: template?.lockMode ?: FocusLockMode.DEEP_LOCK).wire)
+    }
     val lockMode = FocusLockMode.fromWire(lockModeWire)
-    var step by rememberSaveable { mutableIntStateOf(0) }
+    var step by rememberSaveable(initialKey) { mutableIntStateOf(0) }
     var picker by remember { mutableStateOf(false) }
-    var place by rememberSaveable { mutableStateOf(false) }
+    var place by rememberSaveable(initialKey) { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
+    var usageDisclosure by rememberSaveable { mutableStateOf(false) }
+    var usageAccessGranted by remember { mutableStateOf(UsageLimitTracker.hasUsageAccess(context)) }
+
+    DisposableEffect(lifecycleOwner, context) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                usageAccessGranted = UsageLimitTracker.hasUsageAccess(context)
+                FocusController.refreshUsageAccess()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     val hasPlace = !anywhere && latitude != null && longitude != null
     val placeName = if (!hasPlace) {
@@ -198,9 +286,12 @@ fun RuleEditorScreen(
         label.ifBlank { String.format(locale, "%.5f, %.5f", latitude, longitude) }
     }
     val overnight = end < start
-    val windowTooShort = RulePolicy.intervalMinutes(start, end) < 15
-    val durationValid = !windowTooShort && days != 0
-    val placeValid = anywhere || hasPlace
+    val windowTooShort = kind == RuleKind.SCHEDULE && RulePolicy.intervalMinutes(start, end) < 15
+    val durationValid = when (kind) {
+        RuleKind.SCHEDULE -> !windowTooShort && days != 0
+        RuleKind.DAILY_LIMIT -> dailyLimitMinutes in 5..720 && days != 0
+    }
+    val placeValid = kind == RuleKind.DAILY_LIMIT || anywhere || hasPlace
     val saveValid = name.isNotBlank() && packages.isNotEmpty() && durationValid && placeValid
     val compactDays = LocalConfiguration.current.fontScale < 1.3f
     val nextEnabled = if (step == 0) packages.isNotEmpty() else saveValid
@@ -210,7 +301,11 @@ fun RuleEditorScreen(
     BackHandler(step > 0 && !place && !picker) { step = 0 }
     if (place) {
         PlacePickerScreen(latitude, longitude, label, onBack = { place = false }) { lat, lon, title ->
-            latitude = lat; longitude = lon; label = title; anywhere = false; place = false
+            latitude = lat
+            longitude = lon
+            label = title
+            anywhere = false
+            place = false
         }
         return
     }
@@ -221,25 +316,34 @@ fun RuleEditorScreen(
             Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp).navigationBarsPadding()) {
                 PrimaryButton(
                     onClick = {
-                        if (step == 0) step = 1 else {
+                        if (step == 0) {
+                            step = 1
+                        } else {
                             if (!saveValid) return@PrimaryButton
+                            val finalAnywhere = kind == RuleKind.DAILY_LIMIT || anywhere || !hasPlace
                             val draft = FocusRule(
                                 id = rule?.id ?: UUID.randomUUID().toString(),
                                 name = name.trim(),
                                 packages = packages,
-                                startMinutes = start,
-                                endMinutes = end,
-                                latitude = if (hasPlace) latitude!! else 0.0,
-                                longitude = if (hasPlace) longitude!! else 0.0,
-                                placeLabel = if (hasPlace) label else "",
+                                startMinutes = if (kind == RuleKind.DAILY_LIMIT) 0 else start,
+                                endMinutes = if (kind == RuleKind.DAILY_LIMIT) 1439 else end,
+                                latitude = if (!finalAnywhere) latitude!! else 0.0,
+                                longitude = if (!finalAnywhere) longitude!! else 0.0,
+                                placeLabel = if (!finalAnywhere) label else "",
                                 days = days,
-                                anywhere = anywhere || !hasPlace,
+                                anywhere = finalAnywhere,
                                 lockMode = lockMode,
+                                kind = kind,
+                                dailyLimitMinutes = dailyLimitMinutes.coerceIn(5, 720),
+                                autoStart = kind == RuleKind.SCHEDULE && finalAnywhere && autoStart,
+                                templateId = rule?.templateId ?: template?.id,
                             )
                             if (FocusController.ruleStore.save(draft)) {
                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                 onSaved(draft)
-                            } else failed = true
+                            } else {
+                                failed = true
+                            }
                         }
                     },
                     enabled = nextEnabled,
@@ -259,12 +363,19 @@ fun RuleEditorScreen(
             verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = { if (step == 0) onBack() else step = 0 }) {
+                TextButton(
+                    onClick = { if (step == 0) onBack() else step = 0 },
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) {
                     Text(stringResource(if (step == 0) R.string.editor_cancel else R.string.m_back))
                 }
                 Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleMedium, color = Ink)
                 Spacer(Modifier.weight(1f))
-                Text(stringResource(R.string.pro_step_of, step + 1, 2), style = MaterialTheme.typography.bodyMedium, color = InkMuted)
+                Text(
+                    stringResource(R.string.pro_step_of, step + 1, 2),
+                    style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
+                    color = InkMuted,
+                )
             }
             StepProgress((step + 1) / 2f)
             Text(
@@ -283,7 +394,7 @@ fun RuleEditorScreen(
                     shape = RoundedCornerShape(24.dp),
                     border = BorderStroke(1.dp, PineHairline),
                 ) {
-                    Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                         OutlinedTextField(
                             value = name,
                             onValueChange = { name = it.take(120) },
@@ -292,6 +403,44 @@ fun RuleEditorScreen(
                             modifier = Modifier.fillMaxWidth(),
                             singleLine = true,
                         )
+                        Text(
+                            stringResource(R.string.editor_rule_kind_title),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Ink,
+                        )
+                        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                            RuleKind.entries.forEachIndexed { index, option ->
+                                SegmentedButton(
+                                    selected = kind == option,
+                                    onClick = {
+                                        if (kind != option) {
+                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            kindWire = option.wire
+                                        }
+                                    },
+                                    shape = SegmentedButtonDefaults.itemShape(index = index, count = RuleKind.entries.size),
+                                    colors = SegmentedButtonDefaults.colors(
+                                        activeContainerColor = Mint,
+                                        activeContentColor = Ink,
+                                        inactiveContainerColor = Butter.copy(alpha = 0.45f),
+                                        inactiveContentColor = InkMuted,
+                                        activeBorderColor = Pine,
+                                        inactiveBorderColor = PineLine,
+                                    ),
+                                ) {
+                                    Text(
+                                        stringResource(
+                                            if (option == RuleKind.SCHEDULE) R.string.rule_kind_schedule
+                                            else R.string.rule_kind_daily_limit,
+                                        ),
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
                 Surface(
@@ -300,7 +449,12 @@ fun RuleEditorScreen(
                     border = BorderStroke(1.dp, PineHairline),
                 ) {
                     Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                        Text(stringResource(R.string.editor_days), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = Ink)
+                        Text(
+                            stringResource(R.string.editor_days),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Ink,
+                        )
                         if (compactDays) {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                 DayOfWeek.entries.forEach { day ->
@@ -348,94 +502,227 @@ fun RuleEditorScreen(
                         }
                         if (days == 0) Text(stringResource(R.string.editor_days_warning), color = MaterialTheme.colorScheme.error)
                         HorizontalDivider(color = PineHairline)
-                        Text(stringResource(R.string.m_schedule), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = Ink)
-                        SecondaryButton(
-                            onClick = {
-                                TimePickerDialog(context, { _, hour, minute -> start = hour * 60 + minute }, start / 60, start % 60, DateFormat.is24HourFormat(context)).show()
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                        ) { Text(stringResource(R.string.m_start_time, timeLabel(context, start))) }
-                        SecondaryButton(
-                            onClick = {
-                                TimePickerDialog(context, { _, hour, minute -> end = hour * 60 + minute }, end / 60, end % 60, DateFormat.is24HourFormat(context)).show()
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text(stringResource(R.string.m_end_time, timeLabel(context, end)))
-                                if (overnight) {
-                                    Surface(color = Mint, shape = CircleShape) {
-                                        Text(
-                                            stringResource(R.string.editor_next_day_badge),
-                                            style = MaterialTheme.typography.bodySmall,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = Pine,
-                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                        if (windowTooShort) Text(stringResource(R.string.editor_schedule_warning), color = MaterialTheme.colorScheme.error)
-                    }
-                }
-                Surface(
-                    color = if (!anywhere) Mint else WarmIvory,
-                    shape = RoundedCornerShape(24.dp),
-                    border = BorderStroke(1.dp, if (!anywhere) PineLine else PineHairline),
-                ) {
-                    Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Row(
-                            Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
+                        if (kind == RuleKind.SCHEDULE) {
                             Text(
-                                stringResource(R.string.editor_place_optional),
+                                stringResource(R.string.m_schedule),
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.SemiBold,
                                 color = Ink,
-                                modifier = Modifier.weight(1f),
                             )
-                            Switch(
-                                checked = !anywhere,
-                                colors = SwitchDefaults.colors(
-                                    checkedThumbColor = Butter,
-                                    checkedTrackColor = Pine,
-                                    uncheckedThumbColor = InkMuted,
-                                    uncheckedTrackColor = WarmIvory,
-                                    uncheckedBorderColor = PineLine,
-                                ),
-                                onCheckedChange = { usePlace ->
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    anywhere = !usePlace
+                            SecondaryButton(
+                                onClick = {
+                                    TimePickerDialog(
+                                        context,
+                                        { _, hour, minute -> start = hour * 60 + minute },
+                                        start / 60,
+                                        start % 60,
+                                        DateFormat.is24HourFormat(context),
+                                    ).show()
                                 },
-                            )
-                        }
-                        if (!anywhere) {
-                            Text(placeName, style = MaterialTheme.typography.bodyLarge, color = Ink)
-                            if (!hasPlace) {
-                                Text(
-                                    stringResource(R.string.editor_place_required_hint),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = Warning,
-                                )
+                                modifier = Modifier.fillMaxWidth(),
+                            ) { Text(stringResource(R.string.m_start_time, timeLabel(context, start))) }
+                            SecondaryButton(
+                                onClick = {
+                                    TimePickerDialog(
+                                        context,
+                                        { _, hour, minute -> end = hour * 60 + minute },
+                                        end / 60,
+                                        end % 60,
+                                        DateFormat.is24HourFormat(context),
+                                    ).show()
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text(stringResource(R.string.m_end_time, timeLabel(context, end)))
+                                    if (overnight) {
+                                        Surface(color = Mint, shape = CircleShape) {
+                                            Text(
+                                                stringResource(R.string.editor_next_day_badge),
+                                                style = MaterialTheme.typography.bodySmall,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = Pine,
+                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                                            )
+                                        }
+                                    }
+                                }
                             }
-                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                SecondaryButton(onClick = { place = true }) { Text(stringResource(R.string.m_choose_place)) }
-                                if (hasPlace) {
-                                    TextButton(
-                                        onClick = { anywhere = true; latitude = null; longitude = null; label = "" },
-                                        modifier = Modifier.heightIn(min = 56.dp),
-                                    ) { Text(stringResource(R.string.editor_clear_place)) }
+                            if (windowTooShort) {
+                                Text(stringResource(R.string.editor_schedule_warning), color = MaterialTheme.colorScheme.error)
+                            }
+                            if (anywhere) {
+                                HorizontalDivider(color = PineHairline)
+                                Row(
+                                    Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                ) {
+                                    Text(
+                                        stringResource(R.string.rule_auto_start_toggle),
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        color = Ink,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    Switch(
+                                        checked = autoStart,
+                                        colors = SwitchDefaults.colors(
+                                            checkedThumbColor = Butter,
+                                            checkedTrackColor = Pine,
+                                            uncheckedThumbColor = InkMuted,
+                                            uncheckedTrackColor = WarmIvory,
+                                            uncheckedBorderColor = PineLine,
+                                        ),
+                                        onCheckedChange = {
+                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            autoStart = it
+                                        },
+                                    )
                                 }
                             }
                         } else {
                             Text(
-                                stringResource(R.string.editor_time_only_place),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = InkMuted,
+                                stringResource(R.string.editor_daily_limit_title),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Ink,
                             )
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                listOf(15, 30, 60, 120).forEach { presetMin ->
+                                    OffzoneChip(
+                                        selected = dailyLimitMinutes == presetMin,
+                                        onClick = {
+                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            dailyLimitMinutes = presetMin
+                                        },
+                                    ) { Text(stringResource(R.string.minutes, presetMin)) }
+                                }
+                            }
+                            Row(
+                                Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                OutlinedIconButton(
+                                    onClick = {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        dailyLimitMinutes = (dailyLimitMinutes - 5).coerceAtLeast(5)
+                                    },
+                                    enabled = dailyLimitMinutes > 5,
+                                    modifier = Modifier.size(48.dp),
+                                    border = BorderStroke(1.dp, PineLine),
+                                ) {
+                                    Icon(
+                                        OffzoneIcons.Minus,
+                                        contentDescription = stringResource(R.string.editor_limit_decrease),
+                                        tint = Ink,
+                                    )
+                                }
+                                Text(
+                                    stringResource(R.string.minutes, dailyLimitMinutes),
+                                    style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"),
+                                    color = Pine,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                OutlinedIconButton(
+                                    onClick = {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        dailyLimitMinutes = (dailyLimitMinutes + 5).coerceAtMost(720)
+                                    },
+                                    enabled = dailyLimitMinutes < 720,
+                                    modifier = Modifier.size(48.dp),
+                                    border = BorderStroke(1.dp, PineLine),
+                                ) {
+                                    Icon(
+                                        Icons.Filled.Add,
+                                        contentDescription = stringResource(R.string.editor_limit_increase),
+                                        tint = Ink,
+                                    )
+                                }
+                            }
+                            HorizontalDivider(color = PineHairline)
+                            if (usageAccessGranted) {
+                                Surface(color = Mint, shape = RoundedCornerShape(14.dp)) {
+                                    Text(
+                                        stringResource(R.string.android_usage_granted),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = Pine,
+                                        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+                                    )
+                                }
+                            } else {
+                                Text(
+                                    stringResource(R.string.android_usage_fallback_hint),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = InkMuted,
+                                )
+                                SecondaryButton(
+                                    onClick = { usageDisclosure = true },
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) { Text(stringResource(R.string.android_usage_allow_cta)) }
+                            }
+                        }
+                    }
+                }
+                if (kind == RuleKind.SCHEDULE) {
+                    Surface(
+                        color = if (!anywhere) Mint else WarmIvory,
+                        shape = RoundedCornerShape(24.dp),
+                        border = BorderStroke(1.dp, if (!anywhere) PineLine else PineHairline),
+                    ) {
+                        Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Row(
+                                Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                Text(
+                                    stringResource(R.string.editor_place_optional),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = Ink,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                Switch(
+                                    checked = !anywhere,
+                                    colors = SwitchDefaults.colors(
+                                        checkedThumbColor = Butter,
+                                        checkedTrackColor = Pine,
+                                        uncheckedThumbColor = InkMuted,
+                                        uncheckedTrackColor = WarmIvory,
+                                        uncheckedBorderColor = PineLine,
+                                    ),
+                                    onCheckedChange = { usePlace ->
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        anywhere = !usePlace
+                                    },
+                                )
+                            }
+                            if (!anywhere) {
+                                Text(placeName, style = MaterialTheme.typography.bodyLarge, color = Ink)
+                                if (!hasPlace) {
+                                    Text(
+                                        stringResource(R.string.editor_place_required_hint),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = Warning,
+                                    )
+                                }
+                                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    SecondaryButton(onClick = { place = true }) { Text(stringResource(R.string.m_choose_place)) }
+                                    if (hasPlace) {
+                                        TextButton(
+                                            onClick = { anywhere = true; latitude = null; longitude = null; label = "" },
+                                            modifier = Modifier.heightIn(min = 56.dp),
+                                        ) { Text(stringResource(R.string.editor_clear_place)) }
+                                    }
+                                }
+                            } else {
+                                Text(
+                                    stringResource(R.string.editor_time_only_place),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = InkMuted,
+                                )
+                            }
                         }
                     }
                 }
@@ -448,5 +735,19 @@ fun RuleEditorScreen(
             }
         }
     }
-    if (picker) AppPicker(packages, onClose = { picker = false }) { packages = it; picker = false }
+    if (picker) {
+        AppPicker(packages, onClose = { picker = false }) {
+            packages = it
+            picker = false
+        }
+    }
+    if (usageDisclosure) {
+        UsageAccessDisclosureDialog(
+            onDismiss = { usageDisclosure = false },
+            onConfirm = {
+                usageDisclosure = false
+                openUsageAccessSettings(context)
+            },
+        )
+    }
 }

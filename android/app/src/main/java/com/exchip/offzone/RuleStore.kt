@@ -1,6 +1,7 @@
 package com.exchip.offzone
 
 import android.content.Context
+import android.content.SharedPreferences
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import org.json.JSONArray
@@ -12,59 +13,211 @@ class RuleStore(context: Context) {
     private val mutableError = MutableStateFlow(false)
     val rules = mutableRules.asStateFlow()
     val error = mutableError.asStateFlow()
-    private val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-        if (key == "saved" || key == null) reload()
+    private val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key == KEY_SAVED || key == null) reload()
     }
-    init { reload(); preferences.registerOnSharedPreferenceChangeListener(listener) }
+
+    init {
+        reload()
+        preferences.registerOnSharedPreferenceChangeListener(listener)
+    }
+
     private fun reload() {
         runCatching {
-            val array = JSONArray(preferences.getString("saved", "[]"))
+            val array = JSONArray(preferences.getString(KEY_SAVED, "[]"))
             val read = (0 until array.length()).map { decode(array.getJSONObject(it)) }
             require(read.map { it.id }.distinct().size == read.size)
             mutableRules.value = read
             mutableError.value = false
         }.onFailure { mutableError.value = true }
     }
+
     fun save(rule: FocusRule): Boolean {
         if (!rule.valid() || error.value) return false
         val copy = rule.copy(packages = rule.packages.toSet())
-        val updated = if (rules.value.any { it.id == copy.id }) rules.value.map { if (it.id == copy.id) copy else it } else rules.value + copy
+        val updated = if (rules.value.any { it.id == copy.id }) {
+            rules.value.map { if (it.id == copy.id) copy else it }
+        } else {
+            rules.value + copy
+        }
         return write(updated)
     }
+
     fun delete(id: String): Boolean {
         if (error.value) return false
         if (FocusController.isRuleLocked(id)) return false
-        if (FocusController.state.value.appliedRule?.id == id) FocusController.pauseRule()
+        FocusController.disableRule(id)
         return write(rules.value.filterNot { it.id == id })
     }
-    fun hasUnappliedChanges(id: String): Boolean {
-        val applied = FocusController.state.value.appliedRule ?: return false
-        return applied.id == id && rules.value.firstOrNull { it.id == id }?.let { it != applied } == true
+
+    fun hasUnappliedChanges(id: String): Boolean =
+        hasUnappliedChanges(
+            id = id,
+            enabledSnapshot = FocusController.state.value.enabledRules.ifEmpty {
+                listOfNotNull(FocusController.state.value.appliedRule)
+            },
+        )
+
+    internal fun hasUnappliedChanges(id: String, enabledSnapshot: List<FocusRule>): Boolean {
+        val enabled = enabledSnapshot.firstOrNull { it.id == id } ?: return false
+        return rules.value.firstOrNull { it.id == id }?.let { it != enabled } == true
     }
+
     private fun write(rules: List<FocusRule>): Boolean {
         val editor = preferences.edit()
-        if (!preferences.contains("original")) preferences.getString("saved", null)?.let { editor.putString("original", it) }
-        val ok = editor.putString("saved", JSONArray(rules.map(::encode)).toString()).commit()
+        if (!preferences.contains(KEY_ORIGINAL)) {
+            preferences.getString(KEY_SAVED, null)?.let { editor.putString(KEY_ORIGINAL, it) }
+        }
+        val ok = editor.putString(KEY_SAVED, JSONArray(rules.map(::encode)).toString()).commit()
         if (ok) mutableRules.value = rules
         return ok
     }
-    internal fun applied(): FocusRule? = preferences.getString("applied", null)?.let { decode(JSONObject(it)) }
-    internal fun apply(rule: FocusRule?): Boolean = preferences.edit().apply {
-        if (rule == null) remove("applied") else putString("applied", encode(rule).toString())
-    }.commit()
+
+    internal fun appliedList(): List<FocusRule> = readAppliedList(preferences)
+
+    internal fun applyList(rules: List<FocusRule>): Boolean = writeAppliedList(preferences, rules)
+
+    internal fun applied(): FocusRule? = appliedList().firstOrNull()
+
+    internal fun apply(rule: FocusRule?): Boolean = applyList(listOfNotNull(rule))
+
     companion object {
-        internal fun encode(rule: FocusRule) = JSONObject().put("id", rule.id).put("name", rule.name)
-            .put("packages", JSONArray(rule.packages.sorted())).put("start", rule.startMinutes).put("end", rule.endMinutes)
-            .put("latitude", rule.latitude).put("longitude", rule.longitude).put("placeLabel", rule.placeLabel)
-            .put("days", rule.days).put("anywhere", rule.anywhere).put("lockMode", rule.lockMode.wire)
-        internal fun decode(value: JSONObject): FocusRule {
-            val apps = value.getJSONArray("packages")
-            return FocusRule(value.getString("id"), value.getString("name"),
-                (0 until apps.length()).map { apps.getString(it) }.toSet(), value.getInt("start"), value.getInt("end"),
-                value.getDouble("latitude"), value.getDouble("longitude"), value.optString("placeLabel"),
-                value.optInt("days", RulePolicy.EVERY_DAY), value.optBoolean("anywhere", false),
-                FocusLockMode.fromWire(value.optString("lockMode", "")))
-                .also { require(it.valid()) }
+        private const val KEY_SAVED = "saved"
+        private const val KEY_ORIGINAL = "original"
+        internal const val KEY_APPLIED_LEGACY = "applied"
+        internal const val KEY_APPLIED_LIST = "applied_list"
+
+        /**
+         * Reads enabled rule snapshots from `"applied_list"`, falling back seamlessly to
+         * the legacy single `"applied"` entry when upgrading from v2.3.0.
+         */
+        internal fun readAppliedList(preferences: SharedPreferences): List<FocusRule> {
+            val rawList = preferences.getString(KEY_APPLIED_LIST, null)
+            val listMaps = rawList?.let { raw ->
+                val array = JSONArray(raw)
+                (0 until array.length()).map { jsonToMap(array.getJSONObject(it)) }
+            }
+            val legacyMap = preferences.getString(KEY_APPLIED_LEGACY, null)?.let { jsonToMap(JSONObject(it)) }
+            return resolveAppliedListFromMaps(listMaps, legacyMap)
         }
+
+        internal fun writeAppliedList(preferences: SharedPreferences, rules: List<FocusRule>): Boolean {
+            if (!validateAppliedList(rules)) return false
+            return preferences.edit().apply {
+                if (rules.isEmpty()) {
+                    remove(KEY_APPLIED_LIST)
+                    remove(KEY_APPLIED_LEGACY)
+                } else {
+                    putString(KEY_APPLIED_LIST, JSONArray(rules.map(::encode)).toString())
+                    putString(KEY_APPLIED_LEGACY, encode(rules.first()).toString())
+                }
+            }.commit()
+        }
+
+        internal fun resolveAppliedListFromMaps(
+            appliedList: List<Map<String, Any?>>?,
+            legacyApplied: Map<String, Any?>?,
+        ): List<FocusRule> {
+            if (appliedList != null) {
+                val parsed = appliedList.map(::decodeMap)
+                require(parsed.size <= RulePolicy.MAX_ENABLED_RULES)
+                require(parsed.map { it.id }.distinct().size == parsed.size)
+                return parsed
+            }
+            if (legacyApplied == null) return emptyList()
+            return listOf(decodeMap(legacyApplied))
+        }
+
+        internal fun validateAppliedList(rules: List<FocusRule>): Boolean =
+            rules.size <= RulePolicy.MAX_ENABLED_RULES &&
+                rules.map { it.id }.distinct().size == rules.size &&
+                rules.all { it.valid() }
+
+        internal fun hasUnappliedChangesInMaps(saved: List<FocusRule>, enabled: List<FocusRule>, id: String): Boolean {
+            val armed = enabled.firstOrNull { it.id == id } ?: return false
+            return saved.firstOrNull { it.id == id }?.let { it != armed } == true
+        }
+
+        internal fun encodeMap(rule: FocusRule): Map<String, Any?> = buildMap {
+            put("id", rule.id)
+            put("name", rule.name)
+            put("packages", rule.packages.sorted())
+            put("start", rule.startMinutes)
+            put("end", rule.endMinutes)
+            put("latitude", rule.latitude)
+            put("longitude", rule.longitude)
+            put("placeLabel", rule.placeLabel)
+            put("days", rule.days)
+            put("anywhere", rule.anywhere)
+            put("lockMode", rule.lockMode.wire)
+            put("kind", rule.kind.wire)
+            put("dailyLimitMinutes", rule.dailyLimitMinutes)
+            put("autoStart", rule.autoStart)
+            rule.templateId?.let { put("templateId", it) }
+        }
+
+        internal fun decodeMap(map: Map<String, Any?>): FocusRule {
+            val appsRaw = map["packages"] as? List<*> ?: error("packages")
+            val packages = appsRaw.map { it as String }.toSet()
+            return FocusRule(
+                id = map["id"] as String,
+                name = map["name"] as String,
+                packages = packages,
+                startMinutes = (map["start"] as Number).toInt(),
+                endMinutes = (map["end"] as Number).toInt(),
+                latitude = (map["latitude"] as Number).toDouble(),
+                longitude = (map["longitude"] as Number).toDouble(),
+                placeLabel = (map["placeLabel"] as? String).orEmpty(),
+                days = (map["days"] as? Number)?.toInt() ?: RulePolicy.EVERY_DAY,
+                anywhere = (map["anywhere"] as? Boolean) ?: false,
+                lockMode = FocusLockMode.fromWire(map["lockMode"] as? String),
+                kind = RuleKind.fromWire(map["kind"] as? String),
+                dailyLimitMinutes = (map["dailyLimitMinutes"] as? Number)?.toInt() ?: 30,
+                autoStart = (map["autoStart"] as? Boolean) ?: false,
+                templateId = (map["templateId"] as? String)?.takeIf { it.isNotBlank() },
+            ).also { require(it.valid()) }
+        }
+
+        private fun jsonToMap(value: JSONObject): Map<String, Any?> {
+            val apps = value.getJSONArray("packages")
+            val pkgList = (0 until apps.length()).map { apps.getString(it) }
+            return buildMap {
+                put("id", value.getString("id"))
+                put("name", value.getString("name"))
+                put("packages", pkgList)
+                put("start", value.getInt("start"))
+                put("end", value.getInt("end"))
+                put("latitude", value.getDouble("latitude"))
+                put("longitude", value.getDouble("longitude"))
+                put("placeLabel", value.optString("placeLabel"))
+                if (value.has("days")) put("days", value.getInt("days"))
+                if (value.has("anywhere")) put("anywhere", value.getBoolean("anywhere"))
+                if (value.has("lockMode")) put("lockMode", value.getString("lockMode"))
+                if (value.has("kind")) put("kind", value.getString("kind"))
+                if (value.has("dailyLimitMinutes")) put("dailyLimitMinutes", value.getInt("dailyLimitMinutes"))
+                if (value.has("autoStart")) put("autoStart", value.getBoolean("autoStart"))
+                val tpl = value.optString("templateId", "").takeIf { it.isNotBlank() }
+                if (tpl != null) put("templateId", tpl)
+            }
+        }
+
+        internal fun encode(rule: FocusRule): JSONObject = JSONObject()
+            .put("id", rule.id)
+            .put("name", rule.name)
+            .put("packages", JSONArray(rule.packages.sorted()))
+            .put("start", rule.startMinutes)
+            .put("end", rule.endMinutes)
+            .put("latitude", rule.latitude)
+            .put("longitude", rule.longitude)
+            .put("placeLabel", rule.placeLabel)
+            .put("days", rule.days)
+            .put("anywhere", rule.anywhere)
+            .put("lockMode", rule.lockMode.wire)
+            .put("kind", rule.kind.wire)
+            .put("dailyLimitMinutes", rule.dailyLimitMinutes)
+            .put("autoStart", rule.autoStart)
+            .apply { rule.templateId?.let { put("templateId", it) } }
+
+        internal fun decode(value: JSONObject): FocusRule = decodeMap(jsonToMap(value))
     }
 }

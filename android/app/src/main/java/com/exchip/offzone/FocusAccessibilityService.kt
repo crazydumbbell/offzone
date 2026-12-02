@@ -8,10 +8,10 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.res.ColorStateList
 import android.graphics.Color
-import android.graphics.drawable.GradientDrawable
-import android.graphics.drawable.RippleDrawable
 import android.graphics.PixelFormat
 import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.RippleDrawable
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -24,30 +24,50 @@ import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import android.widget.Button
 import android.widget.LinearLayout
-import android.widget.TextView
 import android.widget.ScrollView
+import android.widget.TextView
 
 class FocusAccessibilityService : AccessibilityService() {
     private val handler = Handler(Looper.getMainLooper())
     private var overlay: View? = null
     private var overlayLockMode: FocusLockMode? = null
+    private var overlayReason: BlockReason? = null
     private var timeLabel: TextView? = null
     private var foreground: String? = null
     private var receiverRegistered = false
     private val windows by lazy { getSystemService(WindowManager::class.java) }
+
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
+            val nowElapsed = SystemClock.elapsedRealtime()
+            if (intent?.action == Intent.ACTION_SCREEN_OFF) {
+                UsageLimitTracker.FallbackAccumulator.onScreenOff(this@FocusAccessibilityService, nowElapsed)
+            }
             // Never leave an overlay over the lock screen; wait for the next app event on unlock.
             foreground = null
             hideOverlay()
             FocusController.tick()
+            if (intent?.action != Intent.ACTION_SCREEN_OFF && FocusController.needsBackgroundTicker()) {
+                handler.removeCallbacks(ticker)
+                handler.post(ticker)
+            }
         }
     }
+
     private val ticker = object : Runnable {
         override fun run() {
+            val nowElapsed = SystemClock.elapsedRealtime()
+            val interactive = isUnlockedAndInteractive()
+            if (interactive) {
+                UsageLimitTracker.FallbackAccumulator.flushIfDue(this@FocusAccessibilityService, nowElapsed)
+            }
             FocusController.tick()
             reconcile()
-            if (FocusController.state.value.session != null) handler.postDelayed(this, 500)
+            if (FocusController.needsBackgroundTicker()) {
+                val state = FocusController.state.value
+                val intervalMs = if (state.session != null || state.intervalState != null) 500L else 2_000L
+                handler.postDelayed(this, intervalMs)
+            }
         }
     }
 
@@ -61,7 +81,7 @@ class FocusAccessibilityService : AccessibilityService() {
         FocusController.onChange = {
             handler.removeCallbacks(ticker)
             reconcile()
-            if (FocusController.state.value.session != null) handler.post(ticker)
+            if (FocusController.needsBackgroundTicker()) handler.post(ticker)
         }
         val filter = IntentFilter().apply {
             addAction(Intent.ACTION_SCREEN_OFF)
@@ -71,36 +91,55 @@ class FocusAccessibilityService : AccessibilityService() {
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(screenReceiver, filter, RECEIVER_NOT_EXPORTED)
         else registerReceiver(screenReceiver, filter)
         receiverRegistered = true
+        if (FocusController.needsBackgroundTicker()) handler.post(ticker)
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event?.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
-        FocusController.tick()
         val packageName = event.packageName?.toString() ?: return
         // Overlay events use our package too. Only the actual activity means the user opened Offzone.
         if (packageName == this.packageName && event.className?.toString() != MainActivity::class.java.name) return
+        val nowElapsed = SystemClock.elapsedRealtime()
+        if (isUnlockedAndInteractive()) {
+            UsageLimitTracker.FallbackAccumulator.onForegroundPackage(this, packageName, nowElapsed)
+        }
+        FocusController.tick()
         foreground = packageName
         reconcile()
     }
 
-    private fun reconcile() {
-        val state = FocusController.state.value
-        val packageName = foreground
-        val unlocked = !getSystemService(KeyguardManager::class.java).isKeyguardLocked &&
+    private fun isUnlockedAndInteractive(): Boolean =
+        !getSystemService(KeyguardManager::class.java).isKeyguardLocked &&
             getSystemService(PowerManager::class.java).isInteractive
-        val session = state.session
-        val block = unlocked && packageName != null && session?.blocks(
-            packageName, SystemClock.elapsedRealtime(), AppSelection.protectedPackages(this)
-        ) == true
-        if (!block || session == null) { hideOverlay(); return }
-        val lockMode = session.lockMode
-        if (overlay != null && overlayLockMode != lockMode) hideOverlay()
-        if (overlay == null) showOverlay(lockMode)
-        val seconds = (state.remaining + 999) / 1000
-        timeLabel?.text = getString(R.string.remaining, "%d:%02d".format(seconds / 60, seconds % 60))
+
+    private fun reconcile() {
+        val packageName = foreground
+        val nowElapsed = SystemClock.elapsedRealtime()
+        val unlocked = isUnlockedAndInteractive()
+        val match = if (unlocked && packageName != null) {
+            FocusController.blockingMatchFor(packageName, nowElapsed)
+        } else {
+            null
+        }
+        if (match == null) {
+            hideOverlay()
+            return
+        }
+        if (overlay != null && (overlayLockMode != match.lockMode || overlayReason != match.reason)) {
+            hideOverlay()
+        }
+        if (overlay == null) showOverlay(match)
+        val seconds = (match.remainingMillis + 999L) / 1000L
+        val formatted = if (seconds >= 3600L) {
+            "%d:%02d:%02d".format(seconds / 3600L, (seconds % 3600L) / 60L, seconds % 60L)
+        } else {
+            "%d:%02d".format(seconds / 60L, seconds % 60L)
+        }
+        timeLabel?.text = getString(R.string.remaining, formatted)
     }
 
-    private fun showOverlay(lockMode: FocusLockMode) {
+    private fun showOverlay(match: BlockingMatch) {
+        val lockMode = match.lockMode
         val pad = (24 * resources.displayMetrics.density).toInt()
         val layout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -119,11 +158,16 @@ class FocusAccessibilityService : AccessibilityService() {
             layout.addView(this, LinearLayout.LayoutParams(-1, -2))
         }
         label(getString(R.string.app_name), 18f)
-        val titleRes = if (lockMode == FocusLockMode.DEEP_LOCK) R.string.shield_deep_lock_title else R.string.blocked_title
-        val bodyRes = when (lockMode) {
-            FocusLockMode.DEEP_LOCK -> R.string.shield_deep_lock_subtitle
-            FocusLockMode.COOLDOWN -> R.string.shield_cooldown_subtitle
-            FocusLockMode.FLEXIBLE -> R.string.blocked_body
+        val titleRes = when {
+            match.reason == BlockReason.DAILY_LIMIT -> R.string.shield_daily_limit_title
+            lockMode == FocusLockMode.DEEP_LOCK -> R.string.shield_deep_lock_title
+            else -> R.string.blocked_title
+        }
+        val bodyRes = when {
+            match.reason == BlockReason.DAILY_LIMIT -> R.string.shield_daily_limit_subtitle
+            lockMode == FocusLockMode.DEEP_LOCK -> R.string.shield_deep_lock_subtitle
+            lockMode == FocusLockMode.COOLDOWN -> R.string.shield_cooldown_subtitle
+            else -> R.string.blocked_body
         }
         label(getString(titleRes), 30f)
         label(getString(bodyRes), 17f)
@@ -142,17 +186,24 @@ class FocusAccessibilityService : AccessibilityService() {
                 setTypeface(overlayFont, Typeface.NORMAL)
                 setTextColor(if (primary) BUTTER else INK)
                 stateListAnimator = null
-                background = RippleDrawable(ColorStateList.valueOf(if (primary) Color.argb(60, 247, 240, 199) else Color.argb(40, 61, 91, 63)), shape, null)
+                background = RippleDrawable(
+                    ColorStateList.valueOf(if (primary) Color.argb(60, 247, 240, 199) else Color.argb(40, 61, 91, 63)),
+                    shape,
+                    null,
+                )
                 minHeight = (56 * density).toInt()
                 setOnClickListener { action() }
             }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = (12 * density).toInt() })
         }
         button(R.string.go_home, primary = true) {
             // Keep the shield if Android rejects navigation.
-            if (performGlobalAction(GLOBAL_ACTION_HOME)) { foreground = null; hideOverlay() }
+            if (performGlobalAction(GLOBAL_ACTION_HOME)) {
+                foreground = null
+                hideOverlay()
+            }
         }
         if (lockMode == FocusLockMode.FLEXIBLE) {
-            button(R.string.restore, primary = false) { FocusController.stop() }
+            button(R.string.restore, primary = false) { FocusController.restoreByUser() }
         }
         val scroll = ScrollView(this).apply {
             isFillViewport = true
@@ -175,18 +226,24 @@ class FocusAccessibilityService : AccessibilityService() {
             }
         }
         try {
-            windows.addView(scroll, WindowManager.LayoutParams(
-                WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT,
-                WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
-                PixelFormat.OPAQUE,
-            ))
+            windows.addView(
+                scroll,
+                WindowManager.LayoutParams(
+                    WindowManager.LayoutParams.MATCH_PARENT,
+                    WindowManager.LayoutParams.MATCH_PARENT,
+                    WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+                    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+                    PixelFormat.OPAQUE,
+                ),
+            )
             scroll.post { scroll.requestApplyInsets() }
             overlay = scroll
             overlayLockMode = lockMode
+            overlayReason = match.reason
         } catch (_: RuntimeException) {
             timeLabel = null
             overlayLockMode = null
+            overlayReason = null
             FocusController.stop(R.string.blocking_error)
         }
     }
@@ -195,6 +252,7 @@ class FocusAccessibilityService : AccessibilityService() {
         overlay?.let { view -> runCatching { windows.removeViewImmediate(view) } }
         overlay = null
         overlayLockMode = null
+        overlayReason = null
         timeLabel = null
     }
 
@@ -207,14 +265,29 @@ class FocusAccessibilityService : AccessibilityService() {
         val INK = Color.rgb(31, 42, 34)
     }
 
-    override fun onInterrupt() { FocusController.stop(R.string.service_stopped) }
-    override fun onUnbind(intent: Intent?): Boolean { cleanUp(); return super.onUnbind(intent) }
-    override fun onDestroy() { cleanUp(); super.onDestroy() }
+    override fun onInterrupt() {
+        FocusController.stop(R.string.service_stopped)
+    }
+
+    override fun onUnbind(intent: Intent?): Boolean {
+        cleanUp()
+        return super.onUnbind(intent)
+    }
+
+    override fun onDestroy() {
+        cleanUp()
+        super.onDestroy()
+    }
+
     private fun cleanUp() {
+        UsageLimitTracker.FallbackAccumulator.onScreenOff(this, SystemClock.elapsedRealtime())
         handler.removeCallbacksAndMessages(null)
         hideOverlay()
         foreground = null
-        if (receiverRegistered) { unregisterReceiver(screenReceiver); receiverRegistered = false }
+        if (receiverRegistered) {
+            unregisterReceiver(screenReceiver)
+            receiverRegistered = false
+        }
         FocusController.disconnect()
     }
 }

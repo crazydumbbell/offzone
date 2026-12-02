@@ -89,7 +89,6 @@ import kotlin.random.Random
 // D-49 motion language. Entrances decelerate, state changes use the standard curve, taps spring.
 private val Decelerate = CubicBezierEasing(0.2f, 0f, 0f, 1f)
 private val Standard = CubicBezierEasing(0.4f, 0f, 0.2f, 1f)
-internal val LocalMotion = staticCompositionLocalOf { true }
 
 private enum class Step { INVITE, REMIND, HOW, PLANS, DONE }
 
