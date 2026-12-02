@@ -16,24 +16,38 @@ func roomString(_ key: String, _ arguments: CVarArg...) -> String {
 
 @MainActor
 enum RoomHaptics {
+    private static let selectionGenerator = UISelectionFeedbackGenerator()
+    private static let impactGenerator = UIImpactFeedbackGenerator(style: .medium)
+    private static let notificationGenerator = UINotificationFeedbackGenerator()
+
+    static func prepare() {
+        selectionGenerator.prepare()
+        impactGenerator.prepare()
+        notificationGenerator.prepare()
+    }
+
     static func selection() {
-        let generator = UISelectionFeedbackGenerator()
-        generator.selectionChanged()
+        selectionGenerator.prepare()
+        selectionGenerator.selectionChanged()
+        selectionGenerator.prepare()
     }
 
     static func focusStarted() {
-        let generator = UIImpactFeedbackGenerator(style: .medium)
-        generator.impactOccurred()
+        impactGenerator.prepare()
+        impactGenerator.impactOccurred()
+        impactGenerator.prepare()
     }
 
     static func success() {
-        let generator = UINotificationFeedbackGenerator()
-        generator.notificationOccurred(.success)
+        notificationGenerator.prepare()
+        notificationGenerator.notificationOccurred(.success)
+        notificationGenerator.prepare()
     }
 
     static func warning() {
-        let generator = UINotificationFeedbackGenerator()
-        generator.notificationOccurred(.warning)
+        notificationGenerator.prepare()
+        notificationGenerator.notificationOccurred(.warning)
+        notificationGenerator.prepare()
     }
 }
 
@@ -45,7 +59,13 @@ final class AppModel: NSObject, ObservableObject {
     @Published var endTime: Date
     @Published var days: Int
     @Published var ruleName: String
+    @Published var ruleKind: RuleKind = .schedule
+    @Published var dailyLimitMinutes: Int = 30
+    @Published var autoStart: Bool = false
+    @Published private(set) var draftTemplateID: String? = nil
     @Published private(set) var rules: [FocusRule]
+    @Published private(set) var activeRuntimes: [AppliedRuleRuntime] = []
+    @Published private(set) var enabledRuleIDs: Set<UUID> = []
     @Published private(set) var activeRuleID: UUID?
     @Published private(set) var editingRuleID: UUID?
     @Published private(set) var draftHasPlace: Bool
@@ -63,7 +83,9 @@ final class AppModel: NSObject, ObservableObject {
     @Published var isQuickPickerPresented = false
     @Published private(set) var quickStartedAt = QuickFocus.startedAt
     @Published private(set) var quickEndsAt = QuickFocus.endsAt
+    @Published private(set) var intervalState: QuickFocus.IntervalState? = QuickFocus.intervalState
     @Published private(set) var focusStats = FocusStatsStore.snapshot()
+    @Published private(set) var insightsSnapshot = FocusStatsStore.insightsSnapshot()
     @Published private(set) var placeMonitoringNeedsAttention = false
     @Published private(set) var notificationStatus: UNAuthorizationStatus = .notDetermined
     @Published private(set) var zoneNotificationsEnabled = SharedState.defaults.bool(forKey: RestrictionNotifications.enabledKey)
@@ -90,14 +112,14 @@ final class AppModel: NSObject, ObservableObject {
     private var locationServiceSession: CLServiceSession?
     private var locationDiagnosticTask: Task<Void, Never>?
     private var placeMonitor: CLMonitor?
-    private var monitoredPlaceIdentifier: String?
+    private var monitoredPlaceIdentifiers: Set<String> = []
     private var placeMonitorTask: Task<Void, Never>?
     private var scheduleRefreshTask: Task<Void, Never>?
     private var lockRetryTask: Task<Void, Never>?
     private var quickEndTask: Task<Void, Never>?
     private var screenTimeStatusCancellable: AnyCancellable?
-    private var locationCheckGeneration: UUID?
-    private var pendingStartGeneration: UUID?
+    private var locationCheckGenerations: [UUID: UUID] = [:]
+    private var pendingStartRuleID: UUID?
     private var retriedArrivalSample = false
     private var retriedPlaceCapture = false
     private var locationCheckTask: Task<Void, Never>?
@@ -112,13 +134,19 @@ final class AppModel: NSObject, ObservableObject {
     override init() {
         let state = SharedState.runtime
         let savedRules = SharedState.rules
-        let active = state.rule
+        let active = state.effectiveRules.first?.rule ?? state.rule
         selection = active?.selection ?? FamilyActivitySelection()
         startTime = Self.date(minutes: active?.startMinutes ?? 540)
         endTime = Self.date(minutes: active?.endMinutes ?? 1080)
         days = active?.activeDays ?? RestrictionPolicy.everyDay
         ruleName = active?.name ?? roomString("My time")
+        ruleKind = active?.effectiveKind ?? .schedule
+        dailyLimitMinutes = active?.effectiveDailyLimitMinutes ?? 30
+        autoStart = active?.isAutoStart ?? false
+        draftTemplateID = active?.templateID
         rules = savedRules
+        activeRuntimes = state.effectiveRules
+        enabledRuleIDs = Set(state.effectiveRules.map(\.rule.id))
         activeRuleID = active?.id
         editingRuleID = active?.id
         draftHasPlace = active?.hasPlace ?? false
@@ -128,11 +156,12 @@ final class AppModel: NSObject, ObservableObject {
         lockMode = active?.effectiveLockMode ?? .deepLock
         preventAppRemoval = active?.preventAppRemoval == true
 #if targetEnvironment(simulator)
-        simulatorScreenTimeAuthorized = state.enabled || !savedRules.isEmpty
+        simulatorScreenTimeAuthorized = !state.effectiveRules.isEmpty || state.enabled || !savedRules.isEmpty
         simulatorSelectionCount = active?.targetCount ?? 0
 #endif
         super.init()
 
+        RoomHaptics.prepare()
         UNUserNotificationCenter.current().delegate = RestrictionNotifications.shared
         locationManager.delegate = self
         locationManager.desiredAccuracy = kCLLocationAccuracyBest
@@ -180,19 +209,35 @@ final class AppModel: NSObject, ObservableObject {
 #endif
     }
 
-    var activeRule: FocusRule? { SharedState.appliedRule }
+    var activeRule: FocusRule? { activeRuntimes.first?.rule ?? SharedState.appliedRule }
+
+    func isRuntimeEntryShielding(_ entry: AppliedRuleRuntime, at now: Date = .now) -> Bool {
+#if targetEnvironment(simulator)
+        return entry.shouldShield(at: now, hasSelection: entry.rule.targetCount > 0)
+#else
+        return entry.shouldShield(at: now)
+#endif
+    }
+
+    var shieldingRuntimes: [AppliedRuleRuntime] {
+        guard screenTimeAuthorized else { return [] }
+        return activeRuntimes.filter { isRuntimeEntryShielding($0) }
+    }
 
     var activeSessionLockMode: FocusLockMode? {
-        if quickEndsAt != nil { return QuickFocus.lockMode }
-        if isFocused { return activeRule?.effectiveLockMode }
-        return nil
+        var modes: [FocusLockMode] = []
+        if quickEndsAt != nil {
+            modes.append(intervalState?.lockMode ?? QuickFocus.lockMode)
+        }
+        modes.append(contentsOf: shieldingRuntimes.map(\.rule.effectiveLockMode))
+        return modes.max { $0.precedenceRank < $1.precedenceRank }
     }
 
     var isActiveDeepLock: Bool {
         activeSessionLockMode == .deepLock
             && screenTimeAuthorized
             && !SharedState.rulesStorageError
-            && !placeMonitoringNeedsAttention
+            && !(shieldingRuntimes.contains(where: { $0.rule.placeMode == .gps }) && placeMonitoringNeedsAttention)
     }
 
     var activeCooldownSeconds: Int {
@@ -200,29 +245,63 @@ final class AppModel: NSObject, ObservableObject {
     }
 
     func isRuleLocked(_ id: UUID) -> Bool {
-        isFocused
-            && activeRuleID == id
-            && activeRule?.effectiveLockMode == .deepLock
-            && screenTimeAuthorized
-            && !SharedState.rulesStorageError
-            && !placeMonitoringNeedsAttention
+        guard screenTimeAuthorized, !SharedState.rulesStorageError,
+              let entry = activeRuntimes.first(where: { $0.rule.id == id }) else {
+            return false
+        }
+        guard entry.rule.effectiveLockMode == .deepLock, isRuntimeEntryShielding(entry) else {
+            return false
+        }
+        if entry.rule.placeMode == .gps && placeMonitoringNeedsAttention {
+            return false
+        }
+        return true
     }
 
     var activeRuleSessionInterval: (start: Date, end: Date)? {
-        guard isFocused,
-              let rule = activeRule,
-              let occurrence = SharedState.runtime.placeFocusOccurrenceStart,
-              let end = RestrictionPolicy.nextScheduleEnd(after: occurrence, endMinutes: rule.endMinutes)
-        else { return nil }
-        return (occurrence, end)
+        let shieldingSchedules = shieldingRuntimes.filter { $0.rule.effectiveKind == .schedule }
+        for entry in shieldingSchedules {
+            let start = entry.focusOccurrenceStart
+                ?? RestrictionPolicy.scheduleOccurrenceStart(
+                    at: .now, startMinutes: entry.rule.startMinutes, endMinutes: entry.rule.endMinutes,
+                    days: entry.rule.activeDays
+                )
+            if let start, let end = RestrictionPolicy.nextScheduleEnd(after: start, endMinutes: entry.rule.endMinutes) {
+                return (start, end)
+            }
+        }
+        return nil
+    }
+
+    var primaryShieldingRuntime: AppliedRuleRuntime? {
+        shieldingRuntimes.max { lhs, rhs in
+            if lhs.rule.effectiveLockMode.precedenceRank != rhs.rule.effectiveLockMode.precedenceRank {
+                return lhs.rule.effectiveLockMode.precedenceRank < rhs.rule.effectiveLockMode.precedenceRank
+            }
+            return lhs.slot > rhs.slot
+        }
+    }
+
+    var dailyLimitRules: [FocusRule] {
+        rules.filter { $0.effectiveKind == .dailyLimit }
+    }
+
+    func runtime(for ruleID: UUID) -> AppliedRuleRuntime? {
+        activeRuntimes.first { $0.rule.id == ruleID }
     }
 
     func hasUnappliedChanges(_ id: UUID) -> Bool {
-        guard let saved = rules.first(where: { $0.id == id }), let applied = activeRule, applied.id == id else { return false }
-        return saved.name != applied.name || saved.startMinutes != applied.startMinutes
-            || saved.endMinutes != applied.endMinutes || saved.activeDays != applied.activeDays
+        guard let saved = rules.first(where: { $0.id == id }),
+              let applied = runtime(for: id)?.rule ?? (activeRule?.id == id ? activeRule : nil) else {
+            return false
+        }
+        return saved.name != applied.name
+            || saved.startMinutes != applied.startMinutes
+            || saved.endMinutes != applied.endMinutes
+            || saved.activeDays != applied.activeDays
             || saved.placeMode != applied.placeMode
-            || saved.hasPlace != applied.hasPlace || saved.placeLatitude != applied.placeLatitude
+            || saved.hasPlace != applied.hasPlace
+            || saved.placeLatitude != applied.placeLatitude
             || saved.placeLongitude != applied.placeLongitude
             || saved.selection.applicationTokens != applied.selection.applicationTokens
             || saved.selection.categoryTokens != applied.selection.categoryTokens
@@ -230,15 +309,36 @@ final class AppModel: NSObject, ObservableObject {
             || saved.targetCount != applied.targetCount
             || (saved.preventAppRemoval == true) != (applied.preventAppRemoval == true)
             || saved.effectiveLockMode != applied.effectiveLockMode
+            || saved.effectiveKind != applied.effectiveKind
+            || (saved.effectiveKind == .dailyLimit && saved.effectiveDailyLimitMinutes != applied.effectiveDailyLimitMinutes)
+            || saved.isAutoStart != applied.isAutoStart
     }
 
     var currentStatusDetail: String? {
+        if let interval = intervalState, interval.phase == .rest {
+            return roomString("Until %@", interval.phaseEndsAt.formatted(date: .omitted, time: .shortened))
+        }
         let state = SharedState.runtime
-        guard state.enabled, !state.recoveryPaused, let rule = state.rule else { return nil }
-        if let until = state.safetyReleaseUntil, until > .now {
+        guard let primary = primaryShieldingRuntime ?? activeRuntimes.first else {
+            guard state.enabled, !state.recoveryPaused, let rule = state.rule else { return nil }
+            if let until = state.safetyReleaseUntil, until > .now {
+                return rule.placeMode != .nfc
+                    ? roomString("Until %@", until.formatted(date: .abbreviated, time: .shortened))
+                    : nil
+            }
+            return nil
+        }
+        let rule = primary.rule
+        if let until = primary.safetyReleaseUntil, until > .now {
             return rule.placeMode != .nfc
                 ? roomString("Until %@", until.formatted(date: .abbreviated, time: .shortened))
                 : nil
+        }
+        if rule.effectiveKind == .dailyLimit {
+            if isRuntimeEntryShielding(primary) {
+                return roomString("rule_limit_reached_today")
+            }
+            return roomString("rule_limit_under", rule.effectiveDailyLimitMinutes)
         }
         if !RestrictionPolicy.isScheduleActive(at: .now, rule: rule) {
             guard let next = RestrictionPolicy.nextScheduleStart(after: .now, rule: rule) else { return nil }
@@ -247,7 +347,7 @@ final class AppModel: NSObject, ObservableObject {
                 ? roomString("Starts at %@", time)
                 : roomString("Starts %@ at %@", next.formatted(.dateTime.weekday(.wide)), time)
         }
-        return isFocused
+        return isRuntimeEntryShielding(primary)
             ? roomString("Until %@", Self.date(minutes: rule.endMinutes).formatted(date: .omitted, time: .shortened))
             : nil
     }
@@ -258,7 +358,7 @@ final class AppModel: NSObject, ObservableObject {
             || placeMonitoringNeedsAttention || SharedState.rulesStorageError {
             lines.append(roomString("Rules will pause until you activate them again."))
         }
-        if activeRule?.preventAppRemoval == true {
+        if activeRuntimes.contains(where: { $0.rule.preventAppRemoval == true }) || activeRule?.preventAppRemoval == true {
             lines.append(roomString("This also removes this rule’s app deletion restriction."))
         }
         return lines.isEmpty ? nil : lines.joined(separator: "\n")
@@ -266,11 +366,18 @@ final class AppModel: NSObject, ObservableObject {
 
     var unlockSessionID: String? {
         let state = SharedState.runtime
-        guard isFocused, state.enabled, !state.recoveryPaused, let rule = state.rule,
+        guard let entry = shieldingRuntimes.first(where: { $0.rule.effectiveKind == .schedule }),
               let occurrence = RestrictionPolicy.scheduleOccurrenceStart(
-                at: .now, startMinutes: rule.startMinutes, endMinutes: rule.endMinutes, days: rule.activeDays)
-        else { return nil }
-        return RestrictionPolicy.unlockSessionID(generation: state.generation, occurrenceStart: occurrence)
+                at: .now, startMinutes: entry.rule.startMinutes, endMinutes: entry.rule.endMinutes,
+                days: entry.rule.activeDays)
+        else {
+            guard isFocused, state.enabled, !state.recoveryPaused, let rule = state.rule,
+                  let occurrence = RestrictionPolicy.scheduleOccurrenceStart(
+                    at: .now, startMinutes: rule.startMinutes, endMinutes: rule.endMinutes, days: rule.activeDays)
+            else { return nil }
+            return RestrictionPolicy.unlockSessionID(generation: state.generation, occurrenceStart: occurrence)
+        }
+        return RestrictionPolicy.unlockSessionID(generation: entry.generation, occurrenceStart: occurrence)
     }
 
     func requestTargetSelection() {
@@ -318,16 +425,30 @@ final class AppModel: NSObject, ObservableObject {
         if SharedState.rulesStorageError { return roomString("Check your rules") }
         let state = SharedState.runtime
         if !screenTimeAuthorized { return roomString("Setup needed") }
-        // A paused runtime with no applied rule is just an empty home, not a user pause.
-        if state.recoveryPaused && state.rule != nil { return roomString("Paused") }
+        if let interval = intervalState {
+            if interval.phase == .rest {
+                return "\(roomString("interval_phase_break")) · \(roomString("interval_round_status", interval.currentRound, interval.totalRounds))"
+            }
+            return "\(roomString("In focus")) · \(roomString("interval_round_status", interval.currentRound, interval.totalRounds))"
+        }
+        if quickEndsAt != nil { return roomString("In focus") }
+        if state.recoveryPaused && state.rule != nil && activeRuntimes.isEmpty { return roomString("Paused") }
         if isFocused { return roomString("In focus") }
+        if let primary = activeRuntimes.first, primary.safetyReleaseUntil.map({ $0 > Date.now }) ?? false {
+            return roomString("Access restored")
+        }
         if state.safetyReleaseUntil.map({ $0 > Date.now }) ?? false { return roomString("Access restored") }
-        if !state.enabled { return rules.isEmpty ? roomString("Create your first rule") : roomString("Ready when you are") }
-        let placeMode = state.rule?.placeMode ?? .gps
-        if placeMode == .gps && placeMonitoringNeedsAttention { return roomString("Check Location Settings") }
-        let scheduleActive = state.rule.map { RestrictionPolicy.isScheduleActive(at: .now, rule: $0) } ?? false
-        if !scheduleActive { return roomString("Scheduled") }
-        if placeMode == .gps && !state.insidePlace { return roomString("Check your location") }
+        if activeRuntimes.isEmpty { return rules.isEmpty ? roomString("Create your first rule") : roomString("Ready when you are") }
+        let hasGPS = activeRuntimes.contains { $0.rule.placeMode == .gps }
+        if hasGPS && placeMonitoringNeedsAttention { return roomString("Check Location Settings") }
+        if let first = activeRuntimes.first {
+            if first.rule.effectiveKind == .dailyLimit {
+                return roomString("Ready")
+            }
+            let scheduleActive = RestrictionPolicy.isScheduleActive(at: .now, rule: first.rule)
+            if !scheduleActive { return roomString("Scheduled") }
+            if first.rule.placeMode == .gps && !first.insidePlace { return roomString("Check your location") }
+        }
         return roomString("Ready")
     }
 
@@ -383,6 +504,7 @@ final class AppModel: NSObject, ObservableObject {
             } catch { reportError(roomString("Couldn't enable notifications. Check Notification Settings and try again.")) }
         } else {
             await clearDeliveredZoneNotifications()
+            await clearIntervalNotifications()
         }
         await refreshNotificationSettings()
     }
@@ -393,6 +515,72 @@ final class AppModel: NSObject, ObservableObject {
         center.removePendingNotificationRequests(withIdentifiers: pending.map(\.identifier).filter { $0.hasPrefix("roomdns.event.") })
         let delivered = await center.deliveredNotifications()
         center.removeDeliveredNotifications(withIdentifiers: delivered.map(\.request.identifier).filter { $0.hasPrefix("roomdns.event.") })
+    }
+
+    private func clearIntervalNotifications() async {
+        let center = UNUserNotificationCenter.current()
+        let pending = await center.pendingNotificationRequests()
+        center.removePendingNotificationRequests(withIdentifiers: pending.map(\.identifier).filter { $0.hasPrefix("offzone.interval.") })
+        let delivered = await center.deliveredNotifications()
+        center.removeDeliveredNotifications(withIdentifiers: delivered.map(\.request.identifier).filter { $0.hasPrefix("offzone.interval.") })
+    }
+
+    private func scheduleIntervalNotifications(for state: QuickFocus.IntervalState) {
+        guard zoneNotificationsEnabled else { return }
+        Task {
+            let center = UNUserNotificationCenter.current()
+            await clearIntervalNotifications()
+            let settings = await center.notificationSettings().authorizationStatus
+            guard settings == .authorized || settings == .provisional || settings == .ephemeral else { return }
+            let now = Date.now
+            if state.phase == .focus {
+                let focusDelay = state.phaseEndsAt.timeIntervalSince(now)
+                if focusDelay > 1 {
+                    let content = UNMutableNotificationContent()
+                    content.title = roomString(state.currentRound < state.totalRounds ? "interval_phase_break" : "Blocking ended")
+                    content.body = state.currentRound < state.totalRounds
+                        ? roomString("interval_round_status", state.currentRound, state.totalRounds)
+                        : roomString("Blocking ended")
+                    content.sound = .default
+                    let req = UNNotificationRequest(
+                        identifier: "offzone.interval.focus.\(state.cycleID.uuidString).r\(state.currentRound)",
+                        content: content,
+                        trigger: UNTimeIntervalNotificationTrigger(timeInterval: focusDelay, repeats: false)
+                    )
+                    try? await center.add(req)
+                }
+                if state.currentRound < state.totalRounds {
+                    let breakEnd = state.phaseEndsAt.addingTimeInterval(TimeInterval(state.preset.breakMinutes * 60))
+                    let breakEndDelay = breakEnd.timeIntervalSince(now)
+                    if breakEndDelay > 1 {
+                        let content = UNMutableNotificationContent()
+                        content.title = roomString("Blocking started")
+                        content.body = roomString("interval_round_status", state.currentRound + 1, state.totalRounds)
+                        content.sound = .default
+                        let req = UNNotificationRequest(
+                            identifier: "offzone.interval.resume.\(state.cycleID.uuidString).r\(state.currentRound + 1)",
+                            content: content,
+                            trigger: UNTimeIntervalNotificationTrigger(timeInterval: breakEndDelay, repeats: false)
+                        )
+                        try? await center.add(req)
+                    }
+                }
+            } else if state.phase == .rest && state.currentRound < state.totalRounds {
+                let breakEndDelay = state.phaseEndsAt.timeIntervalSince(now)
+                if breakEndDelay > 1 {
+                    let content = UNMutableNotificationContent()
+                    content.title = roomString("Blocking started")
+                    content.body = roomString("interval_round_status", state.currentRound + 1, state.totalRounds)
+                    content.sound = .default
+                    let req = UNNotificationRequest(
+                        identifier: "offzone.interval.resume.\(state.cycleID.uuidString).r\(state.currentRound + 1)",
+                        content: content,
+                        trigger: UNTimeIntervalNotificationTrigger(timeInterval: breakEndDelay, repeats: false)
+                    )
+                    try? await center.add(req)
+                }
+            }
+        }
     }
 
     func requestCurrentPlace() {
@@ -454,20 +642,45 @@ final class AppModel: NSObject, ObservableObject {
     }
 
     @discardableResult
+    func applyTemplate(_ template: SmartRuleTemplate) -> PlaceMode {
+        beginNewRuleDraft()
+        ruleName = roomString(template.nameKey)
+        ruleKind = template.kind
+        startTime = Self.date(minutes: template.startMinutes)
+        endTime = Self.date(minutes: template.endMinutes)
+        days = template.days
+        dailyLimitMinutes = template.dailyLimitMinutes
+        lockMode = template.lockMode
+        preventAppRemoval = template.lockMode == .deepLock
+        autoStart = template.autoStart
+        draftTemplateID = template.id.rawValue
+        RoomHaptics.selection()
+        return template.placeMode
+    }
+
+    @discardableResult
     func saveRule(placeMode: PlaceMode) -> Bool {
         guard selectionCount > 0 else {
             reportError(roomString("Choose at least one app, category, or website."))
             return false
         }
-        guard placeMode == .anywhere || (placeMode == .gps && draftHasPlace) else {
+        let resolvedPlaceMode: PlaceMode = ruleKind == .dailyLimit ? .anywhere : placeMode
+        guard resolvedPlaceMode == .anywhere || (resolvedPlaceMode == .gps && draftHasPlace) else {
             reportError(roomString("Choose a place before saving this rule."))
             return false
         }
-        let start = Self.minutes(from: startTime)
-        let end = Self.minutes(from: endTime)
-        guard RestrictionPolicy.intervalMinutes(start: start, end: end) >= 15 else {
-            reportError(roomString("Choose a schedule of at least 15 minutes."))
-            return false
+        let start = ruleKind == .dailyLimit ? 0 : Self.minutes(from: startTime)
+        let end = ruleKind == .dailyLimit ? 1439 : Self.minutes(from: endTime)
+        if ruleKind == .schedule {
+            guard RestrictionPolicy.intervalMinutes(start: start, end: end) >= 15 else {
+                reportError(roomString("Choose a schedule of at least 15 minutes."))
+                return false
+            }
+        } else {
+            guard (5...720).contains(dailyLimitMinutes) else {
+                reportError(roomString("Choose a schedule of at least 15 minutes."))
+                return false
+            }
         }
         guard (1...RestrictionPolicy.everyDay).contains(days) else {
             reportError(roomString("Choose at least one day."))
@@ -475,16 +688,25 @@ final class AppModel: NSObject, ObservableObject {
         }
         let name = ruleName.trimmingCharacters(in: .whitespacesAndNewlines)
         let rule = FocusRule(
-            id: editingRuleID ?? UUID(), name: name.isEmpty ? roomString("My time") : name,
-            selection: selection, targetCount: selectionCount,
-            startMinutes: start, endMinutes: end, placeMode: placeMode,
-            hasPlace: placeMode == .gps && draftHasPlace,
-            placeLatitude: draftPlaceCoordinate?.latitude ?? 0,
-            placeLongitude: draftPlaceCoordinate?.longitude ?? 0,
+            id: editingRuleID ?? UUID(),
+            name: name.isEmpty ? roomString("My time") : name,
+            selection: selection,
+            targetCount: selectionCount,
+            startMinutes: start,
+            endMinutes: end,
+            placeMode: resolvedPlaceMode,
+            hasPlace: resolvedPlaceMode == .gps && draftHasPlace,
+            placeLatitude: resolvedPlaceMode == .gps ? (draftPlaceCoordinate?.latitude ?? 0) : 0,
+            placeLongitude: resolvedPlaceMode == .gps ? (draftPlaceCoordinate?.longitude ?? 0) : 0,
             nfcConfigured: false,
             preventAppRemoval: preventAppRemoval,
             days: days,
-            lockMode: lockMode)
+            lockMode: lockMode,
+            kind: ruleKind,
+            dailyLimitMinutes: ruleKind == .dailyLimit ? dailyLimitMinutes : nil,
+            autoStart: ruleKind == .schedule && resolvedPlaceMode == .anywhere ? autoStart : false,
+            templateID: draftTemplateID
+        )
         do {
             var updated = try SharedState.readRules()
             if let index = updated.firstIndex(where: { $0.id == rule.id }) { updated[index] = rule }
@@ -511,12 +733,23 @@ final class AppModel: NSObject, ObservableObject {
         }
         do {
             let updated = try SharedState.readRules().filter { $0.id != id }
-            if activeRuleID == id {
+            if enabledRuleIDs.contains(id) || activeRuleID == id {
                 cancelArrivalCheck()
-                try SharedState.deactivate()
-                DeviceActivityCenter().stopMonitoring([.roomDNS])
-                stopLocationAutomation(forceCleanup: true)
-                Task { [weak self] in await self?.clearDeliveredZoneNotifications() }
+                if let entry = activeRuntimes.first(where: { $0.rule.id == id }) {
+#if !targetEnvironment(simulator)
+                    DeviceActivityCenter().stopMonitoring([.ruleSlot(entry.slot), .roomDNS])
+#endif
+                }
+                if activeRuntimes.count <= 1 && activeRuleID == id {
+                    try SharedState.deactivate()
+#if !targetEnvironment(simulator)
+                    DeviceActivityCenter().stopMonitoring([.roomDNS])
+#endif
+                    stopLocationAutomation(forceCleanup: true)
+                    Task { [weak self] in await self?.clearDeliveredZoneNotifications() }
+                } else {
+                    try SharedState.disableRule(id)
+                }
             }
             try SharedState.saveRules(updated)
             rules = updated
@@ -545,19 +778,23 @@ final class AppModel: NSObject, ObservableObject {
         cancelArrivalCheck()
         cancelPlaceLookup()
         clearError()
-        let activeRule = rules.first { $0.id == activeRuleID }
+        let templateSource = rules.first { $0.id == activeRuleID }
         editingRuleID = nil
         ruleName = roomString("New focus")
-        selection = activeRule?.selection ?? FamilyActivitySelection()
-        startTime = Self.date(minutes: activeRule?.startMinutes ?? 9 * 60)
-        endTime = Self.date(minutes: activeRule?.endMinutes ?? 18 * 60)
-        days = activeRule?.activeDays ?? RestrictionPolicy.everyDay
+        selection = templateSource?.selection ?? FamilyActivitySelection()
+        startTime = Self.date(minutes: templateSource?.startMinutes ?? 9 * 60)
+        endTime = Self.date(minutes: templateSource?.endMinutes ?? 18 * 60)
+        days = templateSource?.activeDays ?? RestrictionPolicy.everyDay
+        ruleKind = .schedule
+        dailyLimitMinutes = 30
+        autoStart = false
+        draftTemplateID = nil
         draftHasPlace = false
         draftPlaceCoordinate = nil
         lockMode = .deepLock
         preventAppRemoval = false
 #if targetEnvironment(simulator)
-        simulatorSelectionCount = activeRule?.targetCount ?? 0
+        simulatorSelectionCount = templateSource?.targetCount ?? 0
 #endif
     }
 
@@ -569,7 +806,48 @@ final class AppModel: NSObject, ObservableObject {
     }
 
     @discardableResult
+    func setRuleEnabled(_ id: UUID, enabled: Bool) -> Bool {
+        if !enabled {
+            if isRuleLocked(id) {
+                RoomHaptics.warning()
+                reportError(roomString("lock_mode_active_edit_blocked"))
+                return false
+            }
+            if let entry = activeRuntimes.first(where: { $0.rule.id == id }) {
+#if !targetEnvironment(simulator)
+                DeviceActivityCenter().stopMonitoring([.ruleSlot(entry.slot)])
+#endif
+            }
+            do {
+                try SharedState.disableRule(id)
+                RoomHaptics.selection()
+                refresh()
+                return true
+            } catch {
+                reportError(Self.localizedStorageOrActionError(error, fallbackKey: "Could not activate the rule. Check Screen Time and try again."))
+                return false
+            }
+        }
+
+        return applyOrEnableRule(id, replaceAll: false, feedbackSuccess: false)
+    }
+
+    @discardableResult
+    func applyRuleChanges(_ id: UUID) -> Bool {
+        if isRuleLocked(id) {
+            RoomHaptics.warning()
+            reportError(roomString("lock_mode_active_edit_blocked"))
+            return false
+        }
+        return applyOrEnableRule(id, replaceAll: false, feedbackSuccess: true)
+    }
+
+    @discardableResult
     func activateRule(_ id: UUID) -> Bool {
+        applyOrEnableRule(id, replaceAll: true, feedbackSuccess: false)
+    }
+
+    private func applyOrEnableRule(_ id: UUID, replaceAll: Bool, feedbackSuccess: Bool) -> Bool {
         guard let rule = rules.first(where: { $0.id == id }) else { return false }
         guard rule.placeMode == .anywhere || (rule.placeMode == .gps && rule.hasPlace) else {
             reportError(roomString("Choose a place for this saved rule before activating it."))
@@ -595,34 +873,43 @@ final class AppModel: NSObject, ObservableObject {
             return false
         }
         do {
-            try registerSchedule(for: rule)
             cancelArrivalCheck()
-            try SharedState.activate(rule)
+            let entry: AppliedRuleRuntime
+            if replaceAll {
+                try SharedState.activate(rule)
+                entry = SharedState.activeRules.first ?? AppliedRuleRuntime(rule: rule, slot: 0)
+            } else {
+                entry = try SharedState.enableRule(rule)
+            }
+            try registerSlotMonitor(for: entry)
             loadDraft(rule)
             refresh()
             if rule.placeMode == .gps {
                 startPlaceMonitoring(replacingSavedCondition: true)
                 checkPlaceArrival()
                 message = roomString("Rule ready. Check your location, then tap Start focus.")
+            } else if rule.effectiveKind == .dailyLimit {
+                message = roomString("rule_limit_under", rule.effectiveDailyLimitMinutes)
             } else {
                 message = roomString("Rule ready. Tap Start focus when you are ready.")
+            }
+            if feedbackSuccess {
+                RoomHaptics.success()
+            } else {
+                RoomHaptics.selection()
             }
             // Successful rule activation, not proof that a focus session completed.
             if FirebaseApp.app() != nil { Analytics.logEvent("rule_activated", parameters: nil) }
             return true
         } catch {
-            // Restore the previous OS schedule if publishing the new configuration failed.
-            var restored = true
-            if previous.enabled, let oldRule = previous.rule {
-                do { try registerSchedule(for: oldRule) }
-                catch { restored = false }
-            } else { DeviceActivityCenter().stopMonitoring([.roomDNS]) }
-            if restored { refresh() }
-            else {
-                try? SharedState.restoreAccess(pause: true)
-                SharedState.clearRestrictions()
-                isFocused = false
+            if replaceAll {
+                if previous.enabled, let oldRule = previous.rule {
+                    try? registerSlotMonitor(for: AppliedRuleRuntime(rule: oldRule, slot: 0))
+                } else {
+                    stopAllSlotMonitors()
+                }
             }
+            refresh()
             reportError(Self.localizedStorageOrActionError(error, fallbackKey: "Could not activate the rule. Check Screen Time and try again."))
             return false
         }
@@ -645,33 +932,101 @@ final class AppModel: NSObject, ObservableObject {
         return activateRule(rule.id)
     }
 
-    private func registerSchedule(for rule: FocusRule) throws {
+    private func registerSlotMonitor(for entry: AppliedRuleRuntime) throws {
 #if !targetEnvironment(simulator)
-        // Leave calendar/timeZone unset so repeating schedules follow local time across timezone travel.
-        let start = DateComponents(hour: rule.startMinutes / 60, minute: rule.startMinutes % 60)
-        let end = DateComponents(hour: rule.endMinutes / 60, minute: rule.endMinutes % 60)
-        try DeviceActivityCenter().startMonitoring(.roomDNS, during: DeviceActivitySchedule(
-            intervalStart: start, intervalEnd: end, repeats: true))
+        let center = DeviceActivityCenter()
+        center.stopMonitoring([.roomDNS])
+        let activity = DeviceActivityName.ruleSlot(entry.slot)
+        let rule = entry.rule
+        if rule.effectiveKind == .dailyLimit {
+            let schedule = DeviceActivitySchedule(
+                intervalStart: DateComponents(hour: 0, minute: 0),
+                intervalEnd: DateComponents(hour: 23, minute: 59),
+                repeats: true
+            )
+            let limit = rule.effectiveDailyLimitMinutes
+            var events: [DeviceActivityEvent.Name: DeviceActivityEvent] = [
+                .dailyThreshold(entry.slot): DeviceActivityEvent(
+                    applications: rule.selection.applicationTokens,
+                    categories: rule.selection.categoryTokens,
+                    webDomains: rule.selection.webDomainTokens,
+                    threshold: DateComponents(minute: limit),
+                    includesPastActivity: true
+                )
+            ]
+            if limit >= 20 {
+                for quarter in 1...3 {
+                    let milestoneMinutes = max(1, (limit * quarter) / 4)
+                    events[.dailyMilestone(entry.slot, quarter)] = DeviceActivityEvent(
+                        applications: rule.selection.applicationTokens,
+                        categories: rule.selection.categoryTokens,
+                        webDomains: rule.selection.webDomainTokens,
+                        threshold: DateComponents(minute: milestoneMinutes),
+                        includesPastActivity: true
+                    )
+                }
+            }
+            try center.startMonitoring(activity, during: schedule, events: events)
+        } else {
+            // Leave calendar/timeZone unset so repeating schedules follow local time across timezone travel.
+            let start = DateComponents(hour: rule.startMinutes / 60, minute: rule.startMinutes % 60)
+            let end = DateComponents(hour: rule.endMinutes / 60, minute: rule.endMinutes % 60)
+            try center.startMonitoring(activity, during: DeviceActivitySchedule(
+                intervalStart: start, intervalEnd: end, repeats: true))
+        }
 #endif
     }
 
-    private func ensureScheduleRegistered(for rule: FocusRule) {
+    private func synchronizeSlotMonitors(for entries: [AppliedRuleRuntime]) {
 #if !targetEnvironment(simulator)
-        let existing = DeviceActivityCenter().schedule(for: .roomDNS)
-        let expectedStartHour = rule.startMinutes / 60
-        let expectedStartMinute = rule.startMinutes % 60
-        let expectedEndHour = rule.endMinutes / 60
-        let expectedEndMinute = rule.endMinutes % 60
-        let matches = existing?.intervalStart.hour == expectedStartHour
-            && existing?.intervalStart.minute == expectedStartMinute
-            && existing?.intervalEnd.hour == expectedEndHour
-            && existing?.intervalEnd.minute == expectedEndMinute
-            && existing?.intervalStart.timeZone == nil
-            && existing?.intervalEnd.timeZone == nil
-            && existing?.repeats == true
-        if !matches {
-            try? registerSchedule(for: rule)
+        let center = DeviceActivityCenter()
+        center.stopMonitoring([.roomDNS])
+        let usedSlots = Set(entries.map(\.slot))
+        let unusedActivities = (0..<SharedState.maxConcurrentRules)
+            .filter { !usedSlots.contains($0) }
+            .map { DeviceActivityName.ruleSlot($0) }
+        if !unusedActivities.isEmpty {
+            center.stopMonitoring(unusedActivities)
         }
+        for entry in entries {
+            let activity = DeviceActivityName.ruleSlot(entry.slot)
+            let existing = center.schedule(for: activity)
+            if entry.rule.effectiveKind == .dailyLimit {
+                let existingThreshold = center.events(for: activity)[.dailyThreshold(entry.slot)]?.threshold.minute
+                let matches = existing?.intervalStart.hour == 0
+                    && existing?.intervalStart.minute == 0
+                    && existing?.intervalEnd.hour == 23
+                    && existing?.intervalEnd.minute == 59
+                    && existing?.repeats == true
+                    && existingThreshold == entry.rule.effectiveDailyLimitMinutes
+                if !matches {
+                    try? registerSlotMonitor(for: entry)
+                }
+            } else {
+                let expectedStartHour = entry.rule.startMinutes / 60
+                let expectedStartMinute = entry.rule.startMinutes % 60
+                let expectedEndHour = entry.rule.endMinutes / 60
+                let expectedEndMinute = entry.rule.endMinutes % 60
+                let matches = existing?.intervalStart.hour == expectedStartHour
+                    && existing?.intervalStart.minute == expectedStartMinute
+                    && existing?.intervalEnd.hour == expectedEndHour
+                    && existing?.intervalEnd.minute == expectedEndMinute
+                    && existing?.intervalStart.timeZone == nil
+                    && existing?.intervalEnd.timeZone == nil
+                    && existing?.repeats == true
+                    && center.events(for: activity).isEmpty
+                if !matches {
+                    try? registerSlotMonitor(for: entry)
+                }
+            }
+        }
+#endif
+    }
+
+    private func stopAllSlotMonitors() {
+#if !targetEnvironment(simulator)
+        let activities = [.roomDNS] + (0..<SharedState.maxConcurrentRules).map { DeviceActivityName.ruleSlot($0) }
+        DeviceActivityCenter().stopMonitoring(activities)
 #endif
     }
 
@@ -683,6 +1038,10 @@ final class AppModel: NSObject, ObservableObject {
         startTime = Self.date(minutes: rule.startMinutes)
         endTime = Self.date(minutes: rule.endMinutes)
         days = rule.activeDays
+        ruleKind = rule.effectiveKind
+        dailyLimitMinutes = rule.effectiveDailyLimitMinutes
+        autoStart = rule.isAutoStart
+        draftTemplateID = rule.templateID
         draftHasPlace = rule.hasPlace
         draftPlaceCoordinate = rule.hasPlace
             ? CLLocationCoordinate2D(latitude: rule.placeLatitude, longitude: rule.placeLongitude)
@@ -703,7 +1062,8 @@ final class AppModel: NSObject, ObservableObject {
         let state = SharedState.runtime
         let scheduleActive = state.rule.map { RestrictionPolicy.isScheduleActive(at: .now, rule: $0) } ?? false
         return Self.canRequestPlaceFocus(state: state, isChecking: isCheckingPlace,
-            isFocused: isFocused || quickEndsAt != nil, screenTimeAuthorized: screenTimeAuthorized,
+            isFocused: isFocused || quickEndsAt != nil || intervalState != nil,
+            screenTimeAuthorized: screenTimeAuthorized,
             monitoringNeedsAttention: placeMonitoringNeedsAttention, scheduleActive: scheduleActive)
     }
 
@@ -715,19 +1075,34 @@ final class AppModel: NSObject, ObservableObject {
             && (state.rule?.placeMode == .anywhere || (state.rule?.placeMode == .gps && state.rule?.hasPlace == true))
     }
 
+    func canStartRuleFocus(_ entry: AppliedRuleRuntime) -> Bool {
+        guard screenTimeAuthorized, !isCheckingPlace, quickEndsAt == nil, intervalState == nil else { return false }
+        guard entry.rule.effectiveKind == .schedule, entry.rule.placeMode != .nfc else { return false }
+        guard !isRuntimeEntryShielding(entry) else { return false }
+        guard RestrictionPolicy.isScheduleActive(at: .now, rule: entry.rule) else { return false }
+        if entry.rule.placeMode == .gps {
+            return entry.rule.hasPlace && !placeMonitoringNeedsAttention
+        }
+        return true
+    }
+
     var placeArrivalText: String? {
         let state = SharedState.runtime
         if isCheckingPlace { return roomString("Checking your location…") }
-        guard state.enabled, !state.recoveryPaused, state.rule?.placeMode == .gps, !isFocused else {
+        let liveEntries = state.effectiveRules
+        let gpsEntry = liveEntries.first { $0.rule.placeMode == .gps && !isRuntimeEntryShielding($0) }
+        guard let entry = gpsEntry ?? (state.enabled && !state.recoveryPaused && state.rule?.placeMode == .gps && !isFocused
+            ? AppliedRuleRuntime(rule: state.rule!, slot: 0, generation: state.generation, insidePlace: state.insidePlace, confirmedInsidePlace: state.confirmedInsidePlace, placeObservedAt: state.placeObservedAt)
+            : nil) else {
             return nil
         }
         if placeMonitoringNeedsAttention { return roomString("Check Always and Precise Location in Settings.") }
-        guard SharedState.scheduleActive else { return nil }
-        guard let observed = state.placeObservedAt,
+        guard RestrictionPolicy.isScheduleActive(at: .now, rule: entry.rule) else { return nil }
+        guard let observed = entry.placeObservedAt,
               (0...30).contains(Date.now.timeIntervalSince(observed)) else {
             return nil
         }
-        return state.insidePlace
+        return entry.insidePlace
             ? roomString("You are near your saved place. Tap Start focus when you are ready.")
             : roomString("Move closer to your saved place, then check your location again.")
     }
@@ -755,10 +1130,10 @@ final class AppModel: NSObject, ObservableObject {
 #endif
     }
 
-    // One session at a time: Quick focus cannot start over a rule session, and a rule cannot start over it.
+    // One session at a time: Quick/Interval focus cannot start over a rule session, and a rule cannot start over it.
     @discardableResult
     func startQuickFocus(minutes: Int, lockMode: FocusLockMode? = nil) -> Bool {
-        guard QuickFocus.durations.contains(minutes), quickEndsAt == nil else { return false }
+        guard QuickFocus.durations.contains(minutes), quickEndsAt == nil, intervalState == nil else { return false }
         cancelArrivalCheck()
         screenTimeStatus = AuthorizationCenter.shared.authorizationStatus
         guard screenTimeAuthorized else {
@@ -801,11 +1176,127 @@ final class AppModel: NSObject, ObservableObject {
         return true
     }
 
-    func endQuickFocus() {
+    @discardableResult
+    func startIntervalFocus(preset: IntervalPreset, rounds: Int, lockMode: FocusLockMode? = nil) -> Bool {
+        guard quickEndsAt == nil, intervalState == nil else { return false }
+        cancelArrivalCheck()
+        screenTimeStatus = AuthorizationCenter.shared.authorizationStatus
+        guard screenTimeAuthorized else {
+            reportError(roomString("Allow Screen Time before starting Quick focus."))
+            return false
+        }
+        guard quickSelectionCount > 0 else {
+            reportError(roomString("Choose at least one app, category, or website."))
+            return false
+        }
+        guard !isFocused else {
+            reportError(roomString("End your current focus before starting Quick focus."))
+            return false
+        }
+        let resolvedLockMode = lockMode ?? quickLockMode
+        quickLockMode = resolvedLockMode
+        let now = Date.now
+        let clampedRounds = min(max(rounds, preset.roundRange.lowerBound), preset.roundRange.upperBound)
+        let focusEnd = now.addingTimeInterval(TimeInterval(preset.focusMinutes * 60))
+
 #if !targetEnvironment(simulator)
-        DeviceActivityCenter().stopMonitoring([.quickFocus])
+        var utc = Calendar(identifier: .gregorian)
+        utc.timeZone = .gmt
+        let parts: Set<Calendar.Component> = [.year, .month, .day, .hour, .minute, .second, .timeZone]
+        do {
+            let center = DeviceActivityCenter()
+            try center.startMonitoring(.quickFocus, during: DeviceActivitySchedule(
+                intervalStart: utc.dateComponents(parts, from: now),
+                intervalEnd: utc.dateComponents(parts, from: focusEnd),
+                repeats: false
+            ))
+            if clampedRounds > 1 {
+                let breakEnd = focusEnd.addingTimeInterval(TimeInterval(preset.breakMinutes * 60))
+                let resumeEnd = breakEnd.addingTimeInterval(TimeInterval(preset.focusMinutes * 60))
+                try center.startMonitoring(.intervalResume, during: DeviceActivitySchedule(
+                    intervalStart: utc.dateComponents(parts, from: focusEnd),
+                    intervalEnd: utc.dateComponents(parts, from: resumeEnd),
+                    repeats: false,
+                    warningTime: DateComponents(minute: preset.focusMinutes)
+                ))
+            }
+        } catch {
+            DeviceActivityCenter().stopMonitoring([.quickFocus, .intervalResume])
+            reportError(roomString("Could not start Quick focus. Check Screen Time and try again."))
+            return false
+        }
 #endif
+
+        let started = QuickFocus.beginInterval(
+            quickSelection,
+            preset: preset,
+            rounds: clampedRounds,
+            lockMode: resolvedLockMode,
+            now: now
+        )
+        scheduleIntervalNotifications(for: started)
+        RoomHaptics.focusStarted()
+        refresh()
+        let endText = started.phaseEndsAt.formatted(date: .omitted, time: .shortened)
+        message = resolvedLockMode == .deepLock
+            ? roomString("quick_focus_deep_lock_started", endText)
+            : roomString("Quick focus is on until %@.", endText)
+        return true
+    }
+
+    func skipIntervalBreak() {
+        guard let current = QuickFocus.intervalState, current.phase == .rest else { return }
+#if !targetEnvironment(simulator)
+        let center = DeviceActivityCenter()
+        center.stopMonitoring([.quickFocus, .intervalResume])
+        let now = Date.now
+        let focusEnd = now.addingTimeInterval(TimeInterval(current.preset.focusMinutes * 60))
+        var utc = Calendar(identifier: .gregorian)
+        utc.timeZone = .gmt
+        let parts: Set<Calendar.Component> = [.year, .month, .day, .hour, .minute, .second, .timeZone]
+        do {
+            try center.startMonitoring(.quickFocus, during: DeviceActivitySchedule(
+                intervalStart: utc.dateComponents(parts, from: now),
+                intervalEnd: utc.dateComponents(parts, from: focusEnd),
+                repeats: false
+            ))
+            if current.currentRound + 1 < current.totalRounds {
+                let breakEnd = focusEnd.addingTimeInterval(TimeInterval(current.preset.breakMinutes * 60))
+                let resumeEnd = breakEnd.addingTimeInterval(TimeInterval(current.preset.focusMinutes * 60))
+                try center.startMonitoring(.intervalResume, during: DeviceActivitySchedule(
+                    intervalStart: utc.dateComponents(parts, from: focusEnd),
+                    intervalEnd: utc.dateComponents(parts, from: resumeEnd),
+                    repeats: false,
+                    warningTime: DateComponents(minute: current.preset.focusMinutes)
+                ))
+            }
+        } catch {
+            reportError(roomString("Could not start Quick focus. Check Screen Time and try again."))
+            return
+        }
+#endif
+        guard let updated = QuickFocus.skipBreak() else { return }
+        scheduleIntervalNotifications(for: updated)
+        RoomHaptics.focusStarted()
+        refresh()
+    }
+
+    func endIntervalCycle() {
+        endQuickFocus()
+    }
+
+    func endQuickFocus() {
+        let hadActiveFocusPhase = quickEndsAt != nil
+            && (intervalState == nil || intervalState?.phase == .focus)
+        if hadActiveFocusPhase {
+            FocusStatsStore.recordEarlyExit()
+        }
+#if !targetEnvironment(simulator)
+        DeviceActivityCenter().stopMonitoring([.quickFocus, .intervalResume])
+#endif
+        Task { [weak self] in await self?.clearIntervalNotifications() }
         QuickFocus.finish(completed: false)
+        RoomHaptics.selection()
         refresh()
         message = roomString("Restrictions cleared. Check that your apps open.")
     }
@@ -814,8 +1305,13 @@ final class AppModel: NSObject, ObservableObject {
         QuickFocus.reconcile()
         quickStartedAt = QuickFocus.startedAt
         quickEndsAt = QuickFocus.endsAt
+        intervalState = QuickFocus.intervalState
+        if let state = intervalState {
+            ensureIntervalResumeMonitor(for: state)
+        }
         quickEndTask?.cancel()
-        guard let end = quickEndsAt else { return }
+        let boundary = intervalState?.phaseEndsAt ?? quickEndsAt
+        guard let end = boundary else { return }
         quickEndTask = Task { [weak self] in
             try? await Task.sleep(for: .seconds(max(0, end.timeIntervalSinceNow) + 0.25))
             guard !Task.isCancelled else { return }
@@ -823,15 +1319,72 @@ final class AppModel: NSObject, ObservableObject {
         }
     }
 
+    private func ensureIntervalResumeMonitor(for state: QuickFocus.IntervalState) {
+#if !targetEnvironment(simulator)
+        guard state.phase == .rest, state.currentRound < state.totalRounds else { return }
+        let center = DeviceActivityCenter()
+        if center.schedule(for: .intervalResume) == nil {
+            var utc = Calendar(identifier: .gregorian)
+            utc.timeZone = .gmt
+            let parts: Set<Calendar.Component> = [.year, .month, .day, .hour, .minute, .second, .timeZone]
+            let resumeEnd = state.phaseEndsAt.addingTimeInterval(TimeInterval(state.preset.focusMinutes * 60))
+            try? center.startMonitoring(.intervalResume, during: DeviceActivitySchedule(
+                intervalStart: utc.dateComponents(parts, from: state.phaseStartedAt),
+                intervalEnd: utc.dateComponents(parts, from: resumeEnd),
+                repeats: false,
+                warningTime: DateComponents(minute: state.preset.focusMinutes)
+            ))
+        }
+#endif
+    }
+
     func startPlaceFocus() {
         let state = SharedState.runtime
-        if state.rule?.placeMode == .anywhere { startTimeOnlyFocus(state); return }
-        requestArrivalCheck(startFocus: true)
+        if let first = state.effectiveRules.first(where: { $0.rule.effectiveKind == .schedule }) {
+            startRuleFocus(first.rule.id)
+            return
+        }
+        if state.rule?.placeMode == .anywhere { startTimeOnlyFocus(ruleID: state.rule?.id, generation: state.generation, state: state); return }
+        requestArrivalCheck(startFocus: true, targetRuleID: state.rule?.id)
+    }
+
+    func startRuleFocus(_ ruleID: UUID) {
+        guard quickEndsAt == nil && intervalState == nil else {
+            reportError(roomString("End Quick focus before starting this rule."))
+            return
+        }
+        let state = SharedState.runtime
+        guard let entry = state.effectiveRules.first(where: { $0.rule.id == ruleID }) else { return }
+        if entry.rule.placeMode == .anywhere {
+            startTimeOnlyFocus(ruleID: entry.rule.id, generation: entry.generation, state: state)
+        } else {
+            requestArrivalCheck(startFocus: true, targetRuleID: entry.rule.id)
+        }
+    }
+
+    func pauseRuleFocus(_ ruleID: UUID) {
+        if isRuleLocked(ruleID) {
+            RoomHaptics.warning()
+            reportError(roomString("lock_mode_active_edit_blocked"))
+            return
+        }
+        let wasShielding = activeRuntimes.first(where: { $0.rule.id == ruleID }).map { isRuntimeEntryShielding($0) } ?? false
+        do {
+            try SharedState.pauseRuleFocus(ruleID)
+            if wasShielding {
+                FocusStatsStore.recordEarlyExit()
+            }
+            RoomHaptics.selection()
+            refresh()
+            message = roomString("Restrictions cleared. Check that your apps open.")
+        } catch {
+            reportError(Self.localizedStorageOrActionError(error, fallbackKey: "Access was cleared, but recovery could not be saved. Try restoring access again."))
+        }
     }
 
     // Time-only rules never read Location: the schedule and the explicit tap are the whole condition.
-    private func startTimeOnlyFocus(_ state: RuntimeState) {
-        guard quickEndsAt == nil else {
+    private func startTimeOnlyFocus(ruleID: UUID?, generation: UUID, state: RuntimeState) {
+        guard quickEndsAt == nil, intervalState == nil else {
             reportError(roomString("End Quick focus before starting this rule."))
             return
         }
@@ -840,12 +1393,18 @@ final class AppModel: NSObject, ObservableObject {
             return
         }
         do {
-            try SharedState.startPlaceFocus(generation: state.generation)
+            if let ruleID {
+                try SharedState.startFocus(for: ruleID)
+            } else {
+                try SharedState.startPlaceFocus(generation: generation)
+            }
             RoomHaptics.focusStarted()
             if FirebaseApp.app() != nil {
                 Analytics.logEvent("focus_started", parameters: nil)
             }
-            message = state.rule?.effectiveLockMode == .deepLock
+            let resolvedMode = activeRuntimes.first(where: { $0.rule.id == ruleID })?.rule.effectiveLockMode
+                ?? state.rule?.effectiveLockMode
+            message = resolvedMode == .deepLock
                 ? roomString("focus_deep_lock_started")
                 : roomString("Focus started. You can restore access at any time.")
         } catch {
@@ -854,15 +1413,16 @@ final class AppModel: NSObject, ObservableObject {
         refresh()
     }
 
-    private func requestArrivalCheck(startFocus: Bool) {
+    private func requestArrivalCheck(startFocus: Bool, targetRuleID: UUID? = nil) {
         guard !isCheckingPlace else { return }
-        if startFocus && quickEndsAt != nil {
+        if startFocus && (quickEndsAt != nil || intervalState != nil) {
             reportError(roomString("End Quick focus before starting this rule."))
             return
         }
         let state = SharedState.runtime
-        guard state.enabled, !state.recoveryPaused,
-              let rule = state.rule, rule.placeMode == .gps, rule.hasPlace else {
+        let gpsEntries = state.effectiveRules.filter { $0.rule.placeMode == .gps && $0.rule.hasPlace }
+        let targetEntry = targetRuleID.flatMap { id in gpsEntries.first(where: { $0.rule.id == id }) } ?? gpsEntries.first
+        guard !gpsEntries.isEmpty, targetEntry != nil else {
             reportError(roomString("Activate a place rule to begin."))
             return
         }
@@ -876,8 +1436,8 @@ final class AppModel: NSObject, ObservableObject {
             return
         }
         cancelPlaceLookup()
-        locationCheckGeneration = state.generation
-        pendingStartGeneration = startFocus ? state.generation : nil
+        locationCheckGenerations = Dictionary(uniqueKeysWithValues: gpsEntries.map { ($0.rule.id, $0.generation) })
+        pendingStartRuleID = startFocus ? targetEntry?.rule.id : nil
         retriedArrivalSample = false
         isCheckingPlace = true
         locationManager.requestLocation()
@@ -893,17 +1453,18 @@ final class AppModel: NSObject, ObservableObject {
     private func cancelArrivalCheck() {
         locationCheckTask?.cancel()
         locationCheckTask = nil
-        locationCheckGeneration = nil
-        pendingStartGeneration = nil
+        locationCheckGenerations = [:]
+        pendingStartRuleID = nil
         isCheckingPlace = false
     }
 
     private func updatePlaceArrival(_ location: CLLocation) {
-        guard let generation = locationCheckGeneration else { return }
-        let shouldStart = pendingStartGeneration == generation
+        guard !locationCheckGenerations.isEmpty else { return }
+        let startRuleID = pendingStartRuleID
+        let checkedGenerations = locationCheckGenerations
         let state = SharedState.runtime
-        guard state.generation == generation, state.enabled, !state.recoveryPaused,
-              let rule = state.rule, rule.placeMode == .gps else { cancelArrivalCheck(); return }
+        let gpsEntries = state.effectiveRules.filter { $0.rule.placeMode == .gps }
+        guard !gpsEntries.isEmpty else { cancelArrivalCheck(); return }
         guard locationManager.accuracyAuthorization == .fullAccuracy,
               locationManager.authorizationStatus == .authorizedAlways else {
             cancelArrivalCheck()
@@ -912,31 +1473,45 @@ final class AppModel: NSObject, ObservableObject {
         }
         let now = Date.now
         let sampleDate = location.timestamp > now && location.timestamp.timeIntervalSince(now) <= 2 ? now : location.timestamp
-        let center = CLLocation(latitude: rule.placeLatitude, longitude: rule.placeLongitude)
-        guard let inside = RestrictionPolicy.placePresence(
-            distance: location.distance(from: center), horizontalAccuracy: location.horizontalAccuracy,
-            sampleDate: sampleDate, now: now, wasInside: state.insidePlace) else {
-            if !retriedArrivalSample {
-                retriedArrivalSample = true
-                locationManager.requestLocation()
+
+        var results: [(AppliedRuleRuntime, Bool)] = []
+        for entry in gpsEntries {
+            guard checkedGenerations[entry.rule.id] == entry.generation else { continue }
+            let center = CLLocation(latitude: entry.rule.placeLatitude, longitude: entry.rule.placeLongitude)
+            guard let inside = RestrictionPolicy.placePresence(
+                distance: location.distance(from: center),
+                horizontalAccuracy: location.horizontalAccuracy,
+                sampleDate: sampleDate,
+                now: now,
+                wasInside: entry.insidePlace
+            ) else {
+                if !retriedArrivalSample {
+                    retriedArrivalSample = true
+                    locationManager.requestLocation()
+                    return
+                }
+                cancelArrivalCheck()
+                reportTransientLocationFailure(roomString("Location could not be confirmed. Check again near a window or outside."))
                 return
             }
-            cancelArrivalCheck()
-            reportTransientLocationFailure(roomString("Location could not be confirmed. Check again near a window or outside."))
-            return
+            results.append((entry, inside))
         }
+
         cancelArrivalCheck()
         monitorDiagnosticActive = false
         placeMonitoringNeedsAttention = false
-        SharedState.setInsidePlace(inside, generation: generation, confirmed: true, observedAt: sampleDate)
-        if shouldStart && quickEndsAt == nil {
+        for (entry, inside) in results {
+            SharedState.setInsidePlace(inside, ruleID: entry.rule.id, generation: entry.generation, confirmed: true, observedAt: sampleDate)
+        }
+        if let startRuleID, quickEndsAt == nil, intervalState == nil,
+           let target = results.first(where: { $0.0.rule.id == startRuleID })?.0 {
             do {
-                try SharedState.startPlaceFocus(generation: generation)
+                try SharedState.startFocus(for: target.rule.id)
                 RoomHaptics.focusStarted()
                 if FirebaseApp.app() != nil {
                     Analytics.logEvent("focus_started", parameters: nil)
                 }
-                message = rule.effectiveLockMode == .deepLock
+                message = target.rule.effectiveLockMode == .deepLock
                     ? roomString("focus_deep_lock_started")
                     : roomString("Focus started. You can restore access at any time.")
             } catch {
@@ -947,23 +1522,33 @@ final class AppModel: NSObject, ObservableObject {
     }
 
     func safetyRelease(forcePause: Bool = false) {
+        let wasManualActiveExit = !forcePause
+            && screenTimeAuthorized
+            && !SharedState.rulesStorageError
+            && !placeMonitoringNeedsAttention
+            && (isFocused || quickEndsAt != nil || intervalState?.phase == .focus)
+
         cancelArrivalCheck()
 #if !targetEnvironment(simulator)
-        DeviceActivityCenter().stopMonitoring([.quickFocus])
+        DeviceActivityCenter().stopMonitoring([.quickFocus, .intervalResume])
 #endif
+        Task { [weak self] in await self?.clearIntervalNotifications() }
         QuickFocus.finish(completed: false)
         quickStartedAt = nil
         quickEndsAt = nil
+        intervalState = nil
         let pause = forcePause || !SharedState.ruleEnabled || !SharedState.scheduleActive || !screenTimeAuthorized
             || placeMonitoringNeedsAttention || SharedState.rulesStorageError
         if pause {
-#if !targetEnvironment(simulator)
-            DeviceActivityCenter().stopMonitoring([.roomDNS])
-#endif
+            stopAllSlotMonitors()
             stopLocationAutomation(forceCleanup: true)
         }
         do {
             try SharedState.restoreAccess(pause: pause)
+            if wasManualActiveExit {
+                FocusStatsStore.recordEarlyExit()
+            }
+            RoomHaptics.selection()
             refresh()
             message = roomString("Restrictions cleared. Check that your apps open.")
         } catch {
@@ -974,10 +1559,8 @@ final class AppModel: NSObject, ObservableObject {
     }
 
     func pauseAutomationWhenAccessExpired() {
-        guard !isFocused, quickEndsAt == nil, SharedState.ruleEnabled else { return }
-#if !targetEnvironment(simulator)
-        DeviceActivityCenter().stopMonitoring([.roomDNS])
-#endif
+        guard !isFocused, quickEndsAt == nil, intervalState == nil, SharedState.ruleEnabled else { return }
+        stopAllSlotMonitors()
         stopLocationAutomation(forceCleanup: true)
         try? SharedState.restoreAccess(pause: true)
         refresh()
@@ -1022,47 +1605,45 @@ final class AppModel: NSObject, ObservableObject {
             }
             return
         } catch {
-#if !targetEnvironment(simulator)
-            DeviceActivityCenter().stopMonitoring([.roomDNS])
-#endif
+            stopAllSlotMonitors()
             try? SharedState.restoreAccess(pause: true)
             SharedState.clearRestrictions()
             isFocused = false
+            activeRuntimes = []
+            enabledRuleIDs = []
+            activeRuleID = nil
             reportError(roomString("Saved data needs attention. Originals are kept and restrictions are cleared."))
             return
         }
-        activeRuleID = state.rule?.id
+        activeRuntimes = state.effectiveRules
+        enabledRuleIDs = Set(state.effectiveRules.map(\.rule.id))
+        activeRuleID = state.effectiveRules.first?.rule.id ?? state.rule?.id
         synchronizeLocationAutomation()
         if screenTimeAuthorized {
-            if state.enabled, !state.recoveryPaused, let rule = state.rule {
-                ensureScheduleRegistered(for: rule)
-            }
+            synchronizeSlotMonitors(for: state.effectiveRules)
             SharedState.reconcileRestrictions()
         } else if screenTimeStatus == .denied {
             // Only pause/clear on confirmed revocation, not transient cold-launch .notDetermined before XPC settles.
+            stopAllSlotMonitors()
 #if !targetEnvironment(simulator)
-            DeviceActivityCenter().stopMonitoring([.roomDNS, .quickFocus])
+            DeviceActivityCenter().stopMonitoring([.quickFocus, .intervalResume])
 #endif
+            Task { [weak self] in await self?.clearIntervalNotifications() }
             QuickFocus.finish(completed: false)
             quickStartedAt = nil
             quickEndsAt = nil
+            intervalState = nil
             stopLocationAutomation(forceCleanup: true)
             try? SharedState.restoreAccess(pause: true)
             SharedState.clearAllRestrictions()
         }
         let current = SharedState.runtime
-#if targetEnvironment(simulator)
-        let scheduleActive = current.rule.map { RestrictionPolicy.isScheduleActive(at: .now, rule: $0) } ?? false
-        isFocused = screenTimeAuthorized && RestrictionPolicy.shouldShield(
-            ruleEnabled: current.enabled && !current.recoveryPaused,
-            hasSelection: (current.rule?.targetCount ?? 0) > 0,
-            scheduleActive: scheduleActive, placeMode: current.rule?.placeMode ?? .gps,
-            insidePlace: current.insidePlace, placeFocusConfirmed: current.placeFocusConfirmed(at: .now),
-            safetyReleased: current.safetyReleaseUntil.map { $0 > Date.now } ?? false)
-#else
-        isFocused = screenTimeAuthorized && current.shouldShield(at: .now)
-#endif
+        activeRuntimes = current.effectiveRules
+        enabledRuleIDs = Set(current.effectiveRules.map(\.rule.id))
+        activeRuleID = current.effectiveRules.first?.rule.id ?? current.rule?.id
+        isFocused = screenTimeAuthorized && activeRuntimes.contains { isRuntimeEntryShielding($0) }
         focusStats = FocusStatsStore.snapshot()
+        insightsSnapshot = FocusStatsStore.insightsSnapshot()
         armScheduleBoundaryRefresh()
     }
 
@@ -1134,13 +1715,15 @@ final class AppModel: NSObject, ObservableObject {
     }
 
     private func startPlaceMonitoring(replacingSavedCondition: Bool = false) {
-        guard SharedState.ruleEnabled, SharedState.hasPlace,
+        let gpsEntries = activeRuntimes.filter { $0.rule.placeMode == .gps && $0.rule.hasPlace }
+        guard !gpsEntries.isEmpty,
               locationManager.authorizationStatus == .authorizedAlways,
               locationManager.accuracyAuthorization == .fullAccuracy
         else { return }
 
+        let targetIDs = Set(gpsEntries.map { "place-" + $0.generation.uuidString })
         pendingPlaceReplacement = pendingPlaceReplacement || replacingSavedCondition
-        if placeMonitor != nil && monitoredPlaceIdentifier == SharedState.placeIdentifier && !pendingPlaceReplacement { return }
+        if placeMonitor != nil && monitoredPlaceIdentifiers == targetIDs && !pendingPlaceReplacement { return }
         guard !openingPlaceMonitor else { return }
         openingPlaceMonitor = true
         Task { [weak self] in
@@ -1165,43 +1748,32 @@ final class AppModel: NSObject, ObservableObject {
     }
 
     private func configurePlaceMonitor() async {
-        let generation = SharedState.runtime.generation
-        let identifier = "place-" + generation.uuidString
+        let gpsEntries = SharedState.activeRules.filter { $0.rule.placeMode == .gps && $0.rule.hasPlace }
+        let expected = Dictionary(uniqueKeysWithValues: gpsEntries.map { ("place-" + $0.generation.uuidString, $0) })
+        let expectedIDs = Set(expected.keys)
         let monitor = await Self.obtainPlaceMonitor()
         placeMonitor = monitor
-        guard SharedState.runtime.generation == generation, SharedState.ruleEnabled else {
+        guard !expected.isEmpty else {
             openingPlaceMonitor = false
-            startPlaceMonitoring(replacingSavedCondition: true)
             return
         }
         if placeMonitorTask == nil { listenForPlaceEvents(from: monitor) }
         pendingPlaceReplacement = false
         let existing = await monitor.identifiers
-        for old in existing where old != identifier {
+        for old in existing where !expectedIDs.contains(old) {
             await monitor.remove(old)
         }
-        guard SharedState.runtime.generation == generation, SharedState.ruleEnabled else {
-            openingPlaceMonitor = false
-            startPlaceMonitoring(replacingSavedCondition: true)
-            return
-        }
-        if !existing.contains(identifier) || monitoredPlaceIdentifier != identifier {
-            guard let rule = SharedState.appliedRule else {
-                openingPlaceMonitor = false
-                return
+        for (identifier, entry) in expected {
+            if !existing.contains(identifier) || !monitoredPlaceIdentifiers.contains(identifier) {
+                await monitor.add(CLMonitor.CircularGeographicCondition(
+                    center: CLLocationCoordinate2D(latitude: entry.rule.placeLatitude, longitude: entry.rule.placeLongitude),
+                    radius: 200), identifier: identifier)
             }
-            await monitor.add(CLMonitor.CircularGeographicCondition(
-                center: CLLocationCoordinate2D(latitude: rule.placeLatitude, longitude: rule.placeLongitude),
-                radius: 200), identifier: identifier)
         }
-        guard SharedState.runtime.generation == generation, SharedState.ruleEnabled else {
-            await monitor.remove(identifier)
-            openingPlaceMonitor = false
-            startPlaceMonitoring(replacingSavedCondition: true)
-            return
+        monitoredPlaceIdentifiers = expectedIDs
+        for identifier in expectedIDs {
+            if let record = await monitor.record(for: identifier) { handlePlaceEvent(record.lastEvent) }
         }
-        monitoredPlaceIdentifier = identifier
-        if let record = await monitor.record(for: identifier) { handlePlaceEvent(record.lastEvent) }
         openingPlaceMonitor = false
         if pendingPlaceReplacement { startPlaceMonitoring(replacingSavedCondition: true) }
     }
@@ -1225,9 +1797,8 @@ final class AppModel: NSObject, ObservableObject {
     }
 
     private func handlePlaceEvent(_ event: CLMonitor.Event) {
-        let state = SharedState.runtime
-        guard state.rule?.placeMode == .gps, state.enabled, !state.recoveryPaused,
-              event.identifier == "place-" + state.generation.uuidString else { return }
+        let activeIDs = Set(SharedState.activeRules.filter { $0.rule.placeMode == .gps }.map { "place-" + $0.generation.uuidString })
+        guard activeIDs.contains(event.identifier) else { return }
         if event.authorizationRequestInProgress {
             failOpenLocation(roomString("Waiting for your Location choice."))
             return
@@ -1269,7 +1840,8 @@ final class AppModel: NSObject, ObservableObject {
         // Simulator location may be injected through Xcode; never fabricate an arrival.
         placeMonitoringNeedsAttention = false
 #else
-        guard SharedState.ruleEnabled, SharedState.hasPlace, SharedState.placeMode == .gps else {
+        let hasGPSRules = activeRuntimes.contains { $0.rule.placeMode == .gps && $0.rule.hasPlace }
+        guard hasGPSRules else {
             stopLocationAutomation()
             placeMonitoringNeedsAttention = false
             SharedState.setInsidePlace(false)
@@ -1303,10 +1875,14 @@ final class AppModel: NSObject, ObservableObject {
         locationServiceSession = nil
         placeMonitorTask?.cancel()
         placeMonitorTask = nil
-        let oldIdentifier = monitoredPlaceIdentifier
-        monitoredPlaceIdentifier = nil
-        if wasRunning, let placeMonitor, let oldIdentifier {
-            Task { await placeMonitor.remove(oldIdentifier) }
+        let oldIdentifiers = monitoredPlaceIdentifiers
+        monitoredPlaceIdentifiers = []
+        if wasRunning, let placeMonitor, !oldIdentifiers.isEmpty {
+            Task {
+                for id in oldIdentifiers {
+                    await placeMonitor.remove(id)
+                }
+            }
         } else if forceCleanup {
 #if !targetEnvironment(simulator)
             Task {
@@ -1370,12 +1946,24 @@ final class AppModel: NSObject, ObservableObject {
 
     private func armScheduleBoundaryRefresh() {
         scheduleRefreshTask?.cancel()
-        guard SharedState.ruleEnabled,
-              let schedule = DeviceActivityCenter().schedule(for: .roomDNS),
-              let interval = schedule.nextInterval
-        else { return }
-
-        let boundary = interval.contains(.now) ? interval.end : interval.start
+        guard !activeRuntimes.isEmpty else { return }
+        let now = Date.now
+        var nextBoundary: Date?
+        for entry in activeRuntimes {
+            if entry.rule.effectiveKind == .dailyLimit {
+                if let midnight = RestrictionPolicy.nextMidnight(after: now) {
+                    nextBoundary = min(nextBoundary ?? midnight, midnight)
+                }
+            } else {
+                if RestrictionPolicy.isScheduleActive(at: now, rule: entry.rule),
+                   let end = RestrictionPolicy.nextScheduleEnd(after: now, endMinutes: entry.rule.endMinutes) {
+                    nextBoundary = min(nextBoundary ?? end, end)
+                } else if let start = RestrictionPolicy.nextScheduleStart(after: now, rule: entry.rule) {
+                    nextBoundary = min(nextBoundary ?? start, start)
+                }
+            }
+        }
+        guard let boundary = nextBoundary else { return }
         let delay = max(0, boundary.timeIntervalSinceNow) + 0.25
         scheduleRefreshTask = Task { [weak self] in
             do {

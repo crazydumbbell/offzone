@@ -9,11 +9,61 @@ import UserNotifications
 extension DeviceActivityName {
     static let roomDNS = Self("roomdns.daily-focus")
     static let quickFocus = Self("roomdns.quick-focus")
+    static let intervalResume = Self("offzone.interval-resume")
+
+    static func ruleSlot(_ slot: Int) -> Self {
+        Self("offzone.rule.\(slot)")
+    }
+
+    static func slot(for activity: DeviceActivityName) -> Int? {
+        let prefix = "offzone.rule."
+        guard activity.rawValue.hasPrefix(prefix),
+              let slot = Int(activity.rawValue.dropFirst(prefix.count)),
+              (0..<SharedState.maxConcurrentRules).contains(slot) else {
+            return nil
+        }
+        return slot
+    }
 }
 
 extension ManagedSettingsStore.Name {
     static let roomDNS = Self("roomdns.focus")
     static let quickFocus = Self("roomdns.quick-focus")
+
+    static func ruleSlot(_ slot: Int) -> Self {
+        Self("offzone.slot.\(slot)")
+    }
+}
+
+extension DeviceActivityEvent.Name {
+    static func dailyThreshold(_ slot: Int) -> Self {
+        Self("offzone.daily.threshold.\(slot)")
+    }
+
+    static func dailyMilestone(_ slot: Int, _ quarter: Int) -> Self {
+        Self("offzone.daily.milestone.\(slot).\(quarter)")
+    }
+
+    static func parseDailyEvent(_ name: DeviceActivityEvent.Name) -> (slot: Int, quarter: Int?)? {
+        let thresholdPrefix = "offzone.daily.threshold."
+        if name.rawValue.hasPrefix(thresholdPrefix),
+           let slot = Int(name.rawValue.dropFirst(thresholdPrefix.count)),
+           (0..<SharedState.maxConcurrentRules).contains(slot) {
+            return (slot, nil)
+        }
+        let milestonePrefix = "offzone.daily.milestone."
+        if name.rawValue.hasPrefix(milestonePrefix) {
+            let parts = name.rawValue.dropFirst(milestonePrefix.count).split(separator: ".")
+            if parts.count == 2,
+               let slot = Int(parts[0]),
+               let quarter = Int(parts[1]),
+               (0..<SharedState.maxConcurrentRules).contains(slot),
+               (1...3).contains(quarter) {
+                return (slot, quarter)
+            }
+        }
+        return nil
+    }
 }
 
 enum FocusLockMode: String, Codable, CaseIterable, Identifiable {
@@ -26,6 +76,148 @@ enum FocusLockMode: String, Codable, CaseIterable, Identifiable {
 
     var enforcesAppRemovalLock: Bool { self == .deepLock }
     var allowsEarlyExit: Bool { self != .deepLock }
+
+    var precedenceRank: Int {
+        switch self {
+        case .flexible: 0
+        case .cooldown: 1
+        case .deepLock: 2
+        }
+    }
+}
+
+enum RuleKind: String, Codable, CaseIterable {
+    case schedule
+    case dailyLimit
+}
+
+enum SmartTemplateID: String, Codable, CaseIterable, Identifiable {
+    case deepWork
+    case sleepShield
+    case socialLimit
+    case studyZone
+
+    var id: String { rawValue }
+}
+
+struct SmartRuleTemplate: Identifiable, Equatable {
+    let id: SmartTemplateID
+    let nameKey: String
+    let kind: RuleKind
+    let startMinutes: Int
+    let endMinutes: Int
+    let dailyLimitMinutes: Int
+    let days: Int
+    let placeMode: PlaceMode
+    let lockMode: FocusLockMode
+    let autoStart: Bool
+    let symbol: String
+
+    static let all: [SmartRuleTemplate] = [
+        .init(
+            id: .deepWork,
+            nameKey: "template_deep_work",
+            kind: .schedule,
+            startMinutes: 9 * 60,
+            endMinutes: 12 * 60,
+            dailyLimitMinutes: 30,
+            days: RestrictionPolicy.weekdays,
+            placeMode: .anywhere,
+            lockMode: .deepLock,
+            autoStart: false,
+            symbol: "desktopcomputer"
+        ),
+        .init(
+            id: .sleepShield,
+            nameKey: "template_sleep_shield",
+            kind: .schedule,
+            startMinutes: 23 * 60,
+            endMinutes: 7 * 60,
+            dailyLimitMinutes: 30,
+            days: RestrictionPolicy.everyDay,
+            placeMode: .anywhere,
+            lockMode: .cooldown,
+            autoStart: true,
+            symbol: "moon.stars.fill"
+        ),
+        .init(
+            id: .socialLimit,
+            nameKey: "template_social_limit",
+            kind: .dailyLimit,
+            startMinutes: 0,
+            endMinutes: 23 * 60 + 59,
+            dailyLimitMinutes: 30,
+            days: RestrictionPolicy.everyDay,
+            placeMode: .anywhere,
+            lockMode: .cooldown,
+            autoStart: false,
+            symbol: "hourglass"
+        ),
+        .init(
+            id: .studyZone,
+            nameKey: "template_study_zone",
+            kind: .schedule,
+            startMinutes: 9 * 60,
+            endMinutes: 21 * 60,
+            dailyLimitMinutes: 30,
+            days: RestrictionPolicy.everyDay,
+            placeMode: .gps,
+            lockMode: .deepLock,
+            autoStart: false,
+            symbol: "location.fill"
+        ),
+    ]
+
+    static func template(for id: SmartTemplateID) -> SmartRuleTemplate {
+        all.first { $0.id == id } ?? all[0]
+    }
+}
+
+enum IntervalPreset: String, Codable, CaseIterable, Identifiable {
+    case pomo25
+    case pomo50
+    case pomo90
+
+    var id: String { rawValue }
+
+    var focusMinutes: Int {
+        switch self {
+        case .pomo25: 25
+        case .pomo50: 50
+        case .pomo90: 90
+        }
+    }
+
+    var breakMinutes: Int {
+        switch self {
+        case .pomo25: 5
+        case .pomo50: 10
+        case .pomo90: 15
+        }
+    }
+
+    var defaultRounds: Int {
+        switch self {
+        case .pomo25: 4
+        case .pomo50: 2
+        case .pomo90: 2
+        }
+    }
+
+    var maxRounds: Int {
+        switch self {
+        case .pomo25: 6
+        case .pomo50: 4
+        case .pomo90: 3
+        }
+    }
+
+    var roundRange: ClosedRange<Int> { 1...maxRounds }
+}
+
+enum IntervalPhase: String, Codable {
+    case focus
+    case rest
 }
 
 struct FocusStatsSnapshot: Equatable {
@@ -35,9 +227,32 @@ struct FocusStatsSnapshot: Equatable {
     let streakDays: Int
 }
 
+struct DailyFocusPoint: Equatable, Identifiable {
+    let dayKey: String
+    let date: Date
+    let shortWeekday: String
+    let minutes: Int
+    let sessions: Int
+
+    var id: String { dayKey }
+}
+
+struct FocusInsightsSnapshot: Equatable {
+    let todayMinutes: Int
+    let weekMinutes: Int
+    let totalMinutes: Int
+    let completedSessions: Int
+    let earlyExitCount: Int
+    let streakDays: Int
+    let completionRatePercent: Int?
+    let last7Days: [DailyFocusPoint]
+}
+
 enum FocusStatsStore {
     private static let dailyMinutesKey = "focusStats.dailyMinutes"
+    private static let dailySessionsKey = "focusStats.dailySessions"
     private static let totalSessionsKey = "focusStats.totalSessions"
+    private static let earlyExitsKey = "focusStats.earlyExits"
     private static let recordedKeysKey = "focusStats.recordedSessionKeys"
 
     static func dayKey(for date: Date, calendar: Calendar = .current) -> String {
@@ -64,7 +279,16 @@ enum FocusStatsStore {
         var daily = (defaults.dictionary(forKey: dailyMinutesKey) as? [String: Int]) ?? [:]
         daily[key, default: 0] += clamped
         defaults.set(daily, forKey: dailyMinutesKey)
+
+        var dailySessions = (defaults.dictionary(forKey: dailySessionsKey) as? [String: Int]) ?? [:]
+        dailySessions[key, default: 0] += 1
+        defaults.set(dailySessions, forKey: dailySessionsKey)
+
         defaults.set(defaults.integer(forKey: totalSessionsKey) + 1, forKey: totalSessionsKey)
+    }
+
+    static func recordEarlyExit(defaults: UserDefaults = SharedState.defaults) {
+        defaults.set(max(0, defaults.integer(forKey: earlyExitsKey)) + 1, forKey: earlyExitsKey)
     }
 
     static func snapshot(
@@ -99,16 +323,73 @@ enum FocusStatsStore {
             streakDays: streak
         )
     }
+
+    static func insightsSnapshot(
+        at now: Date = .now,
+        calendar: Calendar = .current,
+        defaults: UserDefaults = SharedState.defaults
+    ) -> FocusInsightsSnapshot {
+        let base = snapshot(at: now, calendar: calendar, defaults: defaults)
+        let daily = (defaults.dictionary(forKey: dailyMinutesKey) as? [String: Int]) ?? [:]
+        let dailySessions = (defaults.dictionary(forKey: dailySessionsKey) as? [String: Int]) ?? [:]
+        let todayStart = calendar.startOfDay(for: now)
+        let symbols = calendar.shortWeekdaySymbols
+
+        var points: [DailyFocusPoint] = []
+        points.reserveCapacity(7)
+        for offset in (-6)...0 {
+            guard let day = calendar.date(byAdding: .day, value: offset, to: todayStart) else { continue }
+            let key = dayKey(for: day, calendar: calendar)
+            let weekdayIndex = max(0, min(symbols.count - 1, calendar.component(.weekday, from: day) - 1))
+            points.append(DailyFocusPoint(
+                dayKey: key,
+                date: day,
+                shortWeekday: symbols.isEmpty ? "" : symbols[weekdayIndex],
+                minutes: max(0, daily[key] ?? 0),
+                sessions: max(0, dailySessions[key] ?? 0)
+            ))
+        }
+
+        let weekMinutes = points.reduce(0) { $0 + $1.minutes }
+        let earlyExitCount = max(0, defaults.integer(forKey: earlyExitsKey))
+        let attempts = base.completedSessions + earlyExitCount
+        let completionRatePercent: Int? = attempts == 0
+            ? nil
+            : min(100, max(0, Int(round(Double(base.completedSessions) * 100.0 / Double(attempts)))))
+
+        return FocusInsightsSnapshot(
+            todayMinutes: base.todayMinutes,
+            weekMinutes: weekMinutes,
+            totalMinutes: base.totalMinutes,
+            completedSessions: base.completedSessions,
+            earlyExitCount: earlyExitCount,
+            streakDays: base.streakDays,
+            completionRatePercent: completionRatePercent,
+            last7Days: points
+        )
+    }
 }
 
-// A timed, placeless session in its own store, so rule changes never touch it and it never touches rules.
-// A one-shot OS schedule ends it in the monitor extension even if the app is not running.
+// A timed, placeless session (single block or Pomodoro interval cycle) in its own store,
+// so rule changes never touch it and it never touches rules.
 enum QuickFocus {
+    struct IntervalState: Codable, Equatable {
+        let cycleID: UUID
+        let preset: IntervalPreset
+        var currentRound: Int
+        let totalRounds: Int
+        var phase: IntervalPhase
+        var phaseStartedAt: Date
+        var phaseEndsAt: Date
+        let lockMode: FocusLockMode
+    }
+
     static let durations = [15, 25, 50, 90] // DeviceActivity rejects intervals shorter than 15 minutes.
     private static let startKey = "quickFocus.startedAt"
     private static let endKey = "quickFocus.endsAt"
     private static let selectionKey = "quickFocus.selection"
     private static let lockModeKey = "quickFocus.lockMode"
+    private static let intervalStateKey = "quickFocus.intervalState"
 
     static var startedAt: Date? {
         guard endsAt != nil else { return nil }
@@ -117,6 +398,11 @@ enum QuickFocus {
 
     static var endsAt: Date? {
         (SharedState.defaults.object(forKey: endKey) as? Date).flatMap { $0 > .now ? $0 : nil }
+    }
+
+    static var intervalState: IntervalState? {
+        SharedState.defaults.data(forKey: intervalStateKey)
+            .flatMap { try? JSONDecoder().decode(IntervalState.self, from: $0) }
     }
 
     static var lockMode: FocusLockMode {
@@ -143,19 +429,83 @@ enum QuickFocus {
         lockMode: FocusLockMode = QuickFocus.lockMode,
         startedAt: Date = .now
     ) {
-        SharedState.defaults.set(startedAt, forKey: startKey)
-        SharedState.defaults.set(end, forKey: endKey)
-        SharedState.defaults.set(lockMode.rawValue, forKey: lockModeKey)
-        SharedState.setShieldMetadata(lockMode: lockMode, endsAt: end)
-        let store = ManagedSettingsStore(named: .quickFocus)
-        store.application.denyAppRemoval = lockMode.enforcesAppRemovalLock ? true : nil
-        store.shield.applications = selection.applicationTokens.isEmpty ? nil : selection.applicationTokens
-        store.shield.applicationCategories = selection.categoryTokens.isEmpty ? nil : .specific(selection.categoryTokens)
-        store.shield.webDomains = selection.webDomainTokens.isEmpty ? nil : selection.webDomainTokens
-        store.shield.webDomainCategories = selection.categoryTokens.isEmpty ? nil : .specific(selection.categoryTokens)
+        SharedState.defaults.removeObject(forKey: intervalStateKey)
+        applyQuickShield(selection, until: end, lockMode: lockMode, startedAt: startedAt)
+    }
+
+    @discardableResult
+    static func beginInterval(
+        _ selection: FamilyActivitySelection,
+        preset: IntervalPreset,
+        rounds: Int,
+        lockMode: FocusLockMode = QuickFocus.lockMode,
+        now: Date = .now
+    ) -> IntervalState {
+        let clampedRounds = min(max(rounds, preset.roundRange.lowerBound), preset.roundRange.upperBound)
+        let focusEnd = now.addingTimeInterval(TimeInterval(preset.focusMinutes * 60))
+        let state = IntervalState(
+            cycleID: UUID(),
+            preset: preset,
+            currentRound: 1,
+            totalRounds: clampedRounds,
+            phase: .focus,
+            phaseStartedAt: now,
+            phaseEndsAt: focusEnd,
+            lockMode: lockMode
+        )
+        saveIntervalState(state)
+        applyQuickShield(selection, until: focusEnd, lockMode: lockMode, startedAt: now)
+        return state
+    }
+
+    @discardableResult
+    static func skipBreak(at now: Date = .now) -> IntervalState? {
+        guard var state = intervalState,
+              state.phase == .rest,
+              state.currentRound < state.totalRounds else {
+            return nil
+        }
+        state.currentRound += 1
+        state.phase = .focus
+        state.phaseStartedAt = now
+        state.phaseEndsAt = now.addingTimeInterval(TimeInterval(state.preset.focusMinutes * 60))
+        saveIntervalState(state)
+        applyQuickShield(selection, until: state.phaseEndsAt, lockMode: state.lockMode, startedAt: now)
+        return state
+    }
+
+    /// Resumes the next focus round when DeviceActivityMonitor's `.intervalResume` warning fires at break end.
+    @discardableResult
+    static func resumeIntervalFromExtension(at now: Date = .now) -> IntervalState? {
+        guard var state = intervalState else { return nil }
+        guard state.phase == .rest else { return state }
+        guard state.currentRound < state.totalRounds else {
+            finish(completed: false)
+            return nil
+        }
+        let nextFocusEnd = state.phaseEndsAt.addingTimeInterval(TimeInterval(state.preset.focusMinutes * 60))
+        // Do not trap the user if the OS wakes hours after the cycle's final window passed.
+        guard now < nextFocusEnd, now >= state.phaseEndsAt.addingTimeInterval(-90) else {
+            if now >= nextFocusEnd {
+                finish(completed: false)
+                return nil
+            }
+            return state
+        }
+        state.currentRound += 1
+        state.phase = .focus
+        state.phaseStartedAt = now
+        state.phaseEndsAt = nextFocusEnd
+        saveIntervalState(state)
+        applyQuickShield(selection, until: nextFocusEnd, lockMode: state.lockMode, startedAt: now)
+        return state
     }
 
     static func finish(completed: Bool = false) {
+        if completed && intervalState != nil {
+            reconcile(at: .now)
+            return
+        }
         if completed, let rawEnd = SharedState.defaults.object(forKey: endKey) as? Date {
             let rawStart = SharedState.defaults.object(forKey: startKey) as? Date
             let minutes = rawStart.map { max(1, Int(round(rawEnd.timeIntervalSince($0) / 60))) } ?? 15
@@ -165,31 +515,133 @@ enum QuickFocus {
                 endedAt: rawEnd
             )
         }
-        ManagedSettingsStore(named: .quickFocus).clearAllSettings()
-        SharedState.defaults.removeObject(forKey: endKey)
-        SharedState.defaults.removeObject(forKey: startKey)
-        SharedState.syncShieldMetadata()
+        clearQuickStoreAndKeys(clearInterval: true)
     }
 
-    /// Clears a session whose end time has passed, whoever notices first.
-    static func reconcile() {
+    static func finishFromMonitor(at now: Date = .now) {
+        if let state = intervalState {
+            // DeviceActivity timer coalescing can invoke intervalDidEnd seconds before phaseEndsAt.
+            let adjustedNow = state.phase == .focus && now >= state.phaseEndsAt.addingTimeInterval(-90)
+                ? max(now, state.phaseEndsAt)
+                : now
+            reconcile(at: adjustedNow)
+            return
+        }
+        finish(completed: true)
+    }
+
+    /// Clears a session whose end time has passed or advances an interval cycle by wall clock.
+    static func reconcile(at now: Date = .now) {
+        if var state = intervalState {
+            switch state.phase {
+            case .focus:
+                guard now >= state.phaseEndsAt else { return }
+                FocusStatsStore.recordCompletedSession(
+                    sessionKey: "interval|\(state.cycleID.uuidString)|r\(state.currentRound)",
+                    minutes: state.preset.focusMinutes,
+                    endedAt: state.phaseEndsAt
+                )
+                guard state.currentRound < state.totalRounds else {
+                    clearQuickStoreAndKeys(clearInterval: true, at: now)
+                    return
+                }
+                let restStart = state.phaseEndsAt
+                let restEnd = restStart.addingTimeInterval(TimeInterval(state.preset.breakMinutes * 60))
+                if now < restEnd {
+                    state.phase = .rest
+                    state.phaseStartedAt = restStart
+                    state.phaseEndsAt = restEnd
+                    saveIntervalState(state)
+                    clearQuickStoreAndKeys(clearInterval: false, at: now)
+                    return
+                }
+                let nextFocusEnd = restEnd.addingTimeInterval(TimeInterval(state.preset.focusMinutes * 60))
+                if now < nextFocusEnd {
+                    state.currentRound += 1
+                    state.phase = .focus
+                    state.phaseStartedAt = restEnd
+                    state.phaseEndsAt = nextFocusEnd
+                    saveIntervalState(state)
+                    applyQuickShield(selection, until: nextFocusEnd, lockMode: state.lockMode, startedAt: restEnd)
+                    return
+                }
+                clearQuickStoreAndKeys(clearInterval: true, at: now)
+                return
+
+            case .rest:
+                guard now >= state.phaseEndsAt else {
+                    clearQuickStoreAndKeys(clearInterval: false, at: now)
+                    return
+                }
+                guard state.currentRound < state.totalRounds else {
+                    clearQuickStoreAndKeys(clearInterval: true, at: now)
+                    return
+                }
+                let nextFocusStart = state.phaseEndsAt
+                let nextFocusEnd = nextFocusStart.addingTimeInterval(TimeInterval(state.preset.focusMinutes * 60))
+                if now < nextFocusEnd {
+                    state.currentRound += 1
+                    state.phase = .focus
+                    state.phaseStartedAt = nextFocusStart
+                    state.phaseEndsAt = nextFocusEnd
+                    saveIntervalState(state)
+                    applyQuickShield(selection, until: nextFocusEnd, lockMode: state.lockMode, startedAt: nextFocusStart)
+                    return
+                }
+                clearQuickStoreAndKeys(clearInterval: true, at: now)
+                return
+            }
+        }
+
         guard let rawEnd = SharedState.defaults.object(forKey: endKey) as? Date else {
             finish(completed: false)
             return
         }
-        if rawEnd <= .now {
+        if rawEnd <= now {
             finish(completed: true)
         }
+    }
+
+    private static func saveIntervalState(_ state: IntervalState) {
+        SharedState.defaults.set(try? JSONEncoder().encode(state), forKey: intervalStateKey)
+    }
+
+    private static func applyQuickShield(
+        _ selection: FamilyActivitySelection,
+        until end: Date,
+        lockMode: FocusLockMode,
+        startedAt: Date
+    ) {
+        SharedState.defaults.set(startedAt, forKey: startKey)
+        SharedState.defaults.set(end, forKey: endKey)
+        SharedState.defaults.set(lockMode.rawValue, forKey: lockModeKey)
+        let store = ManagedSettingsStore(named: .quickFocus)
+        store.application.denyAppRemoval = lockMode.enforcesAppRemovalLock ? true : nil
+        store.shield.applications = selection.applicationTokens.isEmpty ? nil : selection.applicationTokens
+        store.shield.applicationCategories = selection.categoryTokens.isEmpty ? nil : .specific(selection.categoryTokens)
+        store.shield.webDomains = selection.webDomainTokens.isEmpty ? nil : selection.webDomainTokens
+        store.shield.webDomainCategories = selection.categoryTokens.isEmpty ? nil : .specific(selection.categoryTokens)
+        SharedState.syncShieldMetadata(at: startedAt)
+    }
+
+    private static func clearQuickStoreAndKeys(clearInterval: Bool, at now: Date = .now) {
+        ManagedSettingsStore(named: .quickFocus).clearAllSettings()
+        SharedState.defaults.removeObject(forKey: endKey)
+        SharedState.defaults.removeObject(forKey: startKey)
+        if clearInterval {
+            SharedState.defaults.removeObject(forKey: intervalStateKey)
+        }
+        SharedState.syncShieldMetadata(at: now)
     }
 }
 
 enum PlaceMode: String, Codable {
     case gps
-    case anywhere // Time only: no place and no Location access. Still needs an explicit Start focus.
+    case anywhere // Time only: no place and no Location access.
     case nfc // Decode-only compatibility: old rules remain editable, never active.
 }
 
-struct FocusRule: Codable, Identifiable {
+struct FocusRule: Codable, Identifiable, Equatable {
     let id: UUID
     var name: String
     var selection: FamilyActivitySelection
@@ -204,10 +656,108 @@ struct FocusRule: Codable, Identifiable {
     var preventAppRemoval: Bool? = nil // Missing in existing rules: opt-in stays off.
     var days: Int? = nil // Missing in existing rules: every day. Same bits as Android, Monday = 1.
     var lockMode: FocusLockMode? = nil // Missing in existing rules: defaults to Mindful Delay (.cooldown).
+    // v3.0 trailing optional fields
+    var kind: RuleKind? = nil
+    var dailyLimitMinutes: Int? = nil
+    var autoStart: Bool? = nil
+    var templateID: String? = nil
 
+    var effectiveKind: RuleKind { kind ?? .schedule }
+    var effectiveDailyLimitMinutes: Int { min(max(dailyLimitMinutes ?? 30, 5), 12 * 60) }
+    var isAutoStart: Bool {
+        effectiveKind == .schedule && placeMode == .anywhere && autoStart == true
+    }
     var activeDays: Int { days ?? RestrictionPolicy.everyDay }
     var effectiveLockMode: FocusLockMode { lockMode ?? .cooldown }
     var enforcesAppRemoval: Bool { preventAppRemoval == true || effectiveLockMode == .deepLock }
+
+    static func == (lhs: FocusRule, rhs: FocusRule) -> Bool {
+        lhs.id == rhs.id
+            && lhs.name == rhs.name
+            && lhs.selection.applicationTokens == rhs.selection.applicationTokens
+            && lhs.selection.categoryTokens == rhs.selection.categoryTokens
+            && lhs.selection.webDomainTokens == rhs.selection.webDomainTokens
+            && lhs.targetCount == rhs.targetCount
+            && lhs.startMinutes == rhs.startMinutes
+            && lhs.endMinutes == rhs.endMinutes
+            && lhs.placeMode == rhs.placeMode
+            && lhs.hasPlace == rhs.hasPlace
+            && lhs.placeLatitude == rhs.placeLatitude
+            && lhs.placeLongitude == rhs.placeLongitude
+            && lhs.nfcConfigured == rhs.nfcConfigured
+            && lhs.preventAppRemoval == rhs.preventAppRemoval
+            && lhs.days == rhs.days
+            && lhs.lockMode == rhs.lockMode
+            && lhs.kind == rhs.kind
+            && lhs.dailyLimitMinutes == rhs.dailyLimitMinutes
+            && lhs.autoStart == rhs.autoStart
+            && lhs.templateID == rhs.templateID
+    }
+}
+
+struct AppliedRuleRuntime: Codable, Equatable, Identifiable {
+    var id: UUID { rule.id }
+    var rule: FocusRule
+    var slot: Int
+    var generation: UUID = UUID()
+    var insidePlace: Bool = false
+    var confirmedInsidePlace: Bool? = nil
+    var placeObservedAt: Date? = nil
+    var focusOccurrenceStart: Date? = nil
+    var safetyReleaseUntil: Date? = nil
+    var budgetReachedDayKey: String? = nil
+    var budgetUsedMinutesToday: Int? = nil
+    var budgetDayKey: String? = nil
+    var notificationSnapshot: RestrictionNotificationSnapshot? = nil
+
+    var hasTokens: Bool {
+        !rule.selection.applicationTokens.isEmpty
+            || !rule.selection.categoryTokens.isEmpty
+            || !rule.selection.webDomainTokens.isEmpty
+    }
+
+    func focusConfirmed(at date: Date, calendar: Calendar = .current) -> Bool {
+        guard let focusOccurrenceStart else { return false }
+        return focusOccurrenceStart == RestrictionPolicy.scheduleOccurrenceStart(
+            at: date, startMinutes: rule.startMinutes, endMinutes: rule.endMinutes,
+            days: rule.activeDays, calendar: calendar
+        )
+    }
+
+    func canStartFocus(at date: Date, calendar: Calendar = .current) -> Bool {
+        guard rule.effectiveKind == .schedule, rule.placeMode != .nfc else { return false }
+        if rule.placeMode == .anywhere {
+            return RestrictionPolicy.isScheduleActive(at: date, rule: rule, calendar: calendar)
+        }
+        guard rule.placeMode == .gps, rule.hasPlace,
+              insidePlace, confirmedInsidePlace == true, let placeObservedAt,
+              (0...30).contains(date.timeIntervalSince(placeObservedAt)) else { return false }
+        return RestrictionPolicy.isScheduleActive(at: date, rule: rule, calendar: calendar)
+    }
+
+    func isDailyLimitReached(at date: Date, calendar: Calendar = .current) -> Bool {
+        guard rule.effectiveKind == .dailyLimit else { return false }
+        let dayOn = rule.activeDays & RestrictionPolicy.dayBit(date, calendar: calendar) != 0
+        return dayOn && budgetReachedDayKey == FocusStatsStore.dayKey(for: date, calendar: calendar)
+    }
+
+    func shouldShield(at date: Date, calendar: Calendar = .current) -> Bool {
+        shouldShield(at: date, hasSelection: hasTokens, calendar: calendar)
+    }
+
+    func shouldShield(at date: Date, hasSelection: Bool, calendar: Calendar = .current) -> Bool {
+        guard hasSelection, rule.placeMode != .nfc else { return false }
+        if let until = safetyReleaseUntil, until > date { return false }
+        switch rule.effectiveKind {
+        case .dailyLimit:
+            return isDailyLimitReached(at: date, calendar: calendar)
+        case .schedule:
+            let active = RestrictionPolicy.isScheduleActive(at: date, rule: rule, calendar: calendar)
+            let placeOK = rule.placeMode == .anywhere || (rule.placeMode == .gps && insidePlace)
+            let confirmed = focusConfirmed(at: date, calendar: calendar) || rule.isAutoStart
+            return active && placeOK && confirmed
+        }
+    }
 }
 
 enum RestrictionPolicy {
@@ -303,6 +853,14 @@ enum RestrictionPolicy {
                 minute: endMinutes % 60,
                 second: 0
             ),
+            matchingPolicy: .nextTimePreservingSmallerComponents
+        )
+    }
+
+    static func nextMidnight(after date: Date, calendar: Calendar = .current) -> Date? {
+        calendar.nextDate(
+            after: date,
+            matching: DateComponents(hour: 0, minute: 0, second: 0),
             matchingPolicy: .nextTimePreservingSmallerComponents
         )
     }
@@ -439,9 +997,9 @@ extension Notification.Name {
     static let offzoneDidTapStatusNotification = Notification.Name("offzone.didTapStatusNotification")
 }
 
-// A single applied configuration: saving an editable rule never changes this snapshot.
+// Persisted runtime state: supports v1 legacy single-rule files and v2 multi-rule slot snapshots.
 struct RuntimeState: Codable {
-    var schemaVersion = 1
+    var schemaVersion = 2
     var rule: FocusRule?
     var enabled = false
     var generation = UUID()
@@ -453,8 +1011,75 @@ struct RuntimeState: Codable {
     var notificationSnapshot: RestrictionNotificationSnapshot?
     var placeObservedAt: Date?
     var placeFocusOccurrenceStart: Date?
+    var activeRules: [AppliedRuleRuntime]? = nil
+
+    var effectiveRules: [AppliedRuleRuntime] {
+        activeRules ?? []
+    }
+
+    mutating func normalizeLegacyIfNeeded() {
+        if rule?.placeMode == .nfc {
+            enabled = false
+            nfcActive = false
+            placeFocusOccurrenceStart = nil
+        }
+        if let existing = activeRules {
+            activeRules = existing.filter { $0.rule.placeMode != .nfc }
+            schemaVersion = 2
+            syncLegacyProjection()
+            return
+        }
+        if enabled && !recoveryPaused, let legacyRule = rule, legacyRule.placeMode != .nfc {
+            activeRules = [
+                AppliedRuleRuntime(
+                    rule: legacyRule,
+                    slot: 0,
+                    generation: generation,
+                    insidePlace: insidePlace,
+                    confirmedInsidePlace: confirmedInsidePlace,
+                    placeObservedAt: placeObservedAt,
+                    focusOccurrenceStart: placeFocusOccurrenceStart,
+                    safetyReleaseUntil: safetyReleaseUntil,
+                    notificationSnapshot: notificationSnapshot
+                )
+            ]
+        } else {
+            activeRules = []
+        }
+        schemaVersion = 2
+        syncLegacyProjection()
+    }
+
+    mutating func syncLegacyProjection(clearRuleIfEmpty: Bool = false) {
+        let list = activeRules ?? []
+        if let primary = list.first {
+            rule = primary.rule
+            enabled = true
+            recoveryPaused = false
+            generation = primary.generation
+            insidePlace = primary.insidePlace
+            confirmedInsidePlace = primary.confirmedInsidePlace
+            placeObservedAt = primary.placeObservedAt
+            placeFocusOccurrenceStart = primary.focusOccurrenceStart
+            safetyReleaseUntil = primary.safetyReleaseUntil
+            notificationSnapshot = primary.notificationSnapshot
+        } else {
+            enabled = false
+            insidePlace = false
+            confirmedInsidePlace = nil
+            placeObservedAt = nil
+            placeFocusOccurrenceStart = nil
+            safetyReleaseUntil = nil
+            if clearRuleIfEmpty {
+                rule = nil
+            }
+        }
+    }
 
     func placeFocusConfirmed(at date: Date, calendar: Calendar = .current) -> Bool {
+        if let primary = activeRules?.first {
+            return primary.focusConfirmed(at: date, calendar: calendar)
+        }
         guard let rule, let placeFocusOccurrenceStart else { return false }
         return placeFocusOccurrenceStart == RestrictionPolicy.scheduleOccurrenceStart(
             at: date, startMinutes: rule.startMinutes, endMinutes: rule.endMinutes, days: rule.activeDays,
@@ -462,6 +1087,9 @@ struct RuntimeState: Codable {
     }
 
     func canStartPlaceFocus(at date: Date, calendar: Calendar = .current) -> Bool {
+        if let list = activeRules, !list.isEmpty {
+            return list.contains { $0.canStartFocus(at: date, calendar: calendar) }
+        }
         guard enabled, !recoveryPaused, let rule else { return false }
         if rule.placeMode == .anywhere {
             return RestrictionPolicy.isScheduleActive(at: date, rule: rule, calendar: calendar)
@@ -473,27 +1101,33 @@ struct RuntimeState: Codable {
     }
 
     func shouldShield(at date: Date) -> Bool {
-        guard schemaVersion == 1, let rule else { return false }
+        guard schemaVersion == 1 || schemaVersion == 2 else { return false }
+        if let list = activeRules, !list.isEmpty {
+            return list.contains { $0.shouldShield(at: date) }
+        }
+        guard let rule else { return false }
         return RestrictionPolicy.shouldShield(
             ruleEnabled: enabled && !recoveryPaused,
             hasSelection: !rule.selection.applicationTokens.isEmpty
                 || !rule.selection.categoryTokens.isEmpty
                 || !rule.selection.webDomainTokens.isEmpty,
             scheduleActive: RestrictionPolicy.isScheduleActive(at: date, rule: rule),
-            placeMode: rule.placeMode, insidePlace: insidePlace, placeFocusConfirmed: placeFocusConfirmed(at: date),
+            placeMode: rule.placeMode, insidePlace: insidePlace,
+            placeFocusConfirmed: placeFocusConfirmed(at: date) || rule.isAutoStart,
             safetyReleased: safetyReleaseUntil.map { $0 > date } ?? false
         )
     }
 }
 
 enum SharedState {
+    static let maxConcurrentRules = 10
     static let appGroupIdentifier = "group.com.exchip.roomdns"
     static let defaults = UserDefaults(suiteName: appGroupIdentifier) ?? .standard
     private static let emergencyClearedAtKey = "runtime.emergencyClearedAt"
     private static let emergencyClearedPauseKey = "runtime.emergencyClearedPause"
 
     enum StorageError: LocalizedError {
-        case unavailable, invalidRules, invalidRuntime, placeNotReady
+        case unavailable, invalidRules, invalidRuntime, placeNotReady, slotLimitReached
         var errorDescription: String? {
             let key: String
             switch self {
@@ -501,6 +1135,7 @@ enum SharedState {
             case .unavailable: key = "Shared storage is unavailable. Your rules have not been replaced."
             case .invalidRules: key = "Saved rules could not be read. The original data has been kept."
             case .invalidRuntime: key = "The active rule could not be read. The original data has been kept."
+            case .slotLimitReached: key = "rule_limit_slots_full"
             }
             return Bundle.main.localizedString(forKey: key, value: key, table: nil)
         }
@@ -559,17 +1194,13 @@ enum SharedState {
             if exists {
                 do {
                     state = try JSONDecoder().decode(RuntimeState.self, from: Data(contentsOf: url))
-                    guard state.schemaVersion == 1 else { throw StorageError.invalidRuntime }
+                    guard state.schemaVersion == 1 || state.schemaVersion == 2 else { throw StorageError.invalidRuntime }
                 } catch { throw StorageError.invalidRuntime }
             } else {
                 state = try legacyRuntime()
             }
-            // Keep legacy NFC rule data for editing, but never resume its old runtime session.
-            if state.rule?.placeMode == .nfc {
-                state.enabled = false
-                state.nfcActive = false
-                state.placeFocusOccurrenceStart = nil
-            }
+            let needsMigrationWrite = exists && state.activeRules == nil
+            state.normalizeLegacyIfNeeded()
             let appliedAt = Date.now
             // Honor any emergency restore tombstone written while runtime.lock was contended.
             var consumedEmergencyTombstone = false
@@ -582,19 +1213,47 @@ enum SharedState {
                     defaults.removeObject(forKey: emergencyClearedPauseKey)
                 }
             }
-            let previousNotification = state.notificationSnapshot
+            let previousSnapshots = Dictionary(
+                uniqueKeysWithValues: (state.activeRules ?? []).compactMap { entry in
+                    entry.notificationSnapshot.map { (entry.rule.id, $0) }
+                }
+            )
+            let previousFallback = state.notificationSnapshot
+
             result = try body(&state)
-            let shouldPersist = write || !exists || consumedEmergencyTombstone
+            let shouldPersist = write || !exists || consumedEmergencyTombstone || needsMigrationWrite
             if write || consumedEmergencyTombstone {
-                let safetyReleasedNow = state.safetyReleaseUntil.map { $0 > appliedAt } ?? false
-                let snapshot = RestrictionNotificationSnapshot(
-                    ruleID: state.rule?.id, ruleName: state.rule?.name ?? "",
-                    generation: state.generation,
-                    insidePlace: state.enabled && !state.recoveryPaused && !safetyReleasedNow && state.rule?.placeMode == .gps
-                        ? state.confirmedInsidePlace : nil,
-                    shielding: state.shouldShield(at: appliedAt))
-                pendingEvents = snapshot.events(since: previousNotification)
-                state.notificationSnapshot = snapshot
+                var list = state.activeRules ?? []
+                var seenIDs = Set<UUID>()
+                for idx in list.indices {
+                    let entry = list[idx]
+                    seenIDs.insert(entry.rule.id)
+                    let safetyReleasedNow = entry.safetyReleaseUntil.map { $0 > appliedAt } ?? false
+                    let snapshot = RestrictionNotificationSnapshot(
+                        ruleID: entry.rule.id,
+                        ruleName: entry.rule.name,
+                        generation: entry.generation,
+                        insidePlace: !safetyReleasedNow && entry.rule.placeMode == .gps
+                            ? entry.confirmedInsidePlace : nil,
+                        shielding: entry.shouldShield(at: appliedAt)
+                    )
+                    let prev = previousSnapshots[entry.rule.id]
+                        ?? (previousFallback?.ruleID == entry.rule.id ? previousFallback : nil)
+                    pendingEvents.append(contentsOf: snapshot.events(since: prev))
+                    list[idx].notificationSnapshot = snapshot
+                }
+                for (oldID, oldSnap) in previousSnapshots where !seenIDs.contains(oldID) && oldSnap.shielding {
+                    pendingEvents.append(.ended(oldSnap.ruleName))
+                }
+                if previousSnapshots.isEmpty,
+                   let fallback = previousFallback,
+                   fallback.shielding,
+                   let oldID = fallback.ruleID,
+                   !seenIDs.contains(oldID) {
+                    pendingEvents.append(.ended(fallback.ruleName))
+                }
+                state.activeRules = list
+                state.syncLegacyProjection(clearRuleIfEmpty: list.isEmpty && !state.recoveryPaused && state.rule?.placeMode != .nfc)
             }
             if shouldPersist {
                 try JSONEncoder().encode(state).write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
@@ -615,19 +1274,36 @@ enum SharedState {
     }
 
     private static func applyEmergencyClear(to state: inout RuntimeState, pause: Bool, at now: Date) {
-        state.generation = UUID()
-        state.nfcActive = false
-        state.insidePlace = false
-        state.confirmedInsidePlace = nil
-        state.placeObservedAt = nil
-        state.placeFocusOccurrenceStart = nil
-        if pause || state.rule == nil {
+        var list = state.activeRules ?? []
+        if pause || list.isEmpty {
+            state.activeRules = []
+            state.generation = UUID()
+            state.nfcActive = false
+            state.insidePlace = false
+            state.confirmedInsidePlace = nil
+            state.placeObservedAt = nil
+            state.placeFocusOccurrenceStart = nil
             state.recoveryPaused = true
             state.enabled = false
             state.safetyReleaseUntil = nil
-        } else if let rule = state.rule {
-            state.safetyReleaseUntil = RestrictionPolicy.nextScheduleEnd(after: now, endMinutes: rule.endMinutes)
+            return
         }
+        for idx in list.indices {
+            list[idx].generation = UUID()
+            list[idx].insidePlace = false
+            list[idx].confirmedInsidePlace = nil
+            list[idx].placeObservedAt = nil
+            list[idx].focusOccurrenceStart = nil
+            if list[idx].rule.effectiveKind == .dailyLimit {
+                list[idx].safetyReleaseUntil = RestrictionPolicy.nextMidnight(after: now)
+            } else {
+                list[idx].safetyReleaseUntil = RestrictionPolicy.nextScheduleEnd(
+                    after: now, endMinutes: list[idx].rule.endMinutes
+                )
+            }
+        }
+        state.activeRules = list
+        state.syncLegacyProjection()
     }
 
     static func markEmergencyCleared(pause: Bool, at now: Date = .now) {
@@ -651,10 +1327,15 @@ enum SharedState {
         guard let data = original as? Data else { throw StorageError.invalidRules }
         guard let value = try? JSONDecoder().decode([FocusRule].self, from: data),
               Set(value.map(\.id)).count == value.count,
-              value.allSatisfy({ (0..<1440).contains($0.startMinutes)
-                  && (0..<1440).contains($0.endMinutes)
-                  && RestrictionPolicy.intervalMinutes(start: $0.startMinutes, end: $0.endMinutes) >= 15
-                  && (1...RestrictionPolicy.everyDay).contains($0.activeDays) })
+              value.allSatisfy({
+                  let validTiming = $0.effectiveKind == .dailyLimit
+                      ? (5...720).contains($0.effectiveDailyLimitMinutes)
+                      : RestrictionPolicy.intervalMinutes(start: $0.startMinutes, end: $0.endMinutes) >= 15
+                  return (0..<1440).contains($0.startMinutes)
+                      && (0..<1440).contains($0.endMinutes)
+                      && validTiming
+                      && (1...RestrictionPolicy.everyDay).contains($0.activeDays)
+              })
         else { throw StorageError.invalidRules }
         return value
     }
@@ -706,14 +1387,18 @@ enum SharedState {
             try saveRules(saved)
         }
         guard saved.contains(where: { $0.id == rule.id }) else { return RuntimeState(recoveryPaused: true) }
-        return RuntimeState(rule: rule, enabled: mode == .gps, insidePlace: false,
+        return RuntimeState(schemaVersion: 1, rule: rule, enabled: mode == .gps, insidePlace: false,
                             nfcActive: false,
                             safetyReleaseUntil: defaults.object(forKey: "safetyReleaseUntil") as? Date)
     }
 
     static var activeRuleID: UUID? { runtime.rule?.id }
     static var appliedRule: FocusRule? { runtime.rule }
-    static var ruleEnabled: Bool { let state = runtime; return state.enabled && !state.recoveryPaused }
+    static var activeRules: [AppliedRuleRuntime] { runtime.effectiveRules }
+    static var ruleEnabled: Bool {
+        let state = runtime
+        return !(state.activeRules ?? []).isEmpty || (state.enabled && !state.recoveryPaused)
+    }
     static var placeMode: PlaceMode { runtime.rule?.placeMode ?? .gps }
     static var hasPlace: Bool { runtime.rule?.hasPlace ?? false }
     static var insidePlace: Bool { runtime.insidePlace }
@@ -729,18 +1414,117 @@ enum SharedState {
     static var shouldShield: Bool { runtime.shouldShield(at: .now) }
     static var placeIdentifier: String { "place-" + runtime.generation.uuidString }
 
+    @discardableResult
+    static func enableRule(_ rule: FocusRule) throws -> AppliedRuleRuntime {
+        clearEmergencyTombstone()
+        return try accessRuntime(write: true) { state in
+            guard rule.placeMode == .anywhere || (rule.placeMode == .gps && rule.hasPlace) else {
+                throw StorageError.placeNotReady
+            }
+            var list = state.activeRules ?? []
+            let todayKey = FocusStatsStore.dayKey(for: .now)
+            if let index = list.firstIndex(where: { $0.rule.id == rule.id }) {
+                var entry = list[index]
+                entry.rule = rule
+                entry.generation = UUID()
+                entry.insidePlace = false
+                entry.confirmedInsidePlace = nil
+                entry.placeObservedAt = nil
+                entry.focusOccurrenceStart = nil
+                entry.safetyReleaseUntil = nil
+                if rule.effectiveKind == .dailyLimit {
+                    if entry.budgetDayKey != todayKey {
+                        entry.budgetDayKey = todayKey
+                        entry.budgetUsedMinutesToday = 0
+                        entry.budgetReachedDayKey = nil
+                    } else if rule.effectiveDailyLimitMinutes > (entry.budgetUsedMinutesToday ?? 0) {
+                        entry.budgetReachedDayKey = nil
+                    }
+                } else {
+                    entry.budgetReachedDayKey = nil
+                    entry.budgetUsedMinutesToday = nil
+                    entry.budgetDayKey = nil
+                }
+                list[index] = entry
+                state.activeRules = list
+                state.recoveryPaused = false
+                state.syncLegacyProjection()
+                return entry
+            }
+
+            let usedSlots = Set(list.map(\.slot))
+            guard let slot = (0..<maxConcurrentRules).first(where: { !usedSlots.contains($0) }) else {
+                throw StorageError.slotLimitReached
+            }
+            let entry = AppliedRuleRuntime(
+                rule: rule,
+                slot: slot,
+                budgetDayKey: rule.effectiveKind == .dailyLimit ? todayKey : nil
+            )
+            list.append(entry)
+            state.activeRules = list
+            state.recoveryPaused = false
+            state.syncLegacyProjection()
+            return entry
+        }
+    }
+
+    static func disableRule(_ id: UUID, at now: Date = .now) throws {
+        clearEmergencyTombstone()
+        try accessRuntime(write: true) { state in
+            var list = state.activeRules ?? []
+            if let existing = list.first(where: { $0.rule.id == id }) {
+                ManagedSettingsStore(named: .ruleSlot(existing.slot)).clearAllSettings()
+            }
+            list.removeAll { $0.rule.id == id }
+            state.activeRules = list
+            if list.isEmpty {
+                state.recoveryPaused = false
+            }
+            state.syncLegacyProjection(clearRuleIfEmpty: true)
+        }
+    }
+
+    @discardableResult
+    static func applyEditedRule(_ rule: FocusRule) throws -> AppliedRuleRuntime {
+        try enableRule(rule)
+    }
+
     static func activate(_ rule: FocusRule) throws {
         clearEmergencyTombstone()
         try accessRuntime(write: true) { state in
-            guard rule.placeMode == .anywhere || (rule.placeMode == .gps && rule.hasPlace) else { throw StorageError.placeNotReady }
-            state = RuntimeState(rule: rule, enabled: true)
+            guard rule.placeMode == .anywhere || (rule.placeMode == .gps && rule.hasPlace) else {
+                throw StorageError.placeNotReady
+            }
+            for slot in 1..<maxConcurrentRules {
+                ManagedSettingsStore(named: .ruleSlot(slot)).clearAllSettings()
+            }
+            let entry = AppliedRuleRuntime(
+                rule: rule,
+                slot: 0,
+                budgetDayKey: rule.effectiveKind == .dailyLimit ? FocusStatsStore.dayKey(for: .now) : nil
+            )
+            state = RuntimeState(
+                schemaVersion: 2,
+                rule: rule,
+                enabled: true,
+                generation: entry.generation,
+                activeRules: [entry]
+            )
+            state.syncLegacyProjection()
         }
     }
 
     static func deactivate() throws {
         clearEmergencyTombstone()
         try accessRuntime(write: true) { state in
-            state = RuntimeState(recoveryPaused: true)
+            for slot in 0..<maxConcurrentRules {
+                ManagedSettingsStore(named: .ruleSlot(slot)).clearAllSettings()
+            }
+            ManagedSettingsStore(named: .roomDNS).clearAllSettings()
+            state = RuntimeState(schemaVersion: 2, recoveryPaused: true, activeRules: [])
+            state.rule = nil
+            state.enabled = false
         }
     }
 
@@ -754,43 +1538,82 @@ enum SharedState {
     static func restoreAccess(usingUnlockPass sessionID: String, at now: Date = .now,
                               calendar: Calendar = .current) throws -> Bool {
         try accessRuntime(write: true) { state in
-            guard state.enabled, !state.recoveryPaused, let rule = state.rule,
-                  state.safetyReleaseUntil.map({ $0 <= now }) ?? true,
-                  rule.placeMode == .anywhere || (rule.placeMode == .gps && state.insidePlace),
-                  state.placeFocusConfirmed(at: now, calendar: calendar),
-                  let occurrence = RestrictionPolicy.scheduleOccurrenceStart(
-                    at: now, startMinutes: rule.startMinutes, endMinutes: rule.endMinutes, days: rule.activeDays,
-                    calendar: calendar),
-                  RestrictionPolicy.unlockSessionID(generation: state.generation, occurrenceStart: occurrence) == sessionID
-            else { return false }
-            state.generation = UUID()
-            state.nfcActive = false
-            state.insidePlace = false
-            state.confirmedInsidePlace = nil
-            state.placeObservedAt = nil
-            state.placeFocusOccurrenceStart = nil
-            state.safetyReleaseUntil = RestrictionPolicy.nextScheduleEnd(
-                after: now, endMinutes: rule.endMinutes, calendar: calendar)
-            return true
+            var list = state.activeRules ?? []
+            for idx in list.indices {
+                let entry = list[idx]
+                guard entry.safetyReleaseUntil.map({ $0 <= now }) ?? true,
+                      entry.rule.placeMode == .anywhere || (entry.rule.placeMode == .gps && entry.insidePlace),
+                      entry.focusConfirmed(at: now, calendar: calendar),
+                      let occurrence = RestrictionPolicy.scheduleOccurrenceStart(
+                        at: now, startMinutes: entry.rule.startMinutes, endMinutes: entry.rule.endMinutes,
+                        days: entry.rule.activeDays, calendar: calendar),
+                      RestrictionPolicy.unlockSessionID(generation: entry.generation, occurrenceStart: occurrence) == sessionID
+                else { continue }
+                list[idx].generation = UUID()
+                list[idx].insidePlace = false
+                list[idx].confirmedInsidePlace = nil
+                list[idx].placeObservedAt = nil
+                list[idx].focusOccurrenceStart = nil
+                list[idx].safetyReleaseUntil = RestrictionPolicy.nextScheduleEnd(
+                    after: now, endMinutes: entry.rule.endMinutes, calendar: calendar
+                )
+                state.activeRules = list
+                state.syncLegacyProjection()
+                return true
+            }
+            return false
         }
     }
 
-    static func setInsidePlace(_ inside: Bool, generation: UUID? = nil, confirmed: Bool = false,
-                               observedAt: Date = .now) {
+    static func pauseRuleFocus(_ ruleID: UUID, at now: Date = .now, calendar: Calendar = .current) throws {
+        try accessRuntime(write: true) { state in
+            var list = state.activeRules ?? []
+            guard let index = list.firstIndex(where: { $0.rule.id == ruleID }) else { return }
+            list[index].focusOccurrenceStart = nil
+            if list[index].rule.effectiveKind == .dailyLimit {
+                list[index].safetyReleaseUntil = RestrictionPolicy.nextMidnight(after: now, calendar: calendar)
+            } else {
+                list[index].safetyReleaseUntil = RestrictionPolicy.nextScheduleEnd(
+                    after: now, endMinutes: list[index].rule.endMinutes, calendar: calendar
+                )
+            }
+            state.activeRules = list
+            state.syncLegacyProjection()
+        }
+    }
+
+    static func setInsidePlace(
+        _ inside: Bool,
+        ruleID: UUID? = nil,
+        generation: UUID? = nil,
+        confirmed: Bool = false,
+        observedAt: Date = .now
+    ) {
         do {
             try accessRuntime(write: true) { state in
-                if let generation, state.generation != generation { return }
-                guard state.rule?.placeMode == .gps, state.enabled, !state.recoveryPaused else { return }
-                state.insidePlace = inside
-                if confirmed {
-                    state.confirmedInsidePlace = inside
-                    state.placeObservedAt = observedAt
-                }
-                if !inside {
-                    state.placeFocusOccurrenceStart = nil
-                    if !confirmed {
-                        state.placeObservedAt = nil
+                var list = state.activeRules ?? []
+                guard !list.isEmpty else { return }
+                var changed = false
+                for idx in list.indices {
+                    if let ruleID, list[idx].rule.id != ruleID { continue }
+                    if let generation, list[idx].generation != generation { continue }
+                    guard list[idx].rule.placeMode == .gps else { continue }
+                    list[idx].insidePlace = inside
+                    if confirmed {
+                        list[idx].confirmedInsidePlace = inside
+                        list[idx].placeObservedAt = observedAt
                     }
+                    if !inside {
+                        list[idx].focusOccurrenceStart = nil
+                        if !confirmed {
+                            list[idx].placeObservedAt = nil
+                        }
+                    }
+                    changed = true
+                }
+                if changed {
+                    state.activeRules = list
+                    state.syncLegacyProjection()
                 }
             }
         } catch { clearRestrictions() }
@@ -799,37 +1622,144 @@ enum SharedState {
     static func startPlaceFocus(generation: UUID, at now: Date = .now,
                                 calendar: Calendar = .current) throws {
         try accessRuntime(write: true) { state in
-            guard state.generation == generation, state.canStartPlaceFocus(at: now, calendar: calendar),
-                  let rule = state.rule else { throw StorageError.placeNotReady }
-            state.safetyReleaseUntil = nil // Only a fresh, explicit Start focus can resume after recovery.
-            state.placeFocusOccurrenceStart = RestrictionPolicy.scheduleOccurrenceStart(
-                at: now, startMinutes: rule.startMinutes, endMinutes: rule.endMinutes, days: rule.activeDays,
-                calendar: calendar)
+            var list = state.activeRules ?? []
+            guard let index = list.firstIndex(where: { $0.generation == generation }),
+                  list[index].canStartFocus(at: now, calendar: calendar) else {
+                throw StorageError.placeNotReady
+            }
+            let rule = list[index].rule
+            list[index].safetyReleaseUntil = nil // Only a fresh, explicit Start focus can resume after recovery.
+            list[index].focusOccurrenceStart = RestrictionPolicy.scheduleOccurrenceStart(
+                at: now, startMinutes: rule.startMinutes, endMinutes: rule.endMinutes,
+                days: rule.activeDays, calendar: calendar
+            )
+            state.activeRules = list
+            state.syncLegacyProjection()
         }
+    }
+
+    static func startFocus(for ruleID: UUID, at now: Date = .now, calendar: Calendar = .current) throws {
+        try accessRuntime(write: true) { state in
+            var list = state.activeRules ?? []
+            guard let index = list.firstIndex(where: { $0.rule.id == ruleID }),
+                  list[index].canStartFocus(at: now, calendar: calendar) else {
+                throw StorageError.placeNotReady
+            }
+            let rule = list[index].rule
+            list[index].safetyReleaseUntil = nil
+            list[index].focusOccurrenceStart = RestrictionPolicy.scheduleOccurrenceStart(
+                at: now, startMinutes: rule.startMinutes, endMinutes: rule.endMinutes,
+                days: rule.activeDays, calendar: calendar
+            )
+            state.activeRules = list
+            state.syncLegacyProjection()
+        }
+    }
+
+    static func handleDailySlotIntervalStart(slot: Int, at now: Date = .now, calendar: Calendar = .current) {
+        do {
+            try accessRuntime(write: true, waitForNotifications: true) { state in
+                var list = state.activeRules ?? []
+                let todayKey = FocusStatsStore.dayKey(for: now, calendar: calendar)
+                if let index = list.firstIndex(where: { $0.slot == slot }),
+                   list[index].rule.effectiveKind == .dailyLimit {
+                    if list[index].budgetDayKey != todayKey || list[index].budgetReachedDayKey != nil {
+                        list[index].budgetDayKey = todayKey
+                        list[index].budgetUsedMinutesToday = 0
+                        list[index].budgetReachedDayKey = nil
+                        list[index].safetyReleaseUntil = nil
+                    }
+                    state.activeRules = list
+                    state.syncLegacyProjection()
+                }
+            }
+        } catch { clearRestrictions() }
+    }
+
+    static func handleDailyThresholdEvent(
+        slot: Int,
+        quarter: Int?,
+        at now: Date = .now,
+        calendar: Calendar = .current
+    ) {
+        do {
+            try accessRuntime(write: true, waitForNotifications: true) { state in
+                var list = state.activeRules ?? []
+                guard let index = list.firstIndex(where: { $0.slot == slot }),
+                      list[index].rule.effectiveKind == .dailyLimit else { return }
+                let todayKey = FocusStatsStore.dayKey(for: now, calendar: calendar)
+                if list[index].budgetDayKey != todayKey {
+                    list[index].budgetUsedMinutesToday = 0
+                    list[index].budgetReachedDayKey = nil
+                }
+                list[index].budgetDayKey = todayKey
+                let limit = list[index].rule.effectiveDailyLimitMinutes
+                if let quarter {
+                    let milestoneMinutes = max(1, (limit * quarter) / 4)
+                    list[index].budgetUsedMinutesToday = max(list[index].budgetUsedMinutesToday ?? 0, milestoneMinutes)
+                } else {
+                    let dayOn = list[index].rule.activeDays & RestrictionPolicy.dayBit(now, calendar: calendar) != 0
+                    if dayOn {
+                        list[index].budgetReachedDayKey = todayKey
+                        list[index].budgetUsedMinutesToday = limit
+                    }
+                }
+                state.activeRules = list
+                state.syncLegacyProjection()
+            }
+        } catch { clearRestrictions() }
     }
 
     static func reconcileRestrictions(
         locationAllowed: Bool? = nil,
         intervalEnded: Bool = false,
+        endedSlot: Int? = nil,
         waitForNotifications: Bool = false
     ) {
         do {
             try accessRuntime(write: true, waitForNotifications: waitForNotifications) { state in
                 let now = Date.now
-                if locationAllowed == false, state.rule?.placeMode != .anywhere {
-                    state.insidePlace = false
-                    state.confirmedInsidePlace = nil
-                    state.placeObservedAt = nil
-                    state.placeFocusOccurrenceStart = nil
-                }
-                if let rule = state.rule {
+                let todayKey = FocusStatsStore.dayKey(for: now)
+                var list = state.activeRules ?? []
+                for idx in list.indices {
+                    if locationAllowed == false, list[idx].rule.placeMode != .anywhere {
+                        list[idx].insidePlace = false
+                        list[idx].confirmedInsidePlace = nil
+                        list[idx].placeObservedAt = nil
+                        list[idx].focusOccurrenceStart = nil
+                    }
+                    let rule = list[idx].rule
+                    if rule.effectiveKind == .dailyLimit {
+                        if let day = list[idx].budgetDayKey, day != todayKey {
+                            list[idx].budgetDayKey = todayKey
+                            list[idx].budgetUsedMinutesToday = 0
+                            list[idx].budgetReachedDayKey = nil
+                            list[idx].safetyReleaseUntil = nil
+                        }
+                        if let reached = list[idx].budgetReachedDayKey, reached != todayKey {
+                            list[idx].budgetReachedDayKey = nil
+                            list[idx].safetyReleaseUntil = nil
+                        }
+                        continue
+                    }
+
+                    if rule.isAutoStart,
+                       RestrictionPolicy.isScheduleActive(at: now, rule: rule),
+                       list[idx].focusOccurrenceStart == nil,
+                       !(list[idx].safetyReleaseUntil.map { $0 > now } ?? false) {
+                        list[idx].focusOccurrenceStart = RestrictionPolicy.scheduleOccurrenceStart(
+                            at: now, startMinutes: rule.startMinutes, endMinutes: rule.endMinutes, days: rule.activeDays
+                        )
+                    }
+
                     let inactiveNow = !RestrictionPolicy.isScheduleActive(at: now, rule: rule)
+                    let slotMatches = endedSlot == nil || endedSlot == list[idx].slot
                     // iOS timer coalescing can fire intervalDidEnd seconds before the end minute.
-                    let endingImminently = intervalEnded && !RestrictionPolicy.isScheduleActive(at: now.addingTimeInterval(60), rule: rule)
+                    let endingImminently = intervalEnded && slotMatches
+                        && !RestrictionPolicy.isScheduleActive(at: now.addingTimeInterval(60), rule: rule)
                     if inactiveNow || endingImminently {
-                        if let occurrence = state.placeFocusOccurrenceStart,
-                           state.enabled, !state.recoveryPaused,
-                           !(state.safetyReleaseUntil.map { $0 > now } ?? false) {
+                        if let occurrence = list[idx].focusOccurrenceStart,
+                           !(list[idx].safetyReleaseUntil.map { $0 > now } ?? false) {
                             let scheduled = RestrictionPolicy.intervalMinutes(start: rule.startMinutes, end: rule.endMinutes)
                             let elapsed = max(1, min(scheduled, Int(round(now.timeIntervalSince(occurrence) / 60))))
                             FocusStatsStore.recordCompletedSession(
@@ -838,17 +1768,20 @@ enum SharedState {
                                 endedAt: now
                             )
                         }
-                        state.placeFocusOccurrenceStart = nil
+                        list[idx].focusOccurrenceStart = nil
                     }
                 }
+                state.activeRules = list
+                state.syncLegacyProjection()
             }
         } catch { clearRestrictions() }
     }
 
     static let activeLockModeKey = "shield.activeLockMode"
     static let activeSessionEndKey = "shield.activeSessionEnd"
+    static let activeKindKey = "shield.activeKind"
 
-    static func setShieldMetadata(lockMode: FocusLockMode?, endsAt: Date?) {
+    static func setShieldMetadata(lockMode: FocusLockMode?, endsAt: Date?, kind: String? = nil) {
         if let lockMode {
             defaults.set(lockMode.rawValue, forKey: activeLockModeKey)
         } else {
@@ -859,48 +1792,82 @@ enum SharedState {
         } else {
             defaults.removeObject(forKey: activeSessionEndKey)
         }
+        if let kind {
+            defaults.set(kind, forKey: activeKindKey)
+        } else {
+            defaults.removeObject(forKey: activeKindKey)
+        }
+    }
+
+    static func strictestShieldMetadata(runtimeState: RuntimeState?, at now: Date = .now, calendar: Calendar = .current) -> (lockMode: FocusLockMode, endsAt: Date?, kind: String)? {
+        var candidates: [(lockMode: FocusLockMode, endsAt: Date?, kind: String)] = []
+        if let quickEnd = QuickFocus.endsAt {
+            candidates.append((QuickFocus.lockMode, quickEnd, "focus"))
+        }
+        for entry in runtimeState?.effectiveRules ?? [] where entry.shouldShield(at: now, calendar: calendar) {
+            if entry.rule.effectiveKind == .dailyLimit {
+                let end = RestrictionPolicy.nextMidnight(after: now, calendar: calendar)
+                candidates.append((entry.rule.effectiveLockMode, end, "dailyLimit"))
+            } else {
+                let end = RestrictionPolicy.nextScheduleEnd(after: now, endMinutes: entry.rule.endMinutes, calendar: calendar)
+                candidates.append((entry.rule.effectiveLockMode, end, "focus"))
+            }
+        }
+        return candidates.max { lhs, rhs in
+            if lhs.lockMode.precedenceRank != rhs.lockMode.precedenceRank {
+                return lhs.lockMode.precedenceRank < rhs.lockMode.precedenceRank
+            }
+            // Prefer "focus" if both a focus session and a daily limit tie at the exact same lock strength.
+            return lhs.kind == "dailyLimit" && rhs.kind != "dailyLimit"
+        }
     }
 
     static func syncShieldMetadata(runtimeState: RuntimeState? = nil, at now: Date = .now) {
-        if let quickEnd = QuickFocus.endsAt {
-            setShieldMetadata(lockMode: QuickFocus.lockMode, endsAt: quickEnd)
-            return
+        if let resolved = strictestShieldMetadata(runtimeState: runtimeState, at: now) {
+            setShieldMetadata(lockMode: resolved.lockMode, endsAt: resolved.endsAt, kind: resolved.kind)
+        } else {
+            setShieldMetadata(lockMode: nil, endsAt: nil, kind: nil)
         }
-        if let state = runtimeState, state.shouldShield(at: now), let rule = state.rule {
-            let end = RestrictionPolicy.nextScheduleEnd(after: now, endMinutes: rule.endMinutes)
-            setShieldMetadata(lockMode: rule.effectiveLockMode, endsAt: end)
-            return
-        }
-        setShieldMetadata(lockMode: nil, endsAt: nil)
     }
 
     static func clearRestrictions() {
         ManagedSettingsStore(named: .roomDNS).clearAllSettings()
+        for slot in 0..<maxConcurrentRules {
+            ManagedSettingsStore(named: .ruleSlot(slot)).clearAllSettings()
+        }
         if QuickFocus.endsAt == nil {
-            setShieldMetadata(lockMode: nil, endsAt: nil)
+            setShieldMetadata(lockMode: nil, endsAt: nil, kind: nil)
+        } else {
+            setShieldMetadata(lockMode: QuickFocus.lockMode, endsAt: QuickFocus.endsAt, kind: "focus")
         }
     }
 
     static func clearAllRestrictions() {
         ManagedSettingsStore(named: .roomDNS).clearAllSettings()
+        for slot in 0..<maxConcurrentRules {
+            ManagedSettingsStore(named: .ruleSlot(slot)).clearAllSettings()
+        }
         QuickFocus.finish(completed: false)
-        setShieldMetadata(lockMode: nil, endsAt: nil)
+        setShieldMetadata(lockMode: nil, endsAt: nil, kind: nil)
     }
 
     private static func apply(_ state: RuntimeState, at now: Date) {
-        let store = ManagedSettingsStore(named: .roomDNS)
-        guard state.shouldShield(at: now), let rule = state.rule else {
-            store.clearAllSettings()
-            syncShieldMetadata(runtimeState: state, at: now)
-            return
+        ManagedSettingsStore(named: .roomDNS).clearAllSettings()
+        let bySlot = Dictionary(uniqueKeysWithValues: (state.activeRules ?? []).map { ($0.slot, $0) })
+        for slot in 0..<maxConcurrentRules {
+            let store = ManagedSettingsStore(named: .ruleSlot(slot))
+            guard let entry = bySlot[slot], entry.shouldShield(at: now) else {
+                store.clearAllSettings()
+                continue
+            }
+            // Screen Time authorization can be revoked by the device owner. This is not a device lock.
+            store.application.denyAppRemoval = entry.rule.enforcesAppRemoval ? true : nil
+            let value = entry.rule.selection
+            store.shield.applications = value.applicationTokens.isEmpty ? nil : value.applicationTokens
+            store.shield.applicationCategories = value.categoryTokens.isEmpty ? nil : .specific(value.categoryTokens)
+            store.shield.webDomains = value.webDomainTokens.isEmpty ? nil : value.webDomainTokens
+            store.shield.webDomainCategories = value.categoryTokens.isEmpty ? nil : .specific(value.categoryTokens)
         }
-        // Screen Time authorization can be revoked by the device owner. This is not a device lock.
-        store.application.denyAppRemoval = rule.enforcesAppRemoval ? true : nil
-        let value = rule.selection
-        store.shield.applications = value.applicationTokens.isEmpty ? nil : value.applicationTokens
-        store.shield.applicationCategories = value.categoryTokens.isEmpty ? nil : .specific(value.categoryTokens)
-        store.shield.webDomains = value.webDomainTokens.isEmpty ? nil : value.webDomainTokens
-        store.shield.webDomainCategories = value.categoryTokens.isEmpty ? nil : .specific(value.categoryTokens)
         syncShieldMetadata(runtimeState: state, at: now)
     }
 }
