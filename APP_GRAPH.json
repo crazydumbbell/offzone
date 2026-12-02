@@ -1,7 +1,7 @@
 {
   "schema_version": "1.1",
   "strategy_revision": "G1",
-  "generated_at": "2026-09-25",
+  "generated_at": "2026-12-03",
   "scope": {
     "type": "curated_product_and_runtime_graph",
     "customer_language_primary": "en",
@@ -21,28 +21,28 @@
     "manual_test_implemented": false,
     "essential_exclusions_implemented": false,
     "visual_direction": "butter_ink_nook_cat_suit_native",
-    "presentation_revision": "nook-cat-native-2026-09-25",
-    "presentation_change_scope": "Selected design-board F Nook Cat. New RGBA static portraits (8) and full-body poses (4) replace Rue on iOS and Android; iOS 13 states and Android onboarding, staged rule editor, ready, paywall, account, journal and home use Nook. Original scene background is not bundled. English-first copy, explicit Start focus, free Restore access and official off icon remain. Android debug build and onboarding/emulator flow checks passed; physical-device, full accessibility, edge and rights review pending; no Nook wardrobe or store release.",
-    "onboarding_offer_sequence": "iOS and Android: goal -> morning/afternoon/evening or native custom time picker or goal-suggested unsure hour -> first saved rule -> Ready -> successful Activate my rule -> dismissible Pro screen -> Home. Android stages apps/place/schedule/review and requires Accessibility setup before activation; iOS uses Screen Time. Continue with free, Close and free Restore access remain. Both offer readiness gates are false; no trial/price/purchase claim in the unavailable state. Physical-device and purchase validation pending.",
+    "presentation_revision": "v3.0.0-2026-12-03",
+    "presentation_change_scope": "Offzone 3.0.0 (15) across iOS 18+ and Android 8.0+: 3-tab UI (Focus, Rules, Insights), concurrent 10-slot multi-rule engine with strictest lock precedence (Deep Lock > 45s delay > Flexible), daily app limits without local VPN (DeviceActivityEvent / optional UsageStatsManager), Pomodoro 25/5, 50/10, 90/15 cycles + 15/25/50/90 min blocks, 4 1-tap smart templates, local 7-day insights + embedded weekly plan and daily journal, 14-day free starter access, and Nook Cat mascot.",
+    "onboarding_offer_sequence": "iOS and Android: 14-day free starter access from first launch with no upfront sign-in or card; after day 14, Offzone Pro (Monthly $4.99, Annual $29.99, one-time Lifetime $39.99) continues rule activation, daily limits, Pomodoro/Quick focus, and writing new weekly plans/reflections. Emergency Restore access and reading/exporting/deleting saved journals remain free.",
     "account_purchase_configuration": "Firebase Apple auth/Firestore/Functions configured; Blaze and both purchase functions deployed ACTIVE; RC catalog configured; client product/balance/spend/retry and locked same-session release implemented behind a false readiness gate; device validation and stale-session compensation pending",
     "place_activation": "MapKit place selection; uncertainty-aware location confirmation; explicit Start focus per schedule occurrence; NFC removed with decode-only compatibility"
   },
   "source_fingerprints": {
-    "Extensions/DeviceActivityMonitor/DeviceActivityMonitorExtension.swift": "183327aeeaa04dcaaf7ea58b52b43d8cc86df4b04b21ec1ab179e9e3b68b79dc",
+    "Extensions/DeviceActivityMonitor/DeviceActivityMonitorExtension.swift": "5653d5f9446b3cfc7a08aae47ea514ef00ef37d1c7c278398c1ddf959a53bb04",
     "Extensions/ShieldAction/ShieldActionExtension.swift": "2fa7644ae00e28b51df03b783c527bc074b0bbae3d86f781199a91a580ca10e1",
-    "Extensions/ShieldConfiguration/ShieldConfigurationExtension.swift": "bb8a53435c8258d68fbc6951fd9e0dff4fb823ee93971730446b1a51fbaf3a14",
-    "RoomDNS.xcodeproj/project.pbxproj": "6be0fc9e16a67e4f21e46486ea751c4eb8dcdfd2733055275b7e607a81fed3dd",
-    "RoomDNS/App/AppModel.swift": "5534387b675a6cfb6333f7b3a86e65184acd2dace18cab4611ccc6aba39eba9b",
-    "RoomDNS/App/ContentView.swift": "4af30aa76c22366f38a58192c5a1c1336a1496504b79013de6b436c75a56c4fe",
+    "Extensions/ShieldConfiguration/ShieldConfigurationExtension.swift": "13b2688a0c3dcd0452759545ccd90a026e497c12e004457317a33cf27f41b253",
+    "RoomDNS.xcodeproj/project.pbxproj": "b374038029edc3eb8bf3f2d280a6434a375953fc24dbb64e12f1b4d6377cd6cc",
+    "RoomDNS/App/AppModel.swift": "634d2f387a255e47e813308569027162fca4996d1253e831cbe3aed1fbe7ae7b",
+    "RoomDNS/App/ContentView.swift": "fe627ee8948b53bfa30ad173cb1bc0efa6403a31eae72d27626b4fc9a9e4bbdb",
     "RoomDNS/App/RoomDNSApp.swift": "a92d96a359351902cb1edefb1a713f7fe7eee713a28e41777f4e61e30e301212",
     "RoomDNS/Info.plist": "ea77080287ac095e9cd4718730867bbb98b06f2ffffb05c9da5b03455af277bd",
     "RoomDNS/RoomDNS.entitlements": "d5c730b7e8e0113d24d4f13c2b1a699432113e477147e005ef4482dd1c6f8d1d",
-    "RoomDNS/Shared/RestrictionState.swift": "13af45443d080a140cea4a791b8f5e717d9bcb772159f3e51b9e2dedad83acb1",
+    "RoomDNS/Shared/RestrictionState.swift": "c55dd7554823ba334a921419a02448a80a639ad5c936bdca5a8f97e613df5783",
     "RoomDNS/en.lproj/InfoPlist.strings": "4ee6daa3694201a05c0b62bb3c1152367c7178c89f6f4aba0af48c39fded507a",
-    "RoomDNS/en.lproj/Localizable.strings": "487920f577e46dc41c422e0e5d4db497b0707e1d9a374a7f1ba04db17d5321de",
+    "RoomDNS/en.lproj/Localizable.strings": "a84256e1d53e3b2984083d65c4771e6e4acf252ea67217face110e6dbace407e",
     "RoomDNS/ko.lproj/InfoPlist.strings": "60b7009268fee7bd6f6720cdbf457a8af50abfb61fb0e66dcada6502fd33f5f4",
-    "RoomDNS/ko.lproj/Localizable.strings": "d993900f49bcb49fd6283527cf2a822d494f2cf91d6b2109acbed5c900a131ae",
-    "RoomDNSTests/RestrictionPolicyTests.swift": "8b6026b51ca15e7c5a8a0c4ee4a624dbdf7d725dad64ccd8134653050c492aa6",
+    "RoomDNS/ko.lproj/Localizable.strings": "2b817c02e9b9fd8d481800fa070eff0ec0518e66aa5123dd942417ad98f58e68",
+    "RoomDNSTests/RestrictionPolicyTests.swift": "fac24a68e21360e04306390bb9921f65558db7a7cf86b3b9ad9e18549f52de4c",
     "RoomDNS/App/AccountStore.swift": "545f980fc61b0ef9f39714b16412ec49d845cb4c9eaa336b832963520e0d668b",
     "RoomDNS/App/AccountViews.swift": "2fe82e4245691b6027137cddee3ee22f2a7400eb988dff9c6e688c014927218d",
     "RoomDNS/Assets.xcassets/Contents.json": "0fd49ba3c3585c709678e0046a821c3c60685ec7063720d30d3a3448be3a208b",
@@ -57,26 +57,26 @@
     "functions/purchases.js": "6eb9894a9540f584b7ca2d92b056e7775cf8d798c45cec93037348b18a40c309",
     "firebase.json": "b8d29b4167d1f6b17a0faaec36b80189152ea5edc90305fca87985e898709b16",
     "RoomDNS/App/ProJournal.swift": "11373b76747f7f478cf7aa5dd54f8b53969d67f46bb7d4087b2f572add76b4c5",
-    "RoomDNS/App/ProJournalView.swift": "b3e1b2ea14f93d3a67f92f793c5bb243fc5a3609d35c8dd06d15238801d364df",
-    "android/app/src/main/java/com/exchip/offzone/MainActivity.kt": "1cc635a2e76d203c2a95cca8cb662b22a6682d94420df16594c6b842d5e0b37c",
+    "RoomDNS/App/ProJournalView.swift": "f1b6096ee15718efb710581145309db7c062eae204c47c43ca50eb69c6968b1e",
+    "android/app/src/main/java/com/exchip/offzone/MainActivity.kt": "ffcb7eeb6a5392ed0b368f9695b0af55406b180a4ab5e47e44d90669c33f8627",
     "android/app/src/main/java/com/exchip/offzone/AppSelection.kt": "592cbeb6ad5bd3cc9170807a5e05b562af5a97f1fb1c4b84d95d40c5c51afa93",
-    "android/app/src/main/java/com/exchip/offzone/FocusController.kt": "f18a92814e7726e67537afa530e365dfb15ca24a3f08f0ba3111de4bf2d68a78",
-    "android/app/src/main/java/com/exchip/offzone/FocusSession.kt": "3e304d442b68847514a2d7f7d813f40eba170c3e7c5d0eed86d3123cbd78603f",
-    "android/app/src/main/java/com/exchip/offzone/FocusAccessibilityService.kt": "52599f3bb8b797c5f281b6b1b8ae197787f4dbcdc535f4efaf2adde053705f7d",
-    "android/app/src/main/java/com/exchip/offzone/RuleStore.kt": "12201bb2e3ace95738217f5841434e1dced73e11e37b8c539615757f301d97dd",
-    "android/app/src/main/java/com/exchip/offzone/RulePolicy.kt": "611c8de94b65ab39a90a1cee32a68b05419a6ef1ca7ad0ae83cbe6efde334a20",
+    "android/app/src/main/java/com/exchip/offzone/FocusController.kt": "558cde5648eee995ce50997263603b2c6cd68d40495228e8b19edca165061635",
+    "android/app/src/main/java/com/exchip/offzone/FocusSession.kt": "768287a2bcc95948940f3240bcced8d546fa1021a6fa55b892b08687c1659073",
+    "android/app/src/main/java/com/exchip/offzone/FocusAccessibilityService.kt": "ee6ab3440f2ea81a459d2bef20291efaca4f710e40a67e5125ba5a2960cb3e26",
+    "android/app/src/main/java/com/exchip/offzone/RuleStore.kt": "0871730aa61bafb1d7d5e615bea64ac25b4af78ee86567f1cd06dd42987bd6b3",
+    "android/app/src/main/java/com/exchip/offzone/RulePolicy.kt": "665f14dce40cca7c37d364a476d53ea62f425579ce44e961330a1aa3308991b5",
     "android/app/src/main/java/com/exchip/offzone/PlaceMonitor.kt": "9e7a3e94ded8060624e4967925e9518afc6f5c4915c6a7b70da633251fecfd39",
     "android/app/src/main/java/com/exchip/offzone/AccountStore.kt": "168da71fb5b8cc2da0f1f704ce461e2a39c6ec0f1b933e6c403a73bb0f9c8d55",
     "android/app/src/main/java/com/exchip/offzone/JournalStore.kt": "1d1881778934af62c088f5c32d45210eddc1e2180a325fe60445a934848e3f8e",
-    "android/app/src/main/java/com/exchip/offzone/JournalScreen.kt": "3986c3c8338a40bde3a3fe574fc7119a38c2956a2965c813cbab64d5316877f8",
+    "android/app/src/main/java/com/exchip/offzone/JournalScreen.kt": "a4d535393e99805c762e911681a8c40ae65750882f1f1fa987b365daa5aaf7c0",
     "android/app/src/main/java/com/exchip/offzone/OnboardingScreen.kt": "3c48adcb873985ff35fbb83dcddb263a80a1fe5c89fd1ebdfc2a899c3a584097",
     "android/app/src/main/java/com/exchip/offzone/PlacePickerScreen.kt": "7ae73e06c9653b33de52247eed613a910193696fc3581cc8b4f38cd1b43cb9d4",
-    "android/app/src/main/java/com/exchip/offzone/RuleEditorScreen.kt": "4f1f552a2b6292e20e1e290a908c9b4e4bbd5f1e3c3641fce3797667622da675",
+    "android/app/src/main/java/com/exchip/offzone/RuleEditorScreen.kt": "2c6c91e0abb7968faacc0cc60600f796776eec986fac483f430bd7811047b530",
     "android/app/src/main/java/com/exchip/offzone/NookCatView.kt": "6115ad0e7e2d4390ee94c33d2cdd44357812fb83fe0f0206410fd2ad712bceca",
-    "android/app/src/main/AndroidManifest.xml": "ec7d8e385428bbefc65d3609e14f362406f3e7c2d8f27e2051d79e982ce496f1",
+    "android/app/src/main/AndroidManifest.xml": "e43a21fb414a06d62d001e49de54ad4b5840bde505367d4b1dcd8fb63d154320",
     "android/app/src/main/java/com/exchip/offzone/AccountScreen.kt": "8108dc7aad99f10b7bdd21981db1331ed2ef6eaa49bb73f71a412db10ef55ea3",
-    "android/app/src/main/java/com/exchip/offzone/ProPaywallScreen.kt": "5967270fe8f43db96880a3dae95581fd51d9eb17c6fb0d6f1fc7b84dc8a22ec5",
-    "android/app/src/main/java/com/exchip/offzone/OffzoneTheme.kt": "21a506ff222254dcef2c67e26e59b22fc619f2a8c8919f8b0eea4cb07986483d",
+    "android/app/src/main/java/com/exchip/offzone/ProPaywallScreen.kt": "e4a5afbe75d9e7c1d7b8bd5fbb40f0626e4e5832a4e45a82570416b266e98031",
+    "android/app/src/main/java/com/exchip/offzone/OffzoneTheme.kt": "4ded8baed490b55a34e5ede26174619a66d38f8124d71980615a9041195cbfa0",
     "android/app/src/main/res/xml/locales_config.xml": "b3624d0f2b76690fd738863730e24b56dfab1373e1d14dd8b706b7c2b7128534",
     "android/app/src/main/res/values/parity_strings.xml": "f45eccf2a741f2641ba1a94fedd24af867b7afd877c156a9dbfb9d2c7fc48f3b",
     "android/app/src/main/res/values-ko/parity_strings.xml": "e2107412d2c03e6de54b04bd7e180bc908d6a5d667c6914fa121635bb0dfc972",
@@ -88,8 +88,9 @@
     "android/app/src/main/res/values-ko/pro_paywall.xml": "994c3768ead6ae1d2d3914156e1aad948025dba96e716c7d9a2654b48c0920f4",
     "android/app/src/main/res/values/journal_parity.xml": "6f2ce74c1802ca8365e51ba7c1c114b6a1372a0c90135737902c33f92aac31ad",
     "android/app/src/main/res/values-ko/journal_parity.xml": "d3ff71f5730c0c611cd9bdb996bbb7944b6f717a99ee4c3abbc9e1e44611d094",
-    "store/aso/listings.json": "b9b1b9615fd77064924187fd2a9a2dcb0d4e64dfbe437b4727751ffdf6e6df8c",
-    "android/app/src/main/java/com/exchip/offzone/ProAccessGate.kt": "312a8aecc031b08bdcd333b8d72824871a6f9fe6f97ecbe45e6eeb0071eb23c9"
+    "store/aso/listings.json": "92bcc615320c3ff2af68a8e4833f64f3a7132e5d6fb5e33e74de1957ccedcb6f",
+    "android/app/src/main/java/com/exchip/offzone/ProAccessGate.kt": "312a8aecc031b08bdcd333b8d72824871a6f9fe6f97ecbe45e6eeb0071eb23c9",
+    "android/app/src/main/java/com/exchip/offzone/UsageLimitTracker.kt": "fda10478f8c0b20e97d4b0e19034fc803d2df8c6c010f7ce66959b8f5b3507bf"
   },
   "nodes": [
     {
@@ -173,7 +174,7 @@
       "source_refs": [
         {
           "path": "RoomDNS/App/RoomDNSApp.swift",
-          "line": 5,
+          "line": 19,
           "symbol_or_anchor": "struct RoomDNSApp"
         }
       ]
@@ -187,7 +188,7 @@
       "source_refs": [
         {
           "path": "RoomDNS/App/ContentView.swift",
-          "line": 59,
+          "line": 167,
           "symbol_or_anchor": "struct ContentView"
         }
       ]
@@ -201,7 +202,7 @@
       "source_refs": [
         {
           "path": "RoomDNS/App/AppModel.swift",
-          "line": 18,
+          "line": 55,
           "symbol_or_anchor": "final class AppModel"
         }
       ]
@@ -215,7 +216,7 @@
       "source_refs": [
         {
           "path": "RoomDNS/Shared/RestrictionState.swift",
-          "line": 22,
+          "line": 644,
           "symbol_or_anchor": "struct FocusRule"
         }
       ]
@@ -229,7 +230,7 @@
       "source_refs": [
         {
           "path": "RoomDNS/Shared/RestrictionState.swift",
-          "line": 247,
+          "line": 1122,
           "symbol_or_anchor": "enum SharedState"
         }
       ]
@@ -243,7 +244,7 @@
       "source_refs": [
         {
           "path": "RoomDNS/Shared/RestrictionState.swift",
-          "line": 37,
+          "line": 763,
           "symbol_or_anchor": "enum RestrictionPolicy"
         }
       ]
@@ -257,7 +258,7 @@
       "source_refs": [
         {
           "path": "RoomDNS/Shared/RestrictionState.swift",
-          "line": 514,
+          "line": 1713,
           "symbol_or_anchor": "static func reconcileRestrictions"
         }
       ]
@@ -299,7 +300,7 @@
       "source_refs": [
         {
           "path": "Extensions/ShieldAction/ShieldActionExtension.swift",
-          "line": 3,
+          "line": 4,
           "symbol_or_anchor": "final class RoomDNSShieldAction"
         }
       ]
@@ -325,7 +326,7 @@
       "source_refs": [
         {
           "path": "RoomDNS.xcodeproj/project.pbxproj",
-          "line": 436,
+          "line": 456,
           "symbol_or_anchor": "developmentRegion = en"
         }
       ]
@@ -339,12 +340,12 @@
       "source_refs": [
         {
           "path": "RoomDNS/App/AppModel.swift",
-          "line": 248,
+          "line": 455,
           "symbol_or_anchor": "func requestScreenTimeAuthorization"
         },
         {
           "path": "RoomDNS/App/ContentView.swift",
-          "line": 169,
+          "line": 341,
           "symbol_or_anchor": ".familyActivityPicker("
         }
       ]
@@ -358,7 +359,7 @@
       "source_refs": [
         {
           "path": "RoomDNS/Shared/RestrictionState.swift",
-          "line": 534,
+          "line": 1854,
           "symbol_or_anchor": "private static func apply"
         }
       ]
@@ -372,8 +373,8 @@
       "source_refs": [
         {
           "path": "RoomDNS/App/AppModel.swift",
-          "line": 501,
-          "symbol_or_anchor": "private func registerSchedule"
+          "line": 935,
+          "symbol_or_anchor": "private func registerSlotMonitor"
         }
       ]
     },
@@ -386,7 +387,7 @@
       "source_refs": [
         {
           "path": "RoomDNS/App/AppModel.swift",
-          "line": 785,
+          "line": 1750,
           "symbol_or_anchor": "private func configurePlaceMonitor"
         }
       ]
@@ -400,13 +401,13 @@
       "source_refs": [
         {
           "path": "RoomDNS/Shared/RestrictionState.swift",
-          "line": 19,
+          "line": 641,
           "symbol_or_anchor": "case nfc"
         },
         {
           "path": "RoomDNS/Shared/RestrictionState.swift",
-          "line": 309,
-          "symbol_or_anchor": "if state.rule?.placeMode == .nfc"
+          "line": 1021,
+          "symbol_or_anchor": "if rule?.placeMode == .nfc"
         }
       ]
     },
@@ -419,7 +420,7 @@
       "source_refs": [
         {
           "path": "RoomDNS/App/ContentView.swift",
-          "line": 495,
+          "line": 1820,
           "symbol_or_anchor": "private var placeMapPicker"
         }
       ]
@@ -433,17 +434,17 @@
       "source_refs": [
         {
           "path": "RoomDNS/App/ContentView.swift",
-          "line": 155,
+          "line": 625,
           "symbol_or_anchor": "safetyReleasePresented = true"
         },
         {
           "path": "RoomDNS/App/AppModel.swift",
-          "line": 648,
+          "line": 1524,
           "symbol_or_anchor": "func safetyRelease"
         },
         {
           "path": "RoomDNS/Shared/RestrictionState.swift",
-          "line": 444,
+          "line": 1531,
           "symbol_or_anchor": "static func restoreAccess"
         }
       ]
@@ -470,12 +471,12 @@
       "source_refs": [
         {
           "path": "RoomDNS/App/AppModel.swift",
-          "line": 352,
+          "line": 662,
           "symbol_or_anchor": "func saveRule"
         },
         {
           "path": "RoomDNS/App/AppModel.swift",
-          "line": 449,
+          "line": 846,
           "symbol_or_anchor": "func activateRule"
         }
       ]
@@ -645,11 +646,11 @@
       "source_refs": [
         {
           "path": "RoomDNS/App/AppModel.swift",
-          "line": 230
+          "line": 455
         },
         {
           "path": "RoomDNS/App/ContentView.swift",
-          "line": 169,
+          "line": 341,
           "symbol_or_anchor": ".familyActivityPicker("
         }
       ]
@@ -663,17 +664,17 @@
       "source_refs": [
         {
           "path": "RoomDNS/App/AppModel.swift",
-          "line": 615,
+          "line": 1461,
           "symbol_or_anchor": "private func updatePlaceArrival"
         },
         {
           "path": "RoomDNS/Shared/RestrictionState.swift",
-          "line": 55,
+          "line": 781,
           "symbol_or_anchor": "static func placePresence"
         },
         {
           "path": "RoomDNS/Shared/RestrictionState.swift",
-          "line": 503,
+          "line": 1622,
           "symbol_or_anchor": "static func startPlaceFocus"
         }
       ]
@@ -687,13 +688,13 @@
       "source_refs": [
         {
           "path": "RoomDNS/Shared/RestrictionState.swift",
-          "line": 19,
+          "line": 641,
           "symbol_or_anchor": "case nfc"
         },
         {
           "path": "RoomDNS/Shared/RestrictionState.swift",
-          "line": 309,
-          "symbol_or_anchor": "if state.rule?.placeMode == .nfc"
+          "line": 1021,
+          "symbol_or_anchor": "if rule?.placeMode == .nfc"
         }
       ]
     },
@@ -706,32 +707,45 @@
       "source_refs": [
         {
           "path": "RoomDNS/App/AppModel.swift",
-          "line": 441
+          "line": 935
         },
         {
           "path": "RoomDNS/Shared/RestrictionState.swift",
-          "line": 51
+          "line": 802
         }
       ]
     },
     {
       "id": "feature.rule_presets",
-      "label": "규칙 저장·편집·명시적 활성화·삭제",
+      "label": "다중 동시 규칙(최대 10슬롯)·요일·스마트 템플릿·저장/활성화 분리",
       "kind": "feature",
-      "status": "partial",
+      "status": "implemented_unverified",
       "confidence": "EXTRACTED",
       "source_refs": [
         {
-          "path": "RoomDNS/App/AppModel.swift",
-          "line": 303
+          "path": "RoomDNS/Shared/RestrictionState.swift",
+          "line": 103,
+          "symbol_or_anchor": "struct SmartRuleTemplate"
         },
         {
           "path": "RoomDNS/App/AppModel.swift",
-          "line": 402
+          "line": 645,
+          "symbol_or_anchor": "func applyTemplate"
         },
         {
           "path": "RoomDNS/App/AppModel.swift",
-          "line": 348
+          "line": 662,
+          "symbol_or_anchor": "func saveRule"
+        },
+        {
+          "path": "RoomDNS/App/AppModel.swift",
+          "line": 809,
+          "symbol_or_anchor": "func setRuleEnabled"
+        },
+        {
+          "path": "android/app/src/main/java/com/exchip/offzone/RulePolicy.kt",
+          "line": 424,
+          "symbol_or_anchor": "MAX_ENABLED_RULES"
         }
       ]
     },
@@ -744,7 +758,7 @@
       "source_refs": [
         {
           "path": "RoomDNS/Shared/RestrictionState.swift",
-          "line": 345
+          "line": 1854
         }
       ]
     },
@@ -757,21 +771,21 @@
       "source_refs": [
         {
           "path": "RoomDNS/App/ContentView.swift",
-          "line": 155,
+          "line": 625,
           "symbol_or_anchor": "safetyReleasePresented = true"
         },
         {
           "path": "RoomDNS/App/ContentView.swift",
-          "line": 1286,
+          "line": 2877,
           "symbol_or_anchor": "private struct SafetyReleaseView"
         },
         {
           "path": "RoomDNS/App/AppModel.swift",
-          "line": 526
+          "line": 1524
         },
         {
           "path": "RoomDNS/Shared/RestrictionState.swift",
-          "line": 287
+          "line": 1531
         }
       ]
     },
@@ -784,12 +798,12 @@
       "source_refs": [
         {
           "path": "RoomDNS/App/ContentView.swift",
-          "line": 1466,
+          "line": 3240,
           "symbol_or_anchor": "struct RoomSpirit: View"
         },
         {
           "path": "RoomDNS/en.lproj/Localizable.strings",
-          "line": 302
+          "line": 276
         },
         {
           "path": "RoomDNS/Assets.xcassets/OffzoneNook-portraits-welcome.imageset/art.png"
@@ -814,39 +828,57 @@
         },
         {
           "path": "RoomDNS/App/AccountStore.swift",
-          "symbol_or_anchor": "spendUnlockPass(sessionID:)"
+          "symbol_or_anchor": "spendUnlockPass(sessionID:)",
+          "line": 661
         },
         {
           "path": "RoomDNS/Shared/RestrictionState.swift",
-          "symbol_or_anchor": "restoreAccess(usingUnlockPass:at:calendar:)"
+          "symbol_or_anchor": "restoreAccess(usingUnlockPass:at:calendar:)",
+          "line": 1538
         },
         {
           "path": "functions/index.js",
           "symbol_or_anchor": "spendUnlockPass",
-          "line": 14
+          "line": 34
         },
         {
           "path": "RoomDNS/App/AccountStore.swift",
           "symbol_or_anchor": "reconcilePreviousUnlockPass()",
-          "line": 524
+          "line": 708
         },
         {
           "path": "functions/index.js",
           "symbol_or_anchor": "reconcileUnlockPass",
-          "line": 59
+          "line": 78
         }
       ]
     },
     {
       "id": "feature.protected_time_history",
-      "label": "집중 세션 기록·최근 7일 보호 시간",
+      "label": "기기 내 최근 7일 집중 기록·완료율·연속 일수·하루 한도 인사이트",
       "kind": "feature",
-      "status": "planned_not_implemented",
+      "status": "implemented_unverified",
       "confidence": "INFERRED",
       "source_refs": [
         {
-          "path": "PRODUCT.md",
-          "section": "MVP Scope"
+          "path": "RoomDNS/Shared/RestrictionState.swift",
+          "line": 251,
+          "symbol_or_anchor": "enum FocusStatsStore"
+        },
+        {
+          "path": "RoomDNS/App/ContentView.swift",
+          "line": 1450,
+          "symbol_or_anchor": "private var insightsTab"
+        },
+        {
+          "path": "android/app/src/main/java/com/exchip/offzone/RulePolicy.kt",
+          "line": 171,
+          "symbol_or_anchor": "object FocusStatsStore"
+        },
+        {
+          "path": "android/app/src/main/java/com/exchip/offzone/UsageLimitTracker.kt",
+          "line": 32,
+          "symbol_or_anchor": "object UsageLimitTracker"
         }
       ]
     },
@@ -876,7 +908,7 @@
         },
         {
           "path": "RoomDNS/Shared/RestrictionState.swift",
-          "line": 345
+          "line": 1854
         }
       ]
     },
@@ -889,7 +921,7 @@
       "source_refs": [
         {
           "path": "RoomDNS/Shared/RestrictionState.swift",
-          "line": 204,
+          "line": 1001,
           "symbol_or_anchor": "struct RuntimeState"
         }
       ]
@@ -903,7 +935,7 @@
       "source_refs": [
         {
           "path": "RoomDNS/Shared/RestrictionState.swift",
-          "line": 280,
+          "line": 1159,
           "symbol_or_anchor": "private static func accessRuntime"
         }
       ]
@@ -917,7 +949,7 @@
       "source_refs": [
         {
           "path": "RoomDNS/Shared/RestrictionState.swift",
-          "line": 282,
+          "line": 1165,
           "symbol_or_anchor": "let lockURL ="
         }
       ]
@@ -931,7 +963,7 @@
       "source_refs": [
         {
           "path": "RoomDNS/Shared/RestrictionState.swift",
-          "line": 356,
+          "line": 1343,
           "symbol_or_anchor": "static func saveRules"
         }
       ]
@@ -945,12 +977,12 @@
       "source_refs": [
         {
           "path": "RoomDNS/App/AppModel.swift",
-          "line": 394,
+          "line": 728,
           "symbol_or_anchor": "func deleteRule"
         },
         {
           "path": "RoomDNS/App/ContentView.swift",
-          "line": 200,
+          "line": 416,
           "symbol_or_anchor": "\"Delete rule?\""
         }
       ]
@@ -964,22 +996,22 @@
       "source_refs": [
         {
           "path": "RoomDNS/App/ContentView.swift",
-          "line": 32,
+          "line": 140,
           "symbol_or_anchor": "enum RoomSpiritState"
         },
         {
           "path": "RoomDNS/App/ContentView.swift",
-          "line": 1438,
+          "line": 3212,
           "symbol_or_anchor": "struct RoomSpiritReaction"
         },
         {
           "path": "RoomDNS/App/ContentView.swift",
-          "line": 1466,
+          "line": 3240,
           "symbol_or_anchor": "struct RoomSpirit: View"
         },
         {
           "path": "RoomDNS/App/ContentView.swift",
-          "line": 891,
+          "line": 2281,
           "symbol_or_anchor": "private func recordVisit"
         }
       ]
@@ -1101,7 +1133,8 @@
       "source_refs": [
         {
           "path": "android/app/src/main/java/com/exchip/offzone/MainActivity.kt",
-          "symbol_or_anchor": "MainActivity"
+          "symbol_or_anchor": "MainActivity",
+          "line": 77
         }
       ]
     },
@@ -1114,7 +1147,8 @@
       "source_refs": [
         {
           "path": "android/app/src/main/java/com/exchip/offzone/AppSelection.kt",
-          "symbol_or_anchor": "AppSelection"
+          "symbol_or_anchor": "AppSelection",
+          "line": 17
         }
       ]
     },
@@ -1127,7 +1161,8 @@
       "source_refs": [
         {
           "path": "android/app/src/main/java/com/exchip/offzone/FocusController.kt",
-          "symbol_or_anchor": "FocusController"
+          "symbol_or_anchor": "FocusController",
+          "line": 49
         }
       ]
     },
@@ -1140,7 +1175,8 @@
       "source_refs": [
         {
           "path": "android/app/src/main/java/com/exchip/offzone/FocusSession.kt",
-          "symbol_or_anchor": "FocusSession"
+          "symbol_or_anchor": "FocusSession",
+          "line": 6
         }
       ]
     },
@@ -1153,7 +1189,8 @@
       "source_refs": [
         {
           "path": "android/app/src/main/java/com/exchip/offzone/FocusAccessibilityService.kt",
-          "symbol_or_anchor": "FocusAccessibilityService"
+          "symbol_or_anchor": "FocusAccessibilityService",
+          "line": 30
         }
       ]
     },
@@ -1166,7 +1203,8 @@
       "source_refs": [
         {
           "path": "android/app/src/main/java/com/exchip/offzone/RuleStore.kt",
-          "symbol_or_anchor": "RuleStore"
+          "symbol_or_anchor": "RuleStore",
+          "line": 10
         }
       ]
     },
@@ -1179,7 +1217,8 @@
       "source_refs": [
         {
           "path": "android/app/src/main/java/com/exchip/offzone/RulePolicy.kt",
-          "symbol_or_anchor": "RulePolicy"
+          "symbol_or_anchor": "RulePolicy",
+          "line": 421
         }
       ]
     },
@@ -1231,7 +1270,8 @@
       "source_refs": [
         {
           "path": "android/app/src/main/java/com/exchip/offzone/JournalScreen.kt",
-          "symbol_or_anchor": "JournalScreen"
+          "symbol_or_anchor": "JournalScreen",
+          "line": 248
         }
       ]
     },
@@ -1244,7 +1284,8 @@
       "source_refs": [
         {
           "path": "android/app/src/main/java/com/exchip/offzone/OnboardingScreen.kt",
-          "symbol_or_anchor": "OnboardingScreen"
+          "symbol_or_anchor": "OnboardingScreen",
+          "line": 50
         }
       ]
     },
@@ -1257,7 +1298,8 @@
       "source_refs": [
         {
           "path": "android/app/src/main/java/com/exchip/offzone/PlacePickerScreen.kt",
-          "symbol_or_anchor": "PlacePickerScreen"
+          "symbol_or_anchor": "PlacePickerScreen",
+          "line": 64
         }
       ]
     },
@@ -1270,7 +1312,8 @@
       "source_refs": [
         {
           "path": "android/app/src/main/java/com/exchip/offzone/RuleEditorScreen.kt",
-          "symbol_or_anchor": "RuleEditorScreen"
+          "symbol_or_anchor": "RuleEditorScreen",
+          "line": 205
         }
       ]
     },
@@ -1298,7 +1341,7 @@
       "source_refs": [
         {
           "path": "RoomDNS/App/RoomDNSApp.swift",
-          "line": 6,
+          "line": 21,
           "symbol_or_anchor": "@StateObject"
         }
       ]
@@ -1311,7 +1354,7 @@
       "source_refs": [
         {
           "path": "RoomDNS/App/RoomDNSApp.swift",
-          "line": 11,
+          "line": 26,
           "symbol_or_anchor": "ContentView(model:"
         }
       ]
@@ -1324,7 +1367,7 @@
       "source_refs": [
         {
           "path": "RoomDNS/App/ContentView.swift",
-          "line": 1231,
+          "line": 2682,
           "symbol_or_anchor": "private func saveAndFinish"
         }
       ]
@@ -1337,7 +1380,7 @@
       "source_refs": [
         {
           "path": "RoomDNS/App/AppModel.swift",
-          "line": 19,
+          "line": 57,
           "symbol_or_anchor": "@Published var selection"
         }
       ]
@@ -1350,7 +1393,7 @@
       "source_refs": [
         {
           "path": "RoomDNS/App/ContentView.swift",
-          "line": 169,
+          "line": 341,
           "symbol_or_anchor": ".familyActivityPicker("
         }
       ]
@@ -1363,7 +1406,7 @@
       "source_refs": [
         {
           "path": "RoomDNS/App/ContentView.swift",
-          "line": 495,
+          "line": 1820,
           "symbol_or_anchor": "private var placeMapPicker"
         }
       ]
@@ -1376,7 +1419,7 @@
       "source_refs": [
         {
           "path": "RoomDNS/App/AppModel.swift",
-          "line": 248,
+          "line": 455,
           "symbol_or_anchor": "func requestScreenTimeAuthorization"
         }
       ]
@@ -1389,7 +1432,7 @@
       "source_refs": [
         {
           "path": "RoomDNS/App/AppModel.swift",
-          "line": 785,
+          "line": 1750,
           "symbol_or_anchor": "private func configurePlaceMonitor"
         }
       ]
@@ -1402,7 +1445,7 @@
       "source_refs": [
         {
           "path": "RoomDNS/App/AppModel.swift",
-          "line": 846,
+          "line": 1799,
           "symbol_or_anchor": "private func handlePlaceEvent"
         }
       ]
@@ -1415,8 +1458,8 @@
       "source_refs": [
         {
           "path": "RoomDNS/App/AppModel.swift",
-          "line": 501,
-          "symbol_or_anchor": "private func registerSchedule"
+          "line": 935,
+          "symbol_or_anchor": "private func registerSlotMonitor"
         }
       ]
     },
@@ -1441,7 +1484,7 @@
       "source_refs": [
         {
           "path": "RoomDNS/App/AppModel.swift",
-          "line": 352,
+          "line": 662,
           "symbol_or_anchor": "func saveRule"
         }
       ]
@@ -1454,7 +1497,7 @@
       "source_refs": [
         {
           "path": "RoomDNS/Shared/RestrictionState.swift",
-          "line": 356,
+          "line": 1343,
           "symbol_or_anchor": "static func saveRules"
         }
       ]
@@ -1467,8 +1510,8 @@
       "source_refs": [
         {
           "path": "RoomDNS/App/AppModel.swift",
-          "line": 474,
-          "symbol_or_anchor": "try SharedState.activate(rule)"
+          "line": 882,
+          "symbol_or_anchor": "try SharedState.enableRule(rule)"
         }
       ]
     },
@@ -1480,7 +1523,7 @@
       "source_refs": [
         {
           "path": "RoomDNS/Shared/RestrictionState.swift",
-          "line": 282,
+          "line": 1165,
           "symbol_or_anchor": "let lockURL ="
         }
       ]
@@ -1493,7 +1536,7 @@
       "source_refs": [
         {
           "path": "RoomDNS/Shared/RestrictionState.swift",
-          "line": 280,
+          "line": 1159,
           "symbol_or_anchor": "private static func accessRuntime"
         }
       ]
@@ -1506,7 +1549,7 @@
       "source_refs": [
         {
           "path": "RoomDNS/Shared/RestrictionState.swift",
-          "line": 329,
+          "line": 1259,
           "symbol_or_anchor": "JSONEncoder().encode(state).write"
         }
       ]
@@ -1519,7 +1562,7 @@
       "source_refs": [
         {
           "path": "RoomDNS/Shared/RestrictionState.swift",
-          "line": 232,
+          "line": 1103,
           "symbol_or_anchor": "func shouldShield(at date:"
         }
       ]
@@ -1532,7 +1575,7 @@
       "source_refs": [
         {
           "path": "RoomDNS/Shared/RestrictionState.swift",
-          "line": 514,
+          "line": 1713,
           "symbol_or_anchor": "static func reconcileRestrictions"
         }
       ]
@@ -1545,7 +1588,7 @@
       "source_refs": [
         {
           "path": "RoomDNS/Shared/RestrictionState.swift",
-          "line": 534,
+          "line": 1854,
           "symbol_or_anchor": "private static func apply"
         }
       ]
@@ -1558,7 +1601,7 @@
       "source_refs": [
         {
           "path": "RoomDNS/Shared/RestrictionState.swift",
-          "line": 534,
+          "line": 1854,
           "symbol_or_anchor": "private static func apply"
         }
       ]
@@ -1571,7 +1614,7 @@
       "source_refs": [
         {
           "path": "Extensions/DeviceActivityMonitor/DeviceActivityMonitorExtension.swift",
-          "line": 8,
+          "line": 10,
           "symbol_or_anchor": "SharedState.reconcileRestrictions"
         }
       ]
@@ -1584,7 +1627,7 @@
       "source_refs": [
         {
           "path": "Extensions/ShieldConfiguration/ShieldConfigurationExtension.swift",
-          "line": 34,
+          "line": 56,
           "symbol_or_anchor": "override func configuration(shielding application:"
         }
       ]
@@ -1597,7 +1640,7 @@
       "source_refs": [
         {
           "path": "Extensions/ShieldAction/ShieldActionExtension.swift",
-          "line": 19,
+          "line": 21,
           "symbol_or_anchor": "override func handle("
         }
       ]
@@ -1636,7 +1679,7 @@
       "source_refs": [
         {
           "path": "RoomDNS.xcodeproj/project.pbxproj",
-          "line": 436,
+          "line": 456,
           "symbol_or_anchor": "developmentRegion = en"
         }
       ]
@@ -1649,7 +1692,7 @@
       "source_refs": [
         {
           "path": "RoomDNS/App/ContentView.swift",
-          "line": 155,
+          "line": 625,
           "symbol_or_anchor": "safetyReleasePresented = true"
         }
       ]
@@ -1662,7 +1705,7 @@
       "source_refs": [
         {
           "path": "RoomDNS/Shared/RestrictionState.swift",
-          "line": 444,
+          "line": 1531,
           "symbol_or_anchor": "static func restoreAccess"
         }
       ]
@@ -1675,7 +1718,7 @@
       "source_refs": [
         {
           "path": "RoomDNS/App/AppModel.swift",
-          "line": 352,
+          "line": 662,
           "symbol_or_anchor": "func saveRule"
         }
       ]
@@ -1688,7 +1731,7 @@
       "source_refs": [
         {
           "path": "RoomDNS/App/AppModel.swift",
-          "line": 449,
+          "line": 846,
           "symbol_or_anchor": "func activateRule"
         }
       ]
@@ -1701,7 +1744,7 @@
       "source_refs": [
         {
           "path": "RoomDNS/App/AppModel.swift",
-          "line": 394,
+          "line": 728,
           "symbol_or_anchor": "func deleteRule"
         }
       ]
@@ -2482,11 +2525,11 @@
       "source_refs": [
         {
           "path": "RoomDNS/App/AppModel.swift",
-          "line": 230
+          "line": 455
         },
         {
           "path": "RoomDNS/App/ContentView.swift",
-          "line": 169,
+          "line": 341,
           "symbol_or_anchor": ".familyActivityPicker("
         }
       ]
@@ -2499,11 +2542,11 @@
       "source_refs": [
         {
           "path": "RoomDNS/App/AppModel.swift",
-          "line": 230
+          "line": 455
         },
         {
           "path": "RoomDNS/App/ContentView.swift",
-          "line": 169,
+          "line": 341,
           "symbol_or_anchor": ".familyActivityPicker("
         }
       ]
@@ -2516,11 +2559,11 @@
       "source_refs": [
         {
           "path": "RoomDNS/App/AppModel.swift",
-          "line": 230
+          "line": 455
         },
         {
           "path": "RoomDNS/App/ContentView.swift",
-          "line": 169,
+          "line": 341,
           "symbol_or_anchor": ".familyActivityPicker("
         }
       ]
@@ -2557,17 +2600,17 @@
       "source_refs": [
         {
           "path": "RoomDNS/App/AppModel.swift",
-          "line": 615,
+          "line": 1461,
           "symbol_or_anchor": "private func updatePlaceArrival"
         },
         {
           "path": "RoomDNS/Shared/RestrictionState.swift",
-          "line": 55,
+          "line": 781,
           "symbol_or_anchor": "static func placePresence"
         },
         {
           "path": "RoomDNS/Shared/RestrictionState.swift",
-          "line": 503,
+          "line": 1622,
           "symbol_or_anchor": "static func startPlaceFocus"
         }
       ]
@@ -2580,17 +2623,17 @@
       "source_refs": [
         {
           "path": "RoomDNS/App/AppModel.swift",
-          "line": 615,
+          "line": 1461,
           "symbol_or_anchor": "private func updatePlaceArrival"
         },
         {
           "path": "RoomDNS/Shared/RestrictionState.swift",
-          "line": 55,
+          "line": 781,
           "symbol_or_anchor": "static func placePresence"
         },
         {
           "path": "RoomDNS/Shared/RestrictionState.swift",
-          "line": 503,
+          "line": 1622,
           "symbol_or_anchor": "static func startPlaceFocus"
         }
       ]
@@ -2603,17 +2646,17 @@
       "source_refs": [
         {
           "path": "RoomDNS/App/AppModel.swift",
-          "line": 615,
+          "line": 1461,
           "symbol_or_anchor": "private func updatePlaceArrival"
         },
         {
           "path": "RoomDNS/Shared/RestrictionState.swift",
-          "line": 55,
+          "line": 781,
           "symbol_or_anchor": "static func placePresence"
         },
         {
           "path": "RoomDNS/Shared/RestrictionState.swift",
-          "line": 503,
+          "line": 1622,
           "symbol_or_anchor": "static func startPlaceFocus"
         }
       ]
@@ -2662,11 +2705,11 @@
       "source_refs": [
         {
           "path": "RoomDNS/App/AppModel.swift",
-          "line": 441
+          "line": 935
         },
         {
           "path": "RoomDNS/Shared/RestrictionState.swift",
-          "line": 51
+          "line": 802
         }
       ]
     },
@@ -2678,11 +2721,11 @@
       "source_refs": [
         {
           "path": "RoomDNS/App/AppModel.swift",
-          "line": 441
+          "line": 935
         },
         {
           "path": "RoomDNS/Shared/RestrictionState.swift",
-          "line": 51
+          "line": 802
         }
       ]
     },
@@ -2694,11 +2737,11 @@
       "source_refs": [
         {
           "path": "RoomDNS/App/AppModel.swift",
-          "line": 441
+          "line": 935
         },
         {
           "path": "RoomDNS/Shared/RestrictionState.swift",
-          "line": 51
+          "line": 802
         }
       ]
     },
@@ -2710,11 +2753,11 @@
       "source_refs": [
         {
           "path": "RoomDNS/App/AppModel.swift",
-          "line": 441
+          "line": 935
         },
         {
           "path": "RoomDNS/Shared/RestrictionState.swift",
-          "line": 51
+          "line": 802
         }
       ]
     },
@@ -2750,15 +2793,15 @@
       "source_refs": [
         {
           "path": "RoomDNS/App/AppModel.swift",
-          "line": 303
+          "line": 662
         },
         {
           "path": "RoomDNS/App/AppModel.swift",
-          "line": 402
+          "line": 846
         },
         {
           "path": "RoomDNS/App/AppModel.swift",
-          "line": 348
+          "line": 728
         }
       ]
     },
@@ -2770,15 +2813,15 @@
       "source_refs": [
         {
           "path": "RoomDNS/App/AppModel.swift",
-          "line": 303
+          "line": 662
         },
         {
           "path": "RoomDNS/App/AppModel.swift",
-          "line": 402
+          "line": 846
         },
         {
           "path": "RoomDNS/App/AppModel.swift",
-          "line": 348
+          "line": 728
         }
       ]
     },
@@ -2790,15 +2833,15 @@
       "source_refs": [
         {
           "path": "RoomDNS/App/AppModel.swift",
-          "line": 303
+          "line": 662
         },
         {
           "path": "RoomDNS/App/AppModel.swift",
-          "line": 402
+          "line": 846
         },
         {
           "path": "RoomDNS/App/AppModel.swift",
-          "line": 348
+          "line": 728
         }
       ]
     },
@@ -2810,15 +2853,15 @@
       "source_refs": [
         {
           "path": "RoomDNS/App/AppModel.swift",
-          "line": 303
+          "line": 662
         },
         {
           "path": "RoomDNS/App/AppModel.swift",
-          "line": 402
+          "line": 846
         },
         {
           "path": "RoomDNS/App/AppModel.swift",
-          "line": 348
+          "line": 728
         }
       ]
     },
@@ -2830,15 +2873,15 @@
       "source_refs": [
         {
           "path": "RoomDNS/App/AppModel.swift",
-          "line": 303
+          "line": 662
         },
         {
           "path": "RoomDNS/App/AppModel.swift",
-          "line": 402
+          "line": 846
         },
         {
           "path": "RoomDNS/App/AppModel.swift",
-          "line": 348
+          "line": 728
         }
       ]
     },
@@ -2850,15 +2893,15 @@
       "source_refs": [
         {
           "path": "RoomDNS/App/AppModel.swift",
-          "line": 303
+          "line": 662
         },
         {
           "path": "RoomDNS/App/AppModel.swift",
-          "line": 402
+          "line": 846
         },
         {
           "path": "RoomDNS/App/AppModel.swift",
-          "line": 348
+          "line": 728
         }
       ]
     },
@@ -2894,7 +2937,7 @@
       "source_refs": [
         {
           "path": "RoomDNS/Shared/RestrictionState.swift",
-          "line": 345
+          "line": 1854
         }
       ]
     },
@@ -2906,7 +2949,7 @@
       "source_refs": [
         {
           "path": "RoomDNS/Shared/RestrictionState.swift",
-          "line": 345
+          "line": 1854
         }
       ]
     },
@@ -2918,7 +2961,7 @@
       "source_refs": [
         {
           "path": "RoomDNS/Shared/RestrictionState.swift",
-          "line": 345
+          "line": 1854
         }
       ]
     },
@@ -2930,7 +2973,7 @@
       "source_refs": [
         {
           "path": "RoomDNS/Shared/RestrictionState.swift",
-          "line": 345
+          "line": 1854
         }
       ]
     },
@@ -2954,21 +2997,21 @@
       "source_refs": [
         {
           "path": "RoomDNS/App/ContentView.swift",
-          "line": 155,
+          "line": 625,
           "symbol_or_anchor": "safetyReleasePresented = true"
         },
         {
           "path": "RoomDNS/App/ContentView.swift",
-          "line": 1286,
+          "line": 2877,
           "symbol_or_anchor": "private struct SafetyReleaseView"
         },
         {
           "path": "RoomDNS/App/AppModel.swift",
-          "line": 526
+          "line": 1524
         },
         {
           "path": "RoomDNS/Shared/RestrictionState.swift",
-          "line": 287
+          "line": 1531
         }
       ]
     },
@@ -2980,21 +3023,21 @@
       "source_refs": [
         {
           "path": "RoomDNS/App/ContentView.swift",
-          "line": 155,
+          "line": 625,
           "symbol_or_anchor": "safetyReleasePresented = true"
         },
         {
           "path": "RoomDNS/App/ContentView.swift",
-          "line": 1286,
+          "line": 2877,
           "symbol_or_anchor": "private struct SafetyReleaseView"
         },
         {
           "path": "RoomDNS/App/AppModel.swift",
-          "line": 526
+          "line": 1524
         },
         {
           "path": "RoomDNS/Shared/RestrictionState.swift",
-          "line": 287
+          "line": 1531
         }
       ]
     },
@@ -3006,21 +3049,21 @@
       "source_refs": [
         {
           "path": "RoomDNS/App/ContentView.swift",
-          "line": 155,
+          "line": 625,
           "symbol_or_anchor": "safetyReleasePresented = true"
         },
         {
           "path": "RoomDNS/App/ContentView.swift",
-          "line": 1286,
+          "line": 2877,
           "symbol_or_anchor": "private struct SafetyReleaseView"
         },
         {
           "path": "RoomDNS/App/AppModel.swift",
-          "line": 526
+          "line": 1524
         },
         {
           "path": "RoomDNS/Shared/RestrictionState.swift",
-          "line": 287
+          "line": 1531
         }
       ]
     },
@@ -3032,21 +3075,21 @@
       "source_refs": [
         {
           "path": "RoomDNS/App/ContentView.swift",
-          "line": 155,
+          "line": 625,
           "symbol_or_anchor": "safetyReleasePresented = true"
         },
         {
           "path": "RoomDNS/App/ContentView.swift",
-          "line": 1286,
+          "line": 2877,
           "symbol_or_anchor": "private struct SafetyReleaseView"
         },
         {
           "path": "RoomDNS/App/AppModel.swift",
-          "line": 526
+          "line": 1524
         },
         {
           "path": "RoomDNS/Shared/RestrictionState.swift",
-          "line": 287
+          "line": 1531
         }
       ]
     },
@@ -3058,21 +3101,21 @@
       "source_refs": [
         {
           "path": "RoomDNS/App/ContentView.swift",
-          "line": 155,
+          "line": 625,
           "symbol_or_anchor": "safetyReleasePresented = true"
         },
         {
           "path": "RoomDNS/App/ContentView.swift",
-          "line": 1286,
+          "line": 2877,
           "symbol_or_anchor": "private struct SafetyReleaseView"
         },
         {
           "path": "RoomDNS/App/AppModel.swift",
-          "line": 526
+          "line": 1524
         },
         {
           "path": "RoomDNS/Shared/RestrictionState.swift",
-          "line": 287
+          "line": 1531
         }
       ]
     },
@@ -3084,21 +3127,21 @@
       "source_refs": [
         {
           "path": "RoomDNS/App/ContentView.swift",
-          "line": 155,
+          "line": 625,
           "symbol_or_anchor": "safetyReleasePresented = true"
         },
         {
           "path": "RoomDNS/App/ContentView.swift",
-          "line": 1286,
+          "line": 2877,
           "symbol_or_anchor": "private struct SafetyReleaseView"
         },
         {
           "path": "RoomDNS/App/AppModel.swift",
-          "line": 526
+          "line": 1524
         },
         {
           "path": "RoomDNS/Shared/RestrictionState.swift",
-          "line": 287
+          "line": 1531
         }
       ]
     },
@@ -3146,12 +3189,12 @@
       "source_refs": [
         {
           "path": "RoomDNS/App/ContentView.swift",
-          "line": 1466,
+          "line": 3240,
           "symbol_or_anchor": "struct RoomSpirit: View"
         },
         {
           "path": "RoomDNS/en.lproj/Localizable.strings",
-          "line": 302
+          "line": 276
         }
       ]
     },
@@ -3163,12 +3206,12 @@
       "source_refs": [
         {
           "path": "RoomDNS/App/ContentView.swift",
-          "line": 1466,
+          "line": 3240,
           "symbol_or_anchor": "struct RoomSpirit: View"
         },
         {
           "path": "RoomDNS/en.lproj/Localizable.strings",
-          "line": 302
+          "line": 276
         }
       ]
     },
@@ -3304,7 +3347,7 @@
         },
         {
           "path": "RoomDNS/Shared/RestrictionState.swift",
-          "line": 345
+          "line": 1854
         }
       ]
     },
@@ -3320,7 +3363,7 @@
         },
         {
           "path": "RoomDNS/Shared/RestrictionState.swift",
-          "line": 345
+          "line": 1854
         }
       ]
     },
@@ -3476,17 +3519,17 @@
       "source_refs": [
         {
           "path": "RoomDNS/App/ContentView.swift",
-          "line": 869,
+          "line": 2253,
           "symbol_or_anchor": "private var homeSpiritState"
         },
         {
           "path": "RoomDNS/App/ContentView.swift",
-          "line": 882,
+          "line": 2266,
           "symbol_or_anchor": "private func activate("
         },
         {
           "path": "RoomDNS/App/ContentView.swift",
-          "line": 1231,
+          "line": 2682,
           "symbol_or_anchor": "private func saveAndFinish"
         }
       ]
@@ -3499,12 +3542,12 @@
       "source_refs": [
         {
           "path": "RoomDNS/App/ContentView.swift",
-          "line": 869,
+          "line": 2253,
           "symbol_or_anchor": "private var homeSpiritState"
         },
         {
           "path": "RoomDNS/App/ContentView.swift",
-          "line": 1205,
+          "line": 2637,
           "symbol_or_anchor": "private var homeNeedsAction"
         }
       ]
@@ -3517,7 +3560,7 @@
       "source_refs": [
         {
           "path": "RoomDNS/App/ContentView.swift",
-          "line": 1466,
+          "line": 3240,
           "symbol_or_anchor": "struct RoomSpirit: View"
         }
       ]
@@ -3530,7 +3573,7 @@
       "source_refs": [
         {
           "path": "RoomDNS/App/ContentView.swift",
-          "line": 1525,
+          "line": 3299,
           "symbol_or_anchor": "private func sayHello"
         }
       ]
@@ -3599,13 +3642,13 @@
       "source_refs": [
         {
           "path": "RoomDNS/Shared/RestrictionState.swift",
-          "line": 19,
+          "line": 641,
           "symbol_or_anchor": "case nfc"
         },
         {
           "path": "RoomDNS/Shared/RestrictionState.swift",
-          "line": 309,
-          "symbol_or_anchor": "if state.rule?.placeMode == .nfc"
+          "line": 1021,
+          "symbol_or_anchor": "if rule?.placeMode == .nfc"
         }
       ]
     },
@@ -3804,7 +3847,7 @@
       "source_refs": [
         {
           "path": "android/app/src/main/java/com/exchip/offzone/OnboardingScreen.kt",
-          "line": 42,
+          "line": 73,
           "symbol_or_anchor": "NookCatView"
         }
       ]
@@ -3822,11 +3865,11 @@
       "source_refs": [
         {
           "path": "RoomDNS/App/AppModel.swift",
-          "line": 230
+          "line": 455
         },
         {
           "path": "RoomDNS/App/ContentView.swift",
-          "line": 169,
+          "line": 341,
           "symbol_or_anchor": ".familyActivityPicker("
         }
       ]
@@ -3841,17 +3884,17 @@
       "source_refs": [
         {
           "path": "RoomDNS/App/AppModel.swift",
-          "line": 615,
+          "line": 1461,
           "symbol_or_anchor": "private func updatePlaceArrival"
         },
         {
           "path": "RoomDNS/Shared/RestrictionState.swift",
-          "line": 55,
+          "line": 781,
           "symbol_or_anchor": "static func placePresence"
         },
         {
           "path": "RoomDNS/Shared/RestrictionState.swift",
-          "line": 503,
+          "line": 1622,
           "symbol_or_anchor": "static func startPlaceFocus"
         }
       ]
@@ -3867,13 +3910,13 @@
       "source_refs": [
         {
           "path": "RoomDNS/Shared/RestrictionState.swift",
-          "line": 19,
+          "line": 641,
           "symbol_or_anchor": "case nfc"
         },
         {
           "path": "RoomDNS/Shared/RestrictionState.swift",
-          "line": 309,
-          "symbol_or_anchor": "if state.rule?.placeMode == .nfc"
+          "line": 1021,
+          "symbol_or_anchor": "if rule?.placeMode == .nfc"
         }
       ]
     },
@@ -3888,17 +3931,17 @@
       "source_refs": [
         {
           "path": "RoomDNS/App/AppModel.swift",
-          "line": 441
+          "line": 935
         },
         {
           "path": "RoomDNS/Shared/RestrictionState.swift",
-          "line": 51
+          "line": 802
         }
       ]
     },
     {
       "id": "rule_presets",
-      "status": "partial",
+      "status": "implemented_unverified",
       "node_id": "feature.rule_presets",
       "work_ids": [
         "RULE-01",
@@ -3906,16 +3949,24 @@
       ],
       "source_refs": [
         {
-          "path": "RoomDNS/App/AppModel.swift",
-          "line": 303
+          "path": "RoomDNS/Shared/RestrictionState.swift",
+          "line": 103,
+          "symbol_or_anchor": "struct SmartRuleTemplate"
         },
         {
           "path": "RoomDNS/App/AppModel.swift",
-          "line": 402
+          "line": 645,
+          "symbol_or_anchor": "func applyTemplate"
         },
         {
           "path": "RoomDNS/App/AppModel.swift",
-          "line": 348
+          "line": 662,
+          "symbol_or_anchor": "func saveRule"
+        },
+        {
+          "path": "RoomDNS/App/AppModel.swift",
+          "line": 809,
+          "symbol_or_anchor": "func setRuleEnabled"
         }
       ]
     },
@@ -3929,7 +3980,7 @@
       "source_refs": [
         {
           "path": "RoomDNS/Shared/RestrictionState.swift",
-          "line": 345
+          "line": 1854
         }
       ]
     },
@@ -3945,21 +3996,21 @@
       "source_refs": [
         {
           "path": "RoomDNS/App/ContentView.swift",
-          "line": 155,
+          "line": 625,
           "symbol_or_anchor": "safetyReleasePresented = true"
         },
         {
           "path": "RoomDNS/App/ContentView.swift",
-          "line": 1286,
+          "line": 2877,
           "symbol_or_anchor": "private struct SafetyReleaseView"
         },
         {
           "path": "RoomDNS/App/AppModel.swift",
-          "line": 526
+          "line": 1524
         },
         {
           "path": "RoomDNS/Shared/RestrictionState.swift",
-          "line": 287
+          "line": 1531
         }
       ]
     },
@@ -3973,16 +4024,16 @@
       "source_refs": [
         {
           "path": "RoomDNS/App/ContentView.swift",
-          "line": 1466,
+          "line": 3240,
           "symbol_or_anchor": "struct RoomSpirit: View"
         },
         {
           "path": "RoomDNS/en.lproj/Localizable.strings",
-          "line": 302
+          "line": 276
         },
         {
           "path": "RoomDNS/App/ContentView.swift",
-          "line": 1534,
+          "line": 3308,
           "symbol_or_anchor": "private func drawing(in size: CGSize, motion: RoomSpiritMotion, reaction: RoomSpiritReaction) -> some View"
         },
         {
@@ -4010,22 +4061,24 @@
         },
         {
           "path": "RoomDNS/App/AccountStore.swift",
-          "symbol_or_anchor": "spendUnlockPass(sessionID:)"
+          "symbol_or_anchor": "spendUnlockPass(sessionID:)",
+          "line": 661
         },
         {
           "path": "RoomDNS/Shared/RestrictionState.swift",
-          "symbol_or_anchor": "restoreAccess(usingUnlockPass:at:calendar:)"
+          "symbol_or_anchor": "restoreAccess(usingUnlockPass:at:calendar:)",
+          "line": 1538
         },
         {
           "path": "functions/index.js",
           "symbol_or_anchor": "spendUnlockPass",
-          "line": 14
+          "line": 34
         }
       ]
     },
     {
       "id": "protected_time_history",
-      "status": "planned_not_implemented",
+      "status": "implemented_unverified",
       "node_id": "feature.protected_time_history",
       "work_ids": [
         "INSIGHT-01",
@@ -4033,8 +4086,24 @@
       ],
       "source_refs": [
         {
-          "path": "PRODUCT.md",
-          "section": "MVP Scope"
+          "path": "RoomDNS/Shared/RestrictionState.swift",
+          "line": 251,
+          "symbol_or_anchor": "enum FocusStatsStore"
+        },
+        {
+          "path": "RoomDNS/App/ContentView.swift",
+          "line": 1450,
+          "symbol_or_anchor": "private var insightsTab"
+        },
+        {
+          "path": "android/app/src/main/java/com/exchip/offzone/RulePolicy.kt",
+          "line": 171,
+          "symbol_or_anchor": "object FocusStatsStore"
+        },
+        {
+          "path": "android/app/src/main/java/com/exchip/offzone/UsageLimitTracker.kt",
+          "line": 32,
+          "symbol_or_anchor": "object UsageLimitTracker"
         }
       ]
     },
@@ -4066,7 +4135,7 @@
         },
         {
           "path": "RoomDNS/Shared/RestrictionState.swift",
-          "line": 345
+          "line": 1854
         }
       ]
     },
@@ -4355,8 +4424,8 @@
     "Android listens only to window-state package events with canRetrieveWindowContent=false; after screen-on/user-present clears foreground, an already-visible selected app may remain uncovered until a new window event. Unlock, split-screen, OEM behavior and permission-revocation checks remain open.",
     "Android app picker excludes system apps plus protected home, keyboard, dialer, settings and Offzone packages; enforcement rechecks protected packages. This is an Android first-slice design and does not close the existing iOS essential-exclusion gate."
   ],
-  "metadata_version": "1.3.1",
-  "implementation_revision": "R1-core-in-progress",
+  "metadata_version": "3.0.0",
+  "implementation_revision": "3.0.0",
   "verification": {
     "simulator_tests": {
       "count": 10,
@@ -4374,12 +4443,12 @@
       "source_refs": [
         {
           "path": "RoomDNS/App/ContentView.swift",
-          "line": 875,
+          "line": 2253,
           "symbol_or_anchor": "private var homeSpiritState"
         },
         {
           "path": "RoomDNS/App/ContentView.swift",
-          "line": 1609,
+          "line": 3294,
           "symbol_or_anchor": "private var animationPaused"
         }
       ],
