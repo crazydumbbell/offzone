@@ -106,4 +106,94 @@ class RulePolicyTest {
         assertEquals(0, broken.streakDays)
         assertEquals(90, broken.totalMinutes)
     }
+
+    @Test fun smartTemplatesDailyLimitsAndInsightsSnapshotAreConsistent() {
+        assertEquals(10, RulePolicy.MAX_ENABLED_RULES)
+        assertEquals(RuleKind.SCHEDULE, RuleKind.fromWire("schedule"))
+        assertEquals(RuleKind.DAILY_LIMIT, RuleKind.fromWire("dailyLimit"))
+        assertEquals(RuleKind.SCHEDULE, RuleKind.fromWire(null))
+
+        // SmartRuleTemplate defaults match v3.0 parity spec.
+        val deepWork = SmartRuleTemplate.deepWork
+        assertEquals(RuleKind.SCHEDULE, deepWork.kind)
+        assertEquals(9 * 60, deepWork.startMinutes)
+        assertEquals(12 * 60, deepWork.endMinutes)
+        assertEquals(RulePolicy.WEEKDAYS, deepWork.days)
+        assertTrue(deepWork.anywhereDefault)
+        assertEquals(FocusLockMode.DEEP_LOCK, deepWork.lockMode)
+        assertFalse(deepWork.autoStart)
+
+        val sleepShield = SmartRuleTemplate.sleepShield
+        assertEquals(RuleKind.SCHEDULE, sleepShield.kind)
+        assertEquals(23 * 60, sleepShield.startMinutes)
+        assertEquals(7 * 60, sleepShield.endMinutes)
+        assertEquals(RulePolicy.EVERY_DAY, sleepShield.days)
+        assertTrue(sleepShield.anywhereDefault)
+        assertEquals(FocusLockMode.COOLDOWN, sleepShield.lockMode)
+        assertTrue(sleepShield.autoStart)
+
+        val socialLimit = SmartRuleTemplate.socialLimit
+        assertEquals(RuleKind.DAILY_LIMIT, socialLimit.kind)
+        assertEquals(30, socialLimit.dailyLimitMinutes)
+        assertTrue(socialLimit.anywhereDefault)
+        assertEquals(FocusLockMode.COOLDOWN, socialLimit.lockMode)
+        assertFalse(socialLimit.autoStart)
+
+        val studyZone = SmartRuleTemplate.studyZone
+        assertEquals(RuleKind.SCHEDULE, studyZone.kind)
+        assertEquals(9 * 60, studyZone.startMinutes)
+        assertEquals(21 * 60, studyZone.endMinutes)
+        assertTrue(studyZone.requiresPlaceByDefault)
+        assertFalse(studyZone.anywhereDefault)
+        assertEquals(FocusLockMode.DEEP_LOCK, studyZone.lockMode)
+        val studyDraft = studyZone.toRule(name = "Study Zone", packages = setOf("example.social"))
+        assertFalse(studyDraft.anywhere)
+        assertTrue(studyDraft.copy(anywhere = true).valid())
+
+        // Daily limit validation allows full-day boundaries without requiring 15m schedule window.
+        val dailyLimitRule = socialLimit.toRule(name = "Social 30m", packages = setOf("example.social"))
+        assertTrue(dailyLimitRule.valid())
+        assertFalse(dailyLimitRule.copy(dailyLimitMinutes = 4).valid())
+        assertFalse(dailyLimitRule.copy(dailyLimitMinutes = 721).valid())
+        assertTrue(dailyLimitRule.copy(dailyLimitMinutes = 5).valid())
+        assertTrue(dailyLimitRule.copy(dailyLimitMinutes = 720).valid())
+        assertFalse(dailyLimitRule.copy(days = 0).valid())
+
+        val sleepRule = sleepShield.toRule(name = "Sleep", packages = setOf("example.video"))
+        assertTrue(sleepRule.isAutoStartSchedule)
+        assertFalse(sleepRule.copy(anywhere = false).isAutoStartSchedule)
+        assertFalse(dailyLimitRule.copy(autoStart = true).isAutoStartSchedule)
+
+        // Overnight occurrence start maps Saturday 01:00 back to Friday 23:00.
+        val zone = ZoneId.of("Asia/Seoul")
+        val satEarly = ZonedDateTime.of(2026, 9, 26, 1, 30, 0, 0, zone)
+        val occStart = RulePolicy.scheduleOccurrenceStart(sleepRule, satEarly)
+        assertNotNull(occStart)
+        assertEquals(DayOfWeek.FRIDAY, occStart!!.dayOfWeek)
+        assertEquals(23, occStart.hour)
+
+        // FocusStatsStore insightsSnapshot, deduplication, and recordEarlyExit.
+        val store = FocusStatsStore.InMemoryStatsStorage()
+        val today = java.time.LocalDate.of(2026, 10, 10)
+        val emptyInsights = FocusStatsStore.insightsSnapshot(store, today)
+        assertNull(emptyInsights.completionRatePercent)
+        assertEquals(7, emptyInsights.last7Days.size)
+        assertEquals(0, emptyInsights.weekMinutes)
+
+        FocusStatsStore.recordCompletedSession(store, "k1", 25, today.minusDays(2))
+        FocusStatsStore.recordCompletedSession(store, "k1", 25, today.minusDays(2)) // duplicate ignored
+        FocusStatsStore.recordCompletedSession(store, "k2", 50, today.minusDays(1))
+        FocusStatsStore.recordCompletedSession(store, "k3", 25, today)
+        FocusStatsStore.recordEarlyExit(store)
+
+        val filled = FocusStatsStore.insightsSnapshot(store, today)
+        assertEquals(25, filled.todayMinutes)
+        assertEquals(100, filled.weekMinutes)
+        assertEquals(3, filled.completedSessions)
+        assertEquals(1, filled.earlyExitCount)
+        assertEquals(3, filled.streakDays)
+        assertEquals(75, filled.completionRatePercent)
+        assertEquals(1, filled.last7Days.last().sessions)
+        assertEquals(25, filled.last7Days.last().minutes)
+    }
 }
