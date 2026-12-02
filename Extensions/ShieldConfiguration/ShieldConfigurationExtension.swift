@@ -15,16 +15,27 @@ final class RoomDNSShieldConfiguration: ShieldConfigurationDataSource {
         let pine = UIColor(red: 61 / 255, green: 91 / 255, blue: 63 / 255, alpha: 1)
         let defaults = UserDefaults(suiteName: "group.com.exchip.roomdns")
         let lockMode = defaults?.string(forKey: "shield.activeLockMode")
+        let activeKind = defaults?.string(forKey: "shield.activeKind")
+        let isDailyLimit = activeKind == "dailyLimit"
         let isDeepLock = lockMode == "deepLock"
         let isCooldown = lockMode == "cooldown"
 
-        let iconName = isDeepLock ? "lock.fill" : isCooldown ? "wind" : "line.3.horizontal.decrease"
-        let titleKey = isDeepLock ? "shield_deep_lock_title" : "Your rule is active"
-        let subtitleKey = isDeepLock
-            ? "shield_deep_lock_subtitle"
-            : isCooldown
-                ? "shield_cooldown_subtitle"
-                : "You chose to put this app or website aside. Open Offzone to review your rule or restore access."
+        let iconName: String
+        let titleKey: String
+        let subtitleKey: String
+        if isDailyLimit {
+            iconName = isDeepLock ? "lock.fill" : "hourglass"
+            titleKey = "shield_daily_limit_title"
+            subtitleKey = "shield_daily_limit_subtitle"
+        } else {
+            iconName = isDeepLock ? "lock.fill" : isCooldown ? "wind" : "line.3.horizontal.decrease"
+            titleKey = isDeepLock ? "shield_deep_lock_title" : "Your rule is active"
+            subtitleKey = isDeepLock
+                ? "shield_deep_lock_subtitle"
+                : isCooldown
+                    ? "shield_cooldown_subtitle"
+                    : "You chose to put this app or website aside. Open Offzone to review your rule or restore access."
+        }
         let buttonTitle = if #available(iOS 26.5, *) {
             localized(isDeepLock ? "Done" : "View rule")
         } else {

@@ -15,6 +15,18 @@ private enum RoomScreen: Int {
     case home
 }
 
+private enum AppTab: Hashable {
+    case focus
+    case rules
+    case insights
+}
+
+private enum FocusLauncherMode: String, CaseIterable, Identifiable {
+    case single
+    case intervals
+    var id: String { rawValue }
+}
+
 enum AppRootGate: Equatable {
     case welcome
     case paywall
@@ -160,6 +172,13 @@ struct ContentView: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.requestReview) private var requestReview
     @State private var screen: RoomScreen
+    @State private var selectedTab: AppTab = .focus
+    @State private var launcherMode: FocusLauncherMode = .single
+    @State private var quickDurationMinutes = 25
+    @State private var intervalPreset: IntervalPreset = .pomo25
+    @State private var intervalRounds = IntervalPreset.pomo25.defaultRounds
+    @State private var selectedInsightDayKey: String?
+    @State private var pendingReleaseRuleID: UUID?
     @State private var reviewPromptPending = false
     @State private var permissionDestination: RoomScreen = .targets
     @State private var setupIncludesPermission = false
@@ -219,7 +238,7 @@ struct ContentView: View {
     }
 
     private var isActiveSession: Bool {
-        model.isFocused || model.quickEndsAt != nil || SharedState.shouldShield
+        model.isFocused || model.quickEndsAt != nil || model.intervalState != nil || SharedState.shouldShield
     }
 
     private var previewPaywall: Bool {
@@ -267,7 +286,10 @@ struct ContentView: View {
                             ? roomString(model.quickEndsAt != nil ? "Quick focus" : "In focus")
                             : nil,
                         activeSessionRestore: HardPaywallPolicy.showsPaywallRestoreAccess(hasActiveSession: isActiveSession)
-                            ? { safetyReleasePresented = true }
+                            ? {
+                                pendingReleaseRuleID = nil
+                                safetyReleasePresented = true
+                            }
                             : nil,
                         onHoldDone: { holdingPaywallDone = $0 },
                         onUnlocked: {
@@ -285,7 +307,7 @@ struct ContentView: View {
                         case .schedule:
                             scheduleScreen
                         case .home:
-                            homeScreen
+                            mainTabView
                         }
                     }
                     .id(screen)
@@ -298,7 +320,7 @@ struct ContentView: View {
         .tint(Color.roomAccent)
         .preferredColorScheme(.light)
         .safeAreaInset(edge: .top, spacing: 0) {
-            if rootGate != .paywall {
+            if rootGate != .paywall && !(rootGate == .unlocked && screen == .home) {
                 HStack(spacing: 12) {
                     if !dynamicTypeSize.isAccessibilitySize {
                         Text("OFFZONE")
@@ -307,54 +329,43 @@ struct ContentView: View {
                             .foregroundStyle(Color.roomInk)
                     }
                     Spacer(minLength: 0)
-                    let deepLockHealthy = model.isActiveDeepLock && !homeNeedsAction
-                    if HomeViewPolicy.showsTopBarRestoreAccess(
-                        onHomeScreen: rootGate == .unlocked && screen == .home,
-                        hasActiveSession: isActiveSession,
-                        quickFocusActive: model.quickEndsAt != nil,
-                        ruleFocused: model.isFocused,
-                        shouldShield: SharedState.shouldShield,
-                        deepLockActive: deepLockHealthy
-                    ) {
-                        Button {
-                            safetyReleasePresented = true
-                        } label: {
-                            Label(roomString("Restore access"), systemImage: "arrow.counterclockwise")
-                        }
-                        .font(.suit(.subheadline, weight: .medium))
-                        .foregroundStyle(Color.roomInkSecondary)
-                        .frame(minHeight: 44)
-                    } else if isActiveSession && deepLockHealthy {
-                        Label(roomString("lock_mode_deep_title"), systemImage: "lock.fill")
-                            .font(.suit(.subheadline, weight: .semibold))
-                            .foregroundStyle(Color.roomAccent)
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 6)
-                            .background(Color.roomMint, in: Capsule())
-                            .accessibilityLabel(roomString("lock_mode_deep_title"))
-                    }
+                    topSessionBadgeOrRestore(onHomeFocusTab: false)
                 }
                 .padding(.horizontal, 24)
                 .frame(minHeight: 54)
                 .background(Color.roomCanvas)
             }
         }
-
-        .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: rootGate)
-        .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: screen)
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.14), value: rootGate)
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.14), value: screen)
         .familyActivityPicker(
             headerText: roomString("Choose apps, categories, and websites to put aside."),
             footerText: roomString("Your selection stays on this iPhone."),
             isPresented: $model.isPickerPresented,
             selection: $model.selection
         )
-        .sheet(isPresented: $safetyReleasePresented) {
-            let needsCooldown = !homeNeedsAction && rootGate == .unlocked ? model.activeCooldownSeconds : 0
+        .sheet(isPresented: $safetyReleasePresented, onDismiss: {
+            pendingReleaseRuleID = nil
+        }) {
+            let targetRuleID = pendingReleaseRuleID
+            let cooldown: Int = {
+                if let targetRuleID {
+                    guard !homeNeedsAction,
+                          let entry = model.runtime(for: targetRuleID),
+                          entry.rule.effectiveLockMode == .cooldown else { return 0 }
+                    return FocusLockMode.cooldownSeconds
+                }
+                return !homeNeedsAction && rootGate == .unlocked ? model.activeCooldownSeconds : 0
+            }()
             SafetyReleaseView(
-                detail: model.quickEndsAt != nil ? nil : model.safetyReleaseDescription,
-                cooldownSeconds: needsCooldown
+                detail: (targetRuleID != nil || model.quickEndsAt != nil) ? nil : model.safetyReleaseDescription,
+                cooldownSeconds: cooldown
             ) {
-                model.safetyRelease(forcePause: !account.hasAppAccess)
+                if let targetRuleID {
+                    model.pauseRuleFocus(targetRuleID)
+                } else {
+                    model.safetyRelease(forcePause: !account.hasAppAccess)
+                }
                 roomieReaction = model.errorMessage == nil ? .recovered : nil
                 if account.hasAppAccess {
                     screen = .home
@@ -365,10 +376,12 @@ struct ContentView: View {
         }
         .sheet(isPresented: $notificationsPresented) {
             ZoneNotificationSettingsView(model: model)
+                .presentationDetents([.large])
                 .presentationCornerRadius(24)
         }
         .sheet(isPresented: $quickFocusPresented) {
             QuickFocusView(model: model)
+                .presentationDetents([.large])
         }
         .sheet(isPresented: $accountPresented, onDismiss: {
             if pendingUpgradePaywall {
@@ -384,6 +397,7 @@ struct ContentView: View {
                     accountPresented = false
                 }
             )
+            .presentationDetents([.large])
             .presentationCornerRadius(24)
         }
         .fullScreenCover(isPresented: $upgradePaywallPresented) {
@@ -395,6 +409,7 @@ struct ContentView: View {
         }
         .sheet(isPresented: $feedbackPresented) {
             FeedbackView()
+                .presentationDetents([.large])
                 .presentationCornerRadius(24)
         }
         .confirmationDialog(
@@ -407,9 +422,10 @@ struct ContentView: View {
             presenting: ruleToDelete
         ) { rule in
             Button("Delete rule", role: .destructive) {
-                let needsRelease = model.isFocused && model.activeRuleID == rule.id
+                let isShieldingThisRule = model.runtime(for: rule.id).map { model.isRuntimeEntryShielding($0) } ?? false
                 ruleToDelete = nil
-                if needsRelease {
+                if isShieldingThisRule && rule.effectiveLockMode == .cooldown && !homeNeedsAction {
+                    pendingReleaseRuleID = rule.id
                     DispatchQueue.main.async { safetyReleasePresented = true }
                 } else {
                     model.deleteRule(rule.id)
@@ -431,7 +447,10 @@ struct ContentView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: .offzoneDidTapStatusNotification)) { _ in
             model.refresh()
-            if rootGate == .unlocked { screen = .home }
+            if rootGate == .unlocked {
+                screen = .home
+                selectedTab = .focus
+            }
         }
         .onChange(of: account.hasProAccess) { hadPro, hasPro in
             if hasPro && !hadPro && !holdingPaywallDone {
@@ -470,7 +489,6 @@ struct ContentView: View {
         .task(id: scenePhase == .active) {
             guard scenePhase == .active else { return }
             await account.refresh(forceFetch: true, silent: true)
-            // The paywall owns its offer session; foregrounding after an OS prompt must not clear its plans.
             if rootGate != .paywall {
                 await account.loadOfferings()
             }
@@ -505,6 +523,9 @@ struct ContentView: View {
         .onChange(of: screen) { _, value in
             if value != .home { roomieReaction = nil }
         }
+        .onChange(of: selectedTab) { _, _ in
+            RoomHaptics.selection()
+        }
         .onChange(of: model.isFocused) { wasFocused, focused in
             if wasFocused && !focused && SharedState.ruleEnabled && !SharedState.scheduleActive
                 && !SharedState.safetyReleased && !homeNeedsAction {
@@ -516,7 +537,16 @@ struct ContentView: View {
             }
         }
         .onChange(of: model.quickEndsAt) { oldEnd, newEnd in
-            if let oldEnd, newEnd == nil, Date.now >= oldEnd.addingTimeInterval(-1), rootGate == .unlocked {
+            if let oldEnd, newEnd == nil, model.intervalState == nil, Date.now >= oldEnd.addingTimeInterval(-1), rootGate == .unlocked {
+                RoomHaptics.success()
+                roomieReaction = .finished
+                if ReviewPromptPolicy.recordPositiveMoment(markPrompted: false) {
+                    reviewPromptPending = true
+                }
+            }
+        }
+        .onChange(of: model.intervalState) { oldInterval, newInterval in
+            if oldInterval != nil && newInterval == nil && rootGate == .unlocked {
                 RoomHaptics.success()
                 roomieReaction = .finished
                 if ReviewPromptPolicy.recordPositiveMoment(markPrompted: false) {
@@ -539,12 +569,1126 @@ struct ContentView: View {
                   !safetyReleasePresented, !quickFocusPresented,
                   !accountPresented, !upgradePaywallPresented,
                   !feedbackPresented, !notificationsPresented,
-                  !model.isPickerPresented, ruleToDelete == nil,
+                  !model.isPickerPresented, !model.isQuickPickerPresented,
+                  ruleToDelete == nil,
                   model.errorMessage == nil else { return }
             ReviewPromptPolicy.markPrompted()
             requestReview()
         }
     }
+
+    // MARK: - 3-Tab Shell
+
+    private var mainTabView: some View {
+        TabView(selection: $selectedTab) {
+            Tab(roomString("tab_focus"), systemImage: "scope", value: .focus) {
+                focusTab
+            }
+            Tab(roomString("tab_rules"), systemImage: "slider.horizontal.3", value: .rules) {
+                rulesTab
+            }
+            Tab(roomString("tab_insights"), systemImage: "chart.bar.fill", value: .insights) {
+                insightsTab
+            }
+        }
+        .tint(Color.roomAccent)
+    }
+
+    private func hasTopBarSessionControl(onHomeFocusTab: Bool) -> Bool {
+        let deepLockHealthy = model.isActiveDeepLock && !homeNeedsAction
+        if HomeViewPolicy.showsTopBarRestoreAccess(
+            onHomeScreen: onHomeFocusTab,
+            hasActiveSession: isActiveSession,
+            quickFocusActive: model.quickEndsAt != nil || model.intervalState != nil,
+            ruleFocused: model.isFocused,
+            shouldShield: SharedState.shouldShield,
+            deepLockActive: deepLockHealthy
+        ) {
+            return true
+        }
+        return isActiveSession && deepLockHealthy
+    }
+
+    @ViewBuilder
+    private func topSessionBadgeOrRestore(onHomeFocusTab: Bool) -> some View {
+        let deepLockHealthy = model.isActiveDeepLock && !homeNeedsAction
+        if HomeViewPolicy.showsTopBarRestoreAccess(
+            onHomeScreen: onHomeFocusTab,
+            hasActiveSession: isActiveSession,
+            quickFocusActive: model.quickEndsAt != nil || model.intervalState != nil,
+            ruleFocused: model.isFocused,
+            shouldShield: SharedState.shouldShield,
+            deepLockActive: deepLockHealthy
+        ) {
+            Button {
+                pendingReleaseRuleID = nil
+                safetyReleasePresented = true
+            } label: {
+                Label(roomString("Restore access"), systemImage: "arrow.counterclockwise")
+                    .font(.suit(.subheadline, weight: .semibold))
+                    .foregroundStyle(Color.roomInk)
+                    .fixedSize(horizontal: true, vertical: false)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 6)
+                    .frame(minHeight: 44)
+            }
+        } else if isActiveSession && deepLockHealthy {
+            Label(roomString("lock_mode_deep_title"), systemImage: "lock.fill")
+                .font(.suit(.subheadline, weight: .semibold))
+                .foregroundStyle(Color.roomAccent)
+                .fixedSize(horizontal: true, vertical: false)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6)
+                .background(Color.roomMint, in: Capsule())
+                .accessibilityLabel(roomString("lock_mode_deep_title"))
+        }
+    }
+
+    // MARK: - Tab 1: Focus
+
+    private var focusTab: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 20) {
+                    if dynamicTypeSize.isAccessibilitySize {
+                        topSessionBadgeOrRestore(onHomeFocusTab: true)
+                    }
+
+                    if StarterAccessPolicy.showsExpiryReminderBanner(
+                        hasProAccess: account.hasProAccess,
+                        remainingDays: account.starterRemainingDays
+                    ) {
+                        starterReminderBanner
+                    }
+
+                    actionFeedback
+
+                    heroStatusCard
+
+                    if !model.activeRuntimes.isEmpty {
+                        armedRulesStrip
+                    }
+
+                    if model.screenTimeAuthorized && !model.isFocused && model.quickEndsAt == nil && model.intervalState == nil {
+                        quickAndIntervalLauncherCard
+                    }
+
+                    Button {
+                        feedbackPresented = true
+                    } label: {
+                        Label(roomString("feedback_open"), systemImage: "bubble.left.and.text.bubble.right")
+                    }
+                    .roomSecondaryAction()
+                }
+                .frame(maxWidth: 560, alignment: .leading)
+                .padding(.horizontal, 20)
+                .padding(.top, 12)
+                .padding(.bottom, 32)
+                .frame(maxWidth: .infinity)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .scrollDismissesKeyboard(.interactively)
+            .background(Color.roomCanvas)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    if dynamicTypeSize.isAccessibilitySize {
+                        Text(roomString("tab_focus"))
+                            .font(.suit(.headline, weight: .bold))
+                            .foregroundStyle(Color.roomInk)
+                            .fixedSize(horizontal: true, vertical: false)
+                    } else {
+                        Text("OFFZONE")
+                            .font(.suit(.subheadline, weight: .bold))
+                            .tracking(1.4)
+                            .foregroundStyle(Color.roomInk)
+                            .fixedSize(horizontal: true, vertical: false)
+                            .padding(.leading, 4)
+                    }
+                }
+                .hideSharedBackgroundIfAvailable()
+                ToolbarItemGroup(placement: .topBarTrailing) {
+                    if !dynamicTypeSize.isAccessibilitySize {
+                        topSessionBadgeOrRestore(onHomeFocusTab: true)
+                    }
+                    Button { notificationsPresented = true } label: {
+                        Image(systemName: "bell")
+                            .frame(minWidth: 44, minHeight: 44)
+                    }
+                    .foregroundStyle(Color.roomInk)
+                    .accessibilityLabel("Zone notifications")
+
+                    Button {
+                        accountStartInManage = false
+                        accountPresented = true
+                    } label: {
+                        Image(systemName: "person.crop.circle")
+                            .frame(minWidth: 44, minHeight: 44)
+                    }
+                    .foregroundStyle(Color.roomInk)
+                    .accessibilityLabel("Account & plan")
+                }
+            }
+            .familyActivityPicker(
+                headerText: roomString("Choose apps, categories, and websites to put aside."),
+                footerText: roomString("Your selection stays on this iPhone."),
+                isPresented: Binding(
+                    get: { model.isQuickPickerPresented && !quickFocusPresented },
+                    set: { if !$0 { model.isQuickPickerPresented = false } }
+                ),
+                selection: $model.quickSelection
+            )
+        }
+    }
+
+    private var starterReminderBanner: some View {
+        HStack(spacing: 12) {
+            Text(
+                account.starterRemainingDays == 1
+                    ? roomString("starter_days_left_one")
+                    : roomString("starter_days_left_many", account.starterRemainingDays)
+            )
+            .font(.suit(.subheadline, weight: .semibold))
+            .foregroundStyle(Color.roomInk)
+            Spacer(minLength: 8)
+            Button(roomString("pro_see_plans")) {
+                upgradePaywallPresented = true
+            }
+            .font(.suit(.subheadline, weight: .bold))
+            .foregroundStyle(Color.roomAccent)
+            .frame(minHeight: 44)
+        }
+        .padding(.horizontal, 18)
+        .padding(.vertical, 10)
+        .editorialPanel(Color.roomButter, cornerRadius: 16, outlined: false)
+    }
+
+    private var heroStatusCard: some View {
+        let interval = model.intervalState
+        let isBreak = interval?.phase == .rest
+        let isBlockingSurface = !homeNeedsAction && !isBreak && (model.quickEndsAt != nil || (model.isFocused && !SharedState.safetyReleased))
+        let foreground: Color = isBlockingSurface ? .roomCanvas : .roomInk
+        let cardTint = heroCardTint(isBreak: isBreak, isBlocking: isBlockingSurface)
+
+        let activeInterval: (start: Date, end: Date)? = {
+            if let interval {
+                return (interval.phaseStartedAt, interval.phaseEndsAt)
+            }
+            if let start = model.quickStartedAt, let end = model.quickEndsAt {
+                return (start, end)
+            }
+            if isBlockingSurface {
+                return model.activeRuleSessionInterval
+            }
+            return nil
+        }()
+
+        let activeLockBadge: FocusLockMode? = {
+            if let interval, interval.phase == .focus { return interval.lockMode }
+            if model.quickEndsAt != nil { return QuickFocus.lockMode }
+            if isBlockingSurface { return model.activeSessionLockMode }
+            return nil
+        }()
+
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
+            : AnyLayout(HStackLayout(alignment: .center, spacing: 16))
+
+        return VStack(alignment: .leading, spacing: 18) {
+            if isBreak {
+                HStack(spacing: 8) {
+                    Label(roomString("interval_phase_break"), systemImage: "cup.and.saucer.fill")
+                        .font(.suit(.subheadline, weight: .semibold))
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 6)
+                        .background(Color.roomAccent.opacity(0.14), in: Capsule())
+                        .foregroundStyle(Color.roomAccent)
+                    Spacer(minLength: 0)
+                }
+            } else if let activeLockBadge {
+                HStack(spacing: 8) {
+                    Label(lockModeShortLabel(activeLockBadge), systemImage: lockModeSymbol(activeLockBadge))
+                        .font(.suit(.subheadline, weight: .semibold))
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 6)
+                        .background(Color.roomCanvas.opacity(0.18), in: Capsule())
+                    if let count = heroTargetCount, count > 0 {
+                        Text(roomString("focus_targets_paused", count))
+                            .font(.suit(.subheadline, weight: .medium))
+                            .monospacedDigit()
+                            .opacity(0.84)
+                    }
+                    Spacer(minLength: 0)
+                }
+            }
+
+            layout {
+                VStack(alignment: .leading, spacing: 8) {
+                    if let subtitle = heroTopLabel {
+                        Text(subtitle)
+                            .font(.suit(.subheadline, weight: .medium))
+                            .opacity(isBlockingSurface ? 0.86 : 1)
+                            .foregroundStyle(isBlockingSurface ? Color.roomCanvas : Color.roomInkSecondary)
+                    }
+                    Text(model.currentStatusTitle)
+                        .font(.suit(.title, weight: .bold))
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityAddTraits(.isHeader)
+
+                    if let activeInterval, activeInterval.end > .now {
+                        HStack(alignment: .firstTextBaseline, spacing: 10) {
+                            Text(timerInterval: Date.now...activeInterval.end, countsDown: true)
+                                .font(.suit(.title2, weight: .bold))
+                                .monospacedDigit()
+                            Text(roomString("Until %@", activeInterval.end.formatted(date: .omitted, time: .shortened)))
+                                .font(.suit(.subheadline, weight: .medium))
+                                .monospacedDigit()
+                                .opacity(isBlockingSurface ? 0.84 : 0.78)
+                        }
+                    } else if let detail = model.currentStatusDetail {
+                        Text(detail)
+                            .font(.suit(.body, weight: .medium))
+                            .monospacedDigit()
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+
+                if !dynamicTypeSize.isAccessibilitySize {
+                    RoomSpirit(state: homeSpiritState, interactive: true)
+                        .frame(width: 84, height: 96)
+                }
+            }
+
+            if let activeInterval, activeInterval.end > activeInterval.start {
+                SessionProgressBar(
+                    start: activeInterval.start,
+                    end: activeInterval.end,
+                    trackColor: isBlockingSurface ? Color.roomCanvas.opacity(0.24) : Color.roomLine,
+                    fillColor: isBlockingSurface ? Color.roomCanvas : Color.roomAccent
+                )
+            }
+
+            heroContextualAction(isBreak: isBreak, isBlocking: isBlockingSurface)
+        }
+        .foregroundStyle(foreground)
+        .padding(24)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .editorialPanel(cardTint, outlined: cardTint == .roomCard)
+    }
+
+    private var heroTargetCount: Int? {
+        if model.quickEndsAt != nil || model.intervalState != nil {
+            return model.quickSelectionCount
+        }
+        return model.primaryShieldingRuntime?.rule.targetCount ?? model.activeRule?.targetCount
+    }
+
+    private var heroTopLabel: String? {
+        if let interval = model.intervalState {
+            return roomString("interval_preset_format", interval.preset.focusMinutes, interval.preset.breakMinutes)
+        }
+        if model.quickEndsAt != nil {
+            return roomString("Quick focus")
+        }
+        if let primary = model.primaryShieldingRuntime ?? model.activeRuntimes.first {
+            return primary.rule.name
+        }
+        return nil
+    }
+
+    private func heroCardTint(isBreak: Bool, isBlocking: Bool) -> Color {
+        if homeNeedsAction { return .roomButter }
+        if isBreak { return .roomMint }
+        if isBlocking { return .roomAccent }
+        if SharedState.runtime.recoveryPaused && model.activeRuntimes.isEmpty { return .roomCard }
+        if SharedState.safetyReleased { return .roomMint }
+        return .roomCard
+    }
+
+    @ViewBuilder
+    private func heroContextualAction(isBreak: Bool, isBlocking: Bool) -> some View {
+        if !model.screenTimeAuthorized {
+            primaryButton(roomString("Check Screen Time Settings"), inverted: isBlocking) {
+                setupIncludesPermission = false
+                permissionDestination = .home
+                screen = .permission
+            }
+        } else if let interval = model.intervalState {
+            if interval.phase == .rest {
+                VStack(spacing: 8) {
+                    primaryButton(roomString("interval_skip_break")) {
+                        model.skipIntervalBreak()
+                    }
+                    if interval.lockMode != .deepLock {
+                        Button(roomString("interval_end_cycle")) {
+                            model.endIntervalCycle()
+                        }
+                        .font(.suit(.subheadline, weight: .semibold))
+                        .foregroundStyle(Color.roomAccent)
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                    }
+                }
+            } else if interval.lockMode == .deepLock && !homeNeedsAction {
+                Label(roomString("lock_quick_active_footer", interval.phaseEndsAt.formatted(date: .omitted, time: .shortened)), systemImage: "lock.fill")
+                    .font(.suit(.subheadline, weight: .medium))
+                    .opacity(0.88)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else {
+                primaryButton(roomString("Restore access"), inverted: true) {
+                    if interval.lockMode == .cooldown && !homeNeedsAction {
+                        pendingReleaseRuleID = nil
+                        safetyReleasePresented = true
+                    } else {
+                        model.endIntervalCycle()
+                        roomieReaction = model.errorMessage == nil ? .recovered : nil
+                    }
+                }
+            }
+        } else if let end = model.quickEndsAt {
+            let lockMode = QuickFocus.lockMode
+            if lockMode == .deepLock && !homeNeedsAction {
+                Label(roomString("lock_quick_active_footer", end.formatted(date: .omitted, time: .shortened)), systemImage: "lock.fill")
+                    .font(.suit(.subheadline, weight: .medium))
+                    .opacity(0.88)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else {
+                primaryButton(roomString("Restore access"), inverted: true) {
+                    if lockMode == .cooldown && !homeNeedsAction {
+                        pendingReleaseRuleID = nil
+                        safetyReleasePresented = true
+                    } else {
+                        model.endQuickFocus()
+                        roomieReaction = model.errorMessage == nil ? .recovered : nil
+                    }
+                }
+            }
+        } else if model.isFocused {
+            if model.isActiveDeepLock {
+                Label(roomString("lock_active_footer"), systemImage: "lock.fill")
+                    .font(.suit(.subheadline, weight: .medium))
+                    .opacity(0.88)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else {
+                primaryButton(roomString("Restore access"), inverted: true) {
+                    pendingReleaseRuleID = nil
+                    safetyReleasePresented = true
+                }
+            }
+        } else if model.rules.isEmpty {
+            primaryButton(roomString("Create a rule")) { addRule() }
+        } else if let startable = model.activeRuntimes.first(where: { model.canStartRuleFocus($0) }) {
+            let isDeep = startable.rule.effectiveLockMode == .deepLock
+            primaryButton(isDeep ? roomString("lock_start_deep_lock") : roomString("Start focus")) {
+                guard ProAccessGate.canStartFocus(hasProAccess: account.hasAppAccess) else {
+                    account.refreshStarterAccess()
+                    upgradePaywallPresented = true
+                    return
+                }
+                model.startRuleFocus(startable.rule.id)
+            }
+        } else if let rule = suggestedRule, model.activeRuntimes.isEmpty || SharedState.safetyReleased {
+            primaryButton(rule.placeMode != .nfc ? roomString("Activate %@", rule.name) : roomString("Choose a place")) {
+                activate(rule)
+            }
+        }
+    }
+
+    private var armedRulesStrip: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            VStack(spacing: 0) {
+                ForEach(Array(model.activeRuntimes.enumerated()), id: \.element.rule.id) { index, entry in
+                    if index > 0 { Divider().overlay(Color.roomLine) }
+                    armedRuleRow(entry)
+                }
+            }
+            .padding(.horizontal, 18)
+            .editorialPanel(.roomCard, cornerRadius: 20)
+
+            let hasArmedGPSNotShielding = model.activeRuntimes.contains {
+                $0.rule.placeMode == .gps && !model.isRuntimeEntryShielding($0)
+            }
+            if hasArmedGPSNotShielding {
+                VStack(alignment: .leading, spacing: 10) {
+                    if let arrivalText = model.placeArrivalText {
+                        Text(arrivalText)
+                            .font(.suit(.subheadline))
+                            .foregroundStyle(Color.roomInkSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    Button { model.checkPlaceArrival() } label: {
+                        Label(model.isCheckingPlace ? roomString("Checking location…") : roomString("Check location"), systemImage: "location")
+                            .frame(minHeight: 44)
+                    }
+                    .disabled(model.isCheckingPlace)
+                }
+            }
+
+            if !model.hasRequiredLocationPermission && model.activeRuntimes.contains(where: { $0.rule.placeMode == .gps }) {
+                if model.gpsNeedsSettings || model.placeMonitoringNeedsAttention {
+                    if let settingsURL = URL(string: UIApplication.openSettingsURLString) {
+                        Link("Open Location Settings", destination: settingsURL)
+                            .font(.suit(.subheadline, weight: .semibold))
+                            .foregroundStyle(Color.roomWarning)
+                            .frame(minHeight: 44)
+                    }
+                } else {
+                    Button(roomString("Allow location")) {
+                        model.requestPlaceAuthorization()
+                    }
+                    .roomSecondaryAction()
+                }
+            }
+        }
+    }
+
+    private func armedRuleRow(_ entry: AppliedRuleRuntime) -> some View {
+        let rule = entry.rule
+        let shielding = model.isRuntimeEntryShielding(entry)
+        let isLocked = model.isRuleLocked(rule.id)
+        let canStart = model.canStartRuleFocus(entry)
+
+        return HStack(spacing: 12) {
+            Image(systemName: ruleKindIcon(rule))
+                .font(.suit(.subheadline, weight: .semibold))
+                .foregroundStyle(shielding ? Color.roomCanvas : Color.roomAccent)
+                .frame(width: 36, height: 36)
+                .background(shielding ? Color.roomAccent : Color.roomMint, in: RoundedRectangle(cornerRadius: 12))
+                .accessibilityHidden(true)
+
+            VStack(alignment: .leading, spacing: 3) {
+                Text(rule.name)
+                    .font(.suit(.headline, weight: .bold))
+                    .foregroundStyle(Color.roomInk)
+                    .lineLimit(1)
+                Text(armedRuleStatusText(entry, shielding: shielding))
+                    .font(.suit(.subheadline))
+                    .monospacedDigit()
+                    .foregroundStyle(Color.roomInkSecondary)
+                    .lineLimit(2)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+
+            if isLocked {
+                Image(systemName: "lock.fill")
+                    .font(.suit(.subheadline, weight: .semibold))
+                    .foregroundStyle(Color.roomAccent)
+                    .frame(minWidth: 44, minHeight: 44)
+                    .accessibilityLabel(roomString("lock_mode_deep_title"))
+            } else if shielding {
+                Button {
+                    if rule.effectiveLockMode == .cooldown && !homeNeedsAction {
+                        pendingReleaseRuleID = rule.id
+                        safetyReleasePresented = true
+                    } else {
+                        model.pauseRuleFocus(rule.id)
+                    }
+                } label: {
+                    Text(roomString("Paused"))
+                        .font(.suit(.subheadline, weight: .semibold))
+                        .foregroundStyle(Color.roomAccent)
+                        .padding(.horizontal, 12)
+                        .frame(minWidth: 44, minHeight: 44)
+                        .background(Color.roomMint, in: Capsule())
+                }
+                .buttonStyle(.plain)
+            } else if canStart {
+                Button {
+                    guard ProAccessGate.canStartFocus(hasProAccess: account.hasAppAccess) else {
+                        account.refreshStarterAccess()
+                        upgradePaywallPresented = true
+                        return
+                    }
+                    model.startRuleFocus(rule.id)
+                } label: {
+                    Text(roomString("Start"))
+                        .font(.suit(.subheadline, weight: .bold))
+                        .foregroundStyle(Color.roomCanvas)
+                        .padding(.horizontal, 14)
+                        .frame(minWidth: 44, minHeight: 44)
+                        .background(Color.roomAccent, in: Capsule())
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(.vertical, 12)
+    }
+
+    private func armedRuleStatusText(_ entry: AppliedRuleRuntime, shielding: Bool) -> String {
+        let rule = entry.rule
+        if rule.effectiveKind == .dailyLimit {
+            return shielding
+                ? roomString("rule_limit_reached_today")
+                : roomString("rule_limit_under", rule.effectiveDailyLimitMinutes)
+        }
+        if shielding {
+            return roomString("Until %@", AppModel.date(minutes: rule.endMinutes).formatted(date: .omitted, time: .shortened))
+        }
+        if let until = entry.safetyReleaseUntil, until > .now {
+            return roomString("Access restored")
+        }
+        if !RestrictionPolicy.isScheduleActive(at: .now, rule: rule) {
+            if let next = RestrictionPolicy.nextScheduleStart(after: .now, rule: rule) {
+                let time = next.formatted(date: .omitted, time: .shortened)
+                return Calendar.current.isDateInToday(next)
+                    ? roomString("Starts at %@", time)
+                    : roomString("Starts %@ at %@", next.formatted(.dateTime.weekday(.abbreviated)), time)
+            }
+            return roomString("Scheduled")
+        }
+        if rule.placeMode == .gps && !entry.insidePlace {
+            return roomString("Check your location")
+        }
+        return roomString("Ready")
+    }
+
+    private var quickAndIntervalLauncherCard: some View {
+        let durationColumns = [GridItem(.adaptive(minimum: dynamicTypeSize.isAccessibilitySize ? 120 : 68), spacing: 8)]
+        let presetColumns = [GridItem(.adaptive(minimum: dynamicTypeSize.isAccessibilitySize ? 160 : 94), spacing: 8)]
+        return VStack(alignment: .leading, spacing: 18) {
+            Text("Quick focus")
+                .font(.suit(.title3, weight: .bold))
+                .foregroundStyle(Color.roomInk)
+                .accessibilityAddTraits(.isHeader)
+
+            Picker(roomString("Quick focus"), selection: $launcherMode) {
+                Text(roomString("focus_mode_single")).tag(FocusLauncherMode.single)
+                Text(roomString("focus_mode_intervals")).tag(FocusLauncherMode.intervals)
+            }
+            .pickerStyle(.segmented)
+            .onChange(of: launcherMode) { _, _ in
+                RoomHaptics.selection()
+            }
+
+            if launcherMode == .single {
+                LazyVGrid(columns: durationColumns, spacing: 8) {
+                    ForEach(QuickFocus.durations, id: \.self) { option in
+                        let selected = quickDurationMinutes == option
+                        Button {
+                            RoomHaptics.selection()
+                            quickDurationMinutes = option
+                        } label: {
+                            Text(roomString("%d min", option))
+                                .font(.suit(.subheadline, weight: .semibold))
+                                .monospacedDigit()
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.8)
+                                .frame(maxWidth: .infinity, minHeight: 44)
+                                .background(selected ? Color.roomAccent : Color.roomCanvas, in: Capsule())
+                                .overlay {
+                                    if !selected { Capsule().strokeBorder(Color.roomOutline, lineWidth: 1) }
+                                }
+                                .foregroundStyle(selected ? Color.roomCanvas : Color.roomInk)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityAddTraits(selected ? .isSelected : [])
+                    }
+                }
+            } else {
+                VStack(alignment: .leading, spacing: 12) {
+                    LazyVGrid(columns: presetColumns, spacing: 8) {
+                        ForEach(IntervalPreset.allCases) { preset in
+                            let selected = intervalPreset == preset
+                            Button {
+                                RoomHaptics.selection()
+                                intervalPreset = preset
+                                intervalRounds = preset.defaultRounds
+                            } label: {
+                                Text(roomString("interval_preset_format", preset.focusMinutes, preset.breakMinutes))
+                                    .font(.suit(.subheadline, weight: .semibold))
+                                    .monospacedDigit()
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.8)
+                                    .frame(maxWidth: .infinity, minHeight: 44)
+                                    .background(selected ? Color.roomAccent : Color.roomCanvas, in: Capsule())
+                                    .overlay {
+                                        if !selected { Capsule().strokeBorder(Color.roomOutline, lineWidth: 1) }
+                                    }
+                                    .foregroundStyle(selected ? Color.roomCanvas : Color.roomInk)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityAddTraits(selected ? .isSelected : [])
+                        }
+                    }
+
+                    Stepper(
+                        value: $intervalRounds,
+                        in: intervalPreset.roundRange
+                    ) {
+                        Text(roomString("interval_rounds_label", intervalRounds))
+                            .font(.suit(.body, weight: .semibold))
+                            .monospacedDigit()
+                            .foregroundStyle(Color.roomInk)
+                    }
+                    .frame(minHeight: 44)
+                    .onChange(of: intervalRounds) { _, _ in
+                        RoomHaptics.selection()
+                    }
+                }
+            }
+
+            Button { model.requestQuickSelection() } label: {
+                HStack(spacing: 14) {
+                    Image(systemName: "square.stack.3d.up.fill")
+                        .font(.suit(.title3))
+                        .foregroundStyle(Color.roomInk)
+                        .frame(width: 42, height: 42)
+                        .background(Color.roomMint, in: RoundedRectangle(cornerRadius: 14))
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("Choose apps")
+                            .font(.suit(.headline, weight: .bold))
+                            .foregroundStyle(Color.roomInk)
+                        Text(roomString("%d selected", model.quickSelectionCount))
+                            .font(.suit(.subheadline))
+                            .foregroundStyle(Color.roomInkSecondary)
+                            .monospacedDigit()
+                    }
+                    Spacer(minLength: 8)
+                    Image(systemName: "chevron.right")
+                        .font(.suit(.subheadline, weight: .bold))
+                        .foregroundStyle(Color.roomInkTertiary)
+                        .accessibilityHidden(true)
+                }
+                .padding(14)
+                .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
+                .editorialPanel(.roomCanvas, cornerRadius: 16)
+            }
+            .buttonStyle(.plain)
+
+            LockModePicker(selection: $model.quickLockMode, includeAppDeletionNote: false)
+
+            RoomPrimaryButton(
+                title: model.quickLockMode == .deepLock ? roomString("lock_start_deep_lock") : roomString("Start focus"),
+                enabled: model.quickSelectionCount > 0 && !model.isCheckingPlace
+            ) {
+                guard ProAccessGate.canQuickFocus(hasProAccess: account.hasAppAccess) else {
+                    account.refreshStarterAccess()
+                    upgradePaywallPresented = true
+                    return
+                }
+                if launcherMode == .single {
+                    if model.startQuickFocus(minutes: quickDurationMinutes, lockMode: model.quickLockMode) {
+                        if FirebaseApp.app() != nil {
+                            Analytics.logEvent("quick_focus_started", parameters: nil)
+                        }
+                    }
+                } else {
+                    if model.startIntervalFocus(preset: intervalPreset, rounds: intervalRounds, lockMode: model.quickLockMode) {
+                        if FirebaseApp.app() != nil {
+                            Analytics.logEvent("interval_focus_started", parameters: nil)
+                        }
+                    }
+                }
+            }
+        }
+        .padding(20)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .editorialPanel(.roomCard, cornerRadius: 24)
+    }
+
+    // MARK: - Tab 2: Rules
+
+    private var rulesTab: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 24) {
+                    if dynamicTypeSize.isAccessibilitySize {
+                        topSessionBadgeOrRestore(onHomeFocusTab: false)
+                    }
+
+                    actionFeedback
+
+                    smartTemplatesStrip
+
+                    if model.enabledRuleIDs.count >= SharedState.maxConcurrentRules {
+                        Text(roomString("rule_limit_slots_full"))
+                            .font(.suit(.subheadline, weight: .semibold))
+                            .foregroundStyle(Color.roomInk)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(16)
+                            .editorialPanel(Color.roomButter, cornerRadius: 16, outlined: false)
+                    }
+
+                    VStack(alignment: .leading, spacing: 12) {
+                        HStack {
+                            Text("Your rules")
+                                .font(.suit(.title2, weight: .bold))
+                                .foregroundStyle(Color.roomInk)
+                                .accessibilityAddTraits(.isHeader)
+                            Spacer()
+                            Text(roomString("%d saved", model.rules.count))
+                                .font(.suit(.subheadline))
+                                .monospacedDigit()
+                                .foregroundStyle(Color.roomInkSecondary)
+                        }
+                        if model.rules.isEmpty {
+                            VStack(alignment: .leading, spacing: 16) {
+                                if !dynamicTypeSize.isAccessibilitySize {
+                                    RoomSpirit(state: .idle)
+                                        .frame(width: 72, height: 80)
+                                        .accessibilityHidden(true)
+                                }
+                                Text("No rules yet")
+                                    .font(.suit(.headline, weight: .bold))
+                                    .foregroundStyle(Color.roomInk)
+                                primaryButton(roomString("Create a rule")) { addRule() }
+                            }
+                            .padding(20)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .editorialPanel(.roomCard, cornerRadius: 20)
+                        } else {
+                            VStack(spacing: 0) {
+                                ForEach(Array(model.rules.enumerated()), id: \.element.id) { index, rule in
+                                    if index > 0 { Divider().overlay(Color.roomLine) }
+                                    ruleRow(rule)
+                                }
+                            }
+                            .padding(.horizontal, 18)
+                            .editorialPanel(.roomCard, cornerRadius: 20)
+                        }
+                    }
+                }
+                .frame(maxWidth: 560, alignment: .leading)
+                .padding(.horizontal, 20)
+                .padding(.top, 8)
+                .padding(.bottom, 32)
+                .frame(maxWidth: .infinity)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .background(Color.roomCanvas)
+            .navigationTitle(roomString("tab_rules"))
+            .navigationBarTitleDisplayMode(.large)
+            .toolbar {
+                if !dynamicTypeSize.isAccessibilitySize && hasTopBarSessionControl(onHomeFocusTab: false) {
+                    ToolbarItem(placement: .topBarLeading) {
+                        topSessionBadgeOrRestore(onHomeFocusTab: false)
+                    }
+                    .hideSharedBackgroundIfAvailable()
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button { addRule() } label: {
+                        Label(roomString("New rule"), systemImage: "plus")
+                            .labelStyle(.titleAndIcon)
+                            .fixedSize(horizontal: true, vertical: false)
+                    }
+                    .font(.suit(.subheadline, weight: .semibold))
+                    .foregroundStyle(Color.roomAction)
+                    .frame(minWidth: 44, minHeight: 44)
+                }
+            }
+        }
+    }
+
+    private var smartTemplatesStrip: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(roomString("template_section_title"))
+                .font(.suit(.title3, weight: .bold))
+                .foregroundStyle(Color.roomInk)
+                .accessibilityAddTraits(.isHeader)
+
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 12) {
+                    ForEach(SmartRuleTemplate.all) { template in
+                        Button {
+                            openEditor(from: template)
+                        } label: {
+                            VStack(alignment: .leading, spacing: 10) {
+                                HStack {
+                                    Image(systemName: template.symbol)
+                                        .font(.suit(.body, weight: .semibold))
+                                        .foregroundStyle(Color.roomAccent)
+                                        .frame(width: 36, height: 36)
+                                        .background(Color.roomMint, in: RoundedRectangle(cornerRadius: 12))
+                                        .accessibilityHidden(true)
+                                    Spacer(minLength: 4)
+                                    Image(systemName: "plus.circle.fill")
+                                        .font(.suit(.title3))
+                                        .foregroundStyle(Color.roomAccent)
+                                        .accessibilityHidden(true)
+                                }
+
+                                Text(roomString(template.nameKey))
+                                    .font(.suit(.headline, weight: .bold))
+                                    .foregroundStyle(Color.roomInk)
+                                    .lineLimit(1)
+
+                                Text(templateSummary(template))
+                                    .font(.suit(.subheadline))
+                                    .monospacedDigit()
+                                    .foregroundStyle(Color.roomInkSecondary)
+                                    .lineLimit(2)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                            .padding(16)
+                            .frame(width: dynamicTypeSize.isAccessibilitySize ? 236 : 178, alignment: .leading)
+                            .frame(minHeight: 124, alignment: .topLeading)
+                            .editorialPanel(.roomCard, cornerRadius: 20)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+        }
+    }
+
+    private func templateSummary(_ template: SmartRuleTemplate) -> String {
+        let detail: String
+        if template.kind == .dailyLimit {
+            detail = roomString("rule_daily_limit_minutes", template.dailyLimitMinutes)
+        } else {
+            let start = AppModel.date(minutes: template.startMinutes).formatted(date: .omitted, time: .shortened)
+            let end = AppModel.date(minutes: template.endMinutes).formatted(date: .omitted, time: .shortened)
+            detail = "\(start)–\(end)"
+        }
+        return "\(detail) · \(lockModeShortLabel(template.lockMode))"
+    }
+
+    // MARK: - Tab 3: Insights
+
+    private var insightsTab: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 22) {
+                    if dynamicTypeSize.isAccessibilitySize {
+                        topSessionBadgeOrRestore(onHomeFocusTab: false)
+                    }
+
+                    insightsMetricsGrid
+
+                    weeklyFocusChartCard
+
+                    if !model.dailyLimitRules.isEmpty {
+                        dailyBudgetsCard
+                    }
+
+                    ProJournalContent(goal: goal, isEmbedded: true)
+                }
+                .frame(maxWidth: 560, alignment: .leading)
+                .padding(.horizontal, 20)
+                .padding(.top, 8)
+                .padding(.bottom, 32)
+                .frame(maxWidth: .infinity)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .scrollDismissesKeyboard(.interactively)
+            .background(Color.roomCanvas)
+            .navigationTitle(roomString("tab_insights"))
+            .navigationBarTitleDisplayMode(.large)
+            .toolbar {
+                if !dynamicTypeSize.isAccessibilitySize && hasTopBarSessionControl(onHomeFocusTab: false) {
+                    ToolbarItem(placement: .topBarLeading) {
+                        topSessionBadgeOrRestore(onHomeFocusTab: false)
+                    }
+                    .hideSharedBackgroundIfAvailable()
+                }
+                ToolbarItemGroup(placement: .topBarTrailing) {
+                    Button {
+                        accountStartInManage = false
+                        accountPresented = true
+                    } label: {
+                        Image(systemName: "person.crop.circle")
+                            .frame(minWidth: 44, minHeight: 44)
+                    }
+                    .foregroundStyle(Color.roomInk)
+                    .accessibilityLabel("Account & plan")
+                }
+            }
+        }
+    }
+
+    private var insightsMetricsGrid: some View {
+        let stats = model.insightsSnapshot
+        let columns = dynamicTypeSize.isAccessibilitySize
+            ? [GridItem(.flexible())]
+            : [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)]
+        let completionText = stats.completionRatePercent.map { "\($0)%" } ?? "—"
+
+        return LazyVGrid(columns: columns, spacing: 12) {
+            insightMetricTile(
+                value: formatFocusMinutes(stats.todayMinutes),
+                label: roomString("stats_today_label"),
+                symbol: "clock.fill"
+            )
+            insightMetricTile(
+                value: formatFocusMinutes(stats.weekMinutes),
+                label: roomString("insights_week_label"),
+                symbol: "calendar"
+            )
+            insightMetricTile(
+                value: roomString("stats_streak_days", stats.streakDays),
+                label: roomString("stats_streak_label"),
+                symbol: "flame.fill"
+            )
+            insightMetricTile(
+                value: completionText,
+                label: roomString("insights_completion_label"),
+                symbol: "checkmark.circle.fill"
+            )
+        }
+    }
+
+    private func insightMetricTile(value: String, label: String, symbol: String) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 6) {
+                Image(systemName: symbol)
+                    .font(.suit(.subheadline, weight: .semibold))
+                    .foregroundStyle(Color.roomAccent)
+                    .accessibilityHidden(true)
+                Text(label)
+                    .font(.suit(.subheadline, weight: .medium))
+                    .foregroundStyle(Color.roomInkSecondary)
+                    .lineLimit(1)
+            }
+            Text(value)
+                .font(.suit(.title2, weight: .bold))
+                .monospacedDigit()
+                .foregroundStyle(Color.roomInk)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .editorialPanel(.roomCard, cornerRadius: 20)
+        .accessibilityElement(children: .combine)
+    }
+
+    private var weeklyFocusChartCard: some View {
+        let points = model.insightsSnapshot.last7Days
+        let hasData = points.contains { $0.minutes > 0 }
+        let maxMinutes = max(1, points.map(\.minutes).max() ?? 1)
+        let activePoint = points.first(where: { $0.dayKey == selectedInsightDayKey }) ?? points.last
+
+        return VStack(alignment: .leading, spacing: 16) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(roomString("insights_chart_title"))
+                    .font(.suit(.headline, weight: .bold))
+                    .foregroundStyle(Color.roomInk)
+                    .accessibilityAddTraits(.isHeader)
+                Spacer(minLength: 8)
+                if hasData, let activePoint {
+                    Text("\(activePoint.date.formatted(.dateTime.month(.abbreviated).day())) · \(formatFocusMinutes(activePoint.minutes)) · \(activePoint.sessions)")
+                        .font(.suit(.subheadline, weight: .semibold))
+                        .monospacedDigit()
+                        .foregroundStyle(Color.roomAccent)
+                }
+            }
+
+            if !hasData {
+                HStack(spacing: 14) {
+                    if !dynamicTypeSize.isAccessibilitySize {
+                        RoomSpirit(state: .working)
+                            .frame(width: 60, height: 68)
+                            .accessibilityHidden(true)
+                    }
+                    Text(roomString("insights_chart_empty"))
+                        .font(.suit(.subheadline))
+                        .foregroundStyle(Color.roomInkSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(.vertical, 8)
+            } else {
+                HStack(alignment: .bottom, spacing: 6) {
+                    ForEach(points) { point in
+                        let isSelected = point.dayKey == activePoint?.dayKey
+                        let fraction = CGFloat(point.minutes) / CGFloat(maxMinutes)
+                        Button {
+                            RoomHaptics.selection()
+                            withAnimation(reduceMotion ? nil : .snappy(duration: 0.22)) {
+                                selectedInsightDayKey = point.dayKey
+                            }
+                        } label: {
+                            VStack(spacing: 8) {
+                                ZStack(alignment: .bottom) {
+                                    Capsule()
+                                        .fill(Color.roomLine.opacity(0.6))
+                                        .frame(width: 18, height: 104)
+                                    Capsule()
+                                        .fill(isSelected ? Color.roomAccent : (point.minutes > 0 ? Color.roomAccent.opacity(0.45) : Color.roomOutline))
+                                        .frame(
+                                            width: 18,
+                                            height: point.minutes > 0 ? max(10, 104 * fraction) : 6
+                                        )
+                                }
+                                Text(point.shortWeekday)
+                                    .font(.suit(.caption, weight: isSelected ? .bold : .medium))
+                                    .foregroundStyle(isSelected ? Color.roomInk : Color.roomInkSecondary)
+                                    .lineLimit(1)
+                            }
+                            .frame(maxWidth: .infinity, minHeight: 136, alignment: .bottom)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("\(point.date.formatted(.dateTime.weekday(.wide).month(.abbreviated).day())), \(formatFocusMinutes(point.minutes))")
+                        .accessibilityAddTraits(isSelected ? .isSelected : [])
+                    }
+                }
+            }
+        }
+        .padding(18)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .editorialPanel(.roomCard, cornerRadius: 20)
+    }
+
+    private var dailyBudgetsCard: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text(roomString("insights_budgets_title"))
+                .font(.suit(.headline, weight: .bold))
+                .foregroundStyle(Color.roomInk)
+                .accessibilityAddTraits(.isHeader)
+
+            ForEach(Array(model.dailyLimitRules.enumerated()), id: \.element.id) { idx, rule in
+                if idx > 0 { Divider().overlay(Color.roomLine) }
+                let entry = model.runtime(for: rule.id)
+                let reached = entry?.isDailyLimitReached(at: .now) == true
+                let used = entry?.budgetUsedMinutesToday ?? 0
+                let limit = rule.effectiveDailyLimitMinutes
+                let fraction: Double = reached
+                    ? 1.0
+                    : (used > 0 ? min(1.0, Double(used) / Double(limit)) : 0.0)
+
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack {
+                        Text(rule.name)
+                            .font(.suit(.subheadline, weight: .bold))
+                            .foregroundStyle(Color.roomInk)
+                        Spacer(minLength: 8)
+                        Text(roomString("rule_daily_limit_minutes", limit))
+                            .font(.suit(.subheadline, weight: .medium))
+                            .monospacedDigit()
+                            .foregroundStyle(Color.roomInkSecondary)
+                    }
+                    ProgressView(value: fraction)
+                        .progressViewStyle(RoomProgressStyle())
+                    Text(dailyBudgetStatusLine(entry: entry, rule: rule, reached: reached, used: used, limit: limit))
+                        .font(.suit(.caption))
+                        .monospacedDigit()
+                        .foregroundStyle(reached ? Color.roomWarning : Color.roomInkSecondary)
+                }
+            }
+        }
+        .padding(18)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .editorialPanel(.roomCard, cornerRadius: 20)
+    }
+
+    private func dailyBudgetStatusLine(
+        entry: AppliedRuleRuntime?,
+        rule: FocusRule,
+        reached: Bool,
+        used: Int,
+        limit: Int
+    ) -> String {
+        guard entry != nil else { return roomString("Paused") }
+        if reached { return roomString("rule_limit_reached_today") }
+        if used > 0 {
+            return "\(formatFocusMinutes(used)) / \(formatFocusMinutes(limit))"
+        }
+        return roomString("rule_limit_under", limit)
+    }
+
+    // MARK: - Welcome & Setup Screens
 
     private var welcomeScreen: some View {
         ScrollView {
@@ -657,6 +1801,7 @@ struct ContentView: View {
                                 ? roomString("1 selected item")
                                 : roomString("%d selected items", model.selectionCount))
                             .font(.suit(.subheadline))
+                            .monospacedDigit()
                             .foregroundStyle(Color.roomInkSecondary)
                     }
 
@@ -860,10 +2005,18 @@ struct ContentView: View {
     }
 
     private var scheduleScreen: some View {
-        setupScreen(
+        let canSave: Bool = {
+            guard model.days != 0 else { return false }
+            if model.ruleKind == .dailyLimit {
+                return (5...720).contains(model.dailyLimitMinutes)
+            }
+            return scheduleIsValid && (placeMode == .anywhere || model.placeConfigured)
+        }()
+
+        return setupScreen(
             title: roomString("Choose your schedule"),
             actionTitle: roomString("Save rule"),
-            actionEnabled: scheduleIsValid && (placeMode == .anywhere || model.placeConfigured),
+            actionEnabled: canSave,
             action: saveAndFinish
         ) {
             VStack(alignment: .leading, spacing: 8) {
@@ -878,69 +2031,98 @@ struct ContentView: View {
                     .roomField()
             }
 
-            dayPicker
-            VStack(spacing: 0) {
-                DatePicker("Start", selection: $model.startTime, displayedComponents: .hourAndMinute)
-                    .padding(18)
-                Divider().overlay(Color.roomLine)
-                DatePicker("End", selection: $model.endTime, displayedComponents: .hourAndMinute)
-                    .padding(18)
+            Picker(roomString("rule_kind_schedule"), selection: $model.ruleKind) {
+                Text(roomString("rule_kind_schedule")).tag(RuleKind.schedule)
+                Text(roomString("rule_kind_daily_limit")).tag(RuleKind.dailyLimit)
             }
-            .font(.suit(.body, weight: .semibold))
-            .foregroundStyle(Color.roomInk)
-            .editorialPanel()
+            .pickerStyle(.segmented)
+            .onChange(of: model.ruleKind) { _, newKind in
+                RoomHaptics.selection()
+                if newKind == .dailyLimit {
+                    placeMode = .anywhere
+                    model.autoStart = false
+                }
+            }
+
+            dayPicker
 
             if model.days == 0 {
                 Label("Choose at least one day.", systemImage: "exclamationmark.circle.fill")
                     .font(.suit(.subheadline))
                     .foregroundStyle(Color.roomWarning)
-            } else if !scheduleIsValid {
-                Label("Choose a focus window of at least 15 minutes.", systemImage: "exclamationmark.circle.fill")
-                    .font(.suit(.subheadline))
-                    .foregroundStyle(Color.roomWarning)
-            }
-            if AppModel.minutes(from: model.endTime) < AppModel.minutes(from: model.startTime) {
-                Text("Ends the next day.")
-                    .font(.suit(.subheadline))
-                    .foregroundStyle(Color.roomInkSecondary)
             }
 
-            VStack(alignment: .leading, spacing: 12) {
-                Toggle("Trigger at a place (optional)", isOn: Binding(
-                    get: { placeMode == .gps },
-                    set: { enabled in
-                        RoomHaptics.selection()
-                        withAnimation(reduceMotion ? nil : .snappy(duration: 0.25)) {
-                            placeMode = enabled ? .gps : .anywhere
-                        }
-                    }
-                ))
+            if model.ruleKind == .schedule {
+                VStack(spacing: 0) {
+                    DatePicker("Start", selection: $model.startTime, displayedComponents: .hourAndMinute)
+                        .padding(18)
+                    Divider().overlay(Color.roomLine)
+                    DatePicker("End", selection: $model.endTime, displayedComponents: .hourAndMinute)
+                        .padding(18)
+                }
                 .font(.suit(.body, weight: .semibold))
-                .padding(18)
-                .editorialPanel(placeMode == .gps ? .roomMint : .roomCard, cornerRadius: 16)
+                .foregroundStyle(Color.roomInk)
+                .editorialPanel()
 
-                if placeMode == .gps {
-                    placeMapPicker
-                        .transition(reduceMotion ? .identity : .opacity.combined(with: .move(edge: .top)))
-                    if !model.hasRequiredLocationPermission {
-                        Text("Requires Always and Precise Location. Detection timing varies.")
-                            .font(.suit(.subheadline))
-                            .foregroundStyle(Color.roomInkSecondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    if model.placeConfigured && !model.gpsPlaceReady {
-                        Button(model.gpsNeedsSettings ? roomString("Open Location Settings") : roomString("Allow location")) {
-                            if model.gpsNeedsSettings {
-                                if let url = URL(string: UIApplication.openSettingsURLString) {
-                                    UIApplication.shared.open(url)
-                                }
-                            } else {
-                                model.requestPlaceAuthorization()
+                if !scheduleIsValid && model.days != 0 {
+                    Label("Choose a focus window of at least 15 minutes.", systemImage: "exclamationmark.circle.fill")
+                        .font(.suit(.subheadline))
+                        .foregroundStyle(Color.roomWarning)
+                }
+                if AppModel.minutes(from: model.endTime) < AppModel.minutes(from: model.startTime) {
+                    Text("Ends the next day.")
+                        .font(.suit(.subheadline))
+                        .foregroundStyle(Color.roomInkSecondary)
+                }
+
+                VStack(alignment: .leading, spacing: 12) {
+                    Toggle("Trigger at a place (optional)", isOn: Binding(
+                        get: { placeMode == .gps },
+                        set: { enabled in
+                            RoomHaptics.selection()
+                            withAnimation(reduceMotion ? nil : .snappy(duration: 0.22)) {
+                                placeMode = enabled ? .gps : .anywhere
+                                if enabled { model.autoStart = false }
                             }
                         }
-                        .roomSecondaryAction()
+                    ))
+                    .font(.suit(.body, weight: .semibold))
+                    .padding(18)
+                    .editorialPanel(placeMode == .gps ? .roomMint : .roomCard, cornerRadius: 16)
+
+                    if placeMode == .gps {
+                        placeMapPicker
+                            .transition(reduceMotion ? .identity : .opacity.combined(with: .move(edge: .top)))
+                        if !model.hasRequiredLocationPermission {
+                            Text("Requires Always and Precise Location. Detection timing varies.")
+                                .font(.suit(.subheadline))
+                                .foregroundStyle(Color.roomInkSecondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        if model.placeConfigured && !model.gpsPlaceReady {
+                            Button(model.gpsNeedsSettings ? roomString("Open Location Settings") : roomString("Allow location")) {
+                                if model.gpsNeedsSettings {
+                                    if let url = URL(string: UIApplication.openSettingsURLString) {
+                                        UIApplication.shared.open(url)
+                                    }
+                                } else {
+                                    model.requestPlaceAuthorization()
+                                }
+                            }
+                            .roomSecondaryAction()
+                        }
+                    } else {
+                        Toggle(roomString("rule_auto_start_toggle"), isOn: $model.autoStart)
+                            .font(.suit(.body, weight: .semibold))
+                            .padding(18)
+                            .editorialPanel(model.autoStart ? .roomMint : .roomCard, cornerRadius: 16)
+                            .onChange(of: model.autoStart) { _, _ in
+                                RoomHaptics.selection()
+                            }
                     }
                 }
+            } else {
+                dailyLimitBudgetSection
             }
 
             LockModePicker(selection: $model.lockMode, includeAppDeletionNote: true)
@@ -960,6 +2142,53 @@ struct ContentView: View {
 
             actionFeedback
         }
+    }
+
+    private var dailyLimitBudgetSection: some View {
+        let presets = [15, 30, 45, 60, 90, 120]
+        let columns = [GridItem(.adaptive(minimum: dynamicTypeSize.isAccessibilitySize ? 104 : 74), spacing: 8)]
+        return VStack(alignment: .leading, spacing: 14) {
+            Text(roomString("rule_daily_limit_minutes", model.dailyLimitMinutes))
+                .font(.suit(.headline, weight: .bold))
+                .monospacedDigit()
+                .foregroundStyle(Color.roomInk)
+
+            LazyVGrid(columns: columns, spacing: 8) {
+                ForEach(presets, id: \.self) { option in
+                    let selected = model.dailyLimitMinutes == option
+                    Button {
+                        RoomHaptics.selection()
+                        model.dailyLimitMinutes = option
+                    } label: {
+                        Text(roomString("%d min", option))
+                            .font(.suit(.subheadline, weight: .semibold))
+                            .monospacedDigit()
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                            .background(selected ? Color.roomAccent : Color.roomCanvas, in: Capsule())
+                            .overlay {
+                                if !selected { Capsule().strokeBorder(Color.roomOutline, lineWidth: 1) }
+                            }
+                            .foregroundStyle(selected ? Color.roomCanvas : Color.roomInk)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(selected ? .isSelected : [])
+                }
+            }
+
+            Stepper(value: $model.dailyLimitMinutes, in: 5...720, step: 5) {
+                Text(roomString("%d min", model.dailyLimitMinutes))
+                    .font(.suit(.body, weight: .semibold))
+                    .monospacedDigit()
+            }
+            .frame(minHeight: 44)
+            .onChange(of: model.dailyLimitMinutes) { _, _ in
+                RoomHaptics.selection()
+            }
+        }
+        .padding(18)
+        .editorialPanel(.roomCard, cornerRadius: 20)
     }
 
     private var dayPicker: some View {
@@ -1006,275 +2235,7 @@ struct ContentView: View {
         }
     }
 
-    private var homeScreen: some View {
-        let toolbarLayout = dynamicTypeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
-            : AnyLayout(HStackLayout())
-        return VStack(spacing: 0) {
-            toolbarLayout {
-                Text("Your space")
-                    .font(.suit(.headline, weight: .bold))
-                    .foregroundStyle(Color.roomInk)
-                if !dynamicTypeSize.isAccessibilitySize { Spacer() }
-                HStack {
-                    Button { notificationsPresented = true } label: { Image(systemName: "bell") }
-                        .font(.suit(.title3)).foregroundStyle(Color.roomInk)
-                        .frame(minWidth: 44, minHeight: 44).accessibilityLabel("Zone notifications")
-                    Button {
-                        accountStartInManage = false
-                        accountPresented = true
-                    } label: { Image(systemName: "person.crop.circle") }
-                        .font(.suit(.title3)).foregroundStyle(Color.roomInk)
-                        .frame(minWidth: 44, minHeight: 44).accessibilityLabel("Account & plan")
-                    Button { addRule() } label: { Label("New rule", systemImage: "plus").fixedSize(horizontal: !dynamicTypeSize.isAccessibilitySize, vertical: true) }
-                        .font(.suit(.subheadline, weight: .medium))
-                        .foregroundStyle(Color.roomAction).frame(minHeight: 44)
-                }
-            }
-            .padding(.horizontal, 24).padding(.bottom, 10)
-            ScrollView {
-                VStack(spacing: 24) {
-                    homeStatusCard
-                    if model.focusStats.completedSessions > 0 {
-                        focusProgressStrip
-                    }
-                    if StarterAccessPolicy.showsExpiryReminderBanner(
-                        hasProAccess: account.hasProAccess,
-                        remainingDays: account.starterRemainingDays
-                    ) {
-                        HStack(spacing: 12) {
-                            Text(
-                                account.starterRemainingDays == 1
-                                    ? roomString("starter_days_left_one")
-                                    : roomString("starter_days_left_many", account.starterRemainingDays)
-                            )
-                            .font(.suit(.subheadline, weight: .semibold))
-                            .foregroundStyle(Color.roomInk)
-                            Spacer(minLength: 8)
-                            Button(roomString("pro_see_plans")) {
-                                upgradePaywallPresented = true
-                            }
-                            .font(.suit(.subheadline, weight: .bold))
-                            .foregroundStyle(Color.roomAccent)
-                            .frame(minHeight: 44)
-                        }
-                        .padding(.horizontal, 18)
-                        .padding(.vertical, 10)
-                        .editorialPanel(Color.roomButter, cornerRadius: 16, outlined: false)
-                    }
-                    actionFeedback
-                    quickFocusSection
-                    if SharedState.ruleEnabled && model.activeRule?.placeMode == .gps && !model.isFocused {
-                        VStack(alignment: .leading, spacing: 12) {
-                            if let arrivalText = model.placeArrivalText {
-                                Text(arrivalText)
-                                    .font(.suit(.subheadline)).foregroundStyle(Color.roomInkSecondary)
-                                    .fixedSize(horizontal: false, vertical: true)
-                            }
-                            Button { model.checkPlaceArrival() } label: {
-                                Label(model.isCheckingPlace ? roomString("Checking location…") : roomString("Check location"), systemImage: "location")
-                                    .frame(minHeight: 44)
-                            }.disabled(model.isCheckingPlace)
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    }
-                    if !model.hasRequiredLocationPermission && (
-                        model.activeRule?.placeMode == .gps
-                        || (model.errorMessage != nil && model.rules.contains(where: { $0.placeMode == .gps }))
-                    ) {
-                        if model.gpsNeedsSettings || model.placeMonitoringNeedsAttention {
-                            if let settingsURL = URL(string: UIApplication.openSettingsURLString) {
-                                Link("Open Location Settings", destination: settingsURL)
-                                    .font(.suit(.subheadline, weight: .semibold)).foregroundStyle(Color.roomWarning).frame(minHeight: 44)
-                            }
-                        } else {
-                            Button(roomString("Allow location")) {
-                                model.requestPlaceAuthorization()
-                            }
-                            .roomSecondaryAction()
-                        }
-                    }
-                    VStack(alignment: .leading, spacing: 12) {
-                        HStack {
-                            Text("Your rules")
-                                .font(.suit(.title2, weight: .bold))
-                                .foregroundStyle(Color.roomInk).accessibilityAddTraits(.isHeader)
-                            Spacer()
-                            Text(roomString("%d saved", model.rules.count))
-                                .font(.suit(.subheadline)).foregroundStyle(Color.roomInkSecondary)
-                        }
-                        if model.rules.isEmpty {
-                            Text("No rules yet").font(.suit(.body))
-                                .foregroundStyle(Color.roomInkSecondary).padding(.vertical, 12)
-                        } else {
-                            VStack(spacing: 0) {
-                                ForEach(Array(model.rules.enumerated()), id: \.element.id) { index, rule in
-                                    if index > 0 { Divider().overlay(Color.roomLine) }
-                                    ruleRow(rule)
-                                }
-                            }
-                        }
-                    }
-                    Button {
-                        feedbackPresented = true
-                    } label: {
-                        Label(roomString("feedback_open"), systemImage: "bubble.left.and.text.bubble.right")
-                    }
-                    .roomSecondaryAction()
-                }
-                .frame(maxWidth: 560).padding(.horizontal, 24).padding(.bottom, 32)
-                .frame(maxWidth: .infinity)
-            }
-            .scrollBounceBehavior(.basedOnSize)
-            .scrollDismissesKeyboard(.interactively)
-        }
-    }
-
-    private var homeStatusCard: some View {
-        let dark = model.isFocused && !homeNeedsAction && !SharedState.safetyReleased
-        let foreground: Color = dark ? .roomCanvas : .roomInk
-        let activeInterval = dark ? model.activeRuleSessionInterval : nil
-        let activeMode = dark ? model.activeRule?.effectiveLockMode : nil
-        let layout = dynamicTypeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
-            : AnyLayout(HStackLayout(alignment: .center, spacing: 16))
-        return VStack(alignment: .leading, spacing: 18) {
-            if let activeMode {
-                HStack(spacing: 8) {
-                    Label(lockModeShortLabel(activeMode), systemImage: lockModeSymbol(activeMode))
-                        .font(.suit(.subheadline, weight: .semibold))
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 6)
-                        .background(Color.roomCanvas.opacity(0.18), in: Capsule())
-                    if let count = model.activeRule?.targetCount, count > 0 {
-                        Text(roomString("focus_targets_paused", count))
-                            .font(.suit(.subheadline, weight: .medium))
-                            .monospacedDigit()
-                            .opacity(0.84)
-                    }
-                    Spacer(minLength: 0)
-                }
-            }
-            layout {
-                VStack(alignment: .leading, spacing: 10) {
-                    if let rule = model.activeRule, SharedState.ruleEnabled {
-                        Text(rule.name)
-                            .font(.suit(.subheadline, weight: .medium))
-                            .opacity(dark ? 0.85 : 1)
-                    }
-                    Text(model.currentStatusTitle)
-                        .font(.suit(.title, weight: .bold))
-                        .fixedSize(horizontal: false, vertical: true)
-                        .accessibilityAddTraits(.isHeader)
-                    if let activeInterval, activeInterval.end > .now {
-                        HStack(alignment: .firstTextBaseline, spacing: 10) {
-                            Text(timerInterval: Date.now...activeInterval.end, countsDown: true)
-                                .font(.suit(.title2, weight: .bold))
-                                .monospacedDigit()
-                            if let detail = model.currentStatusDetail {
-                                Text(detail)
-                                    .font(.suit(.subheadline, weight: .medium))
-                                    .monospacedDigit()
-                                    .opacity(0.84)
-                            }
-                        }
-                    } else if let detail = model.currentStatusDetail {
-                        Text(detail).font(.suit(.body, weight: .medium)).monospacedDigit()
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                }.frame(maxWidth: .infinity, alignment: .leading)
-                RoomSpirit(state: homeSpiritState, interactive: true).frame(width: 84, height: 96)
-            }
-            if let activeInterval, activeInterval.end > activeInterval.start {
-                SessionProgressBar(start: activeInterval.start, end: activeInterval.end)
-            }
-            if dark && model.isActiveDeepLock {
-                Label(roomString("lock_active_footer"), systemImage: "lock.fill")
-                    .font(.suit(.subheadline, weight: .medium))
-                    .opacity(0.88)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            if !model.screenTimeAuthorized {
-                primaryButton(roomString("Check Screen Time Settings"), inverted: dark) {
-                    setupIncludesPermission = false
-                    permissionDestination = .home
-                    screen = .permission
-                }
-            } else if model.rules.isEmpty {
-                primaryButton(roomString("Create a rule"), inverted: dark) { addRule() }
-            } else if let rule = suggestedRule, !SharedState.ruleEnabled || SharedState.safetyReleased {
-                primaryButton(rule.placeMode != .nfc ? roomString("Activate %@", rule.name) : roomString("Choose a place"), inverted: dark) { activate(rule) }
-            } else if (model.activeRule?.placeMode ?? .nfc) != .nfc && !model.isFocused && model.canStartPlaceFocus {
-                let isDeep = model.activeRule?.effectiveLockMode == .deepLock
-                primaryButton(isDeep ? roomString("lock_start_deep_lock") : roomString("Start focus"), inverted: dark) {
-                    guard ProAccessGate.canStartFocus(hasProAccess: account.hasAppAccess) else {
-                        account.refreshStarterAccess()
-                        upgradePaywallPresented = true
-                        return
-                    }
-                    model.startPlaceFocus()
-                }
-            }
-        }
-        .foregroundStyle(foreground).padding(24).frame(maxWidth: .infinity, alignment: .leading)
-        .editorialPanel(homeStatusTint, outlined: homeStatusTint == .roomCard)
-    }
-
-    private var focusProgressStrip: some View {
-        let stats = model.focusStats
-        let items = Group {
-            focusStatColumn(
-                value: formatFocusMinutes(stats.todayMinutes),
-                label: roomString("stats_today_label"),
-                symbol: "clock.fill"
-            )
-            focusStatColumn(
-                value: roomString("stats_streak_days", stats.streakDays),
-                label: roomString("stats_streak_label"),
-                symbol: "flame.fill"
-            )
-            focusStatColumn(
-                value: "\(stats.completedSessions)",
-                label: roomString("stats_sessions_label"),
-                symbol: "checkmark.circle.fill"
-            )
-        }
-        return Group {
-            if dynamicTypeSize.isAccessibilitySize {
-                VStack(alignment: .leading, spacing: 14) { items }
-            } else {
-                HStack(spacing: 12) { items }
-            }
-        }
-        .padding(.horizontal, 18)
-        .padding(.vertical, 16)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .editorialPanel(.roomCard, cornerRadius: 20)
-    }
-
-    private func focusStatColumn(value: String, label: String, symbol: String) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 5) {
-                Image(systemName: symbol)
-                    .font(.suit(.subheadline, weight: .semibold))
-                    .foregroundStyle(Color.roomAccent)
-                    .accessibilityHidden(true)
-                Text(value)
-                    .font(.suit(.headline, weight: .bold))
-                    .monospacedDigit()
-                    .foregroundStyle(Color.roomInk)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-            }
-            Text(label)
-                .font(.suit(.subheadline, weight: .medium))
-                .foregroundStyle(Color.roomInkSecondary)
-                .lineLimit(1)
-                .minimumScaleFactor(0.85)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityElement(children: .combine)
-    }
+    // MARK: - Helpers & Rule Row
 
     private func formatFocusMinutes(_ minutes: Int) -> String {
         if minutes >= 60 {
@@ -1285,119 +2246,20 @@ struct ContentView: View {
         return roomString("%d min", minutes)
     }
 
-    @ViewBuilder private var quickFocusSection: some View {
-        if let end = model.quickEndsAt {
-            let lockMode = QuickFocus.lockMode
-            let deepLockHealthy = lockMode == .deepLock && !homeNeedsAction
-            let endText = end.formatted(date: .omitted, time: .shortened)
-            VStack(alignment: .leading, spacing: 14) {
-                HStack(spacing: 8) {
-                    Text("Quick focus").font(.suit(.subheadline, weight: .medium)).opacity(0.88)
-                    Spacer(minLength: 4)
-                    Label(lockModeShortLabel(lockMode), systemImage: lockModeSymbol(lockMode))
-                        .font(.suit(.subheadline, weight: .semibold))
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 4)
-                        .background(Color.roomCanvas.opacity(0.18), in: Capsule())
-                }
-                HStack(alignment: .firstTextBaseline, spacing: 10) {
-                    if end > .now {
-                        Text(timerInterval: Date.now...end, countsDown: true)
-                            .font(.suit(.title, weight: .bold)).monospacedDigit()
-                    }
-                    Spacer(minLength: 4)
-                    Text(roomString("Until %@", endText))
-                        .font(.suit(.subheadline, weight: .medium)).monospacedDigit()
-                        .opacity(0.86)
-                        .fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
-                }
-                if let start = model.quickStartedAt, end > start {
-                    SessionProgressBar(start: start, end: end)
-                }
-                if deepLockHealthy {
-                    Label(roomString("lock_quick_active_footer", endText), systemImage: "lock.fill")
-                        .font(.suit(.subheadline, weight: .medium))
-                        .opacity(0.88)
-                        .fixedSize(horizontal: false, vertical: true)
-                } else if ProAccessGate.canRestoreActiveSession(hasActiveSession: true) {
-                    primaryButton(roomString("Restore access"), inverted: true) {
-                        if lockMode == .cooldown && !homeNeedsAction {
-                            safetyReleasePresented = true
-                        } else {
-                            model.endQuickFocus()
-                            roomieReaction = model.errorMessage == nil ? .recovered : nil
-                        }
-                    }
-                }
-            }
-            .foregroundStyle(Color.roomCanvas).padding(22).frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.roomAccent).clipShape(RoundedRectangle(cornerRadius: 24))
-        } else if model.screenTimeAuthorized && !model.isFocused {
-            Button {
-                guard ProAccessGate.canQuickFocus(hasProAccess: account.hasAppAccess) else {
-                    account.refreshStarterAccess()
-                    upgradePaywallPresented = true
-                    return
-                }
-                quickFocusPresented = true
-            } label: {
-                HStack(spacing: 14) {
-                    Image(systemName: "timer")
-                        .font(.suit(.title3, weight: .semibold))
-                        .foregroundStyle(Color.roomAccent)
-                        .frame(width: 42, height: 42)
-                        .background(Color.roomMint, in: RoundedRectangle(cornerRadius: 14))
-                        .accessibilityHidden(true)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Quick focus")
-                            .font(.suit(.headline, weight: .bold))
-                            .foregroundStyle(Color.roomInk)
-                        Text(roomString("quick_focus_card_subtitle"))
-                            .font(.suit(.subheadline, weight: .medium))
-                            .foregroundStyle(Color.roomInkSecondary)
-                            .monospacedDigit()
-                    }
-                    Spacer(minLength: 8)
-                    Image(systemName: "chevron.right")
-                        .font(.suit(.subheadline, weight: .bold))
-                        .foregroundStyle(Color.roomInkTertiary)
-                        .accessibilityHidden(true)
-                }
-                .padding(16)
-                .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
-                .editorialPanel(.roomCard, cornerRadius: 20)
-            }
-            .buttonStyle(.plain)
-            .disabled(model.isCheckingPlace)
-        }
-    }
-
     private var suggestedRule: FocusRule? {
         model.rules.first(where: { $0.id == model.activeRuleID }) ?? model.rules.first
-    }
-
-    private var cardSuggestedRuleID: UUID? {
-        HomeViewPolicy.cardSuggestedRuleID(
-            screenTimeAuthorized: model.screenTimeAuthorized,
-            rulesEmpty: model.rules.isEmpty,
-            ruleEnabled: SharedState.ruleEnabled,
-            safetyReleased: SharedState.safetyReleased,
-            suggestedRuleID: suggestedRule?.id
-        )
     }
 
     private var homeSpiritState: RoomSpiritState {
         if model.errorMessage != nil { return .failed }
         if model.isCheckingPlace { return .working }
-        return .home(focused: model.isFocused, needsAction: homeNeedsAction,
-              recovered: SharedState.safetyReleased && SharedState.appliedRule != nil, reaction: roomieReaction)
-    }
-
-    private var homeStatusTint: Color {
-        if homeNeedsAction { return .roomButter }
-        if SharedState.runtime.recoveryPaused { return .roomCard }
-        if SharedState.safetyReleased { return .roomMint }
-        return model.isFocused ? .roomAccent : .roomCard
+        if model.intervalState?.phase == .rest { return .recovered }
+        return .home(
+            focused: model.isFocused || model.quickEndsAt != nil,
+            needsAction: homeNeedsAction,
+            recovered: SharedState.safetyReleased && !model.activeRuntimes.isEmpty,
+            reaction: roomieReaction
+        )
     }
 
     @discardableResult
@@ -1408,15 +2270,7 @@ struct ContentView: View {
             upgradePaywallPresented = true
             return false
         }
-        if model.isFocused {
-            if model.isActiveDeepLock && !homeNeedsAction {
-                RoomHaptics.warning()
-                return false
-            }
-            safetyReleasePresented = true
-            return false
-        }
-        let activated = model.activateRule(rule.id)
+        let activated = model.setRuleEnabled(rule.id, enabled: true)
         if activated {
             placeMode = rule.placeMode
             roomieReaction = .confirmed
@@ -1445,91 +2299,136 @@ struct ContentView: View {
         }
     }
 
+    private func ruleKindIcon(_ rule: FocusRule) -> String {
+        if rule.effectiveKind == .dailyLimit { return "hourglass" }
+        return rule.placeMode == .anywhere ? "clock.fill" : "location.fill"
+    }
+
     private func ruleRow(_ rule: FocusRule) -> some View {
-        let isActive = SharedState.ruleEnabled && model.activeRuleID == rule.id
+        let entry = model.runtime(for: rule.id)
+        let isEnabled = entry != nil
         let isLocked = model.isRuleLocked(rule.id)
         let hasChanges = model.hasUnappliedChanges(rule.id)
-        let canResume = isActive && SharedState.safetyReleased
-        // Color carries meaning: soft butter needs attention, mint is active, ivory is saved.
-        let tint: Color = hasChanges || rule.placeMode == .nfc ? .roomButter : isActive ? .roomMint : .roomCard
-        return VStack(alignment: .leading, spacing: 8) {
-            Button {
-                if isLocked {
-                    RoomHaptics.warning()
-                } else {
-                    editRule(rule)
-                }
-            } label: {
-                HStack(alignment: .top, spacing: 14) {
-                    Image(systemName: rule.placeMode == .anywhere ? "clock.fill" : "location.fill")
-                        .font(.suit(.body, weight: .semibold))
-                        .foregroundStyle(Color.roomInk)
-                        .frame(width: 40, height: 40)
-                        .background(tint)
-                        .clipShape(RoundedRectangle(cornerRadius: 16))
-                        .overlay {
-                            RoundedRectangle(cornerRadius: 16)
-                                .strokeBorder(Color.roomOutline, lineWidth: 1)
-                        }
-                        .accessibilityHidden(true)
+        let isPaused = entry?.safetyReleaseUntil.map { $0 > .now } ?? false
+        let tint: Color = hasChanges || rule.placeMode == .nfc ? .roomButter : isEnabled ? .roomMint : .roomCard
 
-                    VStack(alignment: .leading, spacing: 5) {
-                        Text(rule.name)
-                            .font(.suit(.headline, weight: .bold))
+        return VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .center, spacing: 12) {
+                Button {
+                    if isLocked {
+                        RoomHaptics.warning()
+                    } else {
+                        editRule(rule)
+                    }
+                } label: {
+                    HStack(alignment: .top, spacing: 14) {
+                        Image(systemName: ruleKindIcon(rule))
+                            .font(.suit(.body, weight: .semibold))
                             .foregroundStyle(Color.roomInk)
-                            .fixedSize(horizontal: false, vertical: true)
-                        if rule.placeMode == .nfc {
-                            Text("Choose a place to use this rule")
-                                .font(.suit(.subheadline)).foregroundStyle(Color.roomWarning)
-                        }
-                        if hasChanges || isActive {
-                            Text(hasChanges ? roomString("Unapplied changes") : canResume ? roomString("Paused") : roomString("Active"))
-                                .font(.suit(.subheadline, weight: .bold))
-                                .foregroundStyle(hasChanges ? Color.roomWarning : Color.roomAccent)
-                        }
-                        Text("\(ruleScheduleSummary(rule)) · \(lockModeShortLabel(rule.effectiveLockMode))")
-                            .font(.suit(.subheadline, weight: .medium))
-                            .foregroundStyle(Color.roomInkSecondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    .multilineTextAlignment(.leading)
+                            .frame(width: 40, height: 40)
+                            .background(tint)
+                            .clipShape(RoundedRectangle(cornerRadius: 14))
+                            .overlay {
+                                RoundedRectangle(cornerRadius: 14)
+                                    .strokeBorder(Color.roomOutline, lineWidth: 1)
+                            }
+                            .accessibilityHidden(true)
 
-                    Spacer(minLength: 4)
-                    Image(systemName: isLocked ? "lock.fill" : "chevron.right")
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(rule.name)
+                                .font(.suit(.headline, weight: .bold))
+                                .foregroundStyle(Color.roomInk)
+                                .fixedSize(horizontal: false, vertical: true)
+                            if rule.placeMode == .nfc {
+                                Text("Choose a place to use this rule")
+                                    .font(.suit(.subheadline))
+                                    .foregroundStyle(Color.roomWarning)
+                            } else if hasChanges || isEnabled {
+                                Text(hasChanges ? roomString("Unapplied changes") : isPaused ? roomString("Paused") : roomString("Active"))
+                                    .font(.suit(.subheadline, weight: .bold))
+                                    .foregroundStyle(hasChanges ? Color.roomWarning : Color.roomAccent)
+                            }
+                            Text("\(ruleSummaryText(rule)) · \(lockModeShortLabel(rule.effectiveLockMode))")
+                                .font(.suit(.subheadline, weight: .medium))
+                                .monospacedDigit()
+                                .foregroundStyle(Color.roomInkSecondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .multilineTextAlignment(.leading)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint(isLocked ? roomString("lock_mode_active_edit_blocked") : roomString("Edit this saved rule. Changes are applied separately."))
+
+                if isLocked {
+                    Image(systemName: "lock.fill")
                         .font(.suit(.subheadline, weight: .bold))
-                        .foregroundStyle(isLocked ? Color.roomAccent : Color.roomInkTertiary)
-                        .accessibilityHidden(true)
-                }
-                .frame(minHeight: 44)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityHint(isLocked ? roomString("lock_mode_active_edit_blocked") : roomString("Edit this saved rule. Changes are applied separately."))
-
-            HStack(spacing: 16) {
-                if !isLocked && HomeViewPolicy.showsRowActivateAction(
-                    ruleID: rule.id,
-                    isActive: isActive,
-                    hasUnappliedChanges: hasChanges,
-                    canResume: canResume,
-                    cardSuggestedRuleID: cardSuggestedRuleID
-                ) {
-                    Button {
-                        activate(rule)
-                    } label: {
-                        Text(rule.placeMode == .nfc ? roomString("Choose a place") : hasChanges ? roomString("Apply changes") : canResume ? roomString("Resume rule") : roomString("Activate"))
-                            .fixedSize(horizontal: false, vertical: true)
+                        .foregroundStyle(Color.roomAccent)
+                        .frame(minWidth: 44, minHeight: 44)
+                        .accessibilityLabel(roomString("lock_mode_deep_title"))
+                } else {
+                    Toggle(isOn: Binding(
+                        get: { isEnabled },
+                        set: { desired in
+                            if desired {
+                                if rule.placeMode == .nfc {
+                                    editRule(rule)
+                                    return
+                                }
+                                guard ProAccessGate.canActivateRule(hasProAccess: account.hasAppAccess) else {
+                                    account.refreshStarterAccess()
+                                    upgradePaywallPresented = true
+                                    return
+                                }
+                                _ = model.setRuleEnabled(rule.id, enabled: true)
+                            } else {
+                                _ = model.setRuleEnabled(rule.id, enabled: false)
+                            }
+                        }
+                    )) {
+                        EmptyView()
                     }
-                    .font(.suit(.subheadline, weight: .bold))
-                    .foregroundStyle(Color.roomAccent)
-                    .frame(minWidth: 44, minHeight: 44)
-                    .accessibilityHint("This replaces the currently active rule.")
+                    .labelsHidden()
+                    .tint(Color.roomAccent)
+                    .frame(minHeight: 44)
+                    .accessibilityLabel(rule.name)
                 }
-                Spacer(minLength: 0)
-                if !isLocked {
+            }
+
+            if !isLocked && (hasChanges || !isEnabled || true) {
+                HStack(spacing: 16) {
+                    if hasChanges {
+                        Button {
+                            guard ProAccessGate.canActivateRule(hasProAccess: account.hasAppAccess) else {
+                                account.refreshStarterAccess()
+                                upgradePaywallPresented = true
+                                return
+                            }
+                            _ = model.applyRuleChanges(rule.id)
+                        } label: {
+                            Text(rule.placeMode == .nfc ? roomString("Choose a place") : roomString("Apply changes"))
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .font(.suit(.subheadline, weight: .bold))
+                        .foregroundStyle(Color.roomAccent)
+                        .frame(minWidth: 44, minHeight: 44)
+                    } else if isPaused {
+                        Button {
+                            _ = model.applyRuleChanges(rule.id)
+                        } label: {
+                            Text(roomString("Resume rule"))
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .font(.suit(.subheadline, weight: .bold))
+                        .foregroundStyle(Color.roomAccent)
+                        .frame(minWidth: 44, minHeight: 44)
+                    }
+                    Spacer(minLength: 0)
                     Button(role: .destructive) {
-                        if isActive && model.isFocused { safetyReleasePresented = true }
-                        else { ruleToDelete = rule }
+                        ruleToDelete = rule
                     } label: {
                         Image(systemName: "trash")
                     }
@@ -1540,7 +2439,14 @@ struct ContentView: View {
                 }
             }
         }
-        .padding(.vertical, 16)
+        .padding(.vertical, 14)
+    }
+
+    private func ruleSummaryText(_ rule: FocusRule) -> String {
+        if rule.effectiveKind == .dailyLimit {
+            return "\(roomString("rule_daily_limit_minutes", rule.effectiveDailyLimitMinutes)) · \(daysSummary(rule.activeDays))"
+        }
+        return ruleScheduleSummary(rule)
     }
 
     private func setupScreen<Content: View>(
@@ -1573,7 +2479,6 @@ struct ContentView: View {
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                     }
-
 
                     content()
                 }
@@ -1731,7 +2636,9 @@ struct ContentView: View {
 
     private var homeNeedsAction: Bool {
         if model.errorMessage != nil || SharedState.rulesStorageError { return true }
-        guard model.activeRule?.placeMode == .gps else { return !model.screenTimeAuthorized }
+        let hasGPSActive = model.activeRuntimes.contains { $0.rule.placeMode == .gps }
+            || model.activeRule?.placeMode == .gps
+        guard hasGPSActive else { return !model.screenTimeAuthorized }
         return !model.screenTimeAuthorized
             || model.locationStatus == .denied
             || model.locationStatus == .restricted
@@ -1782,6 +2689,7 @@ struct ContentView: View {
                 Analytics.logEvent("rule_saved", parameters: nil)
             }
             screen = .home
+            selectedTab = .rules
         }
     }
 
@@ -1791,6 +2699,14 @@ struct ContentView: View {
         let timeRange = "\(start.formatted(date: .omitted, time: .shortened))–\(end.formatted(date: .omitted, time: .shortened))"
         let range = rule.endMinutes < rule.startMinutes ? roomString("%@ (+1 day)", timeRange) : timeRange
         return "\(range) · \(daysSummary(rule.activeDays))"
+    }
+
+    private func openEditor(from template: SmartRuleTemplate) {
+        resetPlaceSearchState()
+        placeMode = model.applyTemplate(template)
+        setupIncludesPermission = !model.screenTimeAuthorized
+        permissionDestination = .targets
+        screen = model.screenTimeAuthorized ? .targets : .permission
     }
 
     private func addRule() {
@@ -1809,7 +2725,7 @@ struct ContentView: View {
         }
         resetPlaceSearchState()
         model.loadRuleForEditing(rule.id)
-        placeMode = rule.placeMode == .anywhere ? .anywhere : .gps
+        placeMode = rule.effectiveKind == .dailyLimit ? .anywhere : (rule.placeMode == .anywhere ? .anywhere : .gps)
         setupIncludesPermission = !model.screenTimeAuthorized
         permissionDestination = .targets
         screen = model.screenTimeAuthorized ? .targets : .permission
@@ -1843,6 +2759,8 @@ struct ContentView: View {
 private struct SessionProgressBar: View {
     let start: Date
     let end: Date
+    var trackColor: Color = Color.roomCanvas.opacity(0.24)
+    var fillColor: Color = Color.roomCanvas
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 10)) { timeline in
@@ -1850,12 +2768,12 @@ private struct SessionProgressBar: View {
             let elapsed = min(max(0, timeline.date.timeIntervalSince(start)), total)
             let fraction = elapsed / total
             Capsule()
-                .fill(Color.roomCanvas.opacity(0.24))
+                .fill(trackColor)
                 .frame(height: 5)
                 .overlay(alignment: .leading) {
                     GeometryReader { proxy in
                         Capsule()
-                            .fill(Color.roomCanvas)
+                            .fill(fillColor)
                             .frame(width: max(8, proxy.size.width * fraction))
                     }
                 }
@@ -2446,6 +3364,17 @@ private struct RoomProgressStyle: ProgressViewStyle {
     }
 }
 
+extension ToolbarContent {
+    @ToolbarContentBuilder
+    func hideSharedBackgroundIfAvailable() -> some ToolbarContent {
+        if #available(iOS 26.0, *) {
+            sharedBackgroundVisibility(.hidden)
+        } else {
+            self
+        }
+    }
+}
+
 extension View {
     // Card: ivory by default, mint (positive) or soft butter (attention) through `fill`. Radius 24, or 16 for rows.
     func editorialPanel(
@@ -2472,7 +3401,6 @@ extension View {
             .background(Color.roomCanvas)
     }
 }
-
 
 // Palette (DESIGN.md D-47): black is text only, Pine is the one accent for actions and active states.
 extension Color {

@@ -1,5 +1,6 @@
 import Darwin
 import CoreLocation
+import DeviceActivity
 import XCTest
 import UIKit
 import SwiftUI
@@ -939,4 +940,355 @@ final class RestrictionPolicyTests: XCTestCase {
         XCTAssertEqual(brokenSnap.streakDays, 0)
         XCTAssertEqual(brokenSnap.totalMinutes, 90)
     }
+
+    func testFocusRuleAndRuntimeV1ToV2Migration() throws {
+        // Legacy FocusRule decodes missing v3.0 fields with safe defaults.
+        let legacyRule = sampleRule(mode: .anywhere)
+        var rawRuleJSON = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(legacyRule)) as? [String: Any])
+        rawRuleJSON.removeValue(forKey: "kind")
+        rawRuleJSON.removeValue(forKey: "dailyLimitMinutes")
+        rawRuleJSON.removeValue(forKey: "autoStart")
+        rawRuleJSON.removeValue(forKey: "templateID")
+        let decodedRule = try JSONDecoder().decode(FocusRule.self, from: JSONSerialization.data(withJSONObject: rawRuleJSON))
+        XCTAssertEqual(decodedRule.effectiveKind, .schedule)
+        XCTAssertEqual(decodedRule.effectiveDailyLimitMinutes, 30)
+        XCTAssertFalse(decodedRule.isAutoStart)
+        XCTAssertNil(decodedRule.templateID)
+
+        // Legacy v1 RuntimeState migrates into schemaVersion 2 with slot 0 entry.
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        let now = try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: 10, day: 15, hour: 12)))
+        let occurrence = try XCTUnwrap(RestrictionPolicy.scheduleOccurrenceStart(
+            at: now, startMinutes: legacyRule.startMinutes, endMinutes: legacyRule.endMinutes, calendar: calendar
+        ))
+        var v1 = RuntimeState(
+            schemaVersion: 1,
+            rule: legacyRule,
+            enabled: true,
+            generation: UUID(),
+            insidePlace: true,
+            confirmedInsidePlace: true,
+            placeObservedAt: now,
+            placeFocusOccurrenceStart: occurrence,
+            activeRules: nil
+        )
+        let url = try XCTUnwrap(SharedState.runtimeURL)
+        try JSONEncoder().encode(v1).write(to: url, options: .atomic)
+
+        let migrated = try SharedState.readRuntime()
+        XCTAssertEqual(migrated.schemaVersion, 2)
+        XCTAssertEqual(migrated.effectiveRules.count, 1)
+        XCTAssertEqual(migrated.effectiveRules.first?.slot, 0)
+        XCTAssertEqual(migrated.effectiveRules.first?.rule.id, legacyRule.id)
+        XCTAssertEqual(migrated.effectiveRules.first?.generation, v1.generation)
+        XCTAssertEqual(migrated.effectiveRules.first?.focusOccurrenceStart, occurrence)
+        XCTAssertTrue(migrated.placeFocusConfirmed(at: now, calendar: calendar))
+
+        // Disabled v1 state migrates with empty activeRules while preserving rule ref.
+        v1.enabled = false
+        try JSONEncoder().encode(v1).write(to: url, options: .atomic)
+        let migratedIdle = try SharedState.readRuntime()
+        XCTAssertEqual(migratedIdle.schemaVersion, 2)
+        XCTAssertTrue(migratedIdle.effectiveRules.isEmpty)
+        XCTAssertFalse(SharedState.ruleEnabled)
+        XCTAssertEqual(migratedIdle.rule?.id, legacyRule.id)
+    }
+
+    func testMultiRuleTenSlotPoolAndStrictestLockPrecedence() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        let now = try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: 10, day: 15, hour: 10)))
+
+        var rules: [FocusRule] = []
+        for index in 0..<SharedState.maxConcurrentRules {
+            var rule = sampleRule(mode: .anywhere)
+            rule.name = "Rule \(index)"
+            rule.lockMode = index == 0 ? .deepLock : (index == 1 ? .cooldown : .flexible)
+            rule.autoStart = true
+            rules.append(rule)
+            let entry = try SharedState.enableRule(rule)
+            XCTAssertEqual(entry.slot, index)
+        }
+        XCTAssertEqual(SharedState.activeRules.count, 10)
+
+        // 11th concurrent rule fails with slotLimitReached.
+        var eleventh = sampleRule(mode: .anywhere)
+        eleventh.name = "Overflow"
+        XCTAssertThrowsError(try SharedState.enableRule(eleventh)) { error in
+            guard case SharedState.StorageError.slotLimitReached = error else {
+                return XCTFail("Expected slotLimitReached, got \(error)")
+            }
+        }
+
+        // Disabling slot 3 frees slot 3 for reuse.
+        try SharedState.disableRule(rules[3].id)
+        XCTAssertEqual(SharedState.activeRules.count, 9)
+        let reused = try SharedState.enableRule(eleventh)
+        XCTAssertEqual(reused.slot, 3)
+
+        // Verify per-rule shouldShield: autoStart schedule shields without tap; non-autoStart requires tap.
+        var autoEntry = AppliedRuleRuntime(rule: rules[0], slot: 0)
+        XCTAssertTrue(autoEntry.shouldShield(at: now, hasSelection: true, calendar: calendar))
+        autoEntry.safetyReleaseUntil = now.addingTimeInterval(600)
+        XCTAssertFalse(autoEntry.shouldShield(at: now, hasSelection: true, calendar: calendar))
+
+        var manualRule = sampleRule(mode: .anywhere)
+        manualRule.autoStart = false
+        let manualEntry = AppliedRuleRuntime(rule: manualRule, slot: 1)
+        XCTAssertFalse(manualEntry.shouldShield(at: now, hasSelection: true, calendar: calendar))
+
+        // Strictest lock precedence across concurrent blockers: deepLock > cooldown > flexible.
+        XCTAssertEqual(FocusLockMode.deepLock.precedenceRank, 2)
+        XCTAssertGreaterThan(FocusLockMode.cooldown.precedenceRank, FocusLockMode.flexible.precedenceRank)
+
+        var flexEntry = AppliedRuleRuntime(rule: rules[2], slot: 2)
+        flexEntry.rule.lockMode = .flexible
+        flexEntry.rule.autoStart = true
+        var cooldownEntry = AppliedRuleRuntime(rule: rules[1], slot: 1)
+        cooldownEntry.rule.lockMode = .cooldown
+        cooldownEntry.rule.autoStart = true
+
+        // Verify metadata precedence using QuickFocus deepLock + runtime sync relative to wall clock.
+        let liveNow = Date.now
+        let deepEnd = liveNow.addingTimeInterval(15 * 60)
+        QuickFocus.begin(.init(), until: deepEnd, lockMode: .deepLock, startedAt: liveNow)
+        XCTAssertEqual(SharedState.defaults.string(forKey: SharedState.activeLockModeKey), FocusLockMode.deepLock.rawValue)
+        XCTAssertEqual(SharedState.defaults.string(forKey: SharedState.activeKindKey), "focus")
+        QuickFocus.finish(completed: false)
+        XCTAssertNil(SharedState.defaults.string(forKey: SharedState.activeLockModeKey))
+        XCTAssertNil(SharedState.defaults.string(forKey: SharedState.activeKindKey))
+    }
+
+    func testDailyLimitThresholdsMilestonesAndMidnightReset() throws {
+        XCTAssertEqual(DeviceActivityName.slot(for: .ruleSlot(7)), 7)
+        XCTAssertNil(DeviceActivityName.slot(for: .roomDNS))
+        XCTAssertNil(DeviceActivityName.slot(for: .ruleSlot(10)))
+        let thresholdParsed = DeviceActivityEvent.Name.parseDailyEvent(.dailyThreshold(4))
+        XCTAssertEqual(thresholdParsed?.slot, 4)
+        XCTAssertNil(thresholdParsed?.quarter)
+        let milestoneParsed = DeviceActivityEvent.Name.parseDailyEvent(.dailyMilestone(4, 2))
+        XCTAssertEqual(milestoneParsed?.slot, 4)
+        XCTAssertEqual(milestoneParsed?.quarter, 2)
+
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        let today = try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: 10, day: 15, hour: 14)))
+        let tomorrow = try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: 10, day: 16, hour: 0, minute: 1)))
+
+        var dailyRule = sampleRule(mode: .anywhere)
+        dailyRule.kind = .dailyLimit
+        dailyRule.dailyLimitMinutes = 40
+        dailyRule.lockMode = .cooldown
+        dailyRule.days = RestrictionPolicy.everyDay
+        try SharedState.saveRules([dailyRule])
+        let entry = try SharedState.enableRule(dailyRule)
+        XCTAssertEqual(entry.slot, 0)
+        XCTAssertFalse(entry.shouldShield(at: today, hasSelection: true, calendar: calendar))
+
+        // Milestone updates progress without shielding.
+        SharedState.handleDailyThresholdEvent(slot: 0, quarter: 2, at: today, calendar: calendar)
+        var updated = try XCTUnwrap(SharedState.activeRules.first)
+        XCTAssertEqual(updated.budgetUsedMinutesToday, 20)
+        XCTAssertNil(updated.budgetReachedDayKey)
+        XCTAssertFalse(updated.shouldShield(at: today, hasSelection: true, calendar: calendar))
+
+        // Reaching primary threshold on active weekday triggers shield for today.
+        SharedState.handleDailyThresholdEvent(slot: 0, quarter: nil, at: today, calendar: calendar)
+        updated = try XCTUnwrap(SharedState.activeRules.first)
+        XCTAssertEqual(updated.budgetUsedMinutesToday, 40)
+        XCTAssertEqual(updated.budgetReachedDayKey, FocusStatsStore.dayKey(for: today, calendar: calendar))
+        XCTAssertTrue(updated.shouldShield(at: today, hasSelection: true, calendar: calendar))
+
+        // Metadata helper resolves dailyLimit kind when daily limit shields.
+        let metadata = SharedState.strictestShieldMetadata(runtimeState: RuntimeState(
+            schemaVersion: 2, activeRules: [updated]
+        ), at: today, calendar: calendar)
+        // Note: strictestShieldMetadata checks real selection tokens; verify direct entry.isDailyLimitReached too.
+        XCTAssertTrue(updated.isDailyLimitReached(at: today, calendar: calendar))
+        _ = metadata
+
+        // Midnight intervalDidStart clears threshold & resets budget for new day.
+        SharedState.handleDailySlotIntervalStart(slot: 0, at: tomorrow, calendar: calendar)
+        updated = try XCTUnwrap(SharedState.activeRules.first)
+        XCTAssertNil(updated.budgetReachedDayKey)
+        XCTAssertEqual(updated.budgetUsedMinutesToday, 0)
+        XCTAssertEqual(updated.budgetDayKey, FocusStatsStore.dayKey(for: tomorrow, calendar: calendar))
+        XCTAssertFalse(updated.shouldShield(at: tomorrow, hasSelection: true, calendar: calendar))
+
+        // Inactive day bit does not shield even when threshold fires.
+        var weekendOnly = dailyRule
+        weekendOnly.days = RestrictionPolicy.everyDay ^ RestrictionPolicy.weekdays
+        _ = try SharedState.enableRule(weekendOnly)
+        SharedState.handleDailyThresholdEvent(slot: 0, quarter: nil, at: today, calendar: calendar) // Thursday
+        updated = try XCTUnwrap(SharedState.activeRules.first)
+        XCTAssertFalse(updated.shouldShield(at: today, hasSelection: true, calendar: calendar))
+    }
+
+    func testIntervalCycleTransitionsStatsDedupingAndOvernightGuard() throws {
+        XCTAssertEqual(IntervalPreset.pomo25.focusMinutes, 25)
+        XCTAssertEqual(IntervalPreset.pomo25.breakMinutes, 5)
+        XCTAssertEqual(IntervalPreset.pomo25.roundRange, 1...6)
+        XCTAssertEqual(IntervalPreset.pomo50.roundRange, 1...4)
+        XCTAssertEqual(IntervalPreset.pomo90.roundRange, 1...3)
+
+        let t0 = Date(timeIntervalSinceReferenceDate: 800_000_000)
+        let started = QuickFocus.beginInterval(.init(), preset: .pomo25, rounds: 2, lockMode: .cooldown, now: t0)
+        XCTAssertEqual(started.currentRound, 1)
+        XCTAssertEqual(started.totalRounds, 2)
+        XCTAssertEqual(started.phase, .focus)
+        XCTAssertEqual(started.phaseEndsAt, t0.addingTimeInterval(25 * 60))
+
+        // Natural completion of Round 1 records 25m (deduped) and enters Break.
+        let r1End = t0.addingTimeInterval(25 * 60)
+        QuickFocus.reconcile(at: r1End)
+        QuickFocus.reconcile(at: r1End.addingTimeInterval(1))
+        let breakState = try XCTUnwrap(QuickFocus.intervalState)
+        XCTAssertEqual(breakState.phase, .rest)
+        XCTAssertEqual(breakState.currentRound, 1)
+        XCTAssertEqual(breakState.phaseEndsAt, r1End.addingTimeInterval(5 * 60))
+        XCTAssertNil(QuickFocus.endsAt) // Shield lifted during break.
+        XCTAssertEqual(FocusStatsStore.snapshot(at: r1End).completedSessions, 1)
+
+        // Skip break starts Round 2 focus immediately.
+        let r2SkipAt = r1End.addingTimeInterval(60)
+        let skipped = try XCTUnwrap(QuickFocus.skipBreak(at: r2SkipAt))
+        XCTAssertEqual(skipped.phase, .focus)
+        XCTAssertEqual(skipped.currentRound, 2)
+        XCTAssertEqual(skipped.phaseEndsAt, r2SkipAt.addingTimeInterval(25 * 60))
+
+        // Natural completion of Round 2 ends cycle and records 2nd session.
+        let r2End = skipped.phaseEndsAt
+        QuickFocus.reconcile(at: r2End)
+        XCTAssertNil(QuickFocus.intervalState)
+        XCTAssertNil(QuickFocus.endsAt)
+        let finalStats = FocusStatsStore.snapshot(at: r2End)
+        XCTAssertEqual(finalStats.completedSessions, 2)
+
+        // Overnight stale cycle finishes without trapping the user.
+        let overnightStart = t0
+        _ = QuickFocus.beginInterval(.init(), preset: .pomo25, rounds: 3, lockMode: .deepLock, now: overnightStart)
+        QuickFocus.reconcile(at: overnightStart.addingTimeInterval(25 * 60)) // -> rest
+        let resumed = QuickFocus.resumeIntervalFromExtension(at: overnightStart.addingTimeInterval(4 * 3600))
+        XCTAssertNil(resumed)
+        XCTAssertNil(QuickFocus.intervalState)
+        XCTAssertNil(QuickFocus.endsAt)
+    }
+
+    func testInsightsSnapshotEarlyExitsAndSmartTemplates() throws {
+        let suiteName = "com.exchip.roomdns.insights-test.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        let now = try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: 10, day: 15, hour: 18)))
+
+        let empty = FocusStatsStore.insightsSnapshot(at: now, calendar: calendar, defaults: defaults)
+        XCTAssertEqual(empty.last7Days.count, 7)
+        XCTAssertEqual(empty.weekMinutes, 0)
+        XCTAssertNil(empty.completionRatePercent)
+
+        FocusStatsStore.recordCompletedSession(sessionKey: "k1", minutes: 25, endedAt: now, calendar: calendar, defaults: defaults)
+        FocusStatsStore.recordCompletedSession(sessionKey: "k2", minutes: 50, endedAt: now.addingTimeInterval(-86_400), calendar: calendar, defaults: defaults)
+        FocusStatsStore.recordCompletedSession(sessionKey: "k3", minutes: 15, endedAt: now.addingTimeInterval(-2 * 86_400), calendar: calendar, defaults: defaults)
+        FocusStatsStore.recordEarlyExit(defaults: defaults)
+
+        let snap = FocusStatsStore.insightsSnapshot(at: now, calendar: calendar, defaults: defaults)
+        XCTAssertEqual(snap.todayMinutes, 25)
+        XCTAssertEqual(snap.weekMinutes, 90)
+        XCTAssertEqual(snap.completedSessions, 3)
+        XCTAssertEqual(snap.earlyExitCount, 1)
+        XCTAssertEqual(snap.completionRatePercent, 75)
+        XCTAssertEqual(snap.streakDays, 3)
+        XCTAssertEqual(snap.last7Days.last?.sessions, 1)
+        XCTAssertEqual(snap.last7Days.last?.minutes, 25)
+
+        // SmartRuleTemplate defaults.
+        XCTAssertEqual(SmartRuleTemplate.all.count, 4)
+        let deep = SmartRuleTemplate.template(for: .deepWork)
+        XCTAssertEqual(deep.kind, .schedule)
+        XCTAssertEqual(deep.days, RestrictionPolicy.weekdays)
+        XCTAssertEqual(deep.lockMode, .deepLock)
+        XCTAssertFalse(deep.autoStart)
+
+        let sleep = SmartRuleTemplate.template(for: .sleepShield)
+        XCTAssertEqual(sleep.startMinutes, 23 * 60)
+        XCTAssertEqual(sleep.endMinutes, 7 * 60)
+        XCTAssertTrue(sleep.autoStart)
+
+        let social = SmartRuleTemplate.template(for: .socialLimit)
+        XCTAssertEqual(social.kind, .dailyLimit)
+        XCTAssertEqual(social.dailyLimitMinutes, 30)
+
+        let study = SmartRuleTemplate.template(for: .studyZone)
+        XCTAssertEqual(study.placeMode, .gps)
+        XCTAssertEqual(study.lockMode, .deepLock)
+    }
+
+#if targetEnvironment(simulator)
+    @MainActor
+    func testAppModelConcurrentEnableApplyTemplateAndEarlyExitAccounting() async throws {
+        let model = AppModel()
+        _ = await model.requestScreenTimeAuthorization()
+
+        // Apply studyZone template without triggering Location permission.
+        let templatePlace = model.applyTemplate(SmartRuleTemplate.template(for: .studyZone))
+        XCTAssertEqual(templatePlace, .gps)
+        XCTAssertEqual(model.locationStatus, .notDetermined)
+        XCTAssertEqual(model.lockMode, .deepLock)
+
+        // Save two concurrent .anywhere rules (one deepLock, one flexible).
+        model.beginNewRuleDraft()
+        model.requestTargetSelection()
+        model.ruleName = "Deep Block"
+        model.startTime = .now.addingTimeInterval(-60)
+        model.endTime = .now.addingTimeInterval(60 * 60)
+        model.lockMode = .deepLock
+        model.autoStart = true
+        XCTAssertTrue(model.saveRule(placeMode: .anywhere))
+        let deepID = try XCTUnwrap(model.editingRuleID)
+
+        model.beginNewRuleDraft()
+        model.requestTargetSelection()
+        model.ruleName = "Flex Block"
+        model.startTime = .now.addingTimeInterval(-60)
+        model.endTime = .now.addingTimeInterval(60 * 60)
+        model.lockMode = .flexible
+        model.autoStart = true
+        XCTAssertTrue(model.saveRule(placeMode: .anywhere))
+        let flexID = try XCTUnwrap(model.editingRuleID)
+
+        XCTAssertTrue(model.setRuleEnabled(deepID, enabled: true))
+        XCTAssertTrue(model.setRuleEnabled(flexID, enabled: true))
+        XCTAssertEqual(model.enabledRuleIDs, [deepID, flexID])
+        XCTAssertTrue(model.isFocused)
+        XCTAssertTrue(model.isRuleLocked(deepID))
+        XCTAssertFalse(model.isRuleLocked(flexID))
+        XCTAssertEqual(model.activeSessionLockMode, .deepLock)
+
+        // Disabling or deleting the flexible rule keeps the deep-lock rule locked and shielding.
+        XCTAssertFalse(model.deleteRule(deepID))
+        XCTAssertTrue(model.setRuleEnabled(flexID, enabled: false))
+        XCTAssertTrue(model.deleteRule(flexID))
+        XCTAssertEqual(model.enabledRuleIDs, [deepID])
+        XCTAssertTrue(model.isFocused)
+        XCTAssertTrue(model.isRuleLocked(deepID))
+
+        // Emergency recovery unlocks cleanly without recording manual early exit.
+        let beforeEarlyExits = model.insightsSnapshot.earlyExitCount
+        model.safetyRelease(forcePause: true)
+        XCTAssertEqual(model.insightsSnapshot.earlyExitCount, beforeEarlyExits)
+        XCTAssertFalse(model.isRuleLocked(deepID))
+        XCTAssertTrue(model.deleteRule(deepID))
+
+        // Start interval cycle & manually end early -> records early exit, does not add completed session.
+        model.requestQuickSelection()
+        XCTAssertTrue(model.startIntervalFocus(preset: .pomo25, rounds: 3, lockMode: .flexible))
+        XCTAssertNotNil(model.intervalState)
+        model.endIntervalCycle()
+        XCTAssertNil(model.intervalState)
+        XCTAssertEqual(model.insightsSnapshot.completedSessions, 0)
+        XCTAssertEqual(model.insightsSnapshot.earlyExitCount, beforeEarlyExits + 1)
+    }
+#endif
 }

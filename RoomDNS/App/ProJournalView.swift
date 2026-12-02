@@ -20,11 +20,15 @@ struct JournalDraftBaseline {
     }
 }
 
-struct ProJournalView: View {
+struct ProJournalContent: View {
     private enum Field { case intention, note }
     let goal: FocusGoal
+    var isEmbedded = false
+    var onUnsavedChangesChanged: ((Bool) -> Void)? = nil
+    var onRequestDismiss: (() -> Void)? = nil
+
     @EnvironmentObject private var account: AccountStore
-    @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var scenePhase
     @Environment(\.requestReview) private var requestReview
     @FocusState private var focusedField: Field?
     @State private var store = ProJournalStore()
@@ -47,13 +51,14 @@ struct ProJournalView: View {
     @State private var planFeedbackIsError = false
     @State private var reflectionFeedback: String?
     @State private var reflectionFeedbackIsError = false
+
     private static let mondayFirstWeekdays = [2, 3, 4, 5, 6, 7, 1]
     private var planDraft: ProJournalData.Plan { .init(intention: intention, context: context, weekdays: weekdays) }
     private var reflectionDraft: ProJournalData.Reflection { .init(note: note, outcome: outcome) }
     private var hasUnsavedReflectionChanges: Bool {
         baseline.reflection != nil && baseline.reflection != reflectionDraft
     }
-    private var hasUnsavedChanges: Bool {
+    var hasUnsavedChanges: Bool {
         baseline.hasChanges(plan: planDraft, reflection: reflectionDraft)
     }
     private var isFutureWeek: Bool {
@@ -67,218 +72,57 @@ struct ProJournalView: View {
     }
 
     var body: some View {
-        List {
-            Section {
-                Text("Stored only on this iPhone, excluded from backup. Export before changing phones or deleting Offzone.")
-                    .font(.suit(.subheadline)).foregroundStyle(Color.roomInkSecondary)
+        VStack(alignment: .leading, spacing: 18) {
+            if isEmbedded {
+                Text("Plans & reflections")
+                    .font(.suit(.title2, weight: .bold))
+                    .foregroundStyle(Color.roomInk)
+                    .accessibilityAddTraits(.isHeader)
             }
-            .listRowBackground(Color.roomCard)
+
             if store.loadFailed {
-                Section {
+                journalCard {
                     Text("Your journal could not be read. It has not been overwritten. Export a copy or delete the local journal to start again.")
+                        .font(.suit(.subheadline))
                         .foregroundStyle(Color.roomWarning)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
-                .listRowBackground(Color.roomCard)
             } else {
-                Section {
-                    HStack {
-                        Button { moveWeek(-1) } label: { Image(systemName: "chevron.left").frame(width: 44, height: 44) }
-                            .accessibilityLabel("Previous week")
-                        Spacer()
-                        Text(week, format: .dateTime.month(.abbreviated).day().year()).font(.suit(.headline))
-                        Spacer()
-                        Button { moveWeek(1) } label: { Image(systemName: "chevron.right").frame(width: 44, height: 44) }
-                            .accessibilityLabel("Next week")
-                    }.buttonStyle(.borderless)
-                        .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
-                    let summary = store.summary(week: week)
-                    if JournalSummaryPolicy.shouldShowSummary(planned: summary.planned, reflected: summary.reflected, kept: summary.kept) {
-                        LabeledContent("Planned days", value: String(summary.planned))
-                        LabeledContent("Days with a reflection", value: String(summary.reflected))
-                        LabeledContent("Intention kept (self-reported)", value: String(summary.kept))
-                        Text("Your own reflections, not measured focus time. A weekly plan does not schedule app blocking.")
-                            .font(.suit(.subheadline)).foregroundStyle(Color.roomInkSecondary)
-                    }
-                } header: { sectionHeader("Weekly overview") }
-                .listRowBackground(Color.roomCard)
-
-                if hasAccess {
-                Section {
-                    TextField("What do you want to make room for?", text: $intention, axis: .vertical)
-                        .focused($focusedField, equals: .intention)
-                        .lineLimit(2...4)
-                        .onChange(of: intention) { _, value in
-                            if value.count > 160 { intention = String(value.prefix(160)) }
-                            saved = false
-                        }
-                    Picker("Context", selection: $context) {
-                        ForEach(FocusGoal.allCases) { item in Text(roomString(item.title)).tag(item.rawValue) }
-                    }
-                    ScrollView(.horizontal) {
-                        HStack(spacing: 4) {
-                            ForEach(Self.mondayFirstWeekdays, id: \.self) { day in
-                                Button {
-                                    if weekdays.contains(day) { weekdays.remove(day) } else { weekdays.insert(day) }
-                                } label: {
-                                    Text(ProJournalStore.calendar.shortWeekdaySymbols[day - 1])
-                                        .font(.suit(.subheadline, weight: .medium)).foregroundStyle(Color.roomInk).frame(minWidth: 44, minHeight: 44)
-                                        .background(weekdays.contains(day) ? Color.roomMint : Color.roomCard)
-                                        .clipShape(RoundedRectangle(cornerRadius: 16))
-                                        .overlay {
-                                            RoundedRectangle(cornerRadius: 16)
-                                                .strokeBorder(weekdays.contains(day) ? Color.roomAccent : Color.roomOutline,
-                                                              lineWidth: weekdays.contains(day) ? 1.5 : 1)
-                                        }
-                                }
-                                .buttonStyle(.borderless)
-                                .accessibilityLabel(ProJournalStore.calendar.weekdaySymbols[day - 1])
-                                .accessibilityAddTraits(weekdays.contains(day) ? .isSelected : [])
-                            }
-                        }
-                    }
-                    Button("Save weekly intention") {
-                        focusedField = nil
-                        perform(section: "plan") {
-                            try store.setPlan(.init(intention: intention.trimmingCharacters(in: .whitespacesAndNewlines), context: context, weekdays: weekdays), week: week, hasAccess: account.hasAppAccess)
-                            baseline.plan = planDraft
-                        }
-                    }.disabled(intention.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || weekdays.isEmpty)
-                    if let planFeedback {
-                        Text(planFeedback)
-                            .font(.suit(.subheadline))
-                            .foregroundStyle(planFeedbackIsError ? Color.roomWarning : Color.roomInkSecondary)
-                            .accessibilityAddTraits(.updatesFrequently)
-                    }
-                    if store.data.plans[weekKey] != nil {
-                        Button("Delete this plan", role: .destructive) {
-                            focusedField = nil
-                            perform(isDelete: true) { try store.deletePlan(week: week); loadPlan() }
-                        }
-                    }
-                } header: { sectionHeader("Weekly intention") }
-                .listRowBackground(Color.roomCard)
-
-                if !isFutureWeek {
-                Section {
-                    DatePicker("Reflection date", selection: Binding(get: { reflectionDate }, set: { date in
-                        let targetWeek = ProJournalStore.week(date)
-                        let needsDiscard = targetWeek != week
-                            ? hasUnsavedChanges
-                            : hasUnsavedReflectionChanges
-                        if needsDiscard {
-                            DispatchQueue.main.async {
-                                navigate(confirmWhen: true) {
-                                    reflectionDate = date
-                                    if targetWeek != week {
-                                        week = targetWeek
-                                        loadPlan()
-                                    }
-                                    loadReflection()
-                                }
-                            }
-                        } else {
-                            reflectionDate = date
-                            if targetWeek != week {
-                                week = targetWeek
-                                loadPlan()
-                            }
-                            loadReflection()
-                        }
-                    }), in: ...Date.now, displayedComponents: .date)
-                    .environment(\.calendar, ProJournalStore.calendar)
-                    .disabled(hasUnsavedReflectionChanges)
-                    Picker("How did it go?", selection: $outcome) {
-                        ForEach(ProJournalStore.outcomes, id: \.self) { Text(roomString(ProJournalStore.outcomeKey($0))).tag($0) }
-                    }
-                    TextField("What helped? What would you change?", text: $note, axis: .vertical)
-                        .focused($focusedField, equals: .note)
-                        .lineLimit(3...8)
-                        .onChange(of: note) { _, value in
-                            if value.count > 2000 { note = String(value.prefix(2000)) }
-                            saved = false
-                        }
-                    if JournalSummaryPolicy.shouldShowCharacterCount(note.count) {
-                        Text(roomString("%d / 2000 characters", note.count)).font(.suit(.subheadline)).foregroundStyle(Color.roomInkSecondary)
-                    }
-                    Button("Save reflection") {
-                        focusedField = nil
-                        let dayKey = ProJournalStore.key(reflectionDate)
-                        let isNewEntry = store.data.reflections[dayKey] == nil
-                        let positiveOutcome = outcome != ProJournalStore.outcomes[2]
-                        perform(section: "reflection") {
-                            try store.reflect(.init(note: note.trimmingCharacters(in: .whitespacesAndNewlines), outcome: outcome), date: reflectionDate, hasAccess: account.hasAppAccess)
-                            baseline.reflection = reflectionDraft
-                            if isNewEntry && positiveOutcome && ReviewPromptPolicy.recordPositiveMoment() {
-                                requestReview()
-                            }
-                        }
-                    }.disabled(note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                    if let reflectionFeedback {
-                        Text(reflectionFeedback)
-                            .font(.suit(.subheadline))
-                            .foregroundStyle(reflectionFeedbackIsError ? Color.roomWarning : Color.roomInkSecondary)
-                            .accessibilityAddTraits(.updatesFrequently)
-                    }
-                } header: { sectionHeader("Daily reflection") }
-                .listRowBackground(Color.roomCard)
+                weeklyOverviewSection
+                weeklyIntentionSection
+                if hasAccess && !isFutureWeek {
+                    dailyReflectionSection
                 }
-                } else if let plan = store.data.plans[weekKey] {
-                    Section {
-                        Text(plan.intention).textSelection(.enabled)
-                        Text(roomString(FocusGoal(rawValue: plan.context)?.title ?? plan.context))
-                        Text(Self.mondayFirstWeekdays.filter { plan.weekdays.contains($0) }.map { ProJournalStore.calendar.shortWeekdaySymbols[$0 - 1] }.joined(separator: ", "))
-                        Button("Delete this plan", role: .destructive) {
-                            perform(isDelete: true) { try store.deletePlan(week: week); loadPlan() }
-                        }
-                    } header: { sectionHeader("Weekly intention") }
-                    .listRowBackground(Color.roomCard)
-                }
-
-                Section {
-                    if weeklyEntries.isEmpty { Text("No reflections this week yet.").foregroundStyle(Color.roomInkSecondary) }
-                    ForEach(weeklyEntries, id: \.0) { key, reflection in
-                        VStack(alignment: .leading, spacing: 8) {
-                            Text(formattedEntryDate(key)).font(.suit(.subheadline)).foregroundStyle(Color.roomInkSecondary)
-                            Text(roomString(ProJournalStore.outcomeKey(reflection.outcome))).font(.suit(.headline))
-                            Text(reflection.note).textSelection(.enabled)
-                            Button("Delete reflection", role: .destructive) {
-                                perform(isDelete: true) {
-                                    try store.deleteReflection(key)
-                                    if ProJournalStore.key(reflectionDate) == key { loadReflection() }
-                                }
-                            }.buttonStyle(.borderless).frame(minHeight: 44)
-                        }.padding(.vertical, 4)
-                    }
-                } header: { sectionHeader("This week’s reflections") }
-                .listRowBackground(Color.roomCard)
+                weeklyReflectionsSection
             }
-            if let error { Section { Text(error).foregroundStyle(Color.roomWarning) }.listRowBackground(Color.roomCard) }
-            if saved { Section { Text("Saved on this iPhone.").foregroundStyle(Color.roomInkSecondary) }.listRowBackground(Color.roomCard) }
-            Section {
-                if store.loadFailed {
-                    ShareLink(item: store.url) { Label("Share original journal file", systemImage: "square.and.arrow.up") }
-                } else {
-                Button("Prepare journal export") {
-                    do { exportText = try store.export(); error = nil }
-                    catch { self.error = roomString("The journal could not be exported. Your local data is unchanged.") }
+
+            if let error {
+                journalCard {
+                    Text(error)
+                        .font(.suit(.subheadline))
+                        .foregroundStyle(Color.roomWarning)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
+            }
+            if saved {
+                journalCard {
+                    Text("Saved on this iPhone.")
+                        .font(.suit(.subheadline))
+                        .foregroundStyle(Color.roomInkSecondary)
                 }
-                if let exportText {
-                    ShareLink(item: exportText) { Label("Share journal copy", systemImage: "square.and.arrow.up") }
-                }
-                Button("Delete all local journal data", role: .destructive) { confirmDelete = true }
-            } header: { sectionHeader("Your data") }
-            .listRowBackground(Color.roomCard)
+            }
+
+            yourDataSection
         }
         .font(.suit(.body))
-        .listStyle(.insetGrouped).scrollContentBackground(.hidden).scrollDismissesKeyboard(.interactively).background(Color.roomCanvas)
-        .tint(Color.roomAction)
-        .navigationTitle("Plans & reflections").navigationBarTitleDisplayMode(.inline)
+        .foregroundStyle(Color.roomInk)
         .toolbar {
-            ToolbarItem(placement: .confirmationAction) {
-                Button("Done") {
-                    focusedField = nil
-                    navigate { loadPlan(); loadReflection(); dismiss() }
+            if !isEmbedded {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") {
+                        focusedField = nil
+                        navigate { loadPlan(); loadReflection(); onRequestDismiss?() }
+                    }
                 }
             }
             ToolbarItemGroup(placement: .keyboard) {
@@ -286,9 +130,16 @@ struct ProJournalView: View {
                 Button("Done") { focusedField = nil }
             }
         }
-        .interactiveDismissDisabled(hasUnsavedChanges)
+        .onChange(of: hasUnsavedChanges) { _, dirty in
+            onUnsavedChangesChanged?(dirty)
+        }
         .onChange(of: planDraft) { _, _ in planFeedback = nil; planFeedbackIsError = false }
         .onChange(of: reflectionDraft) { _, _ in reflectionFeedback = nil; reflectionFeedbackIsError = false }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active && !hasUnsavedChanges {
+                reloadFromDisk()
+            }
+        }
         .confirmationDialog("Discard unsaved journal changes?", isPresented: $confirmDiscard, titleVisibility: .visible) {
             Button("Discard changes", role: .destructive) {
                 let action = pendingNavigation
@@ -304,10 +155,327 @@ struct ProJournalView: View {
             }
         }
         .onAppear {
-            guard !didLoad else { return }
-            loadPlan(); loadReflection(); didLoad = true
+            if !didLoad {
+                reloadFromDisk()
+                didLoad = true
+            } else if !hasUnsavedChanges {
+                reloadFromDisk()
+            }
         }
     }
+
+    private var weeklyOverviewSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            sectionHeader("Weekly overview")
+            journalCard {
+                HStack {
+                    Button { moveWeek(-1) } label: { Image(systemName: "chevron.left").frame(width: 44, height: 44) }
+                        .accessibilityLabel("Previous week")
+                    Spacer()
+                    Text(week, format: .dateTime.month(.abbreviated).day().year())
+                        .font(.suit(.headline))
+                        .monospacedDigit()
+                    Spacer()
+                    Button { moveWeek(1) } label: { Image(systemName: "chevron.right").frame(width: 44, height: 44) }
+                        .accessibilityLabel("Next week")
+                }
+                .buttonStyle(.borderless)
+
+                let summary = store.summary(week: week)
+                if JournalSummaryPolicy.shouldShowSummary(planned: summary.planned, reflected: summary.reflected, kept: summary.kept) {
+                    Divider().overlay(Color.roomLine)
+                    LabeledContent("Planned days", value: String(summary.planned))
+                        .monospacedDigit()
+                    LabeledContent("Days with a reflection", value: String(summary.reflected))
+                        .monospacedDigit()
+                    LabeledContent("Intention kept (self-reported)", value: String(summary.kept))
+                        .monospacedDigit()
+                    Text("Your own reflections, not measured focus time. A weekly plan does not schedule app blocking.")
+                        .font(.suit(.subheadline))
+                        .foregroundStyle(Color.roomInkSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var weeklyIntentionSection: some View {
+        if hasAccess {
+            VStack(alignment: .leading, spacing: 8) {
+                sectionHeader("Weekly intention")
+                journalCard {
+                    TextField("What do you want to make room for?", text: $intention, axis: .vertical)
+                        .focused($focusedField, equals: .intention)
+                        .lineLimit(2...4)
+                        .padding(12)
+                        .roomField()
+                        .onChange(of: intention) { _, value in
+                            if value.count > 160 { intention = String(value.prefix(160)) }
+                            saved = false
+                        }
+
+                    Picker("Context", selection: $context) {
+                        ForEach(FocusGoal.allCases) { item in Text(roomString(item.title)).tag(item.rawValue) }
+                    }
+                    .frame(minHeight: 44)
+
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 6) {
+                            ForEach(Self.mondayFirstWeekdays, id: \.self) { day in
+                                Button {
+                                    RoomHaptics.selection()
+                                    if weekdays.contains(day) { weekdays.remove(day) } else { weekdays.insert(day) }
+                                } label: {
+                                    Text(ProJournalStore.calendar.shortWeekdaySymbols[day - 1])
+                                        .font(.suit(.subheadline, weight: .medium))
+                                        .foregroundStyle(Color.roomInk)
+                                        .frame(minWidth: 44, minHeight: 44)
+                                        .background(weekdays.contains(day) ? Color.roomMint : Color.roomCard)
+                                        .clipShape(RoundedRectangle(cornerRadius: 14))
+                                        .overlay {
+                                            RoundedRectangle(cornerRadius: 14)
+                                                .strokeBorder(
+                                                    weekdays.contains(day) ? Color.roomAccent : Color.roomOutline,
+                                                    lineWidth: weekdays.contains(day) ? 1.5 : 1
+                                                )
+                                        }
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityLabel(ProJournalStore.calendar.weekdaySymbols[day - 1])
+                                .accessibilityAddTraits(weekdays.contains(day) ? .isSelected : [])
+                            }
+                        }
+                    }
+
+                    Button("Save weekly intention") {
+                        focusedField = nil
+                        perform(section: "plan") {
+                            try store.setPlan(
+                                .init(intention: intention.trimmingCharacters(in: .whitespacesAndNewlines), context: context, weekdays: weekdays),
+                                week: week,
+                                hasAccess: account.hasAppAccess
+                            )
+                            baseline.plan = planDraft
+                            RoomHaptics.success()
+                        }
+                    }
+                    .font(.suit(.subheadline, weight: .bold))
+                    .foregroundStyle(intention.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || weekdays.isEmpty ? Color.roomDisabledText : Color.roomAccent)
+                    .frame(minHeight: 44, alignment: .leading)
+                    .disabled(intention.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || weekdays.isEmpty)
+
+                    if let planFeedback {
+                        Text(planFeedback)
+                            .font(.suit(.subheadline))
+                            .foregroundStyle(planFeedbackIsError ? Color.roomWarning : Color.roomInkSecondary)
+                            .accessibilityAddTraits(.updatesFrequently)
+                    }
+
+                    if store.data.plans[weekKey] != nil {
+                        Button("Delete this plan", role: .destructive) {
+                            focusedField = nil
+                            perform(isDelete: true) { try store.deletePlan(week: week); loadPlan() }
+                        }
+                        .frame(minHeight: 44, alignment: .leading)
+                    }
+                }
+            }
+        } else if let plan = store.data.plans[weekKey] {
+            VStack(alignment: .leading, spacing: 8) {
+                sectionHeader("Weekly intention")
+                journalCard {
+                    Text(plan.intention).textSelection(.enabled)
+                    Text(roomString(FocusGoal(rawValue: plan.context)?.title ?? plan.context))
+                        .font(.suit(.subheadline)).foregroundStyle(Color.roomInkSecondary)
+                    Text(Self.mondayFirstWeekdays.filter { plan.weekdays.contains($0) }.map { ProJournalStore.calendar.shortWeekdaySymbols[$0 - 1] }.joined(separator: ", "))
+                        .font(.suit(.subheadline)).foregroundStyle(Color.roomInkSecondary)
+                    Button("Delete this plan", role: .destructive) {
+                        perform(isDelete: true) { try store.deletePlan(week: week); loadPlan() }
+                    }
+                    .frame(minHeight: 44, alignment: .leading)
+                }
+            }
+        }
+    }
+
+    private var dailyReflectionSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            sectionHeader("Daily reflection")
+            journalCard {
+                DatePicker("Reflection date", selection: Binding(get: { reflectionDate }, set: { date in
+                    let targetWeek = ProJournalStore.week(date)
+                    let needsDiscard = targetWeek != week ? hasUnsavedChanges : hasUnsavedReflectionChanges
+                    if needsDiscard {
+                        DispatchQueue.main.async {
+                            navigate(confirmWhen: true) {
+                                reflectionDate = date
+                                if targetWeek != week {
+                                    week = targetWeek
+                                    loadPlan()
+                                }
+                                loadReflection()
+                            }
+                        }
+                    } else {
+                        reflectionDate = date
+                        if targetWeek != week {
+                            week = targetWeek
+                            loadPlan()
+                        }
+                        loadReflection()
+                    }
+                }), in: ...Date.now, displayedComponents: .date)
+                .environment(\.calendar, ProJournalStore.calendar)
+                .disabled(hasUnsavedReflectionChanges)
+                .frame(minHeight: 44)
+
+                Picker("How did it go?", selection: $outcome) {
+                    ForEach(ProJournalStore.outcomes, id: \.self) { Text(roomString(ProJournalStore.outcomeKey($0))).tag($0) }
+                }
+                .frame(minHeight: 44)
+
+                TextField("What helped? What would you change?", text: $note, axis: .vertical)
+                    .focused($focusedField, equals: .note)
+                    .lineLimit(3...8)
+                    .padding(12)
+                    .roomField()
+                    .onChange(of: note) { _, value in
+                        if value.count > 2000 { note = String(value.prefix(2000)) }
+                        saved = false
+                    }
+
+                if JournalSummaryPolicy.shouldShowCharacterCount(note.count) {
+                    Text(roomString("%d / 2000 characters", note.count))
+                        .font(.suit(.subheadline))
+                        .monospacedDigit()
+                        .foregroundStyle(Color.roomInkSecondary)
+                }
+
+                Button("Save reflection") {
+                    focusedField = nil
+                    let dayKey = ProJournalStore.key(reflectionDate)
+                    let isNewEntry = store.data.reflections[dayKey] == nil
+                    let positiveOutcome = outcome != ProJournalStore.outcomes[2]
+                    perform(section: "reflection") {
+                        try store.reflect(
+                            .init(note: note.trimmingCharacters(in: .whitespacesAndNewlines), outcome: outcome),
+                            date: reflectionDate,
+                            hasAccess: account.hasAppAccess
+                        )
+                        baseline.reflection = reflectionDraft
+                        RoomHaptics.success()
+                        if isNewEntry && positiveOutcome && ReviewPromptPolicy.recordPositiveMoment() {
+                            requestReview()
+                        }
+                    }
+                }
+                .font(.suit(.subheadline, weight: .bold))
+                .foregroundStyle(note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? Color.roomDisabledText : Color.roomAccent)
+                .frame(minHeight: 44, alignment: .leading)
+                .disabled(note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+
+                if let reflectionFeedback {
+                    Text(reflectionFeedback)
+                        .font(.suit(.subheadline))
+                        .foregroundStyle(reflectionFeedbackIsError ? Color.roomWarning : Color.roomInkSecondary)
+                        .accessibilityAddTraits(.updatesFrequently)
+                }
+            }
+        }
+    }
+
+    private var weeklyReflectionsSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            sectionHeader("This week’s reflections")
+            journalCard {
+                if weeklyEntries.isEmpty {
+                    Text("No reflections this week yet.")
+                        .font(.suit(.subheadline))
+                        .foregroundStyle(Color.roomInkSecondary)
+                } else {
+                    ForEach(Array(weeklyEntries.enumerated()), id: \.element.0) { idx, pair in
+                        let key = pair.0
+                        let reflection = pair.1
+                        if idx > 0 { Divider().overlay(Color.roomLine) }
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text(formattedEntryDate(key))
+                                .font(.suit(.subheadline))
+                                .foregroundStyle(Color.roomInkSecondary)
+                            Text(roomString(ProJournalStore.outcomeKey(reflection.outcome)))
+                                .font(.suit(.headline))
+                            Text(reflection.note)
+                                .textSelection(.enabled)
+                                .fixedSize(horizontal: false, vertical: true)
+                            Button("Delete reflection", role: .destructive) {
+                                perform(isDelete: true) {
+                                    try store.deleteReflection(key)
+                                    if ProJournalStore.key(reflectionDate) == key { loadReflection() }
+                                }
+                            }
+                            .buttonStyle(.borderless)
+                            .frame(minHeight: 44, alignment: .leading)
+                        }
+                        .padding(.vertical, 2)
+                    }
+                }
+            }
+        }
+    }
+
+    private var yourDataSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            sectionHeader("Your data")
+            journalCard {
+                Text("Stored only on this iPhone, excluded from backup. Export before changing phones or deleting Offzone.")
+                    .font(.suit(.subheadline))
+                    .foregroundStyle(Color.roomInkSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+
+                Divider().overlay(Color.roomLine)
+
+                if store.loadFailed {
+                    ShareLink(item: store.url) {
+                        Label("Share original journal file", systemImage: "square.and.arrow.up")
+                            .frame(minHeight: 44, alignment: .leading)
+                    }
+                } else {
+                    Button("Prepare journal export") {
+                        do { exportText = try store.export(); error = nil }
+                        catch { self.error = roomString("The journal could not be exported. Your local data is unchanged.") }
+                    }
+                    .foregroundStyle(Color.roomAccent)
+                    .frame(minHeight: 44, alignment: .leading)
+                }
+
+                if let exportText {
+                    ShareLink(item: exportText) {
+                        Label("Share journal copy", systemImage: "square.and.arrow.up")
+                            .frame(minHeight: 44, alignment: .leading)
+                    }
+                }
+
+                Button("Delete all local journal data", role: .destructive) {
+                    confirmDelete = true
+                }
+                .frame(minHeight: 44, alignment: .leading)
+            }
+        }
+    }
+
+    private func journalCard<Content: View>(@ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 12, content: content)
+            .padding(18)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .editorialPanel(.roomCard, cornerRadius: 20)
+    }
+
+    private func reloadFromDisk() {
+        store = ProJournalStore()
+        loadPlan()
+        loadReflection()
+    }
+
     private func moveWeek(_ amount: Int) {
         focusedField = nil
         navigate {
@@ -322,31 +490,42 @@ struct ProJournalView: View {
             loadPlan(); loadReflection(); saved = false
         }
     }
+
     private func navigate(confirmWhen shouldConfirm: Bool? = nil, _ action: @escaping () -> Void) {
         if shouldConfirm ?? hasUnsavedChanges { pendingNavigation = action; confirmDiscard = true }
         else { action() }
     }
+
     private func sectionHeader(_ title: LocalizedStringKey) -> some View {
         Text(title)
             .font(.suit(.subheadline, weight: .semibold))
             .foregroundStyle(Color.roomInkSecondary)
-            .textCase(nil)
     }
+
     private func formattedEntryDate(_ key: String) -> String {
         guard let date = ProJournalStore.date(fromKey: key) else { return key }
         return date.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day().year())
     }
+
     private func loadPlan() {
         let plan = store.data.plans[weekKey]
-        intention = plan?.intention ?? ""; context = plan?.context ?? goal.rawValue
+        intention = plan?.intention ?? ""
+        context = plan?.context ?? goal.rawValue
         weekdays = plan?.weekdays ?? [2, 3, 4, 5, 6]
-        baseline.plan = planDraft; planFeedback = nil; planFeedbackIsError = false
+        baseline.plan = planDraft
+        planFeedback = nil
+        planFeedbackIsError = false
     }
+
     private func loadReflection() {
         let reflection = store.data.reflections[ProJournalStore.key(reflectionDate)]
-        note = reflection?.note ?? ""; outcome = reflection?.outcome ?? ProJournalStore.outcomes[0]
-        baseline.reflection = reflectionDraft; reflectionFeedback = nil; reflectionFeedbackIsError = false
+        note = reflection?.note ?? ""
+        outcome = reflection?.outcome ?? ProJournalStore.outcomes[0]
+        baseline.reflection = reflectionDraft
+        reflectionFeedback = nil
+        reflectionFeedbackIsError = false
     }
+
     private func perform(section: String? = nil, isDelete: Bool = false, _ action: () throws -> Void) {
         do { try action(); error = nil; exportText = nil; saved = !isDelete }
         catch ProJournalStore.Failure.accessRequired {
@@ -366,5 +545,33 @@ struct ProJournalView: View {
             planFeedback = nil; planFeedbackIsError = false
             reflectionFeedback = nil; reflectionFeedbackIsError = false
         }
+    }
+}
+
+struct ProJournalView: View {
+    let goal: FocusGoal
+    @Environment(\.dismiss) private var dismiss
+    @State private var hasUnsavedChanges = false
+
+    var body: some View {
+        ScrollView {
+            ProJournalContent(
+                goal: goal,
+                isEmbedded: false,
+                onUnsavedChangesChanged: { hasUnsavedChanges = $0 },
+                onRequestDismiss: { dismiss() }
+            )
+            .frame(maxWidth: 560, alignment: .leading)
+            .padding(.horizontal, 20)
+            .padding(.vertical, 18)
+            .frame(maxWidth: .infinity)
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .scrollDismissesKeyboard(.interactively)
+        .background(Color.roomCanvas)
+        .tint(Color.roomAction)
+        .navigationTitle("Plans & reflections")
+        .navigationBarTitleDisplayMode(.inline)
+        .interactiveDismissDisabled(hasUnsavedChanges)
     }
 }
