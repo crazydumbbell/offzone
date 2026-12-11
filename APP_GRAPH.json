@@ -66,7 +66,7 @@
     "android/app/src/main/java/com/exchip/offzone/RuleStore.kt": "0871730aa61bafb1d7d5e615bea64ac25b4af78ee86567f1cd06dd42987bd6b3",
     "android/app/src/main/java/com/exchip/offzone/RulePolicy.kt": "665f14dce40cca7c37d364a476d53ea62f425579ce44e961330a1aa3308991b5",
     "android/app/src/main/java/com/exchip/offzone/PlaceMonitor.kt": "9e7a3e94ded8060624e4967925e9518afc6f5c4915c6a7b70da633251fecfd39",
-    "android/app/src/main/java/com/exchip/offzone/AccountStore.kt": "168da71fb5b8cc2da0f1f704ce461e2a39c6ec0f1b933e6c403a73bb0f9c8d55",
+    "android/app/src/main/java/com/exchip/offzone/AccountStore.kt": "1a7749fcb3a9b8f1c5a3c2464680fd3b4013f7e706aab7be899e2a0ce4237567",
     "android/app/src/main/java/com/exchip/offzone/JournalStore.kt": "1d1881778934af62c088f5c32d45210eddc1e2180a325fe60445a934848e3f8e",
     "android/app/src/main/java/com/exchip/offzone/JournalScreen.kt": "a4d535393e99805c762e911681a8c40ae65750882f1f1fa987b365daa5aaf7c0",
     "android/app/src/main/java/com/exchip/offzone/OnboardingScreen.kt": "3c48adcb873985ff35fbb83dcddb263a80a1fe5c89fd1ebdfc2a899c3a584097",

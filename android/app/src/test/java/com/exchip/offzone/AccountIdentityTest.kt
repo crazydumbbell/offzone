@@ -64,4 +64,12 @@ class AccountIdentityTest {
             verificationFailed = false, hasEntitlement = false, isDebug = true, isSandbox = true, isPlayStore = false,
         ))
     }
+
+    @Test fun rejectsIncompleteFirebaseInitProviderOptions() {
+        assertFalse(AccountIdentity.hasCompleteFirebaseOptions("api-key", "1:123:android:abc", null))
+        assertFalse(AccountIdentity.hasCompleteFirebaseOptions("api-key", "1:123:android:abc", "   "))
+        assertFalse(AccountIdentity.hasCompleteFirebaseOptions(null, "1:123:android:abc", "roomdns-exchip"))
+        assertFalse(AccountIdentity.hasCompleteFirebaseOptions("api-key", "", "roomdns-exchip"))
+        assertTrue(AccountIdentity.hasCompleteFirebaseOptions("api-key", "1:123:android:abc", "roomdns-exchip"))
+    }
 }

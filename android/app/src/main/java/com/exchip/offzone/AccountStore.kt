@@ -67,6 +67,9 @@ internal object AccountIdentity {
 
     fun sessionID(value: String) = value.matches(Regex("[a-f0-9]{64}"))
 
+    fun hasCompleteFirebaseOptions(apiKey: String?, applicationId: String?, projectId: String?): Boolean =
+        !apiKey.isNullOrBlank() && !applicationId.isNullOrBlank() && !projectId.isNullOrBlank()
+
     val goals = setOf("work", "rest", "presence", "personal")
 }
 
@@ -111,16 +114,47 @@ class AccountStore(context: Context, firebaseApp: FirebaseApp? = null) {
 
     init {
         StarterAccess.ensureStarted(this.context)
-        val configured = listOf(BuildConfig.FIREBASE_API_KEY, BuildConfig.FIREBASE_APP_ID,
-            BuildConfig.FIREBASE_PROJECT_ID).all { it.isNotBlank() }
-        val app = firebaseApp ?: if (configured) FirebaseApp.getApps(this.context).firstOrNull { it.name == FirebaseApp.DEFAULT_APP_NAME } ?: FirebaseApp.initializeApp(
-            this.context, FirebaseOptions.Builder().setApiKey(BuildConfig.FIREBASE_API_KEY)
-                .setApplicationId(BuildConfig.FIREBASE_APP_ID).setProjectId(BuildConfig.FIREBASE_PROJECT_ID).build()) else null
-        auth = app?.let(FirebaseAuth::getInstance)
-        db = app?.let(FirebaseFirestore::getInstance)
-        db?.firestoreSettings = FirebaseFirestoreSettings.Builder()
-            .setLocalCacheSettings(MemoryCacheSettings.newBuilder().build()).build()
-        mutable.update { it.copy(configured = app != null) }
+        val configured = AccountIdentity.hasCompleteFirebaseOptions(
+            BuildConfig.FIREBASE_API_KEY,
+            BuildConfig.FIREBASE_APP_ID,
+            BuildConfig.FIREBASE_PROJECT_ID,
+        )
+        val app = firebaseApp ?: if (configured) {
+            val existing = FirebaseApp.getApps(this.context)
+                .firstOrNull { it.name == FirebaseApp.DEFAULT_APP_NAME }
+            if (existing != null && AccountIdentity.hasCompleteFirebaseOptions(
+                    existing.options.apiKey,
+                    existing.options.applicationId,
+                    existing.options.projectId,
+                )
+            ) {
+                existing
+            } else {
+                // FirebaseInitProvider can auto-initialize [DEFAULT] from google_app_id alone with projectId=null.
+                // Replace any incomplete [DEFAULT] instance before FirebaseFirestore.getInstance() checks projectId.
+                if (existing != null) runCatching { existing.delete() }
+                runCatching {
+                    FirebaseApp.initializeApp(
+                        this.context,
+                        FirebaseOptions.Builder()
+                            .setApiKey(BuildConfig.FIREBASE_API_KEY)
+                            .setApplicationId(BuildConfig.FIREBASE_APP_ID)
+                            .setProjectId(BuildConfig.FIREBASE_PROJECT_ID)
+                            .build(),
+                    )
+                }.getOrNull()
+            }
+        } else null
+        auth = app?.let { runCatching { FirebaseAuth.getInstance(it) }.getOrNull() }
+        db = app?.let {
+            runCatching {
+                FirebaseFirestore.getInstance(it).apply {
+                    firestoreSettings = FirebaseFirestoreSettings.Builder()
+                        .setLocalCacheSettings(MemoryCacheSettings.newBuilder().build()).build()
+                }
+            }.getOrNull()
+        }
+        mutable.update { it.copy(configured = auth != null && db != null) }
         auth?.addAuthStateListener(listener)
     }
 
