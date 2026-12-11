@@ -1,7 +1,7 @@
 {
   "schema_version": "1.1",
   "strategy_revision": "G1",
-  "generated_at": "2026-12-03",
+  "generated_at": "2026-12-11",
   "scope": {
     "type": "curated_product_and_runtime_graph",
     "customer_language_primary": "en",
@@ -21,7 +21,7 @@
     "manual_test_implemented": false,
     "essential_exclusions_implemented": false,
     "visual_direction": "butter_ink_nook_cat_suit_native",
-    "presentation_revision": "v3.0.0-2026-12-03",
+    "presentation_revision": "v3.0.1-2026-12-11",
     "presentation_change_scope": "Offzone 3.0.0 (15) across iOS 18+ and Android 8.0+: 3-tab UI (Focus, Rules, Insights), concurrent 10-slot multi-rule engine with strictest lock precedence (Deep Lock > 45s delay > Flexible), daily app limits without local VPN (DeviceActivityEvent / optional UsageStatsManager), Pomodoro 25/5, 50/10, 90/15 cycles + 15/25/50/90 min blocks, 4 1-tap smart templates, local 7-day insights + embedded weekly plan and daily journal, 14-day free starter access, and Nook Cat mascot.",
     "onboarding_offer_sequence": "iOS and Android: 14-day free starter access from first launch with no upfront sign-in or card; after day 14, Offzone Pro (Monthly $4.99, Annual $29.99, one-time Lifetime $39.99) continues rule activation, daily limits, Pomodoro/Quick focus, and writing new weekly plans/reflections. Emergency Restore access and reading/exporting/deleting saved journals remain free.",
     "account_purchase_configuration": "Firebase Apple auth/Firestore/Functions configured; Blaze and both purchase functions deployed ACTIVE; RC catalog configured; client product/balance/spend/retry and locked same-session release implemented behind a false readiness gate; device validation and stale-session compensation pending",
@@ -31,7 +31,7 @@
     "Extensions/DeviceActivityMonitor/DeviceActivityMonitorExtension.swift": "5653d5f9446b3cfc7a08aae47ea514ef00ef37d1c7c278398c1ddf959a53bb04",
     "Extensions/ShieldAction/ShieldActionExtension.swift": "2fa7644ae00e28b51df03b783c527bc074b0bbae3d86f781199a91a580ca10e1",
     "Extensions/ShieldConfiguration/ShieldConfigurationExtension.swift": "13b2688a0c3dcd0452759545ccd90a026e497c12e004457317a33cf27f41b253",
-    "RoomDNS.xcodeproj/project.pbxproj": "b374038029edc3eb8bf3f2d280a6434a375953fc24dbb64e12f1b4d6377cd6cc",
+    "RoomDNS.xcodeproj/project.pbxproj": "bf96eb0159457c74d523bed00744b1ea8698f6dee5613d87d8f49a20f3e541d3",
     "RoomDNS/App/AppModel.swift": "634d2f387a255e47e813308569027162fca4996d1253e831cbe3aed1fbe7ae7b",
     "RoomDNS/App/ContentView.swift": "fe627ee8948b53bfa30ad173cb1bc0efa6403a31eae72d27626b4fc9a9e4bbdb",
     "RoomDNS/App/RoomDNSApp.swift": "a92d96a359351902cb1edefb1a713f7fe7eee713a28e41777f4e61e30e301212",
@@ -88,7 +88,7 @@
     "android/app/src/main/res/values-ko/pro_paywall.xml": "994c3768ead6ae1d2d3914156e1aad948025dba96e716c7d9a2654b48c0920f4",
     "android/app/src/main/res/values/journal_parity.xml": "6f2ce74c1802ca8365e51ba7c1c114b6a1372a0c90135737902c33f92aac31ad",
     "android/app/src/main/res/values-ko/journal_parity.xml": "d3ff71f5730c0c611cd9bdb996bbb7944b6f717a99ee4c3abbc9e1e44611d094",
-    "store/aso/listings.json": "92bcc615320c3ff2af68a8e4833f64f3a7132e5d6fb5e33e74de1957ccedcb6f",
+    "store/aso/listings.json": "0a3f4bfcfdece7e6bd72ca8f1f1805bb225790a34e3b6832776602835a9e647f",
     "android/app/src/main/java/com/exchip/offzone/ProAccessGate.kt": "312a8aecc031b08bdcd333b8d72824871a6f9fe6f97ecbe45e6eeb0071eb23c9",
     "android/app/src/main/java/com/exchip/offzone/UsageLimitTracker.kt": "fda10478f8c0b20e97d4b0e19034fc803d2df8c6c010f7ce66959b8f5b3507bf"
   },
@@ -4424,8 +4424,8 @@
     "Android listens only to window-state package events with canRetrieveWindowContent=false; after screen-on/user-present clears foreground, an already-visible selected app may remain uncovered until a new window event. Unlock, split-screen, OEM behavior and permission-revocation checks remain open.",
     "Android app picker excludes system apps plus protected home, keyboard, dialer, settings and Offzone packages; enforcement rechecks protected packages. This is an Android first-slice design and does not close the existing iOS essential-exclusion gate."
   ],
-  "metadata_version": "3.0.0",
-  "implementation_revision": "3.0.0",
+  "metadata_version": "3.0.1",
+  "implementation_revision": "3.0.1",
   "verification": {
     "simulator_tests": {
       "count": 10,
