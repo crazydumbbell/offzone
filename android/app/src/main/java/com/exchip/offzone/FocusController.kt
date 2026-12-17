@@ -20,6 +20,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 enum class BlockReason {
     FOCUS_SESSION,
     DAILY_LIMIT,
+    OPEN_LIMIT,
     SETTINGS_TAMPER,
 }
 
@@ -30,6 +31,9 @@ data class BlockingMatch(
     val reason: BlockReason,
     val sourceLabel: String? = null,
     val ruleId: String? = null,
+    val openUsed: Int? = null,
+    val openLimit: Int? = null,
+    val nextResetAtWallMs: Long? = null,
 )
 
 data class FocusState(
@@ -57,6 +61,7 @@ data class FocusState(
     val deepLockActive: Boolean = false,
     val hasDeepLockWithoutAccessibility: Boolean = false,
     val pausedByPlanLimitIds: Set<String> = emptySet(),
+    val openCountSnapshots: Map<String, Map<String, OpenCountSnapshot>> = emptyMap(),
 )
 
 object FocusController {
@@ -81,6 +86,9 @@ object FocusController {
     private var lastPlanAccess: Boolean? = null
     private var suppressedAutoStartOccurrences: MutableMap<String, Long> = mutableMapOf()
     private var suppressedDailyLimitDay: MutableMap<String, String> = mutableMapOf()
+    private var suppressedOpenLimitUntil: MutableMap<Pair<String, String>, Long> = mutableMapOf()
+    private data class ActiveOpenLimitBlock(val match: BlockingMatch, val blockedUntilElapsedMs: Long)
+    private var activeOpenLimitBlocks: MutableMap<String, ActiveOpenLimitBlock> = mutableMapOf()
     private var lastUsagePollElapsed = Long.MIN_VALUE
     private var lastUsageDayKey: String? = null
     private val locationFailureTracker = LocationFailureTracker(LocationFailureTracker.DEFAULT_THRESHOLD)
@@ -100,19 +108,26 @@ object FocusController {
         val appContext = context.applicationContext
         this.context = appContext
         ruleStore = RuleStore(appContext)
+        OpenCountTracker.initialize(appContext)
         mutableNotifications.value = AppSelection.preferences(appContext).getBoolean("zoneNotifications", false)
         refreshStats(appContext)
         val usageAccess = UsageLimitTracker.hasUsageAccess(appContext)
         pausedByPlanLimitIds = loadPausedByPlanIds(appContext).toMutableSet()
         runCatching { ruleStore.appliedList() }.onSuccess { enabled ->
-            mutableState.value = state.value.copy(
-                enabledRules = enabled,
-                appliedRule = enabled.firstOrNull(),
-                ruleEnabled = enabled.isNotEmpty(),
-                hasUsageAccess = usageAccess,
-                pausedByPlanLimitIds = pausedByPlanLimitIds.toSet(),
+            val nowWall = ZonedDateTime.now()
+            val snapshots = computeOpenCountSnapshots(appContext, enabled, nowWall)
+            mutableState.value = projectSessionState(
+                state.value.copy(
+                    enabledRules = enabled,
+                    appliedRule = enabled.firstOrNull(),
+                    ruleEnabled = enabled.isNotEmpty(),
+                    hasUsageAccess = usageAccess,
+                    pausedByPlanLimitIds = pausedByPlanLimitIds.toSet(),
+                    openCountSnapshots = snapshots,
+                ),
+                SystemClock.elapsedRealtime(),
             )
-            restorePersistedSessions(appContext, SystemClock.elapsedRealtime(), ZonedDateTime.now())
+            restorePersistedSessions(appContext, SystemClock.elapsedRealtime(), nowWall)
         }.onFailure {
             FocusPersistence.clear(appContext)
             mutableState.value = state.value.copy(
@@ -488,18 +503,112 @@ object FocusController {
         if (current.intervalState?.let { it.isBlocking && it.lockMode == FocusLockMode.DEEP_LOCK && it.remaining(now) > 0L } == true) {
             return true
         }
-        return current.activeRuleSessions.values.any {
-            it.lockMode == FocusLockMode.DEEP_LOCK && it.remaining(now) > 0L
+        if (current.activeRuleSessions.values.any { it.lockMode == FocusLockMode.DEEP_LOCK && it.remaining(now) > 0L }) {
+            return true
         }
+        val wallNow = ZonedDateTime.now()
+        return current.enabledRules.any { isOpenLimitRuleDeepLocked(it, current.enabledRules, wallNow, now) }
     }
 
     fun isRuleLocked(id: String): Boolean {
         val current = state.value
         val storageOk = !::ruleStore.isInitialized || !ruleStore.error.value
         if (!storageOk) return false
-        val ruleSession = current.activeRuleSessions[id] ?: return false
-        return ruleSession.lockMode == FocusLockMode.DEEP_LOCK &&
-            ruleSession.remaining(SystemClock.elapsedRealtime()) > 0L
+        val now = SystemClock.elapsedRealtime()
+        val ruleSession = current.activeRuleSessions[id]
+        if (ruleSession != null && ruleSession.lockMode == FocusLockMode.DEEP_LOCK && ruleSession.remaining(now) > 0L) {
+            return true
+        }
+        val rule = current.enabledRules.firstOrNull { it.id == id } ?: return false
+        return isOpenLimitRuleDeepLocked(rule, current.enabledRules, ZonedDateTime.now(), now)
+    }
+
+    fun isOpenLimitRuleLocked(id: String, wallNow: ZonedDateTime = ZonedDateTime.now()): Boolean {
+        val current = state.value
+        val rule = current.enabledRules.firstOrNull { it.id == id && it.kind == RuleKind.OPEN_LIMIT } ?: return false
+        if (!RulePolicy.dayOn(rule.days, wallNow.dayOfWeek)) return false
+        val snaps = current.openCountSnapshots[id] ?: context?.let { ctx ->
+            val protected = AppSelection.protectedPackages(ctx)
+            OpenCountTracker.snapshotsForRule(ctx, rule, current.enabledRules, wallNow.toInstant().toEpochMilli(), wallNow.dayOfWeek, protected)
+        }.orEmpty()
+        val effectiveNow = context?.let { OpenCountTracker.effectiveNowMs(it, wallNow.toInstant().toEpochMilli()) }
+            ?: wallNow.toInstant().toEpochMilli()
+        return snaps.any { (pkg, snap) ->
+            snap.locked && (rule.lockMode == FocusLockMode.DEEP_LOCK || (suppressedOpenLimitUntil[id to pkg] ?: 0L) <= effectiveNow)
+        }
+    }
+
+    fun activeDeepLockRemainingMillis(nowElapsed: Long = SystemClock.elapsedRealtime()): Long {
+        val current = state.value
+        val storageOk = !::ruleStore.isInitialized || !ruleStore.error.value
+        if (!storageOk) return 0L
+        var maxRemaining = 0L
+        quickFocusSession?.takeIf { it.lockMode == FocusLockMode.DEEP_LOCK }?.let {
+            maxRemaining = maxOf(maxRemaining, it.remaining(nowElapsed))
+        }
+        current.intervalState?.takeIf { it.isBlocking && it.lockMode == FocusLockMode.DEEP_LOCK }?.let {
+            maxRemaining = maxOf(maxRemaining, it.remaining(nowElapsed))
+        }
+        current.activeRuleSessions.values.filter { it.lockMode == FocusLockMode.DEEP_LOCK }.forEach {
+            maxRemaining = maxOf(maxRemaining, it.remaining(nowElapsed))
+        }
+        activeOpenLimitBlocks.values.filter { it.match.lockMode == FocusLockMode.DEEP_LOCK }.forEach {
+            maxRemaining = maxOf(maxRemaining, (it.blockedUntilElapsedMs - nowElapsed).coerceAtLeast(0L))
+        }
+        val ctx = context
+        if (ctx != null) {
+            val wallNow = ZonedDateTime.now()
+            val effectiveNow = OpenCountTracker.effectiveNowMs(ctx, wallNow.toInstant().toEpochMilli())
+            val protected = AppSelection.protectedPackages(ctx)
+            current.enabledRules
+                .filter { it.kind == RuleKind.OPEN_LIMIT && it.lockMode == FocusLockMode.DEEP_LOCK && RulePolicy.dayOn(it.days, wallNow.dayOfWeek) }
+                .forEach { rule ->
+                    OpenCountTracker.snapshotsForRule(ctx, rule, current.enabledRules, wallNow.toInstant().toEpochMilli(), wallNow.dayOfWeek, protected)
+                        .values
+                        .filter { it.locked }
+                        .forEach { snap ->
+                            val rem = ((snap.nextResetAtWallMs ?: effectiveNow) - effectiveNow).coerceAtLeast(0L)
+                            maxRemaining = maxOf(maxRemaining, rem)
+                        }
+                }
+        }
+        return maxRemaining
+    }
+
+    private fun isOpenLimitRuleDeepLocked(
+        rule: FocusRule,
+        enabledRules: List<FocusRule>,
+        wallNow: ZonedDateTime,
+        nowElapsed: Long,
+    ): Boolean {
+        if (rule.kind != RuleKind.OPEN_LIMIT || rule.lockMode != FocusLockMode.DEEP_LOCK) return false
+        if (activeOpenLimitBlocks.values.any { it.match.ruleId == rule.id && it.match.lockMode == FocusLockMode.DEEP_LOCK && nowElapsed < it.blockedUntilElapsedMs }) {
+            return true
+        }
+        val ctx = context ?: return false
+        val protected = AppSelection.protectedPackages(ctx)
+        return OpenCountTracker.isRuleDeepLocked(
+            context = ctx,
+            rule = rule,
+            activeOpenLimitRules = enabledRules,
+            nowWallMs = wallNow.toInstant().toEpochMilli(),
+            dayOfWeek = wallNow.dayOfWeek,
+            protectedPackages = protected,
+        )
+    }
+
+    private fun computeOpenCountSnapshots(
+        ctx: Context,
+        enabledRules: List<FocusRule>,
+        wallNow: ZonedDateTime,
+    ): Map<String, Map<String, OpenCountSnapshot>> {
+        val openRules = enabledRules.filter { it.kind == RuleKind.OPEN_LIMIT }
+        if (openRules.isEmpty()) return emptyMap()
+        val protected = AppSelection.protectedPackages(ctx)
+        val nowWallMs = wallNow.toInstant().toEpochMilli()
+        return openRules.associate { rule ->
+            rule.id to OpenCountTracker.snapshotsForRule(ctx, rule, openRules, nowWallMs, wallNow.dayOfWeek, protected)
+        }
     }
 
     fun needsBackgroundTicker(): Boolean {
@@ -508,7 +617,8 @@ object FocusController {
         return current.session != null ||
             current.intervalState != null ||
             current.activeRuleSessions.isNotEmpty() ||
-            current.enabledRules.any { it.kind == RuleKind.DAILY_LIMIT || it.isAutoStartSchedule }
+            activeOpenLimitBlocks.isNotEmpty() ||
+            current.enabledRules.any { it.kind == RuleKind.DAILY_LIMIT || it.kind == RuleKind.OPEN_LIMIT || it.isAutoStartSchedule }
     }
 
     fun setNotificationsEnabled(enabled: Boolean) {
@@ -601,6 +711,7 @@ object FocusController {
         if (pausedByPlanLimitIds.remove(id)) savePausedByPlanIds()
         suppressedAutoStartOccurrences.remove(id)
         suppressedDailyLimitDay.remove(id)
+        suppressedOpenLimitUntil.keys.removeAll { it.first == id }
         mutableState.value = state.value.copy(
             enabledRules = updated,
             appliedRule = updated.firstOrNull(),
@@ -626,6 +737,8 @@ object FocusController {
         activeRuleDayKeys.remove(id)
         suppressedAutoStartOccurrences.remove(id)
         suppressedDailyLimitDay.remove(id)
+        suppressedOpenLimitUntil.keys.removeAll { it.first == id }
+        activeOpenLimitBlocks.entries.removeAll { it.value.match.ruleId == id }
 
         val wasPlaceTarget = activePlaceRuleId == id
         var nextState = current.copy(
@@ -634,6 +747,7 @@ object FocusController {
             ruleEnabled = updatedEnabled.isNotEmpty(),
             activeRuleSessions = nextRuleSessions,
             dailyUsageSeconds = current.dailyUsageSeconds - id,
+            openCountSnapshots = current.openCountSnapshots - id,
             timeOnlySession = nextRuleSessions.keys.any { rid ->
                 updatedEnabled.firstOrNull { it.id == rid }?.let { it.kind == RuleKind.SCHEDULE && it.anywhere } == true
             },
@@ -674,6 +788,8 @@ object FocusController {
         activeRuleDayKeys.remove(id)
         suppressedAutoStartOccurrences.remove(id)
         suppressedDailyLimitDay.remove(id)
+        suppressedOpenLimitUntil.keys.removeAll { it.first == id }
+        activeOpenLimitBlocks.entries.removeAll { it.value.match.ruleId == id }
         val wasPlaceTarget = activePlaceRuleId == id
         var nextState = current.copy(
             enabledRules = updated,
@@ -823,6 +939,8 @@ object FocusController {
         stopInternal(null)
         suppressedAutoStartOccurrences.clear()
         suppressedDailyLimitDay.clear()
+        suppressedOpenLimitUntil.clear()
+        activeOpenLimitBlocks.clear()
         mutableState.value = state.value.copy(
             enabledRules = updated,
             appliedRule = rule,
@@ -830,6 +948,7 @@ object FocusController {
             pausedByPlanLimitIds = pausedByPlanLimitIds.toSet(),
             message = R.string.engine_rule_ready,
         )
+        reconcileRulesAndIntervals(SystemClock.elapsedRealtime(), ZonedDateTime.now())
         onChange?.invoke()
         return true
     }
@@ -840,12 +959,15 @@ object FocusController {
         val saved = !::ruleStore.isInitialized || ruleStore.applyList(emptyList())
         suppressedAutoStartOccurrences.clear()
         suppressedDailyLimitDay.clear()
+        suppressedOpenLimitUntil.clear()
+        activeOpenLimitBlocks.clear()
         mutableState.value = state.value.copy(
             enabledRules = emptyList(),
             ruleEnabled = false,
             appliedRule = null,
             activeRuleSessions = emptyMap(),
             dailyUsageSeconds = emptyMap(),
+            openCountSnapshots = emptyMap(),
             message = if (saved) R.string.engine_paused else R.string.engine_storage_error,
         )
         onChange?.invoke()
@@ -1150,6 +1272,27 @@ object FocusController {
             changed = true
         }
 
+        if (!changed) {
+            // Allow restoring non-Deep-Lock OPEN_LIMIT rules from the Focus tab or global restore.
+            val ctx = context
+            if (ctx != null) {
+                val effectiveNow = OpenCountTracker.effectiveNowMs(ctx, wallNow.toInstant().toEpochMilli())
+                val protected = AppSelection.protectedPackages(ctx)
+                for (rule in current.enabledRules) {
+                    if (rule.kind != RuleKind.OPEN_LIMIT) continue
+                    if (deepLockProtected && rule.lockMode == FocusLockMode.DEEP_LOCK) continue
+                    if (!RulePolicy.dayOn(rule.days, wallNow.dayOfWeek)) continue
+                    val snaps = OpenCountTracker.snapshotsForRule(ctx, rule, current.enabledRules, wallNow.toInstant().toEpochMilli(), wallNow.dayOfWeek, protected)
+                    snaps.forEach { (pkg, snap) ->
+                        if (snap.locked) {
+                            suppressedOpenLimitUntil[rule.id to pkg] = snap.nextResetAtWallMs ?: (effectiveNow + OpenCountTracker.WINDOW_MS)
+                            activeOpenLimitBlocks.remove(pkg)
+                            changed = true
+                        }
+                    }
+                }
+            }
+        }
         if (!changed) return false
         val placeStopped = current.placeSession && activePlaceRuleId !in nextRuleSessions
         if (placeStopped) {
@@ -1189,14 +1332,45 @@ object FocusController {
         return true
     }
 
-    /** Restores a single non-Deep-Lock rule session without disturbing concurrent sessions. */
-    fun restoreRuleByUser(ruleId: String): Boolean {
+    /** Restores a single non-Deep-Lock rule session (or suppresses a locked OPEN_LIMIT package) without disturbing concurrent sessions. */
+    fun restoreRuleByUser(ruleId: String, packageName: String? = null): Boolean {
         val current = state.value
-        val ruleSession = current.activeRuleSessions[ruleId] ?: return false
         val storageOk = !::ruleStore.isInitialized || !ruleStore.error.value
         val deepLockProtected = storageOk
-        if (deepLockProtected && ruleSession.lockMode == FocusLockMode.DEEP_LOCK) return false
         val rule = current.enabledRules.firstOrNull { it.id == ruleId }
+        val ruleSession = current.activeRuleSessions[ruleId]
+        if (ruleSession == null) {
+            if (rule?.kind != RuleKind.OPEN_LIMIT) return false
+            if (deepLockProtected && (rule.lockMode == FocusLockMode.DEEP_LOCK || isRuleLocked(ruleId))) return false
+            val ctx = context ?: return false
+            val wallNow = ZonedDateTime.now()
+            val effectiveNow = OpenCountTracker.effectiveNowMs(ctx, wallNow.toInstant().toEpochMilli())
+            val protected = AppSelection.protectedPackages(ctx)
+            val snaps = OpenCountTracker.snapshotsForRule(ctx, rule, current.enabledRules, wallNow.toInstant().toEpochMilli(), wallNow.dayOfWeek, protected)
+            var restoredAny = false
+            val targets = if (packageName != null) listOfNotNull(packageName.takeIf { it in snaps }) else snaps.keys.toList()
+            for (pkg in targets) {
+                val snap = snaps[pkg] ?: continue
+                if (snap.locked) {
+                    suppressedOpenLimitUntil[ruleId to pkg] = snap.nextResetAtWallMs ?: (effectiveNow + OpenCountTracker.WINDOW_MS)
+                    activeOpenLimitBlocks.remove(pkg)
+                    restoredAny = true
+                }
+            }
+            if (!restoredAny) return false
+            val nowElapsed = SystemClock.elapsedRealtime()
+            val deepLockRemains = isActiveDeepLock()
+            mutableState.value = projectSessionState(
+                current.copy(
+                    openCountSnapshots = computeOpenCountSnapshots(ctx, current.enabledRules, wallNow),
+                    message = if (deepLockRemains) R.string.access_partially_restored else R.string.access_restored,
+                ),
+                nowElapsed,
+            )
+            onChange?.invoke()
+            return true
+        }
+        if (deepLockProtected && ruleSession.lockMode == FocusLockMode.DEEP_LOCK) return false
         val wallNow = ZonedDateTime.now()
         if (rule?.kind == RuleKind.DAILY_LIMIT) {
             suppressedDailyLimitDay[ruleId] = FocusStatsStore.dayKey(wallNow.toLocalDate())
@@ -1815,6 +1989,9 @@ object FocusController {
                             }
                         }
                     }
+                    RuleKind.OPEN_LIMIT -> {
+                        // Evaluated per-package in onForegroundPackage so exhausting one app never blocks others.
+                    }
                 }
             }
         }
@@ -1870,10 +2047,16 @@ object FocusController {
             }
         }
 
+        val openSnapshots = if (ctx != null && state.value.enabledRules.any { it.kind == RuleKind.OPEN_LIMIT }) {
+            computeOpenCountSnapshots(ctx, state.value.enabledRules, wallNow)
+        } else {
+            emptyMap()
+        }
         val updatedState = state.value.copy(
             activeRuleSessions = nextRuleSessions,
             intervalState = nextInterval,
             dailyUsageSeconds = usageMap,
+            openCountSnapshots = openSnapshots,
             quickSession = quickFocusSession != null,
             placeSession = if (placeCompleted) false else state.value.placeSession,
             timeOnlySession = nextRuleSessions.keys.any { id ->
@@ -1907,10 +2090,12 @@ object FocusController {
             else -> 0L
         }
         val storageOk = !::ruleStore.isInitialized || !ruleStore.error.value
+        val wallNow = ZonedDateTime.now()
         val deepLockActive = storageOk && (
             quickFocusSession?.let { it.lockMode == FocusLockMode.DEEP_LOCK && it.remaining(nowElapsed) > 0L } == true ||
                 base.intervalState?.let { it.isBlocking && it.lockMode == FocusLockMode.DEEP_LOCK && it.remaining(nowElapsed) > 0L } == true ||
-                base.activeRuleSessions.values.any { it.lockMode == FocusLockMode.DEEP_LOCK && it.remaining(nowElapsed) > 0L }
+                base.activeRuleSessions.values.any { it.lockMode == FocusLockMode.DEEP_LOCK && it.remaining(nowElapsed) > 0L } ||
+                base.enabledRules.any { isOpenLimitRuleDeepLocked(it, base.enabledRules, wallNow, nowElapsed) }
             )
 
         return base.copy(
@@ -1956,9 +2141,92 @@ object FocusController {
         mutableInsights.value = FocusStatsStore.insightsSnapshot(ctx)
     }
 
+    fun onForegroundPackage(
+        packageName: String,
+        imePackages: Set<String> = emptySet(),
+        nowElapsed: Long = SystemClock.elapsedRealtime(),
+        wallNow: ZonedDateTime = ZonedDateTime.now(),
+    ): BlockingMatch? {
+        val ctx = context ?: return null
+        val current = state.value
+        val storageError = ::ruleStore.isInitialized && ruleStore.error.value
+        val nowWallMs = wallNow.toInstant().toEpochMilli()
+        val engine = OpenCountTracker.engine(ctx)
+        val isTransient = engine.isTransientOverlay(packageName, imePackages)
+
+        if (!isTransient) {
+            activeOpenLimitBlocks.keys.toList().forEach { activeOpenLimitBlocks.remove(it) }
+        }
+
+        // Priority 1: Schedule, Daily Limit, Quick Focus, and Interval always enforce first.
+        val existingMatch = blockingMatchFor(packageName, nowElapsed, includeOpenLimit = false)
+        if (existingMatch != null) {
+            if (!isTransient) {
+                engine.clearActiveVisit(forPackage = packageName, nowWallMs = nowWallMs)
+            }
+            return existingMatch
+        }
+
+        val activeOpenRules = current.enabledRules.filter { it.kind == RuleKind.OPEN_LIMIT }
+        if (!current.connected || storageError || activeOpenRules.isEmpty()) {
+            return null
+        }
+
+        val effectiveNow = OpenCountTracker.effectiveNowMs(ctx, nowWallMs)
+        suppressedOpenLimitUntil.entries.removeAll { (_, until) -> effectiveNow >= until }
+
+        val eligibleRules = activeOpenRules.filter { rule ->
+            if (rule.lockMode == FocusLockMode.DEEP_LOCK) return@filter true
+            val until = suppressedOpenLimitUntil[rule.id to packageName] ?: return@filter true
+            effectiveNow >= until
+        }
+
+        val protected = AppSelection.protectedPackages(ctx)
+        val decision = OpenCountTracker.evaluateForeground(
+            context = ctx,
+            packageName = packageName,
+            activeOpenLimitRules = eligibleRules,
+            nowWallMs = nowWallMs,
+            dayOfWeek = wallNow.dayOfWeek,
+            imePackages = imePackages,
+            protectedPackages = protected,
+        )
+        if (decision.kind == OpenEntryDecisionKind.UNTRACKED) {
+            return null
+        }
+
+        val updatedSnapshots = computeOpenCountSnapshots(ctx, current.enabledRules, wallNow)
+        if (decision.kind == OpenEntryDecisionKind.BLOCKED) {
+            val effectiveAfter = OpenCountTracker.effectiveNowMs(ctx, nowWallMs)
+            val remaining = ((decision.nextResetAtWallMs ?: effectiveAfter) - effectiveAfter).coerceAtLeast(1_000L)
+            val match = BlockingMatch(
+                packageName = packageName,
+                lockMode = decision.lockMode,
+                remainingMillis = remaining,
+                reason = BlockReason.OPEN_LIMIT,
+                sourceLabel = decision.ruleName,
+                ruleId = decision.ruleId,
+                openUsed = decision.used,
+                openLimit = decision.limit,
+                nextResetAtWallMs = decision.nextResetAtWallMs,
+            )
+            activeOpenLimitBlocks[packageName] = ActiveOpenLimitBlock(
+                match = match,
+                blockedUntilElapsedMs = nowElapsed + remaining,
+            )
+            mutableState.value = projectSessionState(current.copy(openCountSnapshots = updatedSnapshots), nowElapsed)
+            onChange?.invoke()
+            return match
+        }
+
+        mutableState.value = projectSessionState(current.copy(openCountSnapshots = updatedSnapshots), nowElapsed)
+        return null
+    }
+
     fun blockingMatchFor(
         packageName: String,
         nowElapsed: Long = SystemClock.elapsedRealtime(),
+        includeOpenLimit: Boolean = true,
     ): BlockingMatch? {
         val current = state.value
         val storageError = ::ruleStore.isInitialized && ruleStore.error.value
@@ -1966,7 +2234,7 @@ object FocusController {
         val rulePairs = current.activeRuleSessions.map { (id, session) ->
             current.enabledRules.firstOrNull { it.id == id } to session
         }
-        return resolveBlockingMatch(
+        val existing = resolveBlockingMatch(
             packageName = packageName,
             nowElapsed = nowElapsed,
             protectedPackages = protected,
@@ -1975,6 +2243,23 @@ object FocusController {
             quickOrInterval = quickFocusSession ?: current.intervalState?.toFocusSession(),
             ruleSessions = rulePairs,
         )
+        if (existing != null || !includeOpenLimit) return existing
+        if (!current.connected || storageError || packageName.isBlank() || packageName in protected) return null
+        val block = activeOpenLimitBlocks[packageName] ?: return null
+        val wallNowMs = context?.let { OpenCountTracker.effectiveNowMs(it, System.currentTimeMillis()) }
+            ?: System.currentTimeMillis()
+        val wallRemaining = ((block.match.nextResetAtWallMs ?: wallNowMs) - wallNowMs).coerceAtLeast(0L)
+        val monoRemaining = if (block.match.lockMode == FocusLockMode.DEEP_LOCK) {
+            (block.blockedUntilElapsedMs - nowElapsed).coerceAtLeast(0L)
+        } else {
+            0L
+        }
+        val remaining = maxOf(wallRemaining, monoRemaining)
+        if (remaining <= 0L) {
+            activeOpenLimitBlocks.remove(packageName)
+            return null
+        }
+        return block.match.copy(remainingMillis = remaining)
     }
 
     internal fun resolveBlockingMatch(

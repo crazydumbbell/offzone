@@ -83,7 +83,8 @@
     <string name="template_study_zone">Zona studio</string>
     <string name="template_study_zone_place">Luogo 150 m</string>
     <string name="rule_kind_schedule">Orario</string>
-    <string name="rule_kind_daily_limit">Limite giornaliero</string>
+    <string name="rule_kind_daily_limit">Tempo</string>
+    <string name="rule_kind_open_limit">Aperture</string>
     <string name="editor_rule_kind_title">Tipo di regola</string>
     <string name="editor_daily_limit_title">Tempo giornaliero</string>
     <string name="editor_limit_decrease">Riduci limite giornaliero</string>
@@ -121,4 +122,18 @@
     <string name="account_check_failed_title">Accesso effettuato, verifica Pro non riuscita</string>
     <string name="account_retry_pro_check">Riprova</string>
     <string name="settings_place_locked_hint">Deep Lock attivo. Disattiva il monitoraggio a fine sessione.</string>
+    <string name="editor_open_limit_title">Aperture in 24 ore</string>
+    <string name="editor_open_limit_per_app_title">Limite per app</string>
+    <string name="editor_open_limit_decrease">Riduci limite aperture</string>
+    <string name="editor_open_limit_increase">Aumenta limite aperture</string>
+    <string name="rule_open_limit_summary">%1$d aperture / 24 h</string>
+    <string name="rule_open_limit_used">%1$d/%2$d usate</string>
+    <string name="rule_open_limit_locked">Bloccato · %1$d/%2$d · Tra %3$s</string>
+    <string name="rule_open_limit_under">Attivo · %1$d aperture / 24 h</string>
+    <string name="shield_open_limit_title">Limite aperture (%1$d/%2$d in 24 h)</string>
+    <string name="shield_open_limit_subtitle">Attendi la scadenza dell’apertura più vecchia.</string>
+    <string name="shield_open_limit_next_in">Prossima apertura tra %1$s</string>
+    <string name="open_limit_duration_hm">%1$dh %2$dm</string>
+    <string name="open_limit_duration_h">%1$dh</string>
+    <string name="open_limit_duration_m">%1$dm</string>
 </resources>

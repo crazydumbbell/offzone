@@ -495,6 +495,26 @@ internal object OffzoneIcons {
             }
         }
     }
+
+    val OpenCount: ImageVector by lazy {
+        strokeIcon("OpenCount") {
+            path(
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 2f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            ) {
+                moveTo(5f, 8f)
+                lineTo(19f, 8f)
+                moveTo(5f, 16f)
+                lineTo(19f, 16f)
+                moveTo(9.5f, 4f)
+                lineTo(7.5f, 20f)
+                moveTo(16.5f, 4f)
+                lineTo(14.5f, 20f)
+            }
+        }
+    }
 }
 
 internal tailrec fun Context.findActivity(): Activity? = when (this) {

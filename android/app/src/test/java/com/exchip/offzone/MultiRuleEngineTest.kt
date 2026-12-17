@@ -37,6 +37,25 @@ class MultiRuleEngineTest {
         assertEquals(30, decodedLegacy.dailyLimitMinutes)
         assertFalse(decodedLegacy.autoStart)
         assertNull(decodedLegacy.templateId)
+        assertEquals(3, decodedLegacy.dailyOpenLimit)
+        assertTrue(decodedLegacy.perAppOpenLimits.isEmpty())
+
+        // OPEN_LIMIT rule round-trips dailyOpenLimit and perAppOpenLimits cleanly.
+        val openRule = FocusRule(
+            id = "rule-open",
+            name = "Social Opens",
+            packages = setOf("com.instagram.android", "com.google.android.youtube"),
+            startMinutes = 0,
+            endMinutes = 1439,
+            latitude = 0.0,
+            longitude = 0.0,
+            anywhere = true,
+            lockMode = FocusLockMode.DEEP_LOCK,
+            kind = RuleKind.OPEN_LIMIT,
+            dailyOpenLimit = 3,
+            perAppOpenLimits = mapOf("com.instagram.android" to 3, "com.google.android.youtube" to 5),
+        )
+        assertEquals(openRule, RuleStore.decodeMap(RuleStore.encodeMap(openRule)))
 
         // When "applied_list" is absent, legacy single "applied" migrates into a 1-element list.
         val migrated = RuleStore.resolveAppliedListFromMaps(appliedList = null, legacyApplied = legacyMap)

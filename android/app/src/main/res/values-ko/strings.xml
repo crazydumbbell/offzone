@@ -82,8 +82,9 @@
     <string name="template_social_limit">SNS 하루 30분</string>
     <string name="template_study_zone">스터디 존</string>
     <string name="template_study_zone_place">150m 장소</string>
-    <string name="rule_kind_schedule">시간표</string>
-    <string name="rule_kind_daily_limit">하루 제한</string>
+    <string name="rule_kind_schedule">일정</string>
+    <string name="rule_kind_daily_limit">일일 시간</string>
+    <string name="rule_kind_open_limit">실행 횟수</string>
     <string name="editor_rule_kind_title">규칙 유형</string>
     <string name="editor_daily_limit_title">하루 제한 시간</string>
     <string name="editor_limit_decrease">제한 시간 줄이기</string>
@@ -121,4 +122,18 @@
     <string name="account_check_failed_title">로그인됐지만 Pro를 확인하지 못했어요</string>
     <string name="account_retry_pro_check">다시 시도</string>
     <string name="settings_place_locked_hint">완전 잠금 중이에요. 세션이 끝난 뒤 모니터링을 끌 수 있어요.</string>
+    <string name="editor_open_limit_title">24시간 실행 횟수</string>
+    <string name="editor_open_limit_per_app_title">앱별 횟수</string>
+    <string name="editor_open_limit_decrease">실행 횟수 줄이기</string>
+    <string name="editor_open_limit_increase">실행 횟수 늘리기</string>
+    <string name="rule_open_limit_summary">24시간 %1$d회</string>
+    <string name="rule_open_limit_used">%1$d/%2$d회 사용</string>
+    <string name="rule_open_limit_locked">잠김 · %1$d/%2$d회 · %3$s 후 가능</string>
+    <string name="rule_open_limit_under">감시 중 · 24시간 %1$d회</string>
+    <string name="shield_open_limit_title">실행 횟수 초과 (24시간 %1$d/%2$d회)</string>
+    <string name="shield_open_limit_subtitle">가장 오래된 실행 기록이 만료되면 열려요.</string>
+    <string name="shield_open_limit_next_in">%1$s 후 다시 열기 가능</string>
+    <string name="open_limit_duration_hm">%1$d시간 %2$d분</string>
+    <string name="open_limit_duration_h">%1$d시간</string>
+    <string name="open_limit_duration_m">%1$d분</string>
 </resources>

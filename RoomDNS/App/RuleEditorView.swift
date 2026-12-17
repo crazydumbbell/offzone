@@ -1,4 +1,6 @@
 import CoreLocation
+import FamilyControls
+import ManagedSettings
 import MapKit
 import SwiftUI
 import UIKit
@@ -49,15 +51,19 @@ struct RuleEditorView: View {
 
     private var basicsAreValid: Bool {
         guard model.days != 0 else { return false }
-        if model.ruleKind == .dailyLimit {
+        switch model.ruleKind {
+        case .dailyLimit:
             return (5...720).contains(model.dailyLimitMinutes)
+        case .openLimit:
+            return (1...50).contains(model.dailyOpenLimit) && (1...60).contains(model.openPassMinutes)
+        case .schedule:
+            return scheduleIsValid
         }
-        return scheduleIsValid
     }
 
     private var canSave: Bool {
         guard basicsAreValid else { return false }
-        if model.ruleKind == .dailyLimit { return true }
+        if model.ruleKind != .schedule { return true }
         return placeMode == .anywhere || model.placeConfigured
     }
 
@@ -215,9 +221,15 @@ struct RuleEditorView: View {
         SlidingSegmentPicker(
             options: RuleKind.allCases,
             selection: $model.ruleKind,
-            label: { roomString($0 == .schedule ? "rule_kind_schedule" : "rule_kind_daily_limit") },
+            label: {
+                switch $0 {
+                case .schedule: roomString("rule_kind_schedule")
+                case .dailyLimit: roomString("rule_kind_daily_limit")
+                case .openLimit: roomString("rule_kind_open_limit")
+                }
+            },
             onSelect: { newKind in
-                if newKind == .dailyLimit {
+                if newKind != .schedule {
                     placeMode = .anywhere
                     model.autoStart = false
                 }
@@ -257,6 +269,8 @@ struct RuleEditorView: View {
                     .font(.suit(.subheadline))
                     .foregroundStyle(Color.roomInkSecondary)
             }
+        } else if model.ruleKind == .openLimit {
+            openLimitSection
         } else {
             dailyLimitBudgetSection
         }
@@ -406,6 +420,165 @@ struct RuleEditorView: View {
             .frame(minHeight: 44)
             .onChange(of: model.dailyLimitMinutes) { _, _ in
                 RoomHaptics.selection()
+            }
+        }
+        .padding(18)
+        .editorialPanel(.roomCard, cornerRadius: 20)
+    }
+
+    private var openLimitSection: some View {
+        let countPresets = [1, 3, 5, 10]
+        let passPresets = [3, 5, 10, 15]
+        let appEntries: [(key: String, token: ApplicationToken)] = model.selection.applicationTokens
+            .compactMap { token in
+                let key = OpenCountLedger.tokenKey(for: token)
+                return key.isEmpty ? nil : (key: key, token: token)
+            }
+            .sorted { $0.key < $1.key }
+
+        let sessionChips = HStack(spacing: 6) {
+            ForEach(passPresets, id: \.self) { minutes in
+                let selected = model.openPassMinutes == minutes
+                Button {
+                    RoomHaptics.selection()
+                    model.openPassMinutes = minutes
+                } label: {
+                    Text(roomString("rule_open_limit_minutes_short", minutes))
+                        .font(.suit(.caption, weight: .semibold))
+                        .monospacedDigit()
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                        .frame(minWidth: 44, minHeight: 36)
+                        .padding(.horizontal, 8)
+                        .background(selected ? Color.roomAccent : Color.roomCanvas, in: Capsule())
+                        .overlay {
+                            if !selected { Capsule().strokeBorder(Color.roomOutline, lineWidth: 1) }
+                        }
+                        .foregroundStyle(selected ? Color.roomOnAccent : Color.roomInk)
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("ruleEditor.openPass.\(minutes)")
+                .accessibilityAddTraits(selected ? .isSelected : [])
+            }
+        }
+
+        return VStack(alignment: .leading, spacing: 14) {
+            Text(roomString("rule_open_limit_per_day", model.dailyOpenLimit))
+                .font(.suit(.headline, weight: .bold))
+                .monospacedDigit()
+                .foregroundStyle(Color.roomInk)
+                .accessibilityIdentifier("ruleEditor.openLimit.summary")
+
+            HStack(spacing: 8) {
+                ForEach(countPresets, id: \.self) { option in
+                    let selected = model.dailyOpenLimit == option
+                    Button {
+                        RoomHaptics.selection()
+                        model.dailyOpenLimit = option
+                    } label: {
+                        Text("\(option)")
+                            .font(.suit(.subheadline, weight: .semibold))
+                            .monospacedDigit()
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                            .background(selected ? Color.roomAccent : Color.roomCanvas, in: Capsule())
+                            .overlay {
+                                if !selected { Capsule().strokeBorder(Color.roomOutline, lineWidth: 1) }
+                            }
+                            .foregroundStyle(selected ? Color.roomOnAccent : Color.roomInk)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("ruleEditor.openLimit.preset.\(option)")
+                    .accessibilityAddTraits(selected ? .isSelected : [])
+                }
+            }
+
+            Stepper(value: $model.dailyOpenLimit, in: 1...50, step: 1) {
+                Text(roomString("rule_open_limit_per_day", model.dailyOpenLimit))
+                    .font(.suit(.body, weight: .semibold))
+                    .monospacedDigit()
+            }
+            .frame(minHeight: 44)
+            .accessibilityIdentifier("ruleEditor.openLimit.stepper")
+            .onChange(of: model.dailyOpenLimit) { _, _ in
+                RoomHaptics.selection()
+            }
+
+            if !appEntries.isEmpty {
+                Divider().overlay(Color.roomLine)
+                VStack(alignment: .leading, spacing: 10) {
+                    Text(roomString("rule_open_limit_apps_label"))
+                        .font(.suit(.subheadline, weight: .semibold))
+                        .foregroundStyle(Color.roomInkSecondary)
+
+                    ForEach(appEntries, id: \.key) { item in
+                        let current = model.draftOpenLimit(for: item.key)
+                        HStack(spacing: 10) {
+                            Label(item.token)
+                                .font(.suit(.subheadline, weight: .medium))
+                                .foregroundStyle(Color.roomInk)
+                                .lineLimit(1)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+
+                            HStack(spacing: 6) {
+                                Button {
+                                    RoomHaptics.selection()
+                                    model.setDraftOpenLimit(current - 1, for: item.key)
+                                } label: {
+                                    Image(systemName: "minus")
+                                        .font(.suit(.caption, weight: .bold))
+                                        .frame(width: 34, height: 34)
+                                        .background(Color.roomCanvas, in: Circle())
+                                        .overlay { Circle().strokeBorder(Color.roomOutline, lineWidth: 1) }
+                                        .foregroundStyle(current > 1 ? Color.roomInk : Color.roomInkSecondary.opacity(0.45))
+                                }
+                                .buttonStyle(.plain)
+                                .disabled(current <= 1)
+                                .accessibilityLabel(roomString("rule_open_limit_decrease"))
+
+                                Text("\(current)")
+                                    .font(.suit(.subheadline, weight: .bold))
+                                    .monospacedDigit()
+                                    .foregroundStyle(Color.roomInk)
+                                    .frame(minWidth: 24)
+
+                                Button {
+                                    RoomHaptics.selection()
+                                    model.setDraftOpenLimit(current + 1, for: item.key)
+                                } label: {
+                                    Image(systemName: "plus")
+                                        .font(.suit(.caption, weight: .bold))
+                                        .frame(width: 34, height: 34)
+                                        .background(Color.roomCanvas, in: Circle())
+                                        .overlay { Circle().strokeBorder(Color.roomOutline, lineWidth: 1) }
+                                        .foregroundStyle(current < 50 ? Color.roomInk : Color.roomInkSecondary.opacity(0.45))
+                                }
+                                .buttonStyle(.plain)
+                                .disabled(current >= 50)
+                                .accessibilityLabel(roomString("rule_open_limit_increase"))
+                            }
+                        }
+                        .frame(minHeight: 40)
+                    }
+                }
+            }
+
+            Divider().overlay(Color.roomLine)
+
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 10) {
+                    Text(roomString("rule_open_limit_session_label"))
+                        .font(.suit(.subheadline, weight: .semibold))
+                        .foregroundStyle(Color.roomInkSecondary)
+                        .lineLimit(1)
+                    Spacer(minLength: 4)
+                    sessionChips
+                }
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(roomString("rule_open_limit_session_label"))
+                        .font(.suit(.subheadline, weight: .semibold))
+                        .foregroundStyle(Color.roomInkSecondary)
+                    sessionChips
+                }
             }
         }
         .padding(18)

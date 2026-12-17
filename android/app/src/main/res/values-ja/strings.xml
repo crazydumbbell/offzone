@@ -84,7 +84,8 @@
     <string name="template_study_zone">スタディゾーン</string>
     <string name="template_study_zone_place">150mの場所</string>
     <string name="rule_kind_schedule">スケジュール</string>
-    <string name="rule_kind_daily_limit">1日の上限</string>
+    <string name="rule_kind_daily_limit">1日の時間</string>
+    <string name="rule_kind_open_limit">起動回数</string>
     <string name="editor_rule_kind_title">ルールの種類</string>
     <string name="editor_daily_limit_title">1日の利用上限</string>
     <string name="editor_limit_decrease">上限を減らす</string>
@@ -122,4 +123,18 @@
     <string name="account_check_failed_title">ログイン済みですがProを確認できませんでした</string>
     <string name="account_retry_pro_check">再試行</string>
     <string name="settings_place_locked_hint">ディープロック中です。セッション終了後に監視をオフにできます。</string>
+    <string name="editor_open_limit_title">24時間の起動回数</string>
+    <string name="editor_open_limit_per_app_title">アプリ別の回数</string>
+    <string name="editor_open_limit_decrease">起動回数を減らす</string>
+    <string name="editor_open_limit_increase">起動回数を増やす</string>
+    <string name="rule_open_limit_summary">24時間に%1$d回</string>
+    <string name="rule_open_limit_used">%1$d/%2$d回使用</string>
+    <string name="rule_open_limit_locked">ロック中 · %1$d/%2$d回 · あと%3$s</string>
+    <string name="rule_open_limit_under">計測中 · 24時間に%1$d回</string>
+    <string name="shield_open_limit_title">起動上限に達しました (24時間で%1$d/%2$d回)</string>
+    <string name="shield_open_limit_subtitle">最も古い起動から24時間たつと開けます。</string>
+    <string name="shield_open_limit_next_in">あと%1$sで開けます</string>
+    <string name="open_limit_duration_hm">%1$d時間%2$d分</string>
+    <string name="open_limit_duration_h">%1$d時間</string>
+    <string name="open_limit_duration_m">%1$d分</string>
 </resources>

@@ -2,7 +2,7 @@
 """
 Offzone Permanent Bug Prevention & Persona State-Machine CI Checker.
 
-Enforces 24 static code, resource, entitlement, and docs invariants:
+Enforces 25 static code, resource, entitlement, and docs invariants:
   - BPR-01 .. BPR-13   (auth, offline cache, timeouts, strictest lock, paywall UX,
                         Free Forever floor, expiry guidance, 3-branch sign-in result,
                         docs version/links/pricing, 10-locale paywall copy)
@@ -17,6 +17,7 @@ Enforces 24 static code, resource, entitlement, and docs invariants:
   - BPR-OUTCOME-FAIL   (RC failure paths on iOS & Android must not misclassify as SIGNED_IN_NO_PRO / .signedInNoPro)
   - BPR-EXT-EVENT      (iOS RestrictionState extension write failure must queue daily threshold events for next reconcile)
   - BPR-120FPS         (If docs claim 120fps, RoomDNS/Info.plist must enable CADisableMinimumFrameDurationOnPhone)
+  - BPR-OPEN-COUNT     (Per-App 24h Open-Count Limit: openLimit/OPEN_LIMIT, rolling 24h window, perAppOpenLimits, monotonic maxObserved clock guard, iOS strictlyBlocked/warningTime/Shield wiring, Android 3s debounce/IME ignore/.commit() persistence)
 
 Persona scores are calculated strictly from linked static BPR pass ratios (85%)
 plus automated test-suite presence (15%) — zero hardcoded score constants.
@@ -202,7 +203,10 @@ def check_invariants() -> List[InvariantResult]:
     ios_model = "RoomDNS/App/AppModel.swift"
     ios_onboarding = "RoomDNS/App/OnboardingProfile.swift"
     ios_restriction = "RoomDNS/Shared/RestrictionState.swift"
+    ios_open_count = "RoomDNS/Shared/OpenCountShared.swift"
     ios_monitor = "Extensions/DeviceActivityMonitor/DeviceActivityMonitorExtension.swift"
+    ios_shield_action = "Extensions/ShieldAction/ShieldActionExtension.swift"
+    ios_shield_config = "Extensions/ShieldConfiguration/ShieldConfigurationExtension.swift"
     ios_info_plist = "RoomDNS/Info.plist"
     and_account = "android/app/src/main/java/com/exchip/offzone/AccountStore.kt"
     and_account_screen = "android/app/src/main/java/com/exchip/offzone/AccountScreen.kt"
@@ -210,6 +214,8 @@ def check_invariants() -> List[InvariantResult]:
     and_main = "android/app/src/main/java/com/exchip/offzone/MainActivity.kt"
     and_fc = "android/app/src/main/java/com/exchip/offzone/FocusController.kt"
     and_fas = "android/app/src/main/java/com/exchip/offzone/FocusAccessibilityService.kt"
+    and_rule_policy = "android/app/src/main/java/com/exchip/offzone/RulePolicy.kt"
+    and_open_count = "android/app/src/main/java/com/exchip/offzone/OpenCountTracker.kt"
     and_gate = "android/app/src/main/java/com/exchip/offzone/ProAccessGate.kt"
     ios_strings_en = "RoomDNS/en.lproj/Localizable.strings"
     and_strings_en = "android/app/src/main/res/values/journal_strings.xml"
@@ -754,6 +760,96 @@ def check_invariants() -> List[InvariantResult]:
         ["P2", "P3"],
     ))
 
+    # --- Per-App 24h Open-Count Limit Invariant (Total: 25) ---
+
+    # BPR-OPEN-COUNT:
+    # Enforce Per-App 24h Open-Count Limit (openLimit / OPEN_LIMIT) invariants across iOS and Android:
+    # - Both platforms define openLimit / OPEN_LIMIT rule kind, 24h rolling window (86_400 / 86400 / 86_400_000),
+    #   and perAppOpenLimits per-app cap map.
+    # - Both platforms implement monotonic clock rollback defense (maxObserved) and durable persistence.
+    # - iOS OpenCountShared.swift checks strictlyBlocked (active Schedule / Deep Lock non-bypass) and handles
+    #   Apple's 15-minute minimum DeviceActivitySchedule via warningTime, wired into ShieldAction & ShieldConfiguration.
+    # - Android OpenCountTracker.kt implements 3-second bounce debounce, IME ignore, and synchronous .commit()
+    #   persistence, wired into FocusAccessibilityService.kt.
+    ios_oc_txt = read(ios_open_count)
+    ios_sa_txt = read(ios_shield_action)
+    ios_sc_txt = read(ios_shield_config)
+    and_policy_txt = read(and_rule_policy)
+    and_oc_txt = read(and_open_count)
+
+    ios_oc_rule_kind = bool(re.search(r"\bcase\s+openLimit\b", ios_rest_txt))
+    ios_oc_per_app = bool(re.search(r"\bperAppOpenLimits\b", ios_rest_txt + "\n" + ios_oc_txt))
+    ios_oc_window_24h = bool(
+        re.search(
+            r"\b(?:86_?400(?:\.0)?|24\s*\*\s*60\s*\*\s*60|24\s*\*\s*3_?600)\b",
+            ios_rest_txt + "\n" + ios_oc_txt,
+        )
+    )
+    ios_oc_monotonic = bool(ios_oc_txt) and bool(re.search(r"maxObserved", ios_oc_txt, re.I))
+    ios_oc_persist = bool(ios_oc_txt) and bool(
+        re.search(r"UserDefaults|FileManager|JSONEncoder|group\.com\.exchip\.roomdns|appGroup", ios_oc_txt)
+    )
+    ios_oc_strict_block = bool(ios_oc_txt) and bool(re.search(r"\bstrictlyBlocked\b", ios_oc_txt))
+    ios_oc_warning_time = bool(ios_oc_txt) and bool(re.search(r"\bwarningTime\b", ios_oc_txt))
+    ios_oc_shield_action = bool(re.search(r"openLimit|OpenCount|openCount|openPass", ios_sa_txt, re.I))
+    ios_oc_shield_config = bool(re.search(r"openLimit|OpenCount|openCount|openPass", ios_sc_txt, re.I))
+
+    and_oc_rule_kind = bool(re.search(r"\bOPEN_LIMIT\b", and_policy_txt))
+    and_oc_per_app = bool(re.search(r"\bperAppOpenLimits\b", and_policy_txt + "\n" + and_oc_txt))
+    and_oc_window_24h = bool(
+        re.search(
+            r"\b(?:86_?400_?000L?|86_?400L?|24L?\s*\*\s*60L?\s*\*\s*60L?\s*\*\s*1_?000L?|TimeUnit\.HOURS\.toMillis\(\s*24\s*\))\b",
+            and_policy_txt + "\n" + and_oc_txt,
+        )
+    )
+    and_oc_monotonic = bool(and_oc_txt) and bool(re.search(r"maxObserved", and_oc_txt, re.I))
+    and_oc_debounce_3s = (
+        bool(and_oc_txt)
+        and bool(re.search(r"\b(?:3_?000L?|3\.seconds)\b", and_oc_txt))
+        and bool(re.search(r"bounce|debounce|reentry|grace|minInterval|window", and_oc_txt, re.I))
+    )
+    and_oc_ime_ignore = bool(and_oc_txt) and (
+        bool(re.search(r"(?:\bime\b|isIme|imePackage|inputMethod|keyboard)", and_oc_txt, re.I))
+        or bool(re.search(r"!\s*isIme[\s\S]{0,400}OpenCountTracker", fas_txt))
+    )
+    and_oc_commit = bool(and_oc_txt) and bool(re.search(r"\.commit\s*\(", and_oc_txt))
+    and_oc_fas_wired = bool(re.search(r"OpenCountTracker|OPEN_LIMIT|openLimit", fas_txt))
+
+    ios_oc_ok = (
+        ios_oc_rule_kind
+        and ios_oc_per_app
+        and ios_oc_window_24h
+        and ios_oc_monotonic
+        and ios_oc_persist
+        and ios_oc_strict_block
+        and ios_oc_warning_time
+        and ios_oc_shield_action
+        and ios_oc_shield_config
+    )
+    and_oc_ok = (
+        and_oc_rule_kind
+        and and_oc_per_app
+        and and_oc_window_24h
+        and and_oc_monotonic
+        and and_oc_debounce_3s
+        and and_oc_ime_ignore
+        and and_oc_commit
+        and and_oc_fas_wired
+    )
+    results.append(InvariantResult(
+        "BPR-OPEN-COUNT",
+        "Per-App 24h Open-Count Limit (openLimit/OPEN_LIMIT) must enforce rolling 24h per-app caps, monotonic maxObserved rollback defense, strict-block non-bypass, iOS warningTime re-lock, and Android 3s debounce/IME ignore/.commit() persistence",
+        "iOS/Android",
+        ios_oc_ok and and_oc_ok,
+        f"iOS(kind={ios_oc_rule_kind}, perApp={ios_oc_per_app}, 24h={ios_oc_window_24h}, "
+        f"maxObserved={ios_oc_monotonic}, persist={ios_oc_persist}, strictlyBlocked={ios_oc_strict_block}, "
+        f"warningTime={ios_oc_warning_time}, shieldAction={ios_oc_shield_action}, shieldConfig={ios_oc_shield_config}); "
+        f"Android(kind={and_oc_rule_kind}, perApp={and_oc_per_app}, 24h={and_oc_window_24h}, "
+        f"maxObserved={and_oc_monotonic}, debounce3s={and_oc_debounce_3s}, imeIgnore={and_oc_ime_ignore}, "
+        f"commit={and_oc_commit}, fasWired={and_oc_fas_wired})",
+        ["P3", "P4"],
+    ))
+
     return results
 
 
@@ -884,20 +980,20 @@ def build_personas(invariants: List[InvariantResult], tests: Dict[str, bool]) ->
     )
 
     # P3: Multi-Rule Power User
-    p3_rules = ["BPR-03", "BPR-09", "BPR-ENT", "BPR-FPS", "BPR-DEEP-ANDROID", "BPR-EXT-LOCK", "BPR-DEEP-ESCAPE", "BPR-CLAIM-PARITY", "BPR-EXT-EVENT", "BPR-120FPS"]
+    p3_rules = ["BPR-03", "BPR-09", "BPR-ENT", "BPR-FPS", "BPR-DEEP-ANDROID", "BPR-EXT-LOCK", "BPR-DEEP-ESCAPE", "BPR-CLAIM-PARITY", "BPR-EXT-EVENT", "BPR-120FPS", "BPR-OPEN-COUNT"]
     p3_scores, p3_breakdown = score_dims(
         {
             "직관성": ["BPR-03", "BPR-CLAIM-PARITY"],
-            "작동성": ["BPR-ENT", "BPR-DEEP-ANDROID", "BPR-DEEP-ESCAPE", "BPR-EXT-LOCK", "BPR-EXT-EVENT"],
-            "신뢰": ["BPR-03", "BPR-DEEP-ESCAPE", "BPR-EXT-LOCK", "BPR-EXT-EVENT", "BPR-09"],
-            "유료가치": ["BPR-ENT", "BPR-DEEP-ANDROID", "BPR-DEEP-ESCAPE", "BPR-FPS", "BPR-120FPS"],
+            "작동성": ["BPR-ENT", "BPR-DEEP-ANDROID", "BPR-DEEP-ESCAPE", "BPR-EXT-LOCK", "BPR-EXT-EVENT", "BPR-OPEN-COUNT"],
+            "신뢰": ["BPR-03", "BPR-DEEP-ESCAPE", "BPR-EXT-LOCK", "BPR-EXT-EVENT", "BPR-09", "BPR-OPEN-COUNT"],
+            "유료가치": ["BPR-ENT", "BPR-DEEP-ANDROID", "BPR-DEEP-ESCAPE", "BPR-FPS", "BPR-120FPS", "BPR-OPEN-COUNT"],
         },
         ["ios_unit", "android_unit", "android_ui"],
     )
     p3 = PersonaReport(
         persona_id="P3",
         name="Multi-Rule Power User",
-        summary="최대 10개 동시 규칙 + VPN 없는 하루 제한 + 선택형 150m 장소 + 뽀모도로(25/5·50/10·90/15)를 함께 쓰는 파워유저",
+        summary="최대 10개 동시 규칙 + VPN 없는 하루 제한 + 앱별 24시간 카운트 제한 + 선택형 150m 장소 + 뽀모도로(25/5·50/10·90/15)를 함께 쓰는 파워유저",
         transitions=[
             Transition("P3-1", "rules_tab", "stack Deep Lock + Flexible + Social 30m", "concurrent_active", "iOS/Android",
                        outcome(inv["BPR-03"]), 3,
@@ -911,6 +1007,9 @@ def build_personas(invariants: List[InvariantResult], tests: Dict[str, bool]) ->
             Transition("P3-4", "android_deep_lock", "accessibility off or monitor toggle during Deep Lock", "deep_lock_persists", "Android",
                        outcome(inv["BPR-DEEP-ANDROID"] and inv["BPR-DEEP-ESCAPE"]), 0,
                        "Deep Lock survives onInterrupt, accessibility disconnect restore attempts, and stopPlaceMonitoring."),
+            Transition("P3-5", "open_count_limit", "open capped app repeatedly across 24h rolling window", "per_app_cap_enforced", "iOS/Android",
+                       outcome(inv["BPR-OPEN-COUNT"]), 1,
+                       "Per-app 24h rolling open limits enforce iOS shield pass + warningTime re-lock and Android 3s debounce/IME-filtered counting."),
         ],
         scores=p3_scores,
         dimension_breakdown=p3_breakdown,
@@ -918,17 +1017,18 @@ def build_personas(invariants: List[InvariantResult], tests: Dict[str, bool]) ->
         improvements=[
             "Android restoreByUser Deep Lock 보호를 connected 비의존으로 고정하고 stopPlaceMonitoring 분리(BPR-DEEP-ESCAPE).",
             "iOS 확장 쓰기 실패 시 일일 한도 임계 이벤트 대기열 기록 및 다음 reconcile 반영(BPR-EXT-EVENT).",
+            "양 플랫폼 앱별 24시간 카운트 제한(openLimit/OPEN_LIMIT), 단조 시계 역행 방어 및 플랫폼별 재잠금/디바운스 구현(BPR-OPEN-COUNT).",
         ],
     )
 
     # P4: Deep Lock / Error / Offline Recovery User
-    p4_rules = ["BPR-02", "BPR-03", "BPR-08", "BPR-09", "BPR-ENT", "BPR-DEEP-ANDROID", "BPR-EXT-LOCK", "BPR-DEEP-ESCAPE", "BPR-DOWNGRADE", "BPR-EXT-EVENT"]
+    p4_rules = ["BPR-02", "BPR-03", "BPR-08", "BPR-09", "BPR-ENT", "BPR-DEEP-ANDROID", "BPR-EXT-LOCK", "BPR-DEEP-ESCAPE", "BPR-DOWNGRADE", "BPR-EXT-EVENT", "BPR-OPEN-COUNT"]
     p4_scores, p4_breakdown = score_dims(
         {
             "직관성": ["BPR-03", "BPR-08"],
-            "작동성": ["BPR-02", "BPR-08", "BPR-DEEP-ESCAPE", "BPR-EXT-EVENT"],
-            "신뢰": ["BPR-02", "BPR-03", "BPR-DEEP-ANDROID", "BPR-EXT-LOCK", "BPR-DOWNGRADE"],
-            "유료가치": ["BPR-08", "BPR-ENT", "BPR-DEEP-ESCAPE"],
+            "작동성": ["BPR-02", "BPR-08", "BPR-DEEP-ESCAPE", "BPR-EXT-EVENT", "BPR-OPEN-COUNT"],
+            "신뢰": ["BPR-02", "BPR-03", "BPR-DEEP-ANDROID", "BPR-EXT-LOCK", "BPR-DOWNGRADE", "BPR-OPEN-COUNT"],
+            "유료가치": ["BPR-08", "BPR-ENT", "BPR-DEEP-ESCAPE", "BPR-OPEN-COUNT"],
         },
         ["ios_unit", "android_unit", "android_ui"],
     )
@@ -946,6 +1046,9 @@ def build_personas(invariants: List[InvariantResult], tests: Dict[str, bool]) ->
             Transition("P4-3", "offline_error_state", "submit in-app bug report offline", "bounded_12s_timeout", "iOS/Android",
                        outcome(inv["BPR-02"]), 1,
                        "Both platforms time out cleanly after 12s instead of spinning forever offline."),
+            Transition("P4-4", "open_count_with_deep_lock", "clock rollback, restart, or open-count pass during Deep Lock", "no_bypass_and_persisted", "iOS/Android",
+                       outcome(inv["BPR-OPEN-COUNT"]), 1,
+                       "Open-count pass cannot bypass active Schedule/Deep Lock (strictlyBlocked), and counts survive clock rollback and restarts."),
         ],
         scores=p4_scores,
         dimension_breakdown=p4_breakdown,
@@ -953,6 +1056,7 @@ def build_personas(invariants: List[InvariantResult], tests: Dict[str, bool]) ->
         improvements=[
             "접근성 해제·모니터 끄기 경로의 Deep Lock 우회 차단(BPR-DEEP-ESCAPE).",
             "확장 쓰기 실패 이벤트 대기열(BPR-EXT-EVENT) 및 만료 다운그레이드 일시정지(BPR-DOWNGRADE).",
+            "앱별 24시간 카운트 제한의 시계 역행 방어(maxObserved), 영속 저장 및 Deep Lock 비우회 보장(BPR-OPEN-COUNT).",
         ],
     )
 

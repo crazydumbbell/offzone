@@ -83,7 +83,8 @@
     <string name="template_study_zone">Lernzone</string>
     <string name="template_study_zone_place">150-m-Ort</string>
     <string name="rule_kind_schedule">Zeitplan</string>
-    <string name="rule_kind_daily_limit">Tageslimit</string>
+    <string name="rule_kind_daily_limit">Tageszeit</string>
+    <string name="rule_kind_open_limit">Öffnungen</string>
     <string name="editor_rule_kind_title">Regeltyp</string>
     <string name="editor_daily_limit_title">Tagesbudget</string>
     <string name="editor_limit_decrease">Tageslimit verringern</string>
@@ -121,4 +122,18 @@
     <string name="account_check_failed_title">Angemeldet, Pro konnte nicht geprüft werden</string>
     <string name="account_retry_pro_check">Erneut versuchen</string>
     <string name="settings_place_locked_hint">Deep Lock ist aktiv. Überwachung nach Sitzungsende deaktivieren.</string>
+    <string name="editor_open_limit_title">Öffnungen in 24 Std.</string>
+    <string name="editor_open_limit_per_app_title">Limit pro App</string>
+    <string name="editor_open_limit_decrease">Öffnungslimit verringern</string>
+    <string name="editor_open_limit_increase">Öffnungslimit erhöhen</string>
+    <string name="rule_open_limit_summary">%1$d× / 24 Std.</string>
+    <string name="rule_open_limit_used">%1$d/%2$d genutzt</string>
+    <string name="rule_open_limit_locked">Gesperrt · %1$d/%2$d · Frei in %3$s</string>
+    <string name="rule_open_limit_under">Aktiv · %1$d× / 24 Std.</string>
+    <string name="shield_open_limit_title">Öffnungslimit erreicht (%1$d/%2$d in 24 Std.)</string>
+    <string name="shield_open_limit_subtitle">Warte, bis die älteste Öffnung abläuft.</string>
+    <string name="shield_open_limit_next_in">Wieder frei in %1$s</string>
+    <string name="open_limit_duration_hm">%1$d Std. %2$d Min.</string>
+    <string name="open_limit_duration_h">%1$d Std.</string>
+    <string name="open_limit_duration_m">%1$d Min.</string>
 </resources>

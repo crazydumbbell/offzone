@@ -7,6 +7,7 @@ import android.provider.Settings
 import android.text.format.DateFormat
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -27,6 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -34,12 +36,15 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.time.DayOfWeek
 import java.time.format.TextStyle
 import java.util.Calendar
@@ -216,7 +221,7 @@ internal fun LockModeCompactPill(
                 maxLines = 1,
                 softWrap = false,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f, fill = false),
             )
             Text("▾", style = MaterialTheme.typography.bodySmall, color = InkMuted)
         }
@@ -339,6 +344,24 @@ fun RuleEditorScreen(
     var dailyLimitMinutes by rememberSaveable(initialKey) {
         mutableIntStateOf(rule?.dailyLimitMinutes ?: template?.dailyLimitMinutes ?: 30)
     }
+    var dailyOpenLimit by rememberSaveable(initialKey) {
+        mutableIntStateOf(rule?.dailyOpenLimit?.coerceIn(1, 50) ?: 3)
+    }
+    var perAppOpenLimits by rememberSaveable(
+        initialKey,
+        stateSaver = listSaver<Map<String, Int>, String>(
+            save = { map -> map.entries.map { (k, v) -> "$k=$v" } },
+            restore = { list ->
+                list.mapNotNull { entry ->
+                    val sep = entry.lastIndexOf('=')
+                    if (sep <= 0) null
+                    else entry.substring(0, sep) to (entry.substring(sep + 1).toIntOrNull() ?: 3).coerceIn(1, 50)
+                }.toMap()
+            },
+        ),
+    ) {
+        mutableStateOf(rule?.perAppOpenLimits ?: emptyMap())
+    }
     var autoStart by rememberSaveable(initialKey) {
         mutableStateOf(rule?.autoStart ?: template?.autoStart ?: false)
     }
@@ -390,6 +413,14 @@ fun RuleEditorScreen(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
+    val appInfoMap by produceState(emptyMap<String, SelectableApp>(), kind, packages) {
+        value = if (kind == RuleKind.OPEN_LIMIT && packages.isNotEmpty()) {
+            withContext(Dispatchers.IO) { loadAppDisplayInfo(context, packages) }
+        } else {
+            emptyMap()
+        }
+    }
+    val openLimitIconPx = with(LocalDensity.current) { 36.dp.roundToPx() }
     val hasPlace = !anywhere && latitude != null && longitude != null
     val placeName = if (!hasPlace) {
         stringResource(R.string.editor_place_empty)
@@ -401,8 +432,9 @@ fun RuleEditorScreen(
     val durationValid = when (kind) {
         RuleKind.SCHEDULE -> !windowTooShort && days != 0
         RuleKind.DAILY_LIMIT -> dailyLimitMinutes in 5..720 && days != 0
+        RuleKind.OPEN_LIMIT -> dailyOpenLimit in 1..50 && days != 0
     }
-    val placeValid = kind == RuleKind.DAILY_LIMIT || anywhere || hasPlace
+    val placeValid = kind != RuleKind.SCHEDULE || anywhere || hasPlace
     val saveValid = name.isNotBlank() && packages.isNotEmpty() && durationValid && placeValid
     val compactDays = LocalConfiguration.current.fontScale < 1.3f
     val nextEnabled = if (step == 0) packages.isNotEmpty() else saveValid
@@ -431,13 +463,18 @@ fun RuleEditorScreen(
                             step = 1
                         } else {
                             if (!saveValid) return@PrimaryButton
-                            val finalAnywhere = kind == RuleKind.DAILY_LIMIT || anywhere || !hasPlace
+                            val finalAnywhere = kind != RuleKind.SCHEDULE || anywhere || !hasPlace
+                            val finalPerAppLimits = if (kind == RuleKind.OPEN_LIMIT) {
+                                perAppOpenLimits.filterKeys { it in packages }.mapValues { it.value.coerceIn(1, 50) }
+                            } else {
+                                emptyMap()
+                            }
                             val draft = FocusRule(
                                 id = rule?.id ?: UUID.randomUUID().toString(),
                                 name = name.trim(),
                                 packages = packages,
-                                startMinutes = if (kind == RuleKind.DAILY_LIMIT) 0 else start,
-                                endMinutes = if (kind == RuleKind.DAILY_LIMIT) 1439 else end,
+                                startMinutes = if (kind == RuleKind.SCHEDULE) start else 0,
+                                endMinutes = if (kind == RuleKind.SCHEDULE) end else 1439,
                                 latitude = if (!finalAnywhere) latitude!! else 0.0,
                                 longitude = if (!finalAnywhere) longitude!! else 0.0,
                                 placeLabel = if (!finalAnywhere) label else "",
@@ -448,6 +485,8 @@ fun RuleEditorScreen(
                                 dailyLimitMinutes = dailyLimitMinutes.coerceIn(5, 720),
                                 autoStart = kind == RuleKind.SCHEDULE && finalAnywhere && autoStart,
                                 templateId = rule?.templateId ?: template?.id,
+                                dailyOpenLimit = dailyOpenLimit.coerceIn(1, 50),
+                                perAppOpenLimits = finalPerAppLimits,
                             )
                             if (FocusController.ruleStore.save(draft)) {
                                 haptic.confirm()
@@ -531,6 +570,7 @@ fun RuleEditorScreen(
                                         }
                                     },
                                     shape = SegmentedButtonDefaults.itemShape(index = index, count = RuleKind.entries.size),
+                                    icon = {},
                                     colors = SegmentedButtonDefaults.colors(
                                         activeContainerColor = Mint,
                                         activeContentColor = Ink,
@@ -542,9 +582,13 @@ fun RuleEditorScreen(
                                 ) {
                                     Text(
                                         stringResource(
-                                            if (option == RuleKind.SCHEDULE) R.string.rule_kind_schedule
-                                            else R.string.rule_kind_daily_limit,
+                                            when (option) {
+                                                RuleKind.SCHEDULE -> R.string.rule_kind_schedule
+                                                RuleKind.DAILY_LIMIT -> R.string.rule_kind_daily_limit
+                                                RuleKind.OPEN_LIMIT -> R.string.rule_kind_open_limit
+                                            },
                                         ),
+                                        style = MaterialTheme.typography.labelMedium,
                                         maxLines = 1,
                                         softWrap = false,
                                         overflow = TextOverflow.Ellipsis,
@@ -691,7 +735,7 @@ fun RuleEditorScreen(
                                     )
                                 }
                             }
-                        } else {
+                        } else if (kind == RuleKind.DAILY_LIMIT) {
                             Text(
                                 stringResource(R.string.editor_daily_limit_title),
                                 style = MaterialTheme.typography.titleMedium,
@@ -771,6 +815,149 @@ fun RuleEditorScreen(
                                     onClick = { usageDisclosure = true },
                                     modifier = Modifier.fillMaxWidth(),
                                 ) { Text(stringResource(R.string.android_usage_allow_cta)) }
+                            }
+                        } else {
+                            Text(
+                                stringResource(R.string.editor_open_limit_title),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Ink,
+                            )
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                listOf(1, 3, 5, 10).forEach { presetCount ->
+                                    OffzoneChip(
+                                        selected = dailyOpenLimit == presetCount,
+                                        onClick = {
+                                            haptic.segmentTick()
+                                            dailyOpenLimit = presetCount
+                                        },
+                                    ) { Text(presetCount.toString()) }
+                                }
+                            }
+                            Row(
+                                Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                OutlinedIconButton(
+                                    onClick = {
+                                        haptic.segmentTick()
+                                        dailyOpenLimit = (dailyOpenLimit - 1).coerceAtLeast(1)
+                                    },
+                                    enabled = dailyOpenLimit > 1,
+                                    modifier = Modifier.size(48.dp),
+                                    border = BorderStroke(1.dp, PineLine),
+                                ) {
+                                    Icon(
+                                        OffzoneIcons.Minus,
+                                        contentDescription = stringResource(R.string.editor_open_limit_decrease),
+                                        tint = Ink,
+                                    )
+                                }
+                                Text(
+                                    stringResource(R.string.rule_open_limit_summary, dailyOpenLimit),
+                                    style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"),
+                                    color = Pine,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                OutlinedIconButton(
+                                    onClick = {
+                                        haptic.segmentTick()
+                                        dailyOpenLimit = (dailyOpenLimit + 1).coerceAtMost(50)
+                                    },
+                                    enabled = dailyOpenLimit < 50,
+                                    modifier = Modifier.size(48.dp),
+                                    border = BorderStroke(1.dp, PineLine),
+                                ) {
+                                    Icon(
+                                        Icons.Filled.Add,
+                                        contentDescription = stringResource(R.string.editor_open_limit_increase),
+                                        tint = Ink,
+                                    )
+                                }
+                            }
+                            HorizontalDivider(color = PineHairline)
+                            Text(
+                                stringResource(R.string.editor_open_limit_per_app_title),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Ink,
+                            )
+                            val sortedPkgs = remember(packages) { packages.sorted() }
+                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                sortedPkgs.forEach { pkg ->
+                                    val info = appInfoMap[pkg]
+                                    val appLabel = info?.label ?: pkg
+                                    val appIcon = remember(pkg, info?.icon) { info?.icon?.toComposeBitmap(openLimitIconPx) }
+                                    val hasOverride = pkg in perAppOpenLimits
+                                    val appLimit = (perAppOpenLimits[pkg] ?: dailyOpenLimit).coerceIn(1, 50)
+                                    Row(
+                                        Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    ) {
+                                        if (appIcon != null) {
+                                            Image(
+                                                bitmap = appIcon,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(36.dp).clip(RoundedCornerShape(9.dp)),
+                                            )
+                                        } else {
+                                            Box(
+                                                Modifier.size(36.dp).clip(RoundedCornerShape(9.dp)).background(Mint),
+                                                contentAlignment = Alignment.Center,
+                                            ) {
+                                                Text(
+                                                    appLabel.take(1).uppercase(locale),
+                                                    style = MaterialTheme.typography.titleSmall,
+                                                    color = Pine,
+                                                )
+                                            }
+                                        }
+                                        Text(
+                                            appLabel,
+                                            style = MaterialTheme.typography.bodyLarge,
+                                            color = Ink,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                        OutlinedIconButton(
+                                            onClick = {
+                                                haptic.segmentTick()
+                                                perAppOpenLimits = perAppOpenLimits + (pkg to (appLimit - 1).coerceAtLeast(1))
+                                            },
+                                            enabled = appLimit > 1,
+                                            modifier = Modifier.size(48.dp).semantics {
+                                                contentDescription = "$appLabel -1"
+                                            },
+                                            border = BorderStroke(1.dp, PineLine),
+                                        ) {
+                                            Icon(OffzoneIcons.Minus, contentDescription = null, tint = Ink, modifier = Modifier.size(18.dp))
+                                        }
+                                        Text(
+                                            appLimit.toString(),
+                                            style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
+                                            color = if (hasOverride) Pine else Ink,
+                                            textAlign = TextAlign.Center,
+                                            modifier = Modifier.widthIn(min = 28.dp),
+                                        )
+                                        OutlinedIconButton(
+                                            onClick = {
+                                                haptic.segmentTick()
+                                                perAppOpenLimits = perAppOpenLimits + (pkg to (appLimit + 1).coerceAtMost(50))
+                                            },
+                                            enabled = appLimit < 50,
+                                            modifier = Modifier.size(48.dp).semantics {
+                                                contentDescription = "$appLabel +1"
+                                            },
+                                            border = BorderStroke(1.dp, PineLine),
+                                        ) {
+                                            Icon(Icons.Filled.Add, contentDescription = null, tint = Ink, modifier = Modifier.size(18.dp))
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
@@ -856,6 +1043,8 @@ fun RuleEditorScreen(
                             stringResource(R.string.lock_mode_section_title),
                             style = MaterialTheme.typography.titleMedium,
                             color = Ink,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f),
                         )
                         LockModeCompactPill(

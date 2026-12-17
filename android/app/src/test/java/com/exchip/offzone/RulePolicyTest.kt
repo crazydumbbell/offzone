@@ -196,4 +196,37 @@ class RulePolicyTest {
         assertEquals(1, filled.last7Days.last().sessions)
         assertEquals(25, filled.last7Days.last().minutes)
     }
+
+    @Test fun openLimitRuleKindValidationAndPerAppHelpersWork() {
+        assertEquals(RuleKind.OPEN_LIMIT, RuleKind.fromWire("openLimit"))
+        val base = FocusRule(
+            id = "open-1",
+            name = "Open Limit",
+            packages = setOf("com.instagram.android", "com.google.android.youtube"),
+            startMinutes = 0,
+            endMinutes = 1439,
+            latitude = 0.0,
+            longitude = 0.0,
+            anywhere = true,
+            kind = RuleKind.OPEN_LIMIT,
+        )
+        assertEquals(3, base.dailyOpenLimit)
+        assertTrue(base.perAppOpenLimits.isEmpty())
+        assertEquals(3, base.openLimitFor("com.instagram.android"))
+        assertTrue(base.valid())
+
+        val custom = base.copy(dailyOpenLimit = 5, perAppOpenLimits = mapOf("com.instagram.android" to 2))
+        assertEquals(2, custom.openLimitFor("com.instagram.android"))
+        assertEquals(5, custom.openLimitFor("com.google.android.youtube"))
+        assertTrue(custom.valid())
+
+        assertFalse(base.copy(dailyOpenLimit = 0).valid())
+        assertFalse(base.copy(dailyOpenLimit = 51).valid())
+        assertFalse(base.copy(perAppOpenLimits = mapOf("com.instagram.android" to 0)).valid())
+        assertFalse(base.copy(perAppOpenLimits = mapOf("com.instagram.android" to 51)).valid())
+        assertFalse(base.copy(perAppOpenLimits = mapOf("" to 3)).valid())
+        assertFalse(base.copy(days = 0).valid())
+        assertTrue(base.copy(dailyOpenLimit = 1).valid())
+        assertTrue(base.copy(dailyOpenLimit = 50).valid())
+    }
 }

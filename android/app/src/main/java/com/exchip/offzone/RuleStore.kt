@@ -36,7 +36,8 @@ class RuleStore(context: Context) {
     @Synchronized
     fun save(rule: FocusRule): Boolean {
         if (!rule.valid() || error.value) return false
-        val copy = rule.copy(packages = rule.packages.toSet())
+        if (FocusController.isRuleLocked(rule.id)) return false
+        val copy = rule.copy(packages = rule.packages.toSet(), perAppOpenLimits = rule.perAppOpenLimits.toMap())
         val updated = if (rules.value.any { it.id == copy.id }) {
             rules.value.map { if (it.id == copy.id) copy else it }
         } else {
@@ -167,12 +168,20 @@ class RuleStore(context: Context) {
             put("kind", rule.kind.wire)
             put("dailyLimitMinutes", rule.dailyLimitMinutes)
             put("autoStart", rule.autoStart)
+            put("dailyOpenLimit", rule.dailyOpenLimit)
+            if (rule.perAppOpenLimits.isNotEmpty()) {
+                put("perAppOpenLimits", rule.perAppOpenLimits.toSortedMap())
+            }
             rule.templateId?.let { put("templateId", it) }
         }
 
         internal fun decodeMap(map: Map<String, Any?>): FocusRule {
             val appsRaw = map["packages"] as? List<*> ?: error("packages")
             val packages = appsRaw.map { it as String }.toSet()
+            val perAppRaw = map["perAppOpenLimits"] as? Map<*, *>
+            val perAppOpenLimits = perAppRaw?.entries?.associate { (k, v) ->
+                (k as String) to (v as Number).toInt()
+            } ?: emptyMap()
             return FocusRule(
                 id = map["id"] as String,
                 name = map["name"] as String,
@@ -189,6 +198,8 @@ class RuleStore(context: Context) {
                 dailyLimitMinutes = (map["dailyLimitMinutes"] as? Number)?.toInt() ?: 30,
                 autoStart = (map["autoStart"] as? Boolean) ?: false,
                 templateId = (map["templateId"] as? String)?.takeIf { it.isNotBlank() },
+                dailyOpenLimit = (map["dailyOpenLimit"] as? Number)?.toInt() ?: 3,
+                perAppOpenLimits = perAppOpenLimits,
             ).also { require(it.valid()) }
         }
 
@@ -210,6 +221,17 @@ class RuleStore(context: Context) {
                 if (value.has("kind") && !value.isNull("kind")) put("kind", value.getString("kind"))
                 if (value.has("dailyLimitMinutes") && !value.isNull("dailyLimitMinutes")) put("dailyLimitMinutes", value.getInt("dailyLimitMinutes"))
                 if (value.has("autoStart") && !value.isNull("autoStart")) put("autoStart", value.getBoolean("autoStart"))
+                if (value.has("dailyOpenLimit") && !value.isNull("dailyOpenLimit")) put("dailyOpenLimit", value.getInt("dailyOpenLimit"))
+                if (value.has("perAppOpenLimits") && !value.isNull("perAppOpenLimits")) {
+                    val limitsObj = value.getJSONObject("perAppOpenLimits")
+                    val limits = mutableMapOf<String, Int>()
+                    val keys = limitsObj.keys()
+                    while (keys.hasNext()) {
+                        val k = keys.next()
+                        limits[k] = limitsObj.getInt(k)
+                    }
+                    put("perAppOpenLimits", limits)
+                }
                 val tpl = value.optString("templateId", "").takeIf { it.isNotBlank() }
                 if (tpl != null) put("templateId", tpl)
             }
@@ -230,7 +252,15 @@ class RuleStore(context: Context) {
             .put("kind", rule.kind.wire)
             .put("dailyLimitMinutes", rule.dailyLimitMinutes)
             .put("autoStart", rule.autoStart)
-            .apply { rule.templateId?.let { put("templateId", it) } }
+            .put("dailyOpenLimit", rule.dailyOpenLimit)
+            .apply {
+                if (rule.perAppOpenLimits.isNotEmpty()) {
+                    val limitsJson = JSONObject()
+                    rule.perAppOpenLimits.toSortedMap().forEach { (k, v) -> limitsJson.put(k, v) }
+                    put("perAppOpenLimits", limitsJson)
+                }
+                rule.templateId?.let { put("templateId", it) }
+            }
 
         internal fun decode(value: JSONObject): FocusRule = decodeMap(jsonToMap(value))
     }

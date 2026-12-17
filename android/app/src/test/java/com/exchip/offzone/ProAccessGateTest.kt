@@ -439,4 +439,31 @@ class ProAccessGateTest {
             ),
         )
     }
+
+    @Test
+    fun day15FreeFloorAllowsSingleFlexibleOpenLimitRuleOnly() {
+        val flexOpen = FocusRule(
+            id = "free-open",
+            name = "Open Limit Flex",
+            packages = setOf("com.instagram.android"),
+            startMinutes = 0,
+            endMinutes = 1439,
+            latitude = 0.0,
+            longitude = 0.0,
+            anywhere = true,
+            lockMode = FocusLockMode.FLEXIBLE,
+            kind = RuleKind.OPEN_LIMIT,
+            dailyOpenLimit = 3,
+        )
+        val deepOpen = flexOpen.copy(id = "pro-open-deep", lockMode = FocusLockMode.DEEP_LOCK)
+        val cooldownOpen = flexOpen.copy(id = "pro-open-cd", lockMode = FocusLockMode.COOLDOWN)
+
+        assertTrue(ProAccessGate.canActivateRule(false, flexOpen, currentEnabledCount = 0))
+        assertTrue(ProAccessGate.canStartRule(false, flexOpen))
+        assertFalse(ProAccessGate.canActivateRule(false, flexOpen, currentEnabledCount = 1))
+        assertFalse(ProAccessGate.canActivateRule(false, deepOpen, currentEnabledCount = 0))
+        assertFalse(ProAccessGate.canActivateRule(false, cooldownOpen, currentEnabledCount = 0))
+        assertTrue(ProAccessGate.canActivateRule(true, deepOpen, currentEnabledCount = 1))
+        assertTrue(ProAccessGate.canActivateRule(true, cooldownOpen, currentEnabledCount = 2))
+    }
 }

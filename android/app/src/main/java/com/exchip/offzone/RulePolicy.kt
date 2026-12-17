@@ -22,7 +22,8 @@ enum class FocusLockMode(val wire: String) {
 
 enum class RuleKind(val wire: String) {
     SCHEDULE("schedule"),
-    DAILY_LIMIT("dailyLimit");
+    DAILY_LIMIT("dailyLimit"),
+    OPEN_LIMIT("openLimit");
 
     companion object {
         fun fromWire(value: String?): RuleKind =
@@ -420,9 +421,17 @@ data class FocusRule(
     val dailyLimitMinutes: Int = 30,
     val autoStart: Boolean = false,
     val templateId: String? = null,
+    val dailyOpenLimit: Int = 3,
+    val perAppOpenLimits: Map<String, Int> = emptyMap(),
 ) {
     val effectiveDailyLimitMinutes: Int
         get() = dailyLimitMinutes.coerceIn(5, 12 * 60)
+
+    val effectiveDailyOpenLimit: Int
+        get() = dailyOpenLimit.coerceIn(1, 50)
+
+    fun openLimitFor(packageName: String): Int =
+        (perAppOpenLimits[packageName] ?: dailyOpenLimit).coerceIn(1, 50)
 
     val isAutoStartSchedule: Boolean
         get() = kind == RuleKind.SCHEDULE && anywhere && autoStart
@@ -436,6 +445,9 @@ data class FocusRule(
         if (!baseValid) return false
         return when (kind) {
             RuleKind.DAILY_LIMIT -> dailyLimitMinutes in 5..720 &&
+                startMinutes in 0..1439 && endMinutes in 0..1439
+            RuleKind.OPEN_LIMIT -> dailyOpenLimit in 1..50 &&
+                perAppOpenLimits.all { (pkg, limit) -> pkg.isNotBlank() && limit in 1..50 } &&
                 startMinutes in 0..1439 && endMinutes in 0..1439
             RuleKind.SCHEDULE -> startMinutes in 0..1439 && endMinutes in 0..1439 &&
                 RulePolicy.intervalMinutes(startMinutes, endMinutes) >= 15

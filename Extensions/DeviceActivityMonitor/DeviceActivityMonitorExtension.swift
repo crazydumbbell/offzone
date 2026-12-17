@@ -16,6 +16,11 @@ final class RoomDNSMonitor: DeviceActivityMonitor {
 
     override func intervalDidEnd(for activity: DeviceActivityName) {
         super.intervalDidEnd(for: activity)
+        if activity == .openLimitReapply {
+            OpenCountLedger.reapplyExpiredPasses(coalescingGraceSeconds: 30)
+            SharedState.reconcileRestrictions(locationAllowed: nil, intervalEnded: false, waitForNotifications: true)
+            return
+        }
         if activity == .quickFocus || activity == .intervalResume {
             QuickFocus.finishFromMonitor()
             scheduleNextIntervalResumeIfResting()
@@ -36,6 +41,11 @@ final class RoomDNSMonitor: DeviceActivityMonitor {
 
     override func intervalWillEndWarning(for activity: DeviceActivityName) {
         super.intervalWillEndWarning(for: activity)
+        if activity == .openLimitReapply {
+            OpenCountLedger.reapplyExpiredPasses(coalescingGraceSeconds: 30)
+            SharedState.reconcileRestrictions(locationAllowed: nil, intervalEnded: false, waitForNotifications: true)
+            return
+        }
         guard activity == .intervalResume else { return }
         QuickFocus.resumeIntervalFromExtension()
     }

@@ -560,9 +560,15 @@ struct ContentView: View {
                 permissionDestination = .targets
                 screen = .schedule
             }
-            if arguments.contains("-offzonePreviewSchedule") {
+            if arguments.contains("-offzonePreviewSchedule") || arguments.contains("-offzonePreviewOpenLimit") {
                 model.beginNewRuleDraft()
                 placeMode = .anywhere
+                if arguments.contains("-offzonePreviewOpenLimit") {
+                    model.ruleKind = .openLimit
+                    model.dailyOpenLimit = 3
+                    model.openPassMinutes = 5
+                    model.ruleName = roomString("rule_kind_open_limit")
+                }
                 ruleEditorStep = arguments.contains("-offzonePreviewRuleLockStep") ? .lockAndPlace : .basics
                 model.days = RestrictionPolicy.weekdays
                 setupIncludesPermission = !model.screenTimeAuthorized || (!onboardingCompleted && model.rules.isEmpty)
@@ -1547,6 +1553,9 @@ struct ContentView: View {
         if let until = entry.safetyReleaseUntil, until > .now {
             return roomString("Access restored")
         }
+        if rule.effectiveKind == .openLimit {
+            return model.openLimitCardSummary(for: rule)
+        }
         if rule.effectiveKind == .dailyLimit {
             return shielding
                 ? roomString("rule_limit_reached_today")
@@ -2298,8 +2307,11 @@ struct ContentView: View {
     }
 
     private func ruleKindIcon(_ rule: FocusRule) -> String {
-        if rule.effectiveKind == .dailyLimit { return "hourglass" }
-        return rule.placeMode == .anywhere ? "clock.fill" : "location.fill"
+        switch rule.effectiveKind {
+        case .dailyLimit: return "hourglass"
+        case .openLimit: return "number.circle"
+        case .schedule: return rule.placeMode == .anywhere ? "clock.fill" : "location.fill"
+        }
     }
 
     private func ruleRow(_ rule: FocusRule) -> some View {
@@ -2475,10 +2487,14 @@ struct ContentView: View {
     }
 
     private func ruleSummaryText(_ rule: FocusRule) -> String {
-        if rule.effectiveKind == .dailyLimit {
+        switch rule.effectiveKind {
+        case .openLimit:
+            return "\(model.openLimitCardSummary(for: rule)) · \(roomString("rule_open_limit_minutes_short", rule.effectiveOpenPassMinutes))"
+        case .dailyLimit:
             return "\(roomString("rule_daily_limit_minutes", rule.effectiveDailyLimitMinutes)) · \(daysSummary(rule.activeDays))"
+        case .schedule:
+            return ruleScheduleSummary(rule)
         }
-        return ruleScheduleSummary(rule)
     }
 
     private func setupScreen<Content: View>(
@@ -2780,7 +2796,7 @@ struct ContentView: View {
         resetPlaceSearchState()
         ruleEditorStep = .basics
         model.loadRuleForEditing(rule.id)
-        placeMode = rule.effectiveKind == .dailyLimit ? .anywhere : (rule.placeMode == .anywhere ? .anywhere : .gps)
+        placeMode = rule.effectiveKind == .schedule ? (rule.placeMode == .anywhere ? .anywhere : .gps) : .anywhere
         setupIncludesPermission = !model.screenTimeAuthorized
         permissionDestination = .targets
         screen = model.screenTimeAuthorized ? .targets : .permission

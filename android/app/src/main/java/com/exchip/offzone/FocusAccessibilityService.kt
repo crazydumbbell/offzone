@@ -86,6 +86,7 @@ class FocusAccessibilityService : AccessibilityService() {
     private var overlay: View? = null
     private var overlayLockMode: FocusLockMode? = null
     private var overlayReason: BlockReason? = null
+    private var overlayOpenKey: String? = null
     private var timeLabel: TextView? = null
     private var foreground: String? = null
     private var foregroundClass: String? = null
@@ -180,13 +181,22 @@ class FocusAccessibilityService : AccessibilityService() {
         // Overlay events use our package too. Only the actual activity means the user opened Offzone.
         if (packageName == this.packageName && event.className?.toString() != MainActivity::class.java.name) return
         val nowElapsed = SystemClock.elapsedRealtime()
-        val isIme = runCatching {
-            getSystemService(InputMethodManager::class.java)?.enabledInputMethodList?.any { it.packageName == packageName } == true
-        }.getOrDefault(false)
-        if (isUnlockedAndInteractive() && !isIme) {
+        val imm = runCatching { getSystemService(InputMethodManager::class.java) }.getOrNull()
+        val imePackages = runCatching {
+            buildSet {
+                imm?.enabledInputMethodList?.forEach { add(it.packageName) }
+                imm?.inputMethodList?.forEach { add(it.packageName) }
+            }
+        }.getOrDefault(emptySet())
+        val isIme = packageName in imePackages
+        val unlocked = isUnlockedAndInteractive()
+        if (unlocked && !isIme) {
             UsageLimitTracker.FallbackAccumulator.onForegroundPackage(this, packageName, nowElapsed)
         }
         FocusController.tick()
+        if (unlocked) {
+            FocusController.onForegroundPackage(packageName, imePackages, nowElapsed)
+        }
         foreground = packageName
         foregroundClass = event.className?.toString()
         settingsTamperDetected = if (SettingsTamperDetector.isSettingsPackage(packageName) && FocusController.isActiveDeepLock()) {
@@ -243,7 +253,7 @@ class FocusAccessibilityService : AccessibilityService() {
             SettingsTamperDetector.isSettingsPackage(packageName) &&
             settingsTamperDetected && FocusController.isActiveDeepLock()
         ) {
-            val remaining = FocusController.state.value.remaining.coerceAtLeast(1_000L)
+            val remaining = FocusController.activeDeepLockRemainingMillis(nowElapsed).coerceAtLeast(1_000L)
             BlockingMatch(
                 packageName = packageName,
                 lockMode = FocusLockMode.DEEP_LOCK,
@@ -262,17 +272,26 @@ class FocusAccessibilityService : AccessibilityService() {
             hideOverlay()
             return
         }
-        if (overlay != null && (overlayLockMode != match.lockMode || overlayReason != match.reason)) {
+        val nextOpenKey = if (match.reason == BlockReason.OPEN_LIMIT) {
+            "${match.packageName}|${match.openUsed}|${match.openLimit}"
+        } else {
+            null
+        }
+        if (overlay != null && (overlayLockMode != match.lockMode || overlayReason != match.reason || overlayOpenKey != nextOpenKey)) {
             hideOverlay()
         }
         if (overlay == null && !overlayRetryScheduled) showOverlay(match)
-        val seconds = (match.remainingMillis + 999L) / 1000L
-        val formatted = if (seconds >= 3600L) {
-            "%d:%02d:%02d".format(seconds / 3600L, (seconds % 3600L) / 60L, seconds % 60L)
+        if (match.reason == BlockReason.OPEN_LIMIT) {
+            timeLabel?.text = getString(R.string.shield_open_limit_next_in, formatOpenLimitDuration(this, match.remainingMillis))
         } else {
-            "%d:%02d".format(seconds / 60L, seconds % 60L)
+            val seconds = (match.remainingMillis + 999L) / 1000L
+            val formatted = if (seconds >= 3600L) {
+                "%d:%02d:%02d".format(seconds / 3600L, (seconds % 3600L) / 60L, seconds % 60L)
+            } else {
+                "%d:%02d".format(seconds / 60L, seconds % 60L)
+            }
+            timeLabel?.text = getString(R.string.remaining, formatted)
         }
-        timeLabel?.text = getString(R.string.remaining, formatted)
     }
 
     private fun showOverlay(match: BlockingMatch) {
@@ -303,18 +322,25 @@ class FocusAccessibilityService : AccessibilityService() {
             layout.addView(this, LinearLayout.LayoutParams(-1, -2))
         }
         label(getString(R.string.app_name), 16f, bold = false)
-        val titleRes = when {
-            match.reason == BlockReason.DAILY_LIMIT -> R.string.shield_daily_limit_title
-            lockMode == FocusLockMode.DEEP_LOCK -> R.string.shield_deep_lock_title
-            else -> R.string.blocked_title
+        val titleText = when {
+            match.reason == BlockReason.OPEN_LIMIT -> getString(
+                R.string.shield_open_limit_title,
+                match.openUsed ?: 0,
+                match.openLimit ?: 0,
+            )
+            match.reason == BlockReason.DAILY_LIMIT -> getString(R.string.shield_daily_limit_title)
+            lockMode == FocusLockMode.DEEP_LOCK -> getString(R.string.shield_deep_lock_title)
+            else -> getString(R.string.blocked_title)
         }
         val bodyRes = when {
+            match.reason == BlockReason.OPEN_LIMIT && lockMode == FocusLockMode.COOLDOWN -> R.string.shield_cooldown_subtitle
+            match.reason == BlockReason.OPEN_LIMIT -> R.string.shield_open_limit_subtitle
             match.reason == BlockReason.DAILY_LIMIT -> R.string.shield_daily_limit_subtitle
             lockMode == FocusLockMode.DEEP_LOCK -> R.string.shield_deep_lock_subtitle
             lockMode == FocusLockMode.COOLDOWN -> R.string.shield_cooldown_subtitle
             else -> R.string.blocked_body
         }
-        label(getString(titleRes), 28f, bold = true)
+        label(titleText, 28f, bold = true)
         label(getString(bodyRes), 16f)
         timeLabel = label("", 22f, bold = true)
         fun button(text: Int, primary: Boolean, action: () -> Unit) {
@@ -351,8 +377,12 @@ class FocusAccessibilityService : AccessibilityService() {
         }
         if (lockMode == FocusLockMode.FLEXIBLE) {
             button(R.string.restore, primary = false) {
-                val restored = match.ruleId?.let { FocusController.restoreRuleByUser(it) }
-                    ?: FocusController.restoreQuickFocusByUser()
+                val restored = if (match.reason == BlockReason.OPEN_LIMIT && match.ruleId != null) {
+                    FocusController.restoreRuleByUser(match.ruleId, match.packageName)
+                } else {
+                    match.ruleId?.let { FocusController.restoreRuleByUser(it) }
+                        ?: FocusController.restoreQuickFocusByUser()
+                }
                 if (!restored && FocusController.state.value.intervalState?.isBlocking == true &&
                     FocusController.state.value.intervalState?.lockMode == FocusLockMode.FLEXIBLE
                 ) {
@@ -395,6 +425,11 @@ class FocusAccessibilityService : AccessibilityService() {
             overlay = scroll
             overlayLockMode = lockMode
             overlayReason = match.reason
+            overlayOpenKey = if (match.reason == BlockReason.OPEN_LIMIT) {
+                "${match.packageName}|${match.openUsed}|${match.openLimit}"
+            } else {
+                null
+            }
             overlayRetryCount = 0
         } catch (err: RuntimeException) {
             // Never stop an active or Deep Lock session because one overlay attach failed transiently.
@@ -403,6 +438,7 @@ class FocusAccessibilityService : AccessibilityService() {
             timeLabel = null
             overlayLockMode = null
             overlayReason = null
+            overlayOpenKey = null
             if (overlayRetryCount < MAX_OVERLAY_RETRIES && !overlayRetryScheduled) {
                 val delayMs = OVERLAY_RETRY_BASE_MS shl overlayRetryCount
                 overlayRetryCount++
@@ -420,6 +456,7 @@ class FocusAccessibilityService : AccessibilityService() {
         overlay = null
         overlayLockMode = null
         overlayReason = null
+        overlayOpenKey = null
         timeLabel = null
     }
 

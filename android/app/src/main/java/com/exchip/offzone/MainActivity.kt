@@ -244,7 +244,9 @@ class MainActivity : ComponentActivity() {
             while ((activeRoute in setOf(HardPaywallFlow.ROUTE_HOME, HardPaywallFlow.ROUTE_SETTINGS) ||
                     state.session != null || state.intervalState != null) && foreground
             ) {
-                if (state.session != null || state.intervalState != null || state.enabledRules.any { it.kind == RuleKind.DAILY_LIMIT || it.isAutoStartSchedule }) {
+                if (state.session != null || state.intervalState != null ||
+                    state.enabledRules.any { it.kind == RuleKind.DAILY_LIMIT || it.kind == RuleKind.OPEN_LIMIT || it.isAutoStartSchedule }
+                ) {
                     FocusController.tick()
                 }
                 homeClock = SystemClock.elapsedRealtime()
@@ -285,7 +287,11 @@ class MainActivity : ComponentActivity() {
             if (ruleId != null) {
                 if (FocusController.isRuleLocked(ruleId)) return
                 val ruleSession = state.activeRuleSessions[ruleId]
-                if (ruleSession?.lockMode == FocusLockMode.COOLDOWN && state.connected && !storageError) {
+                val openCooldownLocked = ruleSession == null &&
+                    state.enabledRules.firstOrNull { it.id == ruleId }?.let {
+                        it.kind == RuleKind.OPEN_LIMIT && it.lockMode == FocusLockMode.COOLDOWN && FocusController.isOpenLimitRuleLocked(ruleId)
+                    } == true
+                if ((ruleSession?.lockMode == FocusLockMode.COOLDOWN || openCooldownLocked) && state.connected && !storageError) {
                     cooldownTargetRuleId = ruleId
                     cooldownAction = action
                     cooldownRestorePresented = true
@@ -822,10 +828,10 @@ class MainActivity : ComponentActivity() {
                                                 FunnelAnalytics.log(this@MainActivity, "rule_activated")
                                             }
                                         } else {
-                                            if (rule.id in state.activeRuleSessions &&
-                                                state.activeRuleSessions[rule.id]?.lockMode == FocusLockMode.COOLDOWN &&
-                                                state.connected && !storageError
-                                            ) {
+                                            val cooldownActive = (rule.id in state.activeRuleSessions &&
+                                                state.activeRuleSessions[rule.id]?.lockMode == FocusLockMode.COOLDOWN) ||
+                                                (rule.kind == RuleKind.OPEN_LIMIT && rule.lockMode == FocusLockMode.COOLDOWN && FocusController.isOpenLimitRuleLocked(rule.id))
+                                            if (cooldownActive && state.connected && !storageError) {
                                                 requestRestoreSession(ruleId = rule.id, action = 1)
                                             } else if (!FocusController.disableRule(rule.id)) {
                                                 error = R.string.save_error
@@ -833,10 +839,12 @@ class MainActivity : ComponentActivity() {
                                         }
                                     },
                                     onApplyChanges = { ruleId ->
-                                        if (ruleId in state.activeRuleSessions &&
-                                            state.activeRuleSessions[ruleId]?.lockMode == FocusLockMode.COOLDOWN &&
-                                            state.connected && !storageError
-                                        ) {
+                                        val cooldownActive = (ruleId in state.activeRuleSessions &&
+                                            state.activeRuleSessions[ruleId]?.lockMode == FocusLockMode.COOLDOWN) ||
+                                            state.enabledRules.firstOrNull { it.id == ruleId }?.let {
+                                                it.kind == RuleKind.OPEN_LIMIT && it.lockMode == FocusLockMode.COOLDOWN && FocusController.isOpenLimitRuleLocked(ruleId)
+                                            } == true
+                                        if (cooldownActive && state.connected && !storageError) {
                                             requestRestoreSession(ruleId = ruleId, action = 3)
                                         } else if (!FocusController.applyRuleChanges(ruleId)) {
                                             error = R.string.save_error
@@ -844,10 +852,12 @@ class MainActivity : ComponentActivity() {
                                     },
                                     onDeleteRule = { ruleId ->
                                         slotsFullNotice = false
-                                        if (ruleId in state.activeRuleSessions &&
-                                            state.activeRuleSessions[ruleId]?.lockMode == FocusLockMode.COOLDOWN &&
-                                            state.connected && !storageError
-                                        ) {
+                                        val cooldownActive = (ruleId in state.activeRuleSessions &&
+                                            state.activeRuleSessions[ruleId]?.lockMode == FocusLockMode.COOLDOWN) ||
+                                            state.enabledRules.firstOrNull { it.id == ruleId }?.let {
+                                                it.kind == RuleKind.OPEN_LIMIT && it.lockMode == FocusLockMode.COOLDOWN && FocusController.isOpenLimitRuleLocked(ruleId)
+                                            } == true
+                                        if (cooldownActive && state.connected && !storageError) {
                                             requestRestoreSession(ruleId = ruleId, action = 2)
                                         } else if (!FocusController.ruleStore.delete(ruleId)) {
                                             error = R.string.save_error
@@ -1194,7 +1204,7 @@ private fun FocusTab(
                 state.message == R.string.access_restored -> R.string.home_access_restored
                 !state.connected -> R.string.home_setup_needed
                 !state.ruleEnabled -> R.string.home_ready_when_you_are
-                active?.kind == RuleKind.DAILY_LIMIT -> R.string.home_ready
+                active?.kind == RuleKind.DAILY_LIMIT || active?.kind == RuleKind.OPEN_LIMIT -> R.string.home_ready
                 scheduled -> R.string.home_scheduled
                 else -> R.string.home_ready
             }
@@ -1721,7 +1731,9 @@ private fun FocusTab(
                 Text(stringResource(R.string.focus_armed_rules_title), style = MaterialTheme.typography.titleLarge)
             }
             items(state.enabledRules, key = { "armed_${it.id}" }) { rule ->
-                val isBlocking = rule.id in state.activeRuleSessions
+                val openSnaps = if (rule.kind == RuleKind.OPEN_LIMIT) state.openCountSnapshots[rule.id].orEmpty() else emptyMap()
+                val openLocked = rule.kind == RuleKind.OPEN_LIMIT && FocusController.isOpenLimitRuleLocked(rule.id)
+                val isBlocking = rule.id in state.activeRuleSessions || openLocked
                 val ruleLocked = FocusController.isRuleLocked(rule.id)
                 val usedSec = state.dailyUsageSeconds[rule.id] ?: 0L
                 val subtitle = when {
@@ -1729,6 +1741,25 @@ private fun FocusTab(
                     rule.kind == RuleKind.DAILY_LIMIT -> {
                         val base = stringResource(R.string.rule_limit_under, rule.effectiveDailyLimitMinutes)
                         if (usedSec >= 60L) "$base · ${stringResource(R.string.insights_budget_progress, (usedSec / 60L).toInt(), rule.effectiveDailyLimitMinutes)}" else base
+                    }
+                    rule.kind == RuleKind.OPEN_LIMIT && openLocked -> {
+                        val nowWallMs = OpenCountTracker.effectiveNowMs(context, System.currentTimeMillis())
+                        val primary = openSnaps.values.filter { it.locked }.minByOrNull { it.nextResetAtWallMs ?: Long.MAX_VALUE }
+                        if (primary != null) {
+                            val rem = ((primary.nextResetAtWallMs ?: nowWallMs) - nowWallMs).coerceAtLeast(60_000L)
+                            stringResource(R.string.rule_open_limit_locked, primary.used, primary.limit, formatOpenLimitDuration(context, rem))
+                        } else {
+                            stringResource(R.string.rule_open_limit_under, rule.effectiveDailyOpenLimit)
+                        }
+                    }
+                    rule.kind == RuleKind.OPEN_LIMIT -> {
+                        val base = stringResource(R.string.rule_open_limit_under, rule.effectiveDailyOpenLimit)
+                        val primary = openSnaps.values.maxByOrNull { it.used.toFloat() / it.limit.coerceAtLeast(1) }
+                        if (primary != null && primary.used > 0) {
+                            "$base · ${stringResource(R.string.rule_open_limit_used, primary.used, primary.limit)}"
+                        } else {
+                            base
+                        }
                     }
                     isBlocking -> "${stringResource(R.string.home_in_focus)} · ${timeLabel(context, rule.endMinutes)}"
                     !RulePolicy.scheduleActive(rule) -> "${stringResource(R.string.home_scheduled)} · ${scheduleLabel(rule)}"
@@ -1843,6 +1874,22 @@ private fun RulesTab(
     val context = androidx.compose.ui.platform.LocalContext.current
     val haptic = LocalHapticFeedback.current
     var deleting by remember { mutableStateOf<FocusRule?>(null) }
+    val openLimitPackages = remember(rules) {
+        rules.filter { it.kind == RuleKind.OPEN_LIMIT }.flatMap { it.packages }.toSet()
+    }
+    val openLimitLabels by produceState(emptyMap<String, String>(), openLimitPackages) {
+        value = if (openLimitPackages.isEmpty()) {
+            emptyMap()
+        } else {
+            withContext(Dispatchers.IO) {
+                val pm = context.packageManager
+                openLimitPackages.associateWith { pkg ->
+                    runCatching { pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString().ifBlank { pkg } }
+                        .getOrDefault(pkg)
+                }
+            }
+        }
+    }
 
     LazyColumn(
         Modifier.fillMaxSize().imePadding(),
@@ -1955,17 +2002,61 @@ private fun RulesTab(
             val unapplied = enabledEntry != null && enabledEntry != rule
             val ruleLocked = FocusController.isRuleLocked(rule.id)
             val icon = when {
+                rule.kind == RuleKind.OPEN_LIMIT -> OffzoneIcons.OpenCount
                 rule.kind == RuleKind.DAILY_LIMIT -> OffzoneIcons.DailyLimit
                 !rule.anywhere -> OffzoneIcons.Place
                 else -> OffzoneIcons.Schedule
             }
-            val summaryText = if (rule.kind == RuleKind.DAILY_LIMIT) {
-                "${stringResource(R.string.rule_daily_limit_minutes, rule.effectiveDailyLimitMinutes)} · ${daysLabel(rule.days)} · ${lockModeTitle(rule.lockMode)}"
+            val openSnaps = if (rule.kind == RuleKind.OPEN_LIMIT && isEnabled) {
+                state.openCountSnapshots[rule.id].orEmpty()
             } else {
-                "${scheduleLabel(rule)} · ${lockModeTitle(rule.lockMode)}"
+                emptyMap()
+            }
+            val openLockedEntry = openSnaps.entries
+                .filter { it.value.locked }
+                .minByOrNull { it.value.nextResetAtWallMs ?: Long.MAX_VALUE }
+            val openPrimaryEntry = openSnaps.entries
+                .maxByOrNull { it.value.used.toFloat() / it.value.limit.coerceAtLeast(1) }
+            val summaryText = when (rule.kind) {
+                RuleKind.DAILY_LIMIT -> "${stringResource(R.string.rule_daily_limit_minutes, rule.effectiveDailyLimitMinutes)} · ${daysLabel(rule.days)} · ${lockModeTitle(rule.lockMode)}"
+                RuleKind.OPEN_LIMIT -> {
+                    val base = stringResource(R.string.rule_open_limit_summary, rule.effectiveDailyOpenLimit)
+                    if (isEnabled && openLockedEntry == null && openPrimaryEntry != null) {
+                        "$base · ${stringResource(R.string.rule_open_limit_used, openPrimaryEntry.value.used, openPrimaryEntry.value.limit)}"
+                    } else {
+                        "$base · ${daysLabel(rule.days)} · ${lockModeTitle(rule.lockMode)}"
+                    }
+                }
+                RuleKind.SCHEDULE -> "${scheduleLabel(rule)} · ${lockModeTitle(rule.lockMode)}"
+            }
+            val openLockedText = if (rule.kind == RuleKind.OPEN_LIMIT && openLockedEntry != null) {
+                val nowWallMs = OpenCountTracker.effectiveNowMs(context, System.currentTimeMillis())
+                val rem = ((openLockedEntry.value.nextResetAtWallMs ?: nowWallMs) - nowWallMs).coerceAtLeast(60_000L)
+                stringResource(
+                    R.string.rule_open_limit_locked,
+                    openLockedEntry.value.used,
+                    openLockedEntry.value.limit,
+                    formatOpenLimitDuration(context, rem),
+                )
+            } else {
+                null
+            }
+            val openPerAppText = if (rule.kind == RuleKind.OPEN_LIMIT && (rule.perAppOpenLimits.isNotEmpty() || openSnaps.size > 1)) {
+                rule.packages.sorted().joinToString(" · ") { pkg ->
+                    val label = openLimitLabels[pkg] ?: pkg
+                    val snap = openSnaps[pkg]
+                    if (snap != null) "$label ${snap.used}/${snap.limit}" else "$label ${rule.openLimitFor(pkg)}"
+                }
+            } else {
+                null
             }
             val modeDetail = when {
                 rule.kind == RuleKind.DAILY_LIMIT -> null
+                rule.kind == RuleKind.OPEN_LIMIT -> if (isEnabled && openLockedEntry == null && openPrimaryEntry != null) {
+                    "${daysLabel(rule.days)} · ${lockModeTitle(rule.lockMode)}"
+                } else {
+                    null
+                }
                 !rule.anywhere -> rule.placeLabel.ifBlank { stringResource(R.string.audit_saved_place) }
                 rule.autoStart -> stringResource(R.string.rule_auto_start_toggle)
                 else -> stringResource(R.string.editor_time_only_place)
@@ -1986,7 +2077,19 @@ private fun RulesTab(
                         Icon(icon, contentDescription = null, tint = if (isEnabled) Pine else InkMuted, modifier = Modifier.padding(top = 4.dp).size(22.dp))
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(rule.name, style = MaterialTheme.typography.titleLarge, color = Ink)
-                            Text(summaryText, style = MaterialTheme.typography.bodyLarge, color = Ink)
+                            Text(summaryText, style = MaterialTheme.typography.bodyLarge.copy(fontFeatureSettings = "tnum"), color = Ink)
+                            openLockedText?.let {
+                                Text(it, style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"), color = Warning)
+                            }
+                            openPerAppText?.let {
+                                Text(
+                                    it,
+                                    style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                                    color = InkMuted,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
                             modeDetail?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = InkMuted) }
                             Text(
                                 stringResource(R.string.apps_selected, rule.packages.size),

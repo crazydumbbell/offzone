@@ -229,7 +229,7 @@ struct SlidingSegmentPicker<Option: Identifiable & Hashable>: View {
                     HStack(spacing: 4) {
                         Text(label(option))
                             .lineLimit(1)
-                            .minimumScaleFactor(0.85)
+                            .minimumScaleFactor(0.72)
                         if isLocked {
                             Image(systemName: "lock.fill")
                                 .font(.system(size: 11, weight: .semibold))

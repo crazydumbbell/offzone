@@ -54,6 +54,10 @@
 		A20000000000000000000001 /* OffzonePersonaUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000002 /* OffzonePersonaUITests.swift */; };
 		A21000000000000000000001 /* WelcomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A21000000000000000000002 /* WelcomeView.swift */; };
 		A21000000000000000000011 /* RuleEditorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A21000000000000000000012 /* RuleEditorView.swift */; };
+		A22000000000000000000001 /* OpenCountShared.swift in Sources */ = {isa = PBXBuildFile; fileRef = A22000000000000000000011 /* OpenCountShared.swift */; };
+		A22000000000000000000002 /* OpenCountShared.swift in Sources */ = {isa = PBXBuildFile; fileRef = A22000000000000000000011 /* OpenCountShared.swift */; };
+		A22000000000000000000003 /* OpenCountShared.swift in Sources */ = {isa = PBXBuildFile; fileRef = A22000000000000000000011 /* OpenCountShared.swift */; };
+		A22000000000000000000004 /* OpenCountShared.swift in Sources */ = {isa = PBXBuildFile; fileRef = A22000000000000000000011 /* OpenCountShared.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -155,6 +159,7 @@
 		9B9CF4E6150C78EB4FDC15E7 /* ContentView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
 		A127A460944FB1CADDCECBCE /* RoomDNS.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = RoomDNS.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		BF7761FAFD979DFDFF4CD1C1 /* RestrictionState.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RestrictionState.swift; sourceTree = "<group>"; };
+		A22000000000000000000011 /* OpenCountShared.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = OpenCountShared.swift; sourceTree = "<group>"; };
 		C2D3E5526FD62B5C55C072AA /* DeviceActivityMonitor.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = DeviceActivityMonitor.entitlements; sourceTree = "<group>"; };
 		C4091B6D0ED0185AD10FB3C8 /* ShieldConfigurationExtension.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ShieldConfigurationExtension.swift; sourceTree = "<group>"; };
 		E2D8DBF2198A196C4C4638CA /* DeviceActivityMonitorExtension.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DeviceActivityMonitorExtension.swift; sourceTree = "<group>"; };
@@ -292,6 +297,7 @@
 			isa = PBXGroup;
 			children = (
 				BF7761FAFD979DFDFF4CD1C1 /* RestrictionState.swift */,
+				A22000000000000000000011 /* OpenCountShared.swift */,
 			);
 			name = Shared;
 			path = Shared;
@@ -611,6 +617,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				CCD7DCE4DA8D1EA4B9C02E91 /* ShieldConfigurationExtension.swift in Sources */,
+				A22000000000000000000003 /* OpenCountShared.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -633,6 +640,7 @@
 				A11000000000000000000002 /* OnboardingProfile.swift in Sources */,
 				A11000000000000000000001 /* AccountStore.swift in Sources */,
 				1933F230DFFCA2A72D536624 /* RestrictionState.swift in Sources */,
+				A22000000000000000000001 /* OpenCountShared.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -642,6 +650,7 @@
 			files = (
 				436D2617E1AEBF9134283ECB /* DeviceActivityMonitorExtension.swift in Sources */,
 				493003AA0C722897503FB5D9 /* RestrictionState.swift in Sources */,
+				A22000000000000000000002 /* OpenCountShared.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -662,6 +671,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				287BF9E2125318BFCCD45E99 /* ShieldActionExtension.swift in Sources */,
+				A22000000000000000000004 /* OpenCountShared.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

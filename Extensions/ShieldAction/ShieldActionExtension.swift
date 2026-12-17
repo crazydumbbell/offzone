@@ -23,6 +23,24 @@ final class RoomDNSShieldAction: ShieldActionDelegate {
         for application: ApplicationToken,
         completionHandler: @escaping (ShieldActionResponse) -> Void
     ) {
+        if action == .secondaryButtonPressed {
+            completionHandler(.close)
+            return
+        }
+        let status = OpenCountLedger.status(for: application)
+        if status.isStrictlyBlocked {
+            respond(to: action, completionHandler: completionHandler)
+            return
+        }
+        if status.isManaged {
+            if action == .primaryButtonPressed && status.remaining > 0 {
+                let result = OpenCountLedger.consumeOpenPass(for: application)
+                completionHandler(result.granted ? .defer : .close)
+            } else {
+                completionHandler(.close)
+            }
+            return
+        }
         respond(to: action, completionHandler: completionHandler)
     }
 

@@ -47,7 +47,7 @@
     "bundle_id": "com.exchip.roomdns",
     "app_group": "group.com.exchip.roomdns",
     "identifiers_ownership_verified": false,
-    "value_proposition": "연 10만 원 구독 함정과 VPN 충돌 없이 완전 잠금·45초 호흡 대기·VPN 없는 하루 앱 제한·뽀모도로를 iOS와 Android 한 계정으로 실행하는 앱 차단기. 14일 무카드 전체 체험 후 Day 15+ 영구 무료 바닥선(자유 해제 규칙 1개·25분 타이머·무료 복구) 유지.",
+    "value_proposition": "연 10만 원 구독 함정과 VPN 충돌 없이 완전 잠금·45초 호흡 대기·VPN 없는 하루 앱 시간 제한·앱별 24시간 카운트 제한(Open count, 1–50회/24h)·뽀모도로를 iOS와 Android 한 계정으로 실행하는 앱 차단기. 14일 무카드 전체 체험 후 Day 15+ 영구 무료 바닥선(자유 해제 규칙 1개·25분 타이머·무료 복구) 유지.",
     "tagline": "앱 제한 '무시하기', 이제 그만 누르세요.",
     "primary_customer": "자신의 디지털 습관과 시간을 관리하고 싶은 글로벌 성인 고객 전체. 학생 신분이나 특정 직업으로 한정하지 않는다.",
     "first_market_hypothesis": "글로벌 영어 사용자 안에서 업무·휴식·함께하는 시간·개인 목표의 상황별 수요를 비교한다. 특정 국가·학생을 우선 고객으로 확정하지 않는다.",
@@ -60,7 +60,7 @@
     "positioning_proposed": "Deep Lock & Pomodoro app blocker for iOS and Android — no local VPN, no $99/yr subscription trap, with 14 days full access, a permanent Day 15+ free floor, and Pro at $29.99/yr (or $89.99 one-time Lifetime).",
     "differentiation_caveat": "장소 자동화와 물리적 집중 장치는 경쟁 제품에도 존재한다. 명확한 영어 설정, 여러 생활 맥락, 신뢰성·비처벌적 복구 경험의 조합을 검증한다.",
     "primary_language": "en-US",
-    "value_proposition_en": "Deep Lock & Pomodoro app blocker for iOS and Android — no local VPN, no $99/yr subscription trap. 14 days full access with no card, permanent Day 15+ free floor (1 Flexible rule, 25-min timer, free Restore access), or Offzone Pro ($4.99/mo, $29.99/yr, $89.99 Lifetime).",
+    "value_proposition_en": "Deep Lock, open-count, and Pomodoro app blocker for iOS and Android — no local VPN, no $99/yr subscription trap. Includes per-app 24h open-count limits (1–50 opens/24h), 14 days full access with no card, permanent Day 15+ free floor (1 Flexible rule, 25-min timer, free Restore access), or Offzone Pro ($4.99/mo, $29.99/yr, $89.99 Lifetime).",
     "tagline_en": "Stop tapping \"Ignore Limit.\"",
     "name_en": "Offzone",
     "name_ko": "Offzone"
@@ -117,7 +117,7 @@
       "ShieldAction",
       "ShieldConfiguration"
     ],
-    "restriction_flow": "3-tab UI (Focus, Rules, Insights) + 10-slot concurrent multi-rule runtime (schedules, daily app limits without VPN via DeviceActivityEvent / UsageStatsManager, and optional 150 m place zones with manual Start focus) + Pomodoro 25/5, 50/10, 90/15 cycles and 15/25/50/90 min single blocks; overlapping active rules merge targets and apply strictest lock precedence (Deep Lock > 45s delay > Flexible).",
+    "restriction_flow": "3-tab UI (Focus, Rules, Insights) + 10-slot concurrent multi-rule runtime (schedules, daily app time limits without VPN via DeviceActivityEvent / UsageStatsManager, per-app 24h rolling open-count limits [Open count, 1–50 opens/24h: iOS native shield pass + automatic warningTime re-lock, Android AccessibilityService foreground counting with IME filter and 3s bounce debounce, monotonic clock-rollback guard, no bypass of active schedules or Deep Lock], and optional 150 m place zones with manual Start focus) + Pomodoro 25/5, 50/10, 90/15 cycles and 15/25/50/90 min single blocks; overlapping active rules merge targets and apply strictest lock precedence (Deep Lock > 45s delay > Flexible).",
     "persistence": "Saved rule definitions: App Group UserDefaults/Codable with original backup. Applied runtime: versioned App Group JSON snapshot, atomic write and bounded native file lock. Unsigned simulator uses a separate local sandbox.",
     "third_party_payment_sdk_present": true,
     "account_backend_present": true,
@@ -288,7 +288,7 @@
       "id": "rule_presets",
       "name": "다중 동시 규칙(최대 10슬롯)·요일·스마트 템플릿·저장/활성화 분리",
       "status": "implemented_unverified",
-      "limitation": "최대 10개 동시 규칙 슬롯, 요일 선택, 4종 스마트 템플릿(Deep Work·Sleep Shield·Social 30m Limit·Study Zone) 및 하루 앱 제한/시간표 병렬 실행을 지원. 최강 잠금 우선 적용. 실기기 검증 대기.",
+      "limitation": "최대 10개 동시 규칙 슬롯, 요일 선택, 4종 스마트 템플릿(Deep Work·Sleep Shield·Social 30m Limit·Study Zone) 및 시간표·하루 시간 제한·앱별 24시간 카운트 제한(Open count, 1–50회/24h; iOS 네이티브 쉴드 패스+자동 재잠금, Android 접근성 실시간 진입 집계) 병렬 실행을 지원. 최강 잠금 우선 적용. 실기기 검증 대기.",
       "evidence": [
         {
           "path": "RoomDNS/Shared/RestrictionState.swift",
@@ -410,7 +410,7 @@
           "line": 32
         }
       ],
-      "limitation": "자연 완료 세션 기반 오늘/최근 7일 집중 시간, 완료율, 연속 일수, 하루 앱 한도 진행률을 기기에만 로컬 저장하며 백업에서 제외."
+      "limitation": "자연 완료 세션 기반 오늘/최근 7일 집중 시간, 완료율, 연속 일수, 하루 앱 시간 한도 진행률 및 앱별 24시간 카운트 제한 이력을 기기에만 로컬 저장하며 백업에서 제외."
     },
     {
       "id": "working_test",
@@ -994,6 +994,7 @@
       "3-tab Compose UI (Focus, Rules, Insights) and Nook Cat mascot",
       "10-slot concurrent multi-rule engine with strictest-lock precedence (Deep Lock, 45s delay, Flexible)",
       "VPN-free daily app limits via optional UsageStatsManager + AccessibilityService fallback",
+      "Per-app 24h rolling open-count limits (Open count, 1–50 opens/24h) via AccessibilityService real-time foreground counting with IME filtering, 3s bounce debounce, monotonic clock-rollback defense, and synchronous commit persistence",
       "Pomodoro 25/5, 50/10, 90/15 cycles and 15/25/50/90 min single blocks",
       "4 1-tap smart templates (Deep Work, Sleep Shield, Social 30m Limit, Study Zone)",
       "Optional 150 m place zones with manual Start focus and OpenStreetMap picker",

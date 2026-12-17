@@ -89,6 +89,7 @@ enum FocusLockMode: String, Codable, CaseIterable, Identifiable {
 enum RuleKind: String, Codable, CaseIterable {
     case schedule
     case dailyLimit
+    case openLimit
 }
 
 enum SmartTemplateID: String, Codable, CaseIterable, Identifiable {
@@ -682,9 +683,18 @@ struct FocusRule: Codable, Identifiable, Equatable {
     var dailyLimitMinutes: Int? = nil
     var autoStart: Bool? = nil
     var templateID: String? = nil
+    // v3.1 trailing optional fields (open count limit)
+    var dailyOpenLimit: Int? = nil
+    var openPassMinutes: Int? = nil
+    var perAppOpenLimits: [String: Int]? = nil
 
     var effectiveKind: RuleKind { kind ?? .schedule }
     var effectiveDailyLimitMinutes: Int { min(max(dailyLimitMinutes ?? 30, 5), 12 * 60) }
+    var effectiveDailyOpenLimit: Int { min(max(dailyOpenLimit ?? 3, 1), 50) }
+    var effectiveOpenPassMinutes: Int { min(max(openPassMinutes ?? 5, 1), 60) }
+    func openLimit(for tokenKey: String) -> Int {
+        min(max(perAppOpenLimits?[tokenKey] ?? effectiveDailyOpenLimit, 1), 50)
+    }
     var isAutoStart: Bool {
         effectiveKind == .schedule && placeMode == .anywhere && autoStart == true
     }
@@ -713,6 +723,9 @@ struct FocusRule: Codable, Identifiable, Equatable {
             && lhs.dailyLimitMinutes == rhs.dailyLimitMinutes
             && lhs.autoStart == rhs.autoStart
             && lhs.templateID == rhs.templateID
+            && lhs.dailyOpenLimit == rhs.dailyOpenLimit
+            && lhs.openPassMinutes == rhs.openPassMinutes
+            && lhs.perAppOpenLimits == rhs.perAppOpenLimits
     }
 }
 
@@ -762,6 +775,11 @@ struct AppliedRuleRuntime: Codable, Equatable, Identifiable {
         return dayOn && budgetReachedDayKey == FocusStatsStore.dayKey(for: date, calendar: calendar)
     }
 
+    func isOpenLimitActive(at date: Date, calendar: Calendar = .current) -> Bool {
+        guard rule.effectiveKind == .openLimit else { return false }
+        return rule.activeDays & RestrictionPolicy.dayBit(date, calendar: calendar) != 0
+    }
+
     func shouldShield(at date: Date, calendar: Calendar = .current) -> Bool {
         shouldShield(at: date, hasSelection: hasTokens, calendar: calendar)
     }
@@ -772,6 +790,8 @@ struct AppliedRuleRuntime: Codable, Equatable, Identifiable {
         switch rule.effectiveKind {
         case .dailyLimit:
             return isDailyLimitReached(at: date, calendar: calendar)
+        case .openLimit:
+            return isOpenLimitActive(at: date, calendar: calendar)
         case .schedule:
             let earlyStartActive = rule.isAutoStart
                 && focusOccurrenceStart.map({ $0 > date && $0.timeIntervalSince(date) <= 60 }) == true
@@ -1381,6 +1401,7 @@ enum SharedState {
         for idx in list.indices {
             let entry = list[idx]
             let wasActiveDaily = entry.rule.effectiveKind == .dailyLimit && entry.isDailyLimitReached(at: now)
+            let wasActiveOpenLimit = entry.rule.effectiveKind == .openLimit && entry.isOpenLimitActive(at: now)
             let wasActiveSchedule = entry.rule.effectiveKind == .schedule
                 && RestrictionPolicy.isScheduleActive(at: now, rule: entry.rule)
                 && (entry.focusOccurrenceStart != nil || entry.rule.isAutoStart || entry.insidePlace)
@@ -1389,7 +1410,7 @@ enum SharedState {
             list[idx].confirmedInsidePlace = nil
             list[idx].placeObservedAt = nil
             list[idx].focusOccurrenceStart = nil
-            if wasActiveDaily {
+            if wasActiveDaily || wasActiveOpenLimit {
                 list[idx].safetyReleaseUntil = RestrictionPolicy.nextMidnight(after: now)
             } else if wasActiveSchedule {
                 list[idx].safetyReleaseUntil = RestrictionPolicy.nextScheduleEnd(
@@ -1425,9 +1446,18 @@ enum SharedState {
         guard let value = try? JSONDecoder().decode([FocusRule].self, from: data),
               Set(value.map(\.id)).count == value.count,
               value.allSatisfy({
-                  let validTiming = $0.effectiveKind == .dailyLimit
-                      ? (5...720).contains($0.effectiveDailyLimitMinutes)
-                      : RestrictionPolicy.intervalMinutes(start: $0.startMinutes, end: $0.endMinutes) >= 15
+                  let validTiming: Bool
+                  switch $0.effectiveKind {
+                  case .schedule:
+                      validTiming = RestrictionPolicy.intervalMinutes(start: $0.startMinutes, end: $0.endMinutes) >= 15
+                  case .dailyLimit:
+                      validTiming = (5...720).contains($0.effectiveDailyLimitMinutes)
+                  case .openLimit:
+                      let limitsOK = ($0.perAppOpenLimits ?? [:]).values.allSatisfy { (1...50).contains($0) }
+                      validTiming = (1...50).contains($0.effectiveDailyOpenLimit)
+                          && (1...60).contains($0.effectiveOpenPassMinutes)
+                          && limitsOK
+                  }
                   return (0..<1440).contains($0.startMinutes)
                       && (0..<1440).contains($0.endMinutes)
                       && validTiming
@@ -1663,7 +1693,7 @@ enum SharedState {
             var list = state.activeRules ?? []
             guard let index = list.firstIndex(where: { $0.rule.id == ruleID }) else { return }
             list[index].focusOccurrenceStart = nil
-            if list[index].rule.effectiveKind == .dailyLimit {
+            if list[index].rule.effectiveKind == .dailyLimit || list[index].rule.effectiveKind == .openLimit {
                 list[index].safetyReleaseUntil = RestrictionPolicy.nextMidnight(after: now, calendar: calendar)
             } else {
                 list[index].safetyReleaseUntil = RestrictionPolicy.nextScheduleEnd(
@@ -1885,6 +1915,9 @@ enum SharedState {
                     list[idx].focusOccurrenceStart = nil
                 }
                 let rule = list[idx].rule
+                if rule.effectiveKind == .openLimit {
+                    continue
+                }
                 if rule.effectiveKind == .dailyLimit {
                     if let day = list[idx].budgetDayKey, day != todayKey {
                         list[idx].budgetDayKey = todayKey
@@ -1977,6 +2010,9 @@ enum SharedState {
             candidates.append((QuickFocus.lockMode, quickEnd, "focus"))
         }
         for entry in runtimeState?.effectiveRules ?? [] where entry.shouldShield(at: now, calendar: calendar) {
+            if entry.rule.effectiveKind == .openLimit {
+                continue
+            }
             if entry.rule.effectiveKind == .dailyLimit {
                 let end = RestrictionPolicy.nextMidnight(after: now, calendar: calendar)
                 candidates.append((entry.rule.effectiveLockMode, end, "dailyLimit"))
@@ -2009,6 +2045,76 @@ enum SharedState {
         return decoded
     }
 
+    @discardableResult
+    static func syncOpenCountSnapshot(
+        runtimeState: RuntimeState? = nil,
+        at now: Date = .now,
+        calendar: Calendar = .current
+    ) -> (activePassKeys: Set<String>, strictlyBlockedTokenKeys: Set<String>) {
+        let state = runtimeState ?? readRuntimeSnapshotForMetadata()
+        var strictlyBlockedTokenKeys: Set<String> = []
+        var strictlyBlockedCategoryKeys: Set<String> = []
+
+        if QuickFocus.endsAt != nil {
+            let qSel = QuickFocus.selection
+            for token in qSel.applicationTokens {
+                let key = OpenCountLedger.tokenKey(for: token)
+                if !key.isEmpty { strictlyBlockedTokenKeys.insert(key) }
+            }
+            for cat in qSel.categoryTokens {
+                let key = OpenCountLedger.categoryKey(for: cat)
+                if !key.isEmpty { strictlyBlockedCategoryKeys.insert(key) }
+            }
+        }
+
+        var openLimitRuleSnapshots: [OpenCountRuleSnapshot] = []
+        for entry in state?.effectiveRules ?? [] {
+            let rule = entry.rule
+            if rule.effectiveKind == .openLimit {
+                guard entry.hasTokens,
+                      !(entry.safetyReleaseUntil.map { $0 > now } ?? false) else {
+                    continue
+                }
+                let coveredTokens = Set(rule.selection.applicationTokens.compactMap { token -> String? in
+                    let key = OpenCountLedger.tokenKey(for: token)
+                    return key.isEmpty ? nil : key
+                })
+                let coveredCats = Set(rule.selection.categoryTokens.compactMap { cat -> String? in
+                    let key = OpenCountLedger.categoryKey(for: cat)
+                    return key.isEmpty ? nil : key
+                })
+                openLimitRuleSnapshots.append(OpenCountRuleSnapshot(
+                    ruleID: rule.id,
+                    slot: entry.slot,
+                    lockModeRaw: rule.effectiveLockMode.rawValue,
+                    activeDays: rule.activeDays,
+                    defaultLimit: rule.effectiveDailyOpenLimit,
+                    passMinutes: rule.effectiveOpenPassMinutes,
+                    perAppLimits: rule.perAppOpenLimits ?? [:],
+                    coveredTokenKeys: coveredTokens,
+                    coveredCategoryKeys: coveredCats
+                ))
+            } else if entry.shouldShield(at: now, calendar: calendar) {
+                for token in rule.selection.applicationTokens {
+                    let key = OpenCountLedger.tokenKey(for: token)
+                    if !key.isEmpty { strictlyBlockedTokenKeys.insert(key) }
+                }
+                for cat in rule.selection.categoryTokens {
+                    let key = OpenCountLedger.categoryKey(for: cat)
+                    if !key.isEmpty { strictlyBlockedCategoryKeys.insert(key) }
+                }
+            }
+        }
+
+        let snapshot = OpenCountSnapshot(
+            strictlyBlockedTokenKeys: strictlyBlockedTokenKeys,
+            strictlyBlockedCategoryKeys: strictlyBlockedCategoryKeys,
+            rules: openLimitRuleSnapshots
+        )
+        let activePassKeys = OpenCountLedger.syncSnapshot(snapshot, at: now)
+        return (activePassKeys, strictlyBlockedTokenKeys)
+    }
+
     static func syncShieldMetadata(runtimeState: RuntimeState? = nil, at now: Date = .now) {
         let state = runtimeState ?? readRuntimeSnapshotForMetadata()
         if let resolved = strictestShieldMetadata(runtimeState: state, at: now) {
@@ -2016,6 +2122,7 @@ enum SharedState {
         } else {
             setShieldMetadata(lockMode: nil, endsAt: nil, kind: nil)
         }
+        _ = syncOpenCountSnapshot(runtimeState: state, at: now)
     }
 
     static func clearRestrictions() {
@@ -2028,6 +2135,7 @@ enum SharedState {
         } else {
             setShieldMetadata(lockMode: QuickFocus.lockMode, endsAt: QuickFocus.endsAt, kind: "focus")
         }
+        _ = syncOpenCountSnapshot(runtimeState: RuntimeState(), at: .now)
     }
 
     static func clearAllRestrictions() {
@@ -2037,10 +2145,14 @@ enum SharedState {
         }
         QuickFocus.finish(completed: false)
         setShieldMetadata(lockMode: nil, endsAt: nil, kind: nil)
+        _ = syncOpenCountSnapshot(runtimeState: RuntimeState(), at: .now)
     }
 
     private static func apply(_ state: RuntimeState, at now: Date) {
         ManagedSettingsStore(named: .roomDNS).clearAllSettings()
+        let synced = syncOpenCountSnapshot(runtimeState: state, at: now)
+        let activePassKeys = synced.activePassKeys
+        let strictlyBlockedKeys = synced.strictlyBlockedTokenKeys
         let bySlot = Dictionary(uniqueKeysWithValues: (state.activeRules ?? []).map { ($0.slot, $0) })
         for slot in 0..<maxConcurrentRules {
             let store = ManagedSettingsStore(named: .ruleSlot(slot))
@@ -2051,11 +2163,33 @@ enum SharedState {
             // Screen Time authorization can be revoked by the device owner. This is not a device lock.
             store.application.denyAppRemoval = entry.rule.enforcesAppRemoval ? true : nil
             let value = entry.rule.selection
-            store.shield.applications = value.applicationTokens.isEmpty ? nil : value.applicationTokens
-            store.shield.applicationCategories = value.categoryTokens.isEmpty ? nil : .specific(value.categoryTokens)
-            store.shield.webDomains = value.webDomainTokens.isEmpty ? nil : value.webDomainTokens
-            store.shield.webDomainCategories = value.categoryTokens.isEmpty ? nil : .specific(value.categoryTokens)
+            if entry.rule.effectiveKind == .openLimit {
+                let exceptTokens = Set(value.applicationTokens.filter { token in
+                    let key = OpenCountLedger.tokenKey(for: token)
+                    return activePassKeys.contains(key) && !strictlyBlockedKeys.contains(key)
+                })
+                let shieldedApps = value.applicationTokens.subtracting(exceptTokens)
+                store.shield.applications = shieldedApps.isEmpty ? nil : shieldedApps
+                if value.categoryTokens.isEmpty {
+                    store.shield.applicationCategories = nil
+                } else if exceptTokens.isEmpty {
+                    store.shield.applicationCategories = .specific(value.categoryTokens)
+                } else {
+                    store.shield.applicationCategories = .specific(value.categoryTokens, except: exceptTokens)
+                }
+                store.shield.webDomains = value.webDomainTokens.isEmpty ? nil : value.webDomainTokens
+                store.shield.webDomainCategories = value.categoryTokens.isEmpty ? nil : .specific(value.categoryTokens)
+            } else {
+                store.shield.applications = value.applicationTokens.isEmpty ? nil : value.applicationTokens
+                store.shield.applicationCategories = value.categoryTokens.isEmpty ? nil : .specific(value.categoryTokens)
+                store.shield.webDomains = value.webDomainTokens.isEmpty ? nil : value.webDomainTokens
+                store.shield.webDomainCategories = value.categoryTokens.isEmpty ? nil : .specific(value.categoryTokens)
+            }
         }
-        syncShieldMetadata(runtimeState: state, at: now)
+        if let resolved = strictestShieldMetadata(runtimeState: state, at: now) {
+            setShieldMetadata(lockMode: resolved.lockMode, endsAt: resolved.endsAt, kind: resolved.kind)
+        } else {
+            setShieldMetadata(lockMode: nil, endsAt: nil, kind: nil)
+        }
     }
 }

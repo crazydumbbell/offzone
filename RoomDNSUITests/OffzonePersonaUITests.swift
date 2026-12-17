@@ -177,4 +177,44 @@ final class OffzonePersonaUITests: XCTestCase {
         XCTAssertEqual(gpsToggle.value as? String, "0", "Place GPS trigger should default to OFF")
         XCTAssertTrue(app.buttons["ruleEditor.saveRule"].exists, "Save rule button should exist on step 2")
     }
+
+    func testRuleEditorOpenCountModeSwitchesPresetsAndStepper() {
+        launchApp(extraArguments: [
+            "-offzoneDebugPro",
+            "-onboarding.completed", "YES",
+            "-offzonePreviewSchedule"
+        ])
+
+        let openCountTab = app.buttons["Open count"]
+        XCTAssertTrue(openCountTab.waitForExistence(timeout: 8), "Open count segment should exist in rule editor")
+        openCountTab.tap()
+
+        let summary = app.staticTexts["ruleEditor.openLimit.summary"]
+        XCTAssertTrue(summary.waitForExistence(timeout: 5), "Open count summary label should appear")
+        XCTAssertEqual(summary.label, "3 opens / 24h", "Default open limit should be 3 opens / 24h")
+
+        let preset5 = app.buttons["ruleEditor.openLimit.preset.5"]
+        XCTAssertTrue(preset5.exists, "Preset 5 chip should exist")
+        preset5.tap()
+        XCTAssertEqual(summary.label, "5 opens / 24h", "Tapping preset 5 should update limit")
+
+        let preset10 = app.buttons["ruleEditor.openLimit.preset.10"]
+        XCTAssertTrue(preset10.exists, "Preset 10 chip should exist")
+        preset10.tap()
+        XCTAssertEqual(summary.label, "10 opens / 24h", "Tapping preset 10 should update limit")
+
+        let stepper = app.steppers["ruleEditor.openLimit.stepper"]
+        XCTAssertTrue(stepper.waitForExistence(timeout: 5), "Open limit stepper should exist")
+        stepper.buttons.element(boundBy: 1).tap()
+        XCTAssertEqual(summary.label, "11 opens / 24h", "Stepper increment should update limit to 11")
+
+        let pass10 = app.buttons["ruleEditor.openPass.10"]
+        XCTAssertTrue(pass10.exists, "10m pass chip should exist")
+        pass10.tap()
+        XCTAssertTrue(pass10.isSelected, "10m pass chip should become selected")
+
+        app.buttons["ruleEditor.nextStep"].tap()
+        XCTAssertEqual(app.staticTexts["ruleEditor.title"].label, "Lock & place")
+        XCTAssertFalse(app.switches["Trigger at a place (optional)"].exists, "Place trigger should be hidden for Open count rules")
+    }
 }

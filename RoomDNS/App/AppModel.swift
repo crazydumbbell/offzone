@@ -61,6 +61,9 @@ final class AppModel: NSObject, ObservableObject {
     @Published var ruleName: String
     @Published var ruleKind: RuleKind = .schedule
     @Published var dailyLimitMinutes: Int = 30
+    @Published var dailyOpenLimit: Int = 3
+    @Published var openPassMinutes: Int = 5
+    @Published var perAppOpenLimits: [String: Int] = [:]
     @Published var autoStart: Bool = false
     @Published private(set) var draftTemplateID: String? = nil
     @Published private(set) var rules: [FocusRule]
@@ -148,6 +151,9 @@ final class AppModel: NSObject, ObservableObject {
         ruleName = active?.name ?? roomString("My time")
         ruleKind = active?.effectiveKind ?? .schedule
         dailyLimitMinutes = active?.effectiveDailyLimitMinutes ?? 30
+        dailyOpenLimit = active?.effectiveDailyOpenLimit ?? 3
+        openPassMinutes = active?.effectiveOpenPassMinutes ?? 5
+        perAppOpenLimits = active?.perAppOpenLimits ?? [:]
         autoStart = active?.isAutoStart ?? false
         draftTemplateID = active?.templateID
         rules = savedRules
@@ -219,6 +225,18 @@ final class AppModel: NSObject, ObservableObject {
     var activeRule: FocusRule? { activeRuntimes.first?.rule ?? SharedState.appliedRule }
 
     func isRuntimeEntryShielding(_ entry: AppliedRuleRuntime, at now: Date = .now) -> Bool {
+        if entry.rule.effectiveKind == .openLimit {
+            guard entry.isOpenLimitActive(at: now),
+                  !(entry.safetyReleaseUntil.map { $0 > now } ?? false) else {
+                return false
+            }
+#if targetEnvironment(simulator)
+            let hasSelection = entry.rule.targetCount > 0
+#else
+            let hasSelection = entry.hasTokens
+#endif
+            return hasSelection && isOpenLimitRuleAtLimit(entry.rule, at: now)
+        }
 #if targetEnvironment(simulator)
         return entry.shouldShield(at: now, hasSelection: entry.rule.targetCount > 0)
 #else
@@ -267,6 +285,92 @@ final class AppModel: NSObject, ObservableObject {
             return false
         }
         return true
+    }
+
+    var hasLockedRule: Bool {
+        rules.contains { isRuleLocked($0.id) }
+    }
+
+    func openLimitTrackedTokenKeys(for rule: FocusRule) -> Set<String> {
+        var keys = Set(rule.selection.applicationTokens.compactMap { token -> String? in
+            let key = OpenCountLedger.tokenKey(for: token)
+            return key.isEmpty ? nil : key
+        })
+        if let perApp = rule.perAppOpenLimits {
+            keys.formUnion(perApp.keys.filter { !$0.isEmpty })
+        }
+        return keys
+    }
+
+    func isOpenLimitRuleAtLimit(_ rule: FocusRule, at now: Date = .now) -> Bool {
+        guard rule.effectiveKind == .openLimit else { return false }
+        let keys = openLimitTrackedTokenKeys(for: rule)
+        return OpenCountLedger.hasReachedLimit(
+            tokenKeys: keys,
+            perAppLimits: rule.perAppOpenLimits,
+            defaultLimit: rule.effectiveDailyOpenLimit,
+            at: now
+        )
+    }
+
+    func draftOpenLimit(for tokenKey: String) -> Int {
+        OpenCountLedger.clampLimit(perAppOpenLimits[tokenKey] ?? dailyOpenLimit)
+    }
+
+    func setDraftOpenLimit(_ value: Int, for tokenKey: String) {
+        let clamped = OpenCountLedger.clampLimit(value)
+        if clamped == OpenCountLedger.clampLimit(dailyOpenLimit) {
+            perAppOpenLimits.removeValue(forKey: tokenKey)
+        } else {
+            perAppOpenLimits[tokenKey] = clamped
+        }
+    }
+
+    func openLimitCardSummary(for rule: FocusRule, at now: Date = .now) -> String {
+        let keys = openLimitTrackedTokenKeys(for: rule)
+        let defaultLimit = rule.effectiveDailyOpenLimit
+        let baseLabel = roomString("rule_open_limit_per_day", defaultLimit)
+        guard !keys.isEmpty else { return baseLabel }
+
+        var maxUsed = 0
+        var maxUsedLimit = defaultLimit
+        var maxRatio = 0.0
+        var lockedUsed = 0
+        var lockedLimit = defaultLimit
+        var earliestLockedReset: Date?
+
+        for key in keys {
+            let status = OpenCountLedger.status(forTokenKey: key, at: now)
+            let limit = rule.openLimit(for: key)
+            if status.usedCount >= limit {
+                let reset = status.nextResetAt ?? now.addingTimeInterval(OpenCountLedger.rollingWindowSeconds)
+                if earliestLockedReset == nil || reset < earliestLockedReset! {
+                    earliestLockedReset = reset
+                    lockedUsed = status.usedCount
+                    lockedLimit = limit
+                }
+            } else if status.usedCount > 0 {
+                let ratio = Double(status.usedCount) / Double(limit)
+                if ratio > maxRatio || (ratio == maxRatio && status.usedCount > maxUsed) {
+                    maxRatio = ratio
+                    maxUsed = status.usedCount
+                    maxUsedLimit = limit
+                }
+            }
+        }
+
+        if let reset = earliestLockedReset {
+            let duration = OpenCountLedger.formattedDuration(
+                seconds: max(60, reset.timeIntervalSince(now)),
+                hmFormat: roomString("open_limit_duration_hm"),
+                mFormat: roomString("open_limit_duration_m")
+            )
+            return roomString("rule_open_limit_locked_summary", lockedUsed, lockedLimit, duration)
+        }
+        if maxUsed > 0 {
+            return roomString("rule_open_limit_used_summary", maxUsedLimit, maxUsed)
+        }
+        return baseLabel
     }
 
     var activeRuleSessionInterval: (start: Date, end: Date)? {
@@ -322,6 +426,11 @@ final class AppModel: NSObject, ObservableObject {
             || saved.effectiveLockMode != applied.effectiveLockMode
             || saved.effectiveKind != applied.effectiveKind
             || (saved.effectiveKind == .dailyLimit && saved.effectiveDailyLimitMinutes != applied.effectiveDailyLimitMinutes)
+            || (saved.effectiveKind == .openLimit && (
+                saved.effectiveDailyOpenLimit != applied.effectiveDailyOpenLimit
+                || saved.effectiveOpenPassMinutes != applied.effectiveOpenPassMinutes
+                || (saved.perAppOpenLimits ?? [:]) != (applied.perAppOpenLimits ?? [:])
+            ))
             || saved.isAutoStart != applied.isAutoStart
     }
 
@@ -345,6 +454,9 @@ final class AppModel: NSObject, ObservableObject {
                 ? roomString("Until %@", until.formatted(date: .abbreviated, time: .shortened))
                 : nil
         }
+        if rule.effectiveKind == .openLimit {
+            return openLimitCardSummary(for: rule)
+        }
         if rule.effectiveKind == .dailyLimit {
             if isRuntimeEntryShielding(primary) {
                 return roomString("rule_limit_reached_today")
@@ -366,7 +478,9 @@ final class AppModel: NSObject, ObservableObject {
     private var hasAnyActiveScheduledOrReachedRule: Bool {
         let now = Date.now
         return activeRuntimes.contains {
-            RestrictionPolicy.isScheduleActive(at: now, rule: $0.rule) || $0.isDailyLimitReached(at: now)
+            RestrictionPolicy.isScheduleActive(at: now, rule: $0.rule)
+                || $0.isDailyLimitReached(at: now)
+                || ($0.isOpenLimitActive(at: now) && isOpenLimitRuleAtLimit($0.rule, at: now))
         }
     }
 
@@ -461,7 +575,7 @@ final class AppModel: NSObject, ObservableObject {
         let hasGPS = activeRuntimes.contains { $0.rule.placeMode == .gps }
         if hasGPS && placeMonitoringNeedsAttention { return roomString("Check Location Settings") }
         if let first = activeRuntimes.first {
-            if first.rule.effectiveKind == .dailyLimit {
+            if first.rule.effectiveKind == .dailyLimit || first.rule.effectiveKind == .openLimit {
                 return roomString("Ready")
             }
             let scheduleActive = RestrictionPolicy.isScheduleActive(at: .now, rule: first.rule)
@@ -669,6 +783,9 @@ final class AppModel: NSObject, ObservableObject {
         endTime = Self.date(minutes: template.endMinutes)
         days = template.days
         dailyLimitMinutes = template.dailyLimitMinutes
+        dailyOpenLimit = 3
+        openPassMinutes = 5
+        perAppOpenLimits = [:]
         lockMode = template.lockMode
         preventAppRemoval = false
         autoStart = template.autoStart
@@ -679,31 +796,61 @@ final class AppModel: NSObject, ObservableObject {
 
     @discardableResult
     func saveRule(placeMode: PlaceMode) -> Bool {
+        if let id = editingRuleID, isRuleLocked(id) {
+            RoomHaptics.warning()
+            reportError(roomString("lock_mode_active_edit_blocked"))
+            return false
+        }
         guard selectionCount > 0 else {
             reportError(roomString("Choose at least one app, category, or website."))
             return false
         }
-        let resolvedPlaceMode: PlaceMode = ruleKind == .dailyLimit ? .anywhere : placeMode
+        let resolvedPlaceMode: PlaceMode = ruleKind == .schedule ? placeMode : .anywhere
         guard resolvedPlaceMode == .anywhere || (resolvedPlaceMode == .gps && draftHasPlace) else {
             reportError(roomString("Choose a place before saving this rule."))
             return false
         }
-        let start = ruleKind == .dailyLimit ? 0 : Self.minutes(from: startTime)
-        let end = ruleKind == .dailyLimit ? 1439 : Self.minutes(from: endTime)
+        let start = ruleKind == .schedule ? Self.minutes(from: startTime) : 0
+        let end = ruleKind == .schedule ? Self.minutes(from: endTime) : 1439
         if ruleKind == .schedule {
             guard RestrictionPolicy.intervalMinutes(start: start, end: end) >= 15 else {
                 reportError(roomString("Choose a schedule of at least 15 minutes."))
                 return false
             }
-        } else {
+        } else if ruleKind == .dailyLimit {
             guard (5...720).contains(dailyLimitMinutes) else {
                 reportError(roomString("rule_daily_limit_range_error"))
+                return false
+            }
+        } else {
+            guard (1...50).contains(dailyOpenLimit), (1...60).contains(openPassMinutes) else {
+                reportError(roomString("rule_open_limit_range_error"))
                 return false
             }
         }
         guard (1...RestrictionPolicy.everyDay).contains(days) else {
             reportError(roomString("Choose at least one day."))
             return false
+        }
+        let cleanedPerAppLimits: [String: Int]?
+        if ruleKind == .openLimit {
+            let tokenKeys = Set(selection.applicationTokens.compactMap { token -> String? in
+                let key = OpenCountLedger.tokenKey(for: token)
+                return key.isEmpty ? nil : key
+            })
+            let filtered: [String: Int]
+            if !tokenKeys.isEmpty {
+                filtered = perAppOpenLimits
+                    .filter { tokenKeys.contains($0.key) }
+                    .mapValues { OpenCountLedger.clampLimit($0) }
+            } else {
+                filtered = perAppOpenLimits
+                    .filter { !$0.key.isEmpty }
+                    .mapValues { OpenCountLedger.clampLimit($0) }
+            }
+            cleanedPerAppLimits = filtered.isEmpty ? nil : filtered
+        } else {
+            cleanedPerAppLimits = nil
         }
         let name = ruleName.trimmingCharacters(in: .whitespacesAndNewlines)
         let rule = FocusRule(
@@ -724,7 +871,10 @@ final class AppModel: NSObject, ObservableObject {
             kind: ruleKind,
             dailyLimitMinutes: ruleKind == .dailyLimit ? dailyLimitMinutes : nil,
             autoStart: ruleKind == .schedule && resolvedPlaceMode == .anywhere ? autoStart : false,
-            templateID: draftTemplateID
+            templateID: draftTemplateID,
+            dailyOpenLimit: ruleKind == .openLimit ? dailyOpenLimit : nil,
+            openPassMinutes: ruleKind == .openLimit ? openPassMinutes : nil,
+            perAppOpenLimits: cleanedPerAppLimits
         )
         do {
             var updated = try SharedState.readRules()
@@ -811,6 +961,9 @@ final class AppModel: NSObject, ObservableObject {
         days = templateSource?.activeDays ?? RestrictionPolicy.everyDay
         ruleKind = .schedule
         dailyLimitMinutes = 30
+        dailyOpenLimit = 3
+        openPassMinutes = 5
+        perAppOpenLimits = [:]
         autoStart = false
         draftTemplateID = nil
         draftHasPlace = false
@@ -922,6 +1075,8 @@ final class AppModel: NSObject, ObservableObject {
                 startPlaceMonitoring(replacingSavedCondition: true)
                 checkPlaceArrival()
                 message = roomString("Rule ready. Check your location, then tap Start focus.")
+            } else if rule.effectiveKind == .openLimit {
+                message = openLimitCardSummary(for: rule)
             } else if rule.effectiveKind == .dailyLimit {
                 message = roomString("rule_limit_under", rule.effectiveDailyLimitMinutes)
             } else {
@@ -978,7 +1133,14 @@ final class AppModel: NSObject, ObservableObject {
         center.stopMonitoring([.roomDNS])
         let activity = DeviceActivityName.ruleSlot(entry.slot)
         let rule = entry.rule
-        if rule.effectiveKind == .dailyLimit {
+        if rule.effectiveKind == .openLimit {
+            let schedule = DeviceActivitySchedule(
+                intervalStart: DateComponents(hour: 0, minute: 0),
+                intervalEnd: DateComponents(hour: 23, minute: 59),
+                repeats: true
+            )
+            try center.startMonitoring(activity, during: schedule)
+        } else if rule.effectiveKind == .dailyLimit {
             let schedule = DeviceActivitySchedule(
                 intervalStart: DateComponents(hour: 0, minute: 0),
                 intervalEnd: DateComponents(hour: 23, minute: 59),
@@ -1031,7 +1193,17 @@ final class AppModel: NSObject, ObservableObject {
         for entry in entries {
             let activity = DeviceActivityName.ruleSlot(entry.slot)
             let existing = center.schedule(for: activity)
-            if entry.rule.effectiveKind == .dailyLimit {
+            if entry.rule.effectiveKind == .openLimit {
+                let matches = existing?.intervalStart.hour == 0
+                    && existing?.intervalStart.minute == 0
+                    && existing?.intervalEnd.hour == 23
+                    && existing?.intervalEnd.minute == 59
+                    && existing?.repeats == true
+                    && center.events(for: activity).isEmpty
+                if !matches {
+                    try? registerSlotMonitor(for: entry)
+                }
+            } else if entry.rule.effectiveKind == .dailyLimit {
                 let existingThreshold = center.events(for: activity)[.dailyThreshold(entry.slot)]?.threshold.minute
                 let matches = existing?.intervalStart.hour == 0
                     && existing?.intervalStart.minute == 0
@@ -1080,6 +1252,9 @@ final class AppModel: NSObject, ObservableObject {
         days = rule.activeDays
         ruleKind = rule.effectiveKind
         dailyLimitMinutes = rule.effectiveDailyLimitMinutes
+        dailyOpenLimit = rule.effectiveDailyOpenLimit
+        openPassMinutes = rule.effectiveOpenPassMinutes
+        perAppOpenLimits = rule.perAppOpenLimits ?? [:]
         autoStart = rule.isAutoStart
         draftTemplateID = rule.templateID
         draftHasPlace = rule.hasPlace
@@ -1607,7 +1782,9 @@ final class AppModel: NSObject, ObservableObject {
         intervalState = nil
         let liveRules = SharedState.activeRules
         let anyRuleActiveNow = liveRules.contains {
-            RestrictionPolicy.isScheduleActive(at: .now, rule: $0.rule) || $0.isDailyLimitReached(at: .now)
+            RestrictionPolicy.isScheduleActive(at: .now, rule: $0.rule)
+                || $0.isDailyLimitReached(at: .now)
+                || $0.isOpenLimitActive(at: .now)
         }
         let pause = forcePause || liveRules.isEmpty || !anyRuleActiveNow || !screenTimeAuthorized
             || placeMonitoringNeedsAttention || SharedState.rulesStorageError
@@ -2082,6 +2259,19 @@ final class AppModel: NSObject, ObservableObject {
         var nextBoundary: Date?
         for entry in activeRuntimes {
             if entry.rule.effectiveKind == .dailyLimit {
+                if let midnight = RestrictionPolicy.nextMidnight(after: now) {
+                    nextBoundary = min(nextBoundary ?? midnight, midnight)
+                }
+            } else if entry.rule.effectiveKind == .openLimit {
+                for key in openLimitTrackedTokenKeys(for: entry.rule) {
+                    let status = OpenCountLedger.status(forTokenKey: key, at: now)
+                    if let reset = status.nextResetAt, reset > now {
+                        nextBoundary = min(nextBoundary ?? reset, reset)
+                    }
+                    if let expiry = status.activePassExpiresAt, expiry > now {
+                        nextBoundary = min(nextBoundary ?? expiry, expiry)
+                    }
+                }
                 if let midnight = RestrictionPolicy.nextMidnight(after: now) {
                     nextBoundary = min(nextBoundary ?? midnight, midnight)
                 }

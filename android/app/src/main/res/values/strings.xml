@@ -83,7 +83,8 @@
     <string name="template_study_zone">Study Zone</string>
     <string name="template_study_zone_place">150 m place</string>
     <string name="rule_kind_schedule">Schedule</string>
-    <string name="rule_kind_daily_limit">Daily limit</string>
+    <string name="rule_kind_daily_limit">Daily time</string>
+    <string name="rule_kind_open_limit">Open count</string>
     <string name="editor_rule_kind_title">Rule type</string>
     <string name="editor_daily_limit_title">Daily budget</string>
     <string name="editor_limit_decrease">Decrease daily limit</string>
@@ -121,4 +122,18 @@
     <string name="account_check_failed_title">Signed in, couldn\'t verify Pro</string>
     <string name="account_retry_pro_check">Retry</string>
     <string name="settings_place_locked_hint">Deep Lock is active. Turn off monitoring after your session ends.</string>
+    <string name="editor_open_limit_title">Opens per 24h</string>
+    <string name="editor_open_limit_per_app_title">Per-app limit</string>
+    <string name="editor_open_limit_decrease">Decrease open limit</string>
+    <string name="editor_open_limit_increase">Increase open limit</string>
+    <string name="rule_open_limit_summary">%1$d opens / 24h</string>
+    <string name="rule_open_limit_used">%1$d/%2$d used</string>
+    <string name="rule_open_limit_locked">Locked · %1$d/%2$d · Next in %3$s</string>
+    <string name="rule_open_limit_under">Active · %1$d opens / 24h</string>
+    <string name="shield_open_limit_title">Open limit reached (%1$d/%2$d in 24h)</string>
+    <string name="shield_open_limit_subtitle">Wait for the oldest open to expire.</string>
+    <string name="shield_open_limit_next_in">Next open in %1$s</string>
+    <string name="open_limit_duration_hm">%1$dh %2$dm</string>
+    <string name="open_limit_duration_h">%1$dh</string>
+    <string name="open_limit_duration_m">%1$dm</string>
 </resources>

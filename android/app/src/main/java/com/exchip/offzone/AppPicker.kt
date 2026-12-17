@@ -36,13 +36,25 @@ import androidx.core.view.WindowCompat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-private fun Drawable.toComposeBitmap(sizePx: Int): ImageBitmap {
+internal fun Drawable.toComposeBitmap(sizePx: Int): ImageBitmap {
     val safeSize = sizePx.coerceAtLeast(1)
     val bitmap = createBitmap(safeSize, safeSize)
     val canvas = Canvas(bitmap)
     setBounds(0, 0, safeSize, safeSize)
     draw(canvas)
     return bitmap.asImageBitmap()
+}
+
+internal fun loadAppDisplayInfo(context: android.content.Context, packages: Set<String>): Map<String, SelectableApp> {
+    val pm = context.packageManager
+    return packages.associateWith { pkg ->
+        val label = runCatching {
+            val info = pm.getApplicationInfo(pkg, 0)
+            pm.getApplicationLabel(info).toString().ifBlank { pkg }
+        }.getOrDefault(pkg)
+        val icon = runCatching { pm.getApplicationIcon(pkg) }.getOrNull()
+        SelectableApp(packageName = pkg, label = label, icon = icon)
+    }
 }
 
 @Composable

@@ -84,7 +84,8 @@
     <string name="template_study_zone">学习区</string>
     <string name="template_study_zone_place">150 米地点</string>
     <string name="rule_kind_schedule">定时</string>
-    <string name="rule_kind_daily_limit">每日限额</string>
+    <string name="rule_kind_daily_limit">每日时长</string>
+    <string name="rule_kind_open_limit">打开次数</string>
     <string name="editor_rule_kind_title">规则类型</string>
     <string name="editor_daily_limit_title">每日可用时长</string>
     <string name="editor_limit_decrease">减少每日时长</string>
@@ -122,4 +123,18 @@
     <string name="account_check_failed_title">已登录，但未能验证 Pro</string>
     <string name="account_retry_pro_check">重试</string>
     <string name="settings_place_locked_hint">深度锁定进行中。会话结束后可关闭监测。</string>
+    <string name="editor_open_limit_title">24 小时打开次数</string>
+    <string name="editor_open_limit_per_app_title">各应用次数</string>
+    <string name="editor_open_limit_decrease">减少打开次数</string>
+    <string name="editor_open_limit_increase">增加打开次数</string>
+    <string name="rule_open_limit_summary">24 小时限 %1$d 次</string>
+    <string name="rule_open_limit_used">已用 %1$d/%2$d 次</string>
+    <string name="rule_open_limit_locked">已锁定 · %1$d/%2$d · %3$s后可开</string>
+    <string name="rule_open_limit_under">追踪中 · 24 小时 %1$d 次</string>
+    <string name="shield_open_limit_title">已达打开上限（24 小时 %1$d/%2$d 次）</string>
+    <string name="shield_open_limit_subtitle">等待最早一次记录满 24 小时后解锁。</string>
+    <string name="shield_open_limit_next_in">%1$s后可再次打开</string>
+    <string name="open_limit_duration_hm">%1$d小时%2$d分</string>
+    <string name="open_limit_duration_h">%1$d小时</string>
+    <string name="open_limit_duration_m">%1$d分</string>
 </resources>

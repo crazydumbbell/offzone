@@ -8,7 +8,7 @@
 
 ## 1. 자동화 불변식 매트릭스 (`tools/check_bug_prevention.py`)
 
-아래 24개 규칙은 `tools/check_bug_prevention.py`가 정적 코드·리소스·엔타이틀먼트·웹 문서를 직접 검사한다. 통합 병합 후 `--strict` 기준 24/24 통과를 필수 게이트로 삼는다. 페르소나 점수는 상수 대신 연결된 불변식 통과 비율(85%)과 자동 테스트 존재 비율(15%)로만 산출하며, 실기기 UX·시각 QA·WTP 점수는 외부 감사·XCUITest·Android 계측 테스트로 따로 측정한다.
+아래 25개 규칙은 `tools/check_bug_prevention.py`가 정적 코드·리소스·엔타이틀먼트·웹 문서를 직접 검사한다. 통합 병합 후 `--strict` 기준 25/25 통과를 필수 게이트로 삼는다. 페르소나 점수는 상수 대신 연결된 불변식 통과 비율(85%)과 자동 테스트 존재 비율(15%)로만 산출하며, 실기기 UX·시각 QA·WTP 점수는 외부 감사·XCUITest·Android 계측 테스트로 따로 측정한다.
 
 | 규칙 ID | 대상 | 불변 규칙 | 위반 시 영향 |
 |---|---|---|---|
@@ -36,6 +36,7 @@
 | `BPR-OUTCOME-FAIL` | iOS · Android | RevenueCat 조회 실패 경로에서 `SIGNED_IN_NO_PRO` / `.signedInNoPro`를 반환하지 않고 구분된 실패·재시도 상태를 반환한다(`N1`, `N2`). | 유료 결제자가 네트워크 오류 시 "Pro 없음" 안내를 받음 |
 | `BPR-EXT-EVENT` | iOS | `RestrictionState.swift` 확장 쓰기 실패 시 일일 한도 임계 이벤트를 버리지 않고 대기열에 기록해 다음 `reconcile`에서 반영한다(`P0-3` 잔여). | 경합 한 번으로 하루 앱 사용 제한 이벤트가 영구 유실됨 |
 | `BPR-120FPS` | iOS · Docs | 문서(`README.md`, `MOTION.md`, `APP_METADATA.json`)에 `"120fps"` 표기가 있으면 `RoomDNS/Info.plist`에 `CADisableMinimumFrameDurationOnPhone = true`를 선언한다(`N16`). | 근거 없는 120fps 주장, ProMotion 기기에서 커스텀 애니메이션 60Hz 고정 |
+| `BPR-OPEN-COUNT` | iOS · Android | 양 플랫폼에 `openLimit` / `OPEN_LIMIT` 규칙 종류, 24시간 롤링 윈도우(`86_400`초 / `86_400_000`ms), 앱별 개별 한도(`perAppOpenLimits`), 단조 시계 역행 방어(`maxObserved`) 및 영속 저장을 둔다. iOS `OpenCountShared.swift`는 활성 Schedule·Deep Lock 비우회(`strictlyBlocked`)와 Apple 15분 최소 제한 `warningTime` 재잠금을 처리하고 Shield 확장과 연결한다. Android `OpenCountTracker.kt`는 3초 바운스 디바운스·IME 무시·`.commit()` 영속화를 구현하고 `FocusAccessibilityService`와 연결한다. | 시계 역행·재시작으로 카운트 초기화, Deep Lock 중 열기 패스 우회, 15분 재잠금 누락, IME·화면 전환 이중 카운트 |
 
 ---
 
@@ -78,6 +79,15 @@
 1. **120fps 문서·plist 일치 (`BPR-FPS`, `BPR-120FPS`, `N16`)**: 30fps `TimelineView` 하드캡을 금지하고, 문서가 `120fps`를 표기하는 한 `RoomDNS/Info.plist`에 `CADisableMinimumFrameDurationOnPhone = <true/>`를 유지한다.
 2. **GPU 드로우 격리 & Reduce Motion**: 연속 애니메이션은 `Canvas` / `graphicsLayer {}` / `drawBehind {}`에 격리하고, 백그라운드에서 반복 모션을 즉시 정지하며, Android `LocalMotion`은 `ContentObserver`로 실시간 반영한다.
 3. **AI 슬롭 금지 (`BPR-SLOP`)**: `ProShimmer`/`proShimmer`/`.shimmer(` 무한 CTA 광택, `pro_eyebrow`, 버전 아이브로우, 홈 하단 `Send feedback` 배치를 금지한다.
+
+### 2.5 앱별 24시간 카운트 제한 (`BPR-OPEN-COUNT`)
+
+1. **24시간 롤링 윈도우·앱별 개별 한도**: 자정 일괄 초기화 대신 최근 24시간(`86,400`초 / `86,400,000`ms) 롤링 타임스탬프를 유지해 앱별 한도(`perAppOpenLimits`, 1–50회/24h)를 판정한다. 만료된 타임스탬프만 창 밖으로 제거한다.
+2. **시계 역행 차단 (`maxObserved`)**: 벽시계를 과거로 돌려 24시간 창이나 누적 횟수를 초기화하지 못하도록 최고 관측 시각(`maxObserved`)을 영속 기록한다. 현재 시각이 `maxObserved`보다 이전이면 `maxObserved`를 기준 시각으로 사용한다.
+3. **강제종료·재부팅 보존**: iOS는 App Group(`group.com.exchip.roomdns`) 저장소에, Android는 `OpenCountTracker.kt`의 동기 `.commit()`으로 카운트 이력과 `maxObserved`를 즉시 기록해 강제종료나 재부팅 뒤에도 누적 횟수가 사라지지 않게 한다.
+4. **활성 Schedule·Deep Lock 비우회 (`strictlyBlocked`)**: 카운트 제한 대상 앱이 동시에 활성 시간표·일일 시간 제한·Deep Lock에 걸려 있으면 `strictlyBlocked`로 판정해 열기 패스를 허용하지 않는다. 카운트 패스로 최강 잠금 우선순위(`Deep Lock > 45s delay > Flexible`)를 낮추지 않는다.
+5. **iOS `warningTime` 자동 재잠금**: Apple `DeviceActivitySchedule`의 최소 15분 제약 때문에 1회 열기 패스를 허용할 때 `OpenCountShared.swift`에서 `warningTime`을 써서 짧은 허용 구간 뒤 자동으로 쉴드를 다시 걸고 `ShieldActionExtension`·`ShieldConfigurationExtension`과 연동한다.
+6. **Android IME 무시·3초 바운스 디바운스**: `FocusAccessibilityService`가 `OpenCountTracker.kt`로 포그라운드 진입을 실시간 집계하되 키보드(IME) 패키지를 제외하고 3초 바운스 디바운스를 적용해 알림 창·키보드 팝업·짧은 앱 전환으로 인한 이중 카운트를 막는다.
 
 ---
 

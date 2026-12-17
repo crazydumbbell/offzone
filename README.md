@@ -8,6 +8,7 @@ Offzone 3.0.1 (`Offzone: App Blocker & Focus`, `3.0.1 (16)`) is a Deep Lock and 
 - 14 days of full free starter access from first launch with no sign-in or card, followed by a permanent Day 15+ Free Forever floor (1 active Flexible rule, 25-minute single timer, 7-day summary, journal read/export/delete, always-free emergency `Restore access`)
 - Offzone Pro (`$4.99/mo`, `$29.99/yr` — save 50%, or `$89.99` one-time Lifetime — 3× Annual across iOS & Android): Deep Lock (with iOS app-removal protection), 45s breathing delay, up to 10 concurrent rules (strictest lock wins), Pomodoro `25/5`, `50/10`, `90/15` cycles and `15/25/50/90` min blocks, optional 150 m place zones (off by default, manual `Start focus`; 1 active place zone on Android), and local journal writing
 - Daily app time limits (5–720 min) without a local VPN so corporate VPNs and private DNS stay untouched
+- Per-app 24h open-count limits (*Open count*, 1–50 opens per app in a rolling 24-hour window): native Screen Time shield pass with automatic `warningTime` re-lock on iOS, and real-time AccessibilityService launch counting on Android (IME filtering, 3-second bounce debounce, monotonic clock-rollback guard, durable persistence, and no bypass of active schedules or Deep Lock)
 - Four 1-tap smart templates (*Deep Work*, *Sleep Shield*, *Social 30m Limit*, *Study Zone*)
 - On-device 7-day focus insights, completion rate, streak tracking, and always-free emergency `Restore access`
 

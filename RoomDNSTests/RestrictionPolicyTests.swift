@@ -1624,5 +1624,282 @@ final class RestrictionPolicyTests: XCTestCase {
         XCTAssertEqual(summary.minutes, 75)
         XCTAssertEqual(summary.sessions, 2)
     }
+
+    func testOpenCountLedgerRollingWindowPerAppClockRollbackAndStrictBlock() throws {
+        let tempDir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("OpenCountTest-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try XCTUnwrap(TimeZone(identifier: "UTC"))
+        let t0 = try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: 12, day: 18, hour: 9, minute: 0)))
+
+        let insta = "app-instagram"
+        let youtube = "app-youtube"
+        let ruleID = UUID()
+        let snapshot = OpenCountSnapshot(
+            strictlyBlockedTokenKeys: [],
+            strictlyBlockedCategoryKeys: [],
+            rules: [
+                OpenCountRuleSnapshot(
+                    ruleID: ruleID,
+                    slot: 0,
+                    lockModeRaw: "flexible",
+                    activeDays: RestrictionPolicy.everyDay,
+                    defaultLimit: 3,
+                    passMinutes: 5,
+                    perAppLimits: [insta: 3, youtube: 5],
+                    coveredTokenKeys: [insta, youtube],
+                    coveredCategoryKeys: []
+                )
+            ]
+        )
+        OpenCountLedger.syncSnapshot(snapshot, at: t0, directory: tempDir)
+
+        // 1st, 2nd, 3rd opens allowed; pass must expire before next open.
+        let open1 = OpenCountLedger.consumeOpenPass(forTokenKey: insta, at: t0, calendar: calendar, directory: tempDir, mutateStores: false)
+        XCTAssertTrue(open1.granted)
+        XCTAssertEqual(open1.status.usedCount, 1)
+        XCTAssertEqual(open1.status.remaining, 2)
+        XCTAssertEqual(open1.passExpiresAt, t0.addingTimeInterval(5 * 60))
+
+        // Duplicate tap while pass is active must not double-charge.
+        let dup = OpenCountLedger.consumeOpenPass(forTokenKey: insta, at: t0.addingTimeInterval(30), calendar: calendar, directory: tempDir, mutateStores: false)
+        XCTAssertFalse(dup.granted)
+        XCTAssertEqual(dup.status.usedCount, 1)
+
+        // Expire 1st pass (exact boundary) and check coalescing guard keeps a fresh 1-min pass alive.
+        let t1 = t0.addingTimeInterval(5 * 60)
+        let expired1 = OpenCountLedger.reapplyExpiredPasses(at: t1, calendar: calendar, directory: tempDir, mutateStores: false)
+        XCTAssertEqual(expired1, [insta])
+
+        // 2nd open at t0 + 1h, 3rd open at t0 + 2h.
+        let t2 = t0.addingTimeInterval(3600)
+        let open2 = OpenCountLedger.consumeOpenPass(forTokenKey: insta, at: t2, calendar: calendar, directory: tempDir, mutateStores: false)
+        XCTAssertTrue(open2.granted)
+        XCTAssertEqual(open2.status.usedCount, 2)
+        XCTAssertEqual(open2.status.remaining, 1)
+        _ = OpenCountLedger.reapplyExpiredPasses(at: t2.addingTimeInterval(5 * 60), calendar: calendar, directory: tempDir, mutateStores: false)
+
+        let t3 = t0.addingTimeInterval(2 * 3600)
+        let open3 = OpenCountLedger.consumeOpenPass(forTokenKey: insta, at: t3, calendar: calendar, directory: tempDir, mutateStores: false)
+        XCTAssertTrue(open3.granted)
+        XCTAssertEqual(open3.status.usedCount, 3)
+        XCTAssertEqual(open3.status.remaining, 0)
+        XCTAssertTrue(open3.status.isLimitReached)
+        XCTAssertEqual(open3.status.nextResetAt, t0.addingTimeInterval(86_400))
+        _ = OpenCountLedger.reapplyExpiredPasses(at: t3.addingTimeInterval(5 * 60), calendar: calendar, directory: tempDir, mutateStores: false)
+
+        // 4th open blocked while Instagram is at 3/3.
+        let open4 = OpenCountLedger.consumeOpenPass(forTokenKey: insta, at: t3.addingTimeInterval(600), calendar: calendar, directory: tempDir, mutateStores: false)
+        XCTAssertFalse(open4.granted)
+        XCTAssertFalse(open4.status.canOpenNow)
+        XCTAssertEqual(open4.status.usedCount, 3)
+
+        // Per-app independence: YouTube still has 5/5 available!
+        let yt1 = OpenCountLedger.consumeOpenPass(forTokenKey: youtube, at: t3.addingTimeInterval(600), calendar: calendar, directory: tempDir, mutateStores: false)
+        XCTAssertTrue(yt1.granted)
+        XCTAssertEqual(yt1.status.limit, 5)
+        XCTAssertEqual(yt1.status.usedCount, 1)
+        XCTAssertEqual(yt1.status.remaining, 4)
+
+        // 24h rolling window: at t0 + 86_399 still locked; at t0 + 86_400 oldest expires and 1 open returns.
+        let almost24h = t0.addingTimeInterval(86_399)
+        XCTAssertEqual(OpenCountLedger.status(forTokenKey: insta, at: almost24h, calendar: calendar, directory: tempDir).remaining, 0)
+
+        let exact24h = t0.addingTimeInterval(86_400)
+        let after24hStatus = OpenCountLedger.status(forTokenKey: insta, at: exact24h, calendar: calendar, directory: tempDir)
+        XCTAssertEqual(after24hStatus.usedCount, 2)
+        XCTAssertEqual(after24hStatus.remaining, 1)
+        XCTAssertEqual(after24hStatus.nextResetAt, t2.addingTimeInterval(86_400))
+
+        // Clock rollback defense: observe exact24h, then roll device clock back to t0.
+        OpenCountLedger.syncSnapshot(snapshot, at: exact24h, directory: tempDir)
+        let rolledBack = OpenCountLedger.consumeOpenPass(forTokenKey: insta, at: t0, calendar: calendar, directory: tempDir, mutateStores: false)
+        XCTAssertTrue(rolledBack.granted)
+        XCTAssertEqual(rolledBack.status.usedCount, 3)
+        XCTAssertEqual(rolledBack.passExpiresAt, exact24h.addingTimeInterval(5 * 60))
+        // After pass expires at rolled-back t0, count must still be 3/3 (cannot regain opens by rolling clock back).
+        let afterRollback = OpenCountLedger.status(forTokenKey: insta, at: t0, calendar: calendar, directory: tempDir)
+        XCTAssertEqual(afterRollback.remaining, 0)
+        XCTAssertEqual(afterRollback.usedCount, 3)
+
+        // Strict blocking precedence: active Schedule / Deep Lock / Quick Focus / Category block rejects open passes.
+        let strictSnapshot = OpenCountSnapshot(
+            strictlyBlockedTokenKeys: [youtube],
+            strictlyBlockedCategoryKeys: ["cat-social"],
+            rules: snapshot.rules
+        )
+        OpenCountLedger.syncSnapshot(strictSnapshot, at: exact24h.addingTimeInterval(600), directory: tempDir)
+        let blockedByToken = OpenCountLedger.consumeOpenPass(forTokenKey: youtube, at: exact24h.addingTimeInterval(600), calendar: calendar, directory: tempDir, mutateStores: false)
+        XCTAssertFalse(blockedByToken.granted)
+        XCTAssertTrue(blockedByToken.status.isStrictlyBlocked)
+        XCTAssertFalse(blockedByToken.status.canOpenNow)
+
+        let blockedByCat = OpenCountLedger.status(forTokenKey: insta, categoryKey: "cat-social", at: exact24h.addingTimeInterval(600), calendar: calendar, directory: tempDir)
+        XCTAssertTrue(blockedByCat.isStrictlyBlocked)
+        XCTAssertFalse(blockedByCat.canOpenNow)
+
+        // Overlapping .openLimit rules pick strictest limit, shortest pass, and highest lock mode.
+        var multiRules = snapshot.rules
+        multiRules.append(
+            OpenCountRuleSnapshot(
+                ruleID: UUID(),
+                slot: 1,
+                lockModeRaw: "deepLock",
+                activeDays: RestrictionPolicy.everyDay,
+                defaultLimit: 2,
+                passMinutes: 3,
+                perAppLimits: [:],
+                coveredTokenKeys: [youtube],
+                coveredCategoryKeys: []
+            )
+        )
+        OpenCountLedger.syncSnapshot(OpenCountSnapshot(rules: multiRules), at: exact24h.addingTimeInterval(700), directory: tempDir)
+        let merged = OpenCountLedger.status(forTokenKey: youtube, at: exact24h.addingTimeInterval(700), calendar: calendar, directory: tempDir)
+        XCTAssertEqual(merged.limit, 2)
+        XCTAssertEqual(merged.passMinutes, 3)
+        XCTAssertTrue(merged.isDeepLock)
+        XCTAssertEqual(merged.matchingSlots, [0, 1])
+    }
+
+    func testOpenCountReapplyScheduleComponentsRespects15MinMinimum() throws {
+        var utc = Calendar(identifier: .gregorian)
+        utc.timeZone = .gmt
+        let start = try XCTUnwrap(utc.date(from: DateComponents(year: 2026, month: 12, day: 18, hour: 10, minute: 0)))
+
+        // passMinutes < 15 uses a 15-minute intervalEnd with warningTime = (15 - passMinutes).
+        let pass5 = OpenCountLedger.reapplyScheduleComponents(passMinutes: 5, from: start)
+        XCTAssertEqual(pass5.intervalEnd.minute, 15)
+        XCTAssertEqual(pass5.warningTime, DateComponents(minute: 10))
+        XCTAssertEqual(pass5.effectiveEnd, start.addingTimeInterval(5 * 60))
+
+        let pass3 = OpenCountLedger.reapplyScheduleComponents(passMinutes: 3, from: start)
+        XCTAssertEqual(pass3.intervalEnd.minute, 15)
+        XCTAssertEqual(pass3.warningTime, DateComponents(minute: 12))
+
+        let pass10 = OpenCountLedger.reapplyScheduleComponents(passMinutes: 10, from: start)
+        XCTAssertEqual(pass10.intervalEnd.minute, 15)
+        XCTAssertEqual(pass10.warningTime, DateComponents(minute: 5))
+
+        // passMinutes >= 15 uses direct intervalEnd and nil warningTime.
+        let pass15 = OpenCountLedger.reapplyScheduleComponents(passMinutes: 15, from: start)
+        XCTAssertEqual(pass15.intervalEnd.minute, 15)
+        XCTAssertNil(pass15.warningTime)
+
+        let pass30 = OpenCountLedger.reapplyScheduleComponents(passMinutes: 30, from: start)
+        XCTAssertEqual(pass30.intervalEnd.minute, 30)
+        XCTAssertNil(pass30.warningTime)
+    }
+
+    func testOpenLimitCodableBackwardCompatibilityAndValidation() throws {
+        // Legacy rule JSON without v3.1 open limit fields decodes safely with defaults.
+        let legacy = sampleRule(mode: .anywhere)
+        var raw = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(legacy)) as? [String: Any])
+        raw.removeValue(forKey: "dailyOpenLimit")
+        raw.removeValue(forKey: "openPassMinutes")
+        raw.removeValue(forKey: "perAppOpenLimits")
+        let decoded = try JSONDecoder().decode(FocusRule.self, from: JSONSerialization.data(withJSONObject: raw))
+        XCTAssertNil(decoded.dailyOpenLimit)
+        XCTAssertNil(decoded.openPassMinutes)
+        XCTAssertNil(decoded.perAppOpenLimits)
+        XCTAssertEqual(decoded.effectiveDailyOpenLimit, 3)
+        XCTAssertEqual(decoded.effectiveOpenPassMinutes, 5)
+        XCTAssertEqual(decoded.openLimit(for: "app-a"), 3)
+
+        // Round-trip .openLimit rule with per-app overrides and clamping.
+        var openRule = sampleRule(mode: .anywhere)
+        openRule.kind = .openLimit
+        openRule.dailyOpenLimit = 3
+        openRule.openPassMinutes = 5
+        openRule.perAppOpenLimits = ["app-insta": 3, "app-youtube": 5]
+        let roundTripped = try JSONDecoder().decode(FocusRule.self, from: JSONEncoder().encode(openRule))
+        XCTAssertEqual(roundTripped.effectiveKind, .openLimit)
+        XCTAssertEqual(roundTripped.openLimit(for: "app-insta"), 3)
+        XCTAssertEqual(roundTripped.openLimit(for: "app-youtube"), 5)
+        XCTAssertEqual(roundTripped.openLimit(for: "app-other"), 3)
+        try SharedState.saveRules([roundTripped])
+        XCTAssertEqual(try SharedState.readRules().first?.effectiveKind, .openLimit)
+
+        // Clamping guards on out-of-range optional fields.
+        var clamped = openRule
+        clamped.dailyOpenLimit = 99
+        clamped.openPassMinutes = 0
+        XCTAssertEqual(clamped.effectiveDailyOpenLimit, 50)
+        XCTAssertEqual(clamped.effectiveOpenPassMinutes, 1)
+
+        // Day 15+ Free Forever floor allows 1 Flexible openLimit rule; Pro features stay gated.
+        XCTAssertTrue(ProAccessGate.canEnableRule(hasFullAccess: false, enabledCount: 0, isAlreadyEnabled: false, lockMode: .flexible, placeMode: .anywhere))
+        XCTAssertFalse(ProAccessGate.canEnableRule(hasFullAccess: false, enabledCount: 0, isAlreadyEnabled: false, lockMode: .deepLock, placeMode: .anywhere))
+        XCTAssertFalse(ProAccessGate.canEnableRule(hasFullAccess: false, enabledCount: 0, isAlreadyEnabled: false, lockMode: .cooldown, placeMode: .anywhere))
+        XCTAssertFalse(ProAccessGate.canEnableRule(hasFullAccess: false, enabledCount: 1, isAlreadyEnabled: false, lockMode: .flexible, placeMode: .anywhere))
+    }
+
+#if targetEnvironment(simulator)
+    @MainActor
+    func testOpenLimitDeepLockBlocksEditAndDisableOnlyAfterLimitReached() async throws {
+        OpenCountLedger.resetAll()
+        defer { OpenCountLedger.resetAll() }
+
+        let model = AppModel()
+        _ = await model.requestScreenTimeAuthorization()
+        model.beginNewRuleDraft()
+        model.requestTargetSelection()
+        model.ruleName = "Insta Cap"
+        model.ruleKind = .openLimit
+        model.dailyOpenLimit = 3
+        model.openPassMinutes = 5
+        model.perAppOpenLimits = ["app-insta": 2]
+        model.days = RestrictionPolicy.everyDay
+        model.lockMode = .deepLock
+        XCTAssertTrue(model.saveRule(placeMode: .anywhere))
+        let id = try XCTUnwrap(model.editingRuleID)
+        XCTAssertTrue(model.setRuleEnabled(id, enabled: true))
+
+        // Before any app reaches limit: Deep Lock does not lock the rule yet.
+        XCTAssertFalse(model.isRuleLocked(id))
+        XCTAssertFalse(model.hasLockedRule)
+
+        // Seed snapshot for synthetic key and exhaust 2/2 opens.
+        let now = Date.now
+        OpenCountLedger.syncSnapshot(
+            OpenCountSnapshot(rules: [
+                OpenCountRuleSnapshot(
+                    ruleID: id,
+                    slot: 0,
+                    lockModeRaw: "deepLock",
+                    activeDays: RestrictionPolicy.everyDay,
+                    defaultLimit: 3,
+                    passMinutes: 5,
+                    perAppLimits: ["app-insta": 2],
+                    coveredTokenKeys: ["app-insta"],
+                    coveredCategoryKeys: []
+                )
+            ]),
+            at: now
+        )
+        XCTAssertTrue(OpenCountLedger.consumeOpenPass(forTokenKey: "app-insta", at: now, mutateStores: false).granted)
+        _ = OpenCountLedger.reapplyExpiredPasses(at: now.addingTimeInterval(301), mutateStores: false)
+        XCTAssertTrue(OpenCountLedger.consumeOpenPass(forTokenKey: "app-insta", at: now.addingTimeInterval(302), mutateStores: false).granted)
+
+        model.refresh()
+        // At 2/2 reached: Deep Lock now protects editing, disabling, deleting, and raising the limit.
+        XCTAssertTrue(model.isRuleLocked(id))
+        XCTAssertTrue(model.hasLockedRule)
+        XCTAssertTrue(model.isActiveDeepLock)
+        XCTAssertFalse(model.setRuleEnabled(id, enabled: false))
+        XCTAssertFalse(model.deleteRule(id))
+        XCTAssertFalse(model.applyRuleChanges(id))
+        model.loadRuleForEditing(id)
+        model.dailyOpenLimit = 10
+        XCTAssertFalse(model.saveRule(placeMode: .anywhere))
+
+        // Emergency recovery releases cleanly and unlocks deletion.
+        model.safetyRelease(forcePause: true)
+        XCTAssertFalse(model.isRuleLocked(id))
+        XCTAssertFalse(model.hasLockedRule)
+        XCTAssertTrue(model.deleteRule(id))
+    }
+#endif
 #endif
 }
