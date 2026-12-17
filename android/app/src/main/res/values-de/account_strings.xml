@@ -34,7 +34,7 @@
     <string name="account_no_purchase">Kein aktives Pro-Abo gefunden.</string>
     <string name="account_plans_unavailable">Pläne sind derzeit nicht verfügbar.</string>
     <string name="account_play_confirms">Google Play bestätigt Berechtigung, Endpreis und Abrechnungsdaten vor dem Abo.</string>
-    <string name="account_subscribe">Abonnieren</string>
+    <string name="account_subscribe">Jetzt abonnieren</string>
     <string name="account_restore">Käufe wiederherstellen</string>
     <string name="account_manage">Abo verwalten</string>
     <string name="account_manage_account">Konto verwalten</string>
@@ -74,12 +74,12 @@
     <string name="feedback_send_failed">Feedback konnte gerade nicht gesendet werden. Prüfe deine Verbindung und versuche es erneut.</string>
     <string name="feedback_open_github">GitHub Issues öffnen</string>
     <string name="account_pro_restored">Pro wiederhergestellt. Alle Funktionen sind frei.</string>
-    <string name="account_signed_in_no_pro">Angemeldet als %1$s. Kein aktives Offzone Pro für dieses Konto. Wähle einen Tarif oder nutze weiter die kostenlose Basisversion.</string>
+    <string name="account_signed_in_no_pro">Angemeldet als %1$s. Kein aktives Offzone Pro auf diesem Konto. Wähle einen Tarif oder fahre mit der Basisversion fort.</string>
     <string name="account_reset_dialog_body">Gib deine E-Mail-Adresse ein, um einen Link zum Zurücksetzen zu erhalten.</string>
     <string name="starter_expired_title">Deine 14 Tage gratis sind abgelaufen</string>
     <string name="starter_expired_summary">%1$s fokussiert · %2$d Einheiten auf diesem Gerät abgeschlossen.</string>
     <string name="starter_expired_empty_summary">Deine Regeln und dein lokales Journal bleiben auf diesem Gerät.</string>
-    <string name="free_basics_continue">Basisversion weiter nutzen</string>
+    <string name="free_basics_continue">Mit Basisversion fortfahren</string>
     <string name="free_basics_badge">Basis gratis</string>
     <string name="free_basics_journal_upgrade">Upgrade auf Pro für neue Wochenpläne und Reflexionen.</string>
     <string name="lock_mode_pro_tag">Pro</string>

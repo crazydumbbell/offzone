@@ -39,7 +39,7 @@ class PlaceMonitor : Service() {
             if (FocusController.state.value.checkingPlace && SystemClock.elapsedRealtime() - checkStartedAt >= 15_000) FocusController.locationFailure(token)
             FocusController.tick()
             if (!awaitingStart && !FocusController.state.value.placeSession && !FocusController.state.value.monitoringPlace) { stopSelf(); return }
-            handler.postDelayed(this, 1_000)
+            handler.postDelayed(this, TICK_INTERVAL_MS)
         }
     }
     override fun onBind(intent: Intent?): IBinder? = null
@@ -54,7 +54,8 @@ class PlaceMonitor : Service() {
             startForeground(EngineNotifications.MONITOR_ID, EngineNotifications.monitor(this))
         }.isSuccess
         token = intent?.getLongExtra("generation", -1L) ?: -1L
-        if (token != FocusController.generation || !FocusController.state.value.checkingPlace) {
+        val currentState = FocusController.state.value
+        if (token != FocusController.generation || (!currentState.checkingPlace && !currentState.placeSession)) {
             if (notificationStarted) stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf()
             return START_NOT_STICKY
@@ -67,7 +68,7 @@ class PlaceMonitor : Service() {
             manager.removeUpdates(listener)
             val providers = providers(manager)
             if (providers.isEmpty()) throw IllegalStateException("No provider")
-            for (provider in providers) manager.requestLocationUpdates(provider, 5_000L, 0f, listener, Looper.getMainLooper())
+            for (provider in providers) manager.requestLocationUpdates(provider, UPDATE_INTERVAL_MS, MIN_DISTANCE_METERS, listener, Looper.getMainLooper())
             checkStartedAt = SystemClock.elapsedRealtime()
             awaitingStart = intent?.getBooleanExtra("monitorOnly", false) != true
             handler.removeCallbacks(ticker)
@@ -84,6 +85,10 @@ class PlaceMonitor : Service() {
         super.onDestroy()
     }
     companion object {
+        const val UPDATE_INTERVAL_MS = 15_000L
+        const val MIN_DISTANCE_METERS = 25f
+        const val TICK_INTERVAL_MS = 2_000L
+
         fun permissionReady(context: Context): Boolean {
             if (context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) return false
             return runCatching { providers(context.getSystemService(LocationManager::class.java)).isNotEmpty() }.getOrDefault(false)

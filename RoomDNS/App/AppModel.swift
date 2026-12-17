@@ -66,6 +66,7 @@ final class AppModel: NSObject, ObservableObject {
     @Published private(set) var rules: [FocusRule]
     @Published private(set) var activeRuntimes: [AppliedRuleRuntime] = []
     @Published private(set) var enabledRuleIDs: Set<UUID> = []
+    @Published private(set) var planLimitPausedRuleIDs: Set<UUID> = SharedState.planLimitPausedRuleIDs
     @Published private(set) var activeRuleID: UUID?
     @Published private(set) var editingRuleID: UUID?
     @Published private(set) var draftHasPlace: Bool
@@ -117,6 +118,7 @@ final class AppModel: NSObject, ObservableObject {
     private var scheduleRefreshTask: Task<Void, Never>?
     private var lockRetryTask: Task<Void, Never>?
     private var lockRetryCount = 0
+    private var isRunningPendingDowngrade = false
     private var quickEndTask: Task<Void, Never>?
     private var screenTimeStatusCancellable: AnyCancellable?
     private var locationCheckGenerations: [UUID: UUID] = [:]
@@ -768,6 +770,11 @@ final class AppModel: NSObject, ObservableObject {
             try SharedState.saveRules(updated)
             rules = updated
             if editingRuleID == id { beginNewRuleDraft() }
+            var paused = SharedState.planLimitPausedRuleIDs
+            if paused.remove(id) != nil {
+                SharedState.planLimitPausedRuleIDs = paused
+                planLimitPausedRuleIDs = paused
+            }
             refresh()
             message = roomString("Rule deleted. No other rule was activated.")
             return true
@@ -843,6 +850,11 @@ final class AppModel: NSObject, ObservableObject {
             }
         }
 
+        var paused = SharedState.planLimitPausedRuleIDs
+        if paused.remove(id) != nil {
+            SharedState.planLimitPausedRuleIDs = paused
+            planLimitPausedRuleIDs = paused
+        }
         return applyOrEnableRule(id, replaceAll: false, feedbackSuccess: false)
     }
 
@@ -1616,21 +1628,31 @@ final class AppModel: NSObject, ObservableObject {
     }
 
     func pauseAutomationWhenAccessExpired() {
-        guard !isFocused, quickEndsAt == nil, intervalState == nil, SharedState.ruleEnabled else { return }
-        // Preserve up to 1 Free Forever rule (Flexible, Anywhere); pause Pro-only rules and extras.
+        if isFocused || quickEndsAt != nil || intervalState != nil {
+            SharedState.pendingPlanDowngrade = true
+            return
+        }
+        SharedState.pendingPlanDowngrade = false
+        guard SharedState.ruleEnabled else { return }
+        // Preserve up to 1 Free Forever rule (Flexible, Anywhere); mark excess/Pro rules as paused by plan limit so Pro restores them.
         let runtimes = SharedState.activeRules
         var keptFreeRuleID: UUID?
+        var pausedIDs = SharedState.planLimitPausedRuleIDs
         for entry in runtimes {
             let eligibleForFree = entry.rule.effectiveLockMode == .flexible && entry.rule.placeMode != .gps
             if eligibleForFree && keptFreeRuleID == nil {
                 keptFreeRuleID = entry.rule.id
+                pausedIDs.remove(entry.rule.id)
                 continue
             }
 #if !targetEnvironment(simulator)
             DeviceActivityCenter().stopMonitoring([.ruleSlot(entry.slot)])
 #endif
+            pausedIDs.insert(entry.rule.id)
             try? SharedState.disableRule(entry.rule.id)
         }
+        SharedState.planLimitPausedRuleIDs = pausedIDs
+        planLimitPausedRuleIDs = pausedIDs
         if keptFreeRuleID == nil {
             stopAllSlotMonitors()
             stopLocationAutomation(forceCleanup: true)
@@ -1639,24 +1661,40 @@ final class AppModel: NSObject, ObservableObject {
         refresh()
     }
 
-    func release(usingUnlockPass sessionID: String) -> Bool {
-        cancelArrivalCheck()
-        do {
-            guard try SharedState.restoreAccess(usingUnlockPass: sessionID) else {
-                refresh()
-                reportError(roomString("That pass was linked to an earlier session. This session is still active."))
-                return false
+    @discardableResult
+    func restorePlanLimitPausedRules() -> Bool {
+        SharedState.pendingPlanDowngrade = false
+        let pausedIDs = SharedState.planLimitPausedRuleIDs
+        guard !pausedIDs.isEmpty else { return false }
+        var remaining = pausedIDs
+        var restoredAny = false
+        for id in pausedIDs {
+            guard rules.contains(where: { $0.id == id }) else {
+                remaining.remove(id)
+                continue
             }
-            refresh()
-            message = roomString("Restrictions cleared. Check that your apps open.")
-            return true
-        } catch {
-            SharedState.clearRestrictions()
-            isFocused = false
-            reportError(Self.localizedStorageOrActionError(error, fallbackKey: "Access was cleared, but recovery could not be saved. Try restoring access again."))
-            return false
+            if applyOrEnableRule(id, replaceAll: false, feedbackSuccess: false) {
+                remaining.remove(id)
+                restoredAny = true
+            }
         }
+        SharedState.planLimitPausedRuleIDs = remaining
+        planLimitPausedRuleIDs = remaining
+        refresh()
+        return restoredAny
     }
+
+#if DEBUG && targetEnvironment(simulator)
+    func startDebugActiveFocusPreview() {
+        simulatorScreenTimeAuthorized = true
+        simulatorQuickCount = 4
+        let now = Date.now
+        let end = now.addingTimeInterval(24 * 60 + 18)
+        QuickFocus.begin(FamilyActivitySelection(), until: end, lockMode: .deepLock, startedAt: now.addingTimeInterval(-42))
+        quickLockMode = .deepLock
+        refresh()
+    }
+#endif
 
     func refresh() {
         Task { [weak self] in await self?.refreshNotificationSettings() }
@@ -1723,8 +1761,16 @@ final class AppModel: NSObject, ObservableObject {
         enabledRuleIDs = Set(current.effectiveRules.map(\.rule.id))
         activeRuleID = current.effectiveRules.first?.rule.id ?? current.rule?.id
         isFocused = screenTimeAuthorized && activeRuntimes.contains { isRuntimeEntryShielding($0) }
+        planLimitPausedRuleIDs = SharedState.planLimitPausedRuleIDs
         focusStats = FocusStatsStore.snapshot()
         insightsSnapshot = FocusStatsStore.insightsSnapshot()
+        if SharedState.pendingPlanDowngrade, !isRunningPendingDowngrade,
+           !isFocused, quickEndsAt == nil, intervalState == nil {
+            isRunningPendingDowngrade = true
+            defer { isRunningPendingDowngrade = false }
+            pauseAutomationWhenAccessExpired()
+            return
+        }
         armScheduleBoundaryRefresh()
     }
 

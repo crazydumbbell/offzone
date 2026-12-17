@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="home_your_space">あなたの空間</string>
+    <string name="home_your_space">集中</string>
     <string name="home_new_rule">+ 新しいルール</string>
     <string name="home_scheduled">予約済み</string>
     <string name="home_starts_at">%1$sに開始</string>

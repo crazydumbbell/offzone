@@ -34,7 +34,7 @@
     <string name="account_no_purchase">No active Pro subscription was found.</string>
     <string name="account_plans_unavailable">Plans are not available right now.</string>
     <string name="account_play_confirms">Google Play confirms eligibility, final price and billing dates before you subscribe.</string>
-    <string name="account_subscribe">Subscribe</string>
+    <string name="account_subscribe">Subscribe now</string>
     <string name="account_restore">Restore purchases</string>
     <string name="account_manage">Manage subscription</string>
     <string name="account_manage_account">Manage account</string>
@@ -74,12 +74,12 @@
     <string name="feedback_send_failed">Could not send feedback right now. Check your connection and try again.</string>
     <string name="feedback_open_github">Open GitHub Issues</string>
     <string name="account_pro_restored">Pro restored. Full access is unlocked.</string>
-    <string name="account_signed_in_no_pro">Signed in as %1$s. No active Offzone Pro on this account. Choose a plan or keep free basics.</string>
+    <string name="account_signed_in_no_pro">Signed in as %1$s. No active Offzone Pro on this account. Choose a plan or continue with free basics.</string>
     <string name="account_reset_dialog_body">Enter your email to receive a password reset link.</string>
     <string name="starter_expired_title">Your 14-day free access ended</string>
     <string name="starter_expired_summary">%1$s focused · %2$d sessions completed on this device.</string>
     <string name="starter_expired_empty_summary">Your rules and local journal stay on this device.</string>
-    <string name="free_basics_continue">Keep free basics</string>
+    <string name="free_basics_continue">Continue with free basics</string>
     <string name="free_basics_badge">Free basics</string>
     <string name="free_basics_journal_upgrade">Upgrade to write new weekly plans and reflections.</string>
     <string name="lock_mode_pro_tag">Pro</string>

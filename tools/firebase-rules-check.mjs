@@ -150,6 +150,79 @@ for (const [field, value] of [
 await check('unlisted collection rejected', () =>
   commit(verifiedOwner, goalWrite('purchases/owner', { goal: { stringValue: 'work' } })), false);
 
+// starterStartedAt server-side anchor rules (N14): monotonic min(), valid epoch ms bounds, no stripping.
+const nowMs = Date.now();
+const initialAnchor = nowMs - 3 * 86400000;
+await check('verified owner sets valid starterStartedAt anchor', () =>
+  commit(verifiedOwner, goalWrite('users/owner', {
+    goal: { stringValue: 'work' },
+    starterStartedAt: { integerValue: String(initialAnchor) },
+  })), true);
+await check('starterStartedAt cannot be pushed forward on update', () =>
+  commit(verifiedOwner, goalWrite('users/owner', {
+    goal: { stringValue: 'work' },
+    starterStartedAt: { integerValue: String(initialAnchor + 86400000) },
+  })), false);
+await check('starterStartedAt cannot be stripped once set', () =>
+  commit(verifiedOwner, goalWrite('users/owner', {
+    goal: { stringValue: 'work' },
+  })), false);
+await check('starterStartedAt can sync to an earlier valid anchor', () =>
+  commit(verifiedOwner, goalWrite('users/owner', {
+    goal: { stringValue: 'work' },
+    starterStartedAt: { integerValue: String(initialAnchor - 86400000) },
+  })), true);
+await check('starterStartedAt below minimum epoch rejected', () =>
+  commit(verifiedOwner, goalWrite('users/owner', {
+    goal: { stringValue: 'work' },
+    starterStartedAt: { integerValue: '1699999999999' },
+  })), false);
+await check('starterStartedAt far in the future rejected', () =>
+  commit(verifiedOwner, goalWrite('users/owner', {
+    goal: { stringValue: 'work' },
+    starterStartedAt: { integerValue: String(nowMs + 3 * 86400000) },
+  })), false);
+await check('starterStartedAt non-int string rejected', () =>
+  commit(verifiedOwner, goalWrite('users/owner', {
+    goal: { stringValue: 'work' },
+    starterStartedAt: { stringValue: String(initialAnchor) },
+  })), false);
+
+// userFeedback rules (N19): write-only, signed-out allowed for account-free/sign-in-error reports, uid bound.
+function feedbackWrite(id, fields) {
+  return {
+    update: { name: `${docsRoot}/userFeedback/${id}`, fields },
+    updateTransforms: [{ fieldPath: 'createdAt', setToServerValue: 'REQUEST_TIME' }],
+  };
+}
+await check('signed-out valid feedback create allowed', () =>
+  commit(anonymous, feedbackWrite('fb-anon-1', {
+    category: { stringValue: 'bug' },
+    message: { stringValue: 'Cannot sign in on iOS' },
+    platform: { stringValue: 'ios' },
+    appVersion: { stringValue: '3.0.1 (16)' },
+    locale: { stringValue: 'en' },
+  })), true);
+await check('signed-out feedback cannot spoof uid', () =>
+  commit(anonymous, feedbackWrite('fb-anon-spoof', {
+    category: { stringValue: 'bug' },
+    message: { stringValue: 'Spoofed uid report' },
+    platform: { stringValue: 'ios' },
+    appVersion: { stringValue: '3.0.1 (16)' },
+    locale: { stringValue: 'en' },
+    uid: { stringValue: 'owner' },
+  })), false);
+await check('whitespace-only feedback message rejected', () =>
+  commit(anonymous, feedbackWrite('fb-ws', {
+    category: { stringValue: 'bug' },
+    message: { stringValue: '     ' },
+    platform: { stringValue: 'ios' },
+    appVersion: { stringValue: '3.0.1 (16)' },
+    locale: { stringValue: 'en' },
+  })), false);
+await check('feedback read denied even for authenticated owner', () =>
+  docGet(verifiedOwner, 'userFeedback/fb-anon-1'), false);
+
 // Seed server-only purchaseAccounts documents using the emulator admin token.
 for (const [path, fields] of [
   ['purchaseAccounts/owner', { deleted: { booleanValue: false } }],

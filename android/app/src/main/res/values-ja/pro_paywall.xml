@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="pro_headline_work">集中する余白をつくろう。</string>
-    <string name="pro_headline_rest">穏やかな夜の余白をつくろう。</string>
-    <string name="pro_headline_presence">今この瞬間の余白をつくろう。</string>
-    <string name="pro_headline_personal">自分のための余白をつくろう。</string>
-    <string name="pro_benefit_plan">削除防止のディープロックと45秒の呼吸待機で衝動を防止。</string>
-    <string name="pro_benefit_journal">VPN不要の同時ルール最大10件・1日制限・15/25/50/90分・ポモドーロ。</string>
-    <string name="pro_benefit_review">iOS・Android共通アカウント、買い切りプラン、端末内保存のふりかえり。</string>
+    <string name="pro_headline_work">深い集中時間をしっかり守ろう。</string>
+    <string name="pro_headline_rest">夜の時間を通知やSNSから守ろう。</string>
+    <string name="pro_headline_presence">目の前の時間に向き合おう。</string>
+    <string name="pro_headline_personal">自分の大切な時間を守ろう。</string>
+    <string name="pro_benefit_plan">強制停止・再起動でも維持されるディープロック</string>
+    <string name="pro_benefit_journal">最大10件の同時ルール・1日制限・150mエリア</string>
+    <string name="pro_benefit_review">iOS・Android共通で15〜90分集中＆ポモドーロ</string>
     <string name="pro_tomorrow">明日</string>
     <plurals name="pro_days">
         <item quantity="other">%d日</item>

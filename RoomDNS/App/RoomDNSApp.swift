@@ -21,6 +21,21 @@ struct RoomDNSApp: App {
     @StateObject private var model = AppModel.shared
     @StateObject private var account = AccountStore()
 
+    init() {
+        let ink = UIColor { traits in
+            let hex: UInt32 = traits.userInterfaceStyle == .dark ? 0xF2EFE4 : 0x1F2A22
+            return UIColor(
+                red: CGFloat((hex >> 16) & 0xFF) / 255.0,
+                green: CGFloat((hex >> 8) & 0xFF) / 255.0,
+                blue: CGFloat(hex & 0xFF) / 255.0,
+                alpha: 1.0
+            )
+        }
+        let appearance = UINavigationBar.appearance()
+        appearance.largeTitleTextAttributes = [.foregroundColor: ink]
+        appearance.titleTextAttributes = [.foregroundColor: ink]
+    }
+
     var body: some Scene {
         WindowGroup {
             ContentView(model: model)

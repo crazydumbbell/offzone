@@ -46,11 +46,9 @@ internal object ProPlans {
         return if (yearly.micros < full) ((full - yearly.micros) * 100 / full).toInt() else null
     }
 
-    /** The plan that is preselected, and whose trial the intro steps talk about: a plan with a store trial first (monthly wins a tie, D-50), then yearly, then the first plan. */
-    fun defaultPlan(plans: List<ProPlan>): ProPlan? {
-        val trials = plans.filter { it.trialDays != null }
-        return trials.firstOrNull { !it.annual && !it.lifetime } ?: trials.firstOrNull() ?: plans.firstOrNull { it.annual } ?: plans.firstOrNull()
-    }
+    /** Explicitly defaults to annual so yearly stays primary regardless of store intro trials. */
+    fun defaultPlan(plans: List<ProPlan>): ProPlan? =
+        plans.firstOrNull { it.annual } ?: plans.firstOrNull { !it.lifetime } ?: plans.firstOrNull()
 
     /** Cards in display order: the default plan on top, the others after it (yearly -> lifetime -> monthly). */
     fun ordered(plans: List<ProPlan>): List<ProPlan> {

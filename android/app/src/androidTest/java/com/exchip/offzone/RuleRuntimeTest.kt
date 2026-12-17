@@ -18,7 +18,9 @@ class RuleRuntimeTest {
         instrumentation.runOnMainSync {
             FocusController.initialize(instrumentation.targetContext)
             val wasConnected = FocusController.state.value.connected
+            val originalProvider = FocusController.fullAccessProvider
             try {
+                FocusController.fullAccessProvider = { true }
                 FocusController.stop()
                 FocusController.connect()
                 assertEquals(R.string.engine_reconnected, FocusController.state.value.message)
@@ -36,6 +38,7 @@ class RuleRuntimeTest {
                 assertNull(FocusController.state.value.session)
                 assertEquals(R.string.engine_storage_error, FocusController.state.value.message)
             } finally {
+                FocusController.fullAccessProvider = originalProvider
                 FocusController.stop()
                 if (!wasConnected) FocusController.disconnect()
             }
@@ -52,10 +55,12 @@ class RuleRuntimeTest {
         val backup = preferences.getString("original", null)
         instrumentation.runOnMainSync {
             FocusController.initialize(context)
+            val originalProvider = FocusController.fullAccessProvider
             val store = FocusController.ruleStore
             val rule = FocusRule(name = "Runtime check", packages = setOf(instrumentation.context.packageName),
                 startMinutes = 0, endMinutes = 1439, latitude = 37.0, longitude = 127.0)
             try {
+                FocusController.fullAccessProvider = { true }
                 assertTrue(store.save(rule))
                 assertTrue(FocusController.activateRule(rule.id))
                 assertTrue(store.save(rule.copy(name = "Edited but not applied")))
@@ -90,6 +95,7 @@ class RuleRuntimeTest {
                 assertFalse(store.save(rule))
                 assertEquals("broken-original", preferences.getString("saved", null))
             } finally {
+                FocusController.fullAccessProvider = originalProvider
                 FocusController.pauseRule()
                 preferences.edit().apply {
                     if (saved == null) remove("saved") else putString("saved", saved)

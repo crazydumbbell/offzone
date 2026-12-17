@@ -1,11 +1,11 @@
 <resources>
-    <string name="pro_headline_work">Make room for your focus.</string>
-    <string name="pro_headline_rest">Make room for calmer evenings.</string>
-    <string name="pro_headline_presence">Make room for being here.</string>
-    <string name="pro_headline_personal">Make room for yourself.</string>
-    <string name="pro_benefit_plan">Deep Lock with uninstall protection and 45s breathing delay.</string>
-    <string name="pro_benefit_journal">Up to 10 concurrent VPN-free rules, daily limits, 15/25/50/90 min &amp; Pomodoro.</string>
-    <string name="pro_benefit_review">One account across iOS &amp; Android, Lifetime option, and on-device reflections.</string>
+    <string name="pro_headline_work">Protect your deep focus blocks.</string>
+    <string name="pro_headline_rest">Keep evenings off your feed.</string>
+    <string name="pro_headline_presence">Stay with the people in front of you.</string>
+    <string name="pro_headline_personal">Keep your time for what matters.</string>
+    <string name="pro_benefit_plan">Deep Lock across force-stop &amp; reboot</string>
+    <string name="pro_benefit_journal">Up to 10 concurrent rules, daily limits &amp; 150 m zone</string>
+    <string name="pro_benefit_review">15–90 min focus &amp; Pomodoro across iOS &amp; Android</string>
     <string name="pro_tomorrow">Tomorrow</string>
     <plurals name="pro_days">
         <item quantity="one">%d day</item>

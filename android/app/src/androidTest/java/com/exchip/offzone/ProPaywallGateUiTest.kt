@@ -95,7 +95,7 @@ class ProPaywallGateUiTest {
             // Safety Invariant: an active focus session ALWAYS shows Restore access over the paywall even without Pro.
             instrumentation.runOnMainSync {
                 FocusController.connect()
-                assertTrue(FocusController.start(setOf(instrumentation.context.packageName), 15))
+                assertTrue(FocusController.start(setOf(instrumentation.context.packageName), ProAccessGate.FREE_SINGLE_DURATION_MINUTES, lockMode = FocusLockMode.FLEXIBLE))
             }
             awaitSelector(By.text(context.getString(R.string.home_in_focus)), "in focus")
             awaitSelector(By.text(context.getString(R.string.restore)), "restore access")
@@ -163,7 +163,9 @@ class ProPaywallGateUiTest {
             )
             awaitSelector(By.text(context.getString(R.string.starter_expired_title)), "expired starter title", 12_000)
             awaitSelector(By.text(context.getString(R.string.pro_benefit_plan)), "3.0.1 benefit row")
-            awaitSelector(By.text(context.getString(R.string.free_basics_continue)), "keep free basics")
+            awaitSelector(By.text(context.getString(R.string.free_basics_continue)), "continue with free basics")
+            assertFalse("Expired paywall must hide Start free trial", visible(By.text(context.getString(R.string.pro_start_trial))))
+            assertFalse("Expired paywall must hide Due today", visible(By.textContains("Due today")))
             device.findObject(By.text(context.getString(R.string.free_basics_continue)))!!.click()
             device.waitForIdle(1_000)
             awaitSelector(By.text(context.getString(R.string.home_your_space)), "home after free basics")
@@ -184,6 +186,48 @@ class ProPaywallGateUiTest {
                 restore(onboarding, originalOnboarding)
                 restore(rules, originalRules)
                 restore(starter, originalStarter)
+            }
+        }
+    }
+
+    @Test fun expiredPreviewPaywallShowsRealPricesAndFreeBasicsWithoutTrialCopy() {
+        assumeTrue("Isolated emulator only", Build.MODEL.contains("sdk") || Build.FINGERPRINT.contains("generic"))
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val device = UiDevice.getInstance(instrumentation)
+        fun visible(selector: BySelector): Boolean {
+            if (Build.VERSION.SDK_INT >= 33) {
+                instrumentation.getUiAutomation(androidx.test.uiautomator.Configurator.getInstance().uiAutomationFlags).clearCache()
+            }
+            return device.hasObject(selector)
+        }
+        fun awaitSelector(selector: BySelector, label: String, timeout: Long = 8_000) {
+            val deadline = SystemClock.elapsedRealtime() + timeout
+            while (SystemClock.elapsedRealtime() < deadline) {
+                if (visible(selector)) return
+                SystemClock.sleep(150)
+            }
+            assertTrue("Missing $label", visible(selector))
+        }
+        try {
+            context.startActivity(
+                Intent(context, MainActivity::class.java)
+                    .putExtra("offzone_preview_paywall", "expired")
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
+            )
+            awaitSelector(By.text(context.getString(R.string.starter_expired_title)), "expired starter title")
+            awaitSelector(By.textContains("$29.99"), "yearly price")
+            awaitSelector(By.textContains("$89.99"), "lifetime price")
+            awaitSelector(By.textContains("$4.99"), "monthly price")
+            awaitSelector(By.text(context.getString(R.string.pro_lifetime_ratio)), "lifetime comparison")
+            awaitSelector(By.text(context.getString(R.string.pro_free_basics_row)), "free basics row")
+            assertFalse("Clean expired preview hides debug preview banner", visible(By.text(context.getString(R.string.pro_preview_note))))
+            assertFalse("Expired preview hides Start free trial", visible(By.text(context.getString(R.string.pro_start_trial))))
+            assertFalse("Expired preview hides Due today", visible(By.textContains("Due today")))
+        } finally {
+            instrumentation.runOnMainSync {
+                ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED)
+                    .toList().forEach { it.finish() }
             }
         }
     }

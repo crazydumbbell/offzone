@@ -34,8 +34,8 @@
     <string name="goal_rest">휴식</string>
     <string name="goal_presence">함께하는 시간</string>
     <string name="goal_personal">나만의 시간</string>
-    <string name="onboarding_title">앱 제한 \'무시하기\', 이제 그만.</string>
-    <string name="onboarding_detail">앱 삭제 방지 완전 잠금·뽀모도로·무VPN 하루 한도. 가입·카드 없이 14일 무료.</string>
+    <string name="onboarding_title">집중 중엔 끌 수 없는 앱 차단.</string>
+    <string name="onboarding_detail">강제 종료와 재부팅에도 풀리지 않는 완전 잠금. 카드 없이 14일 무료.</string>
     <string name="onboarding_start">시작하기</string>
     <string name="onboarding_continue">계속</string>
     <string name="nook_description">집중을 함께하는 누크 고양이</string>

@@ -127,10 +127,10 @@ struct WelcomeHeroPreview: View {
     }
 
     private let specs: [TileSpec] = [
-        .init(index: 1, x: -94, y: -42, rotation: -12, size: 54),
-        .init(index: 2, x: 96, y: -48, rotation: 10, size: 50),
-        .init(index: 3, x: -86, y: 48, rotation: 7, size: 52),
-        .init(index: 4, x: 92, y: 50, rotation: -8, size: 56)
+        .init(index: 1, x: -102, y: -58, rotation: -12, size: 60),
+        .init(index: 2, x: 102, y: -62, rotation: 10, size: 56),
+        .init(index: 3, x: -92, y: 66, rotation: 7, size: 58),
+        .init(index: 4, x: 96, y: 68, rotation: -8, size: 62)
     ]
 
     var body: some View {
@@ -143,12 +143,12 @@ struct WelcomeHeroPreview: View {
             }
         } label: {
             GeometryReader { geo in
-                let scale = min(1.08, max(0.76, geo.size.width / 320))
+                let scale = min(1.16, max(0.84, geo.size.width / 320))
                 let expanded = reduceMotion || spread
                 ZStack {
                     Circle()
                         .fill(Color.roomMint)
-                        .frame(width: 172 * scale, height: 172 * scale)
+                        .frame(width: 214 * scale, height: 214 * scale)
                         .scaleEffect(expanded ? 1 : 0.86)
 
                     ForEach(specs, id: \.index) { spec in
@@ -172,7 +172,7 @@ struct WelcomeHeroPreview: View {
                     Image(OffzoneNookFullBody.welcome.assetName)
                         .resizable()
                         .scaledToFit()
-                        .frame(height: 152 * scale)
+                        .frame(height: 196 * scale)
                         .scaleEffect(expanded ? 1 : 0.94)
                         .animation(reduceMotion ? nil : OffzoneMotion.stateMorph, value: spread)
                 }
@@ -182,7 +182,7 @@ struct WelcomeHeroPreview: View {
         .buttonStyle(TactileButtonStyle(scale: 0.985))
         .sensoryFeedback(.selection, trigger: pulse)
         .frame(maxWidth: .infinity)
-        .frame(height: 196)
+        .frame(height: 332)
         .background(Color.roomButter, in: RoundedRectangle(cornerRadius: 24))
         .accessibilityLabel(roomString("Say hello to Nook Cat"))
         .accessibilityHint(roomString("welcome_preview_hint"))
@@ -237,13 +237,12 @@ struct SlidingSegmentPicker<Option: Identifiable & Hashable>: View {
                         }
                     }
                     .font(.suit(.subheadline, weight: isSelected ? .bold : .medium))
-                    .foregroundStyle(isSelected ? Color.roomInk : Color.roomInkSecondary)
-                    .frame(maxWidth: .infinity, minHeight: 38)
+                    .foregroundStyle(isSelected ? Color.roomOnAccent : Color.roomInk)
+                    .frame(maxWidth: .infinity, minHeight: 40)
                     .background {
                         if isSelected {
                             Capsule()
-                                .fill(Color.roomCard)
-                                .shadow(color: Color.black.opacity(0.06), radius: 2, y: 1)
+                                .fill(Color.roomAccent)
                                 .matchedGeometryEffect(id: "segmentThumb", in: thumbNamespace)
                         }
                     }
@@ -254,6 +253,9 @@ struct SlidingSegmentPicker<Option: Identifiable & Hashable>: View {
             }
         }
         .padding(4)
-        .background(Color.roomLine, in: Capsule())
+        .background(Color.roomCanvas, in: Capsule())
+        .overlay {
+            Capsule().strokeBorder(Color.roomOutline, lineWidth: 1)
+        }
     }
 }

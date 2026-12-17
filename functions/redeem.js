@@ -73,3 +73,83 @@ export async function grantLifetimePro({
     throw new RedeemError('upstream-error', 503, 'Could not grant Pro access right now. Please retry.');
   }
 }
+
+export async function executePromoRedemption({
+  db,
+  uid,
+  codeHash,
+  secretValue,
+  project,
+  grantFn = grantLifetimePro,
+  now = Date.now,
+  deleteFieldValue,
+}) {
+  const codeRef = db.collection('promoCodes').doc(codeHash);
+  const accountRef = db.collection('purchaseAccounts').doc(uid);
+
+  const claim = await db.runTransaction(async tx => {
+    const [ownerDoc, codeDoc] = await Promise.all([tx.get(accountRef), tx.get(codeRef)]);
+    if (ownerDoc.get('deleted')) {
+      throw new RedeemError('unauthenticated', 401, 'Account deleted.');
+    }
+    if (!codeDoc.exists) {
+      throw new RedeemError('invalid-code', 404, 'Code not found. Check for typos and try again.');
+    }
+    const data = codeDoc.data() || {};
+    if (data.status === 'redeemed') {
+      if (data.redeemedBy === uid) return { state: 'already-owned', batch: data.batch || null };
+      throw new RedeemError('already-redeemed', 409, 'This code has already been redeemed.');
+    }
+    if (data.status === 'pending') {
+      if (data.redeemedBy === uid) return { state: 'retry-grant', batch: data.batch || null };
+      throw new RedeemError('already-redeemed', 409, 'This code is currently being redeemed.');
+    }
+    if (data.status !== 'available') {
+      throw new RedeemError('invalid-code', 404, 'Code is not active.');
+    }
+    tx.update(codeRef, {
+      status: 'pending',
+      redeemedBy: uid,
+      claimedAt: now(),
+    });
+    return { state: 'grant', batch: data.batch || null };
+  });
+
+  if (claim.state !== 'already-owned') {
+    try {
+      await grantFn({ uid, secret: secretValue, project });
+    } catch (grantError) {
+      // Roll back the pending lock if RevenueCat grant fails so the code does not stay
+      // permanently pinned to this UID and can be retried cleanly.
+      try {
+        await db.runTransaction(async tx => {
+          const latest = await tx.get(codeRef);
+          if (!latest.exists) return;
+          const data = latest.data() || {};
+          if (data.status === 'pending' && (data.redeemedBy === uid || data.claimedBy === uid)) {
+            tx.update(codeRef, {
+              status: 'available',
+              redeemedBy: deleteFieldValue(),
+              claimedBy: deleteFieldValue(),
+              claimedAt: deleteFieldValue(),
+            });
+          }
+        });
+      } catch {
+        // Keep the original grant failure as the error returned to the caller.
+      }
+      throw grantError;
+    }
+
+    await codeRef.update({
+      status: 'redeemed',
+      redeemedAt: now(),
+    });
+  }
+
+  return {
+    ok: true,
+    alreadyRedeemed: claim.state === 'already-owned',
+    entitlement: 'offzone_pro',
+  };
+}

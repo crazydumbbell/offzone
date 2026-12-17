@@ -20,7 +20,7 @@
     <string name="disclosure_body">Offzone 使用 Android 无障碍功能来检测打开的应用，统计本机每日限额时长，并在已开启的专注会话或规则生效期间在你选定的应用上覆盖暂停界面。它仅使用应用包名，绝不读取屏幕内容或输入文字。你的选择与使用时长仅留在此设备上，不会发送或分享。你随时可以免费恢复访问，或在 Android 设置中关闭此服务。请在下一页面选择 Offzone 并开启服务。</string>
     <string name="agree">同意并打开设置</string>
     <string name="not_now">暂不设置</string>
-    <string name="service_description">在你开始的专注会话期间暂停所选应用。仅使用应用名称，不读取屏幕内容。随时可免费恢复访问。</string>
+    <string name="service_description">在你开始的专注会话期间暂停所选应用。仅在深度锁定期间检测 Offzone 设置页以防止绕过。免费恢复适用于灵活与 45 秒缓冲会话，深度锁定会保持到计时结束。</string>
     <string name="session_finished">会话已结束，应用已恢复可用。</string>
     <string name="access_restored">已恢复访问，准备好后可再次开始。</string>
     <string name="service_stopped">应用屏蔽已停止，你的会话已结束。</string>
@@ -112,4 +112,14 @@
     <string name="lock_mode_sheet_title">选择锁定强度</string>
     <string name="place_pro_hint">150 米地点条件为 Pro 功能。</string>
     <string name="free_basics_rule_limit">免费基础版最多启用 1 条灵活规则。</string>
+    <string name="a11y_off_deep_lock_title">无障碍服务已关闭 — 重新开启 Offzone 以恢复深度锁定保护。</string>
+    <string name="a11y_off_open_settings">打开设置</string>
+    <string name="rule_paused_plan_limit">免费基础版已暂停 · 需要 Pro</string>
+    <string name="setup_start_25m_now">立即开始 25 分钟专注</string>
+    <string name="setup_create_rule">创建日程规则</string>
+    <string name="pro_free_basics_row">1 条灵活规则 · 25 分钟计时 · 永久免费</string>
+    <string name="pro_lifetime_ratio">年费的 3 倍，一次买断</string>
+    <string name="account_check_failed_title">已登录，但未能验证 Pro</string>
+    <string name="account_retry_pro_check">重试</string>
+    <string name="settings_place_locked_hint">深度锁定进行中。会话结束后可关闭监测。</string>
 </resources>

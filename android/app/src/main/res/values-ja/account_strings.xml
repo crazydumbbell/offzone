@@ -35,7 +35,7 @@
     <string name="account_no_purchase">有効なProサブスクリプションが見つかりませんでした。</string>
     <string name="account_plans_unavailable">現在プランを読み込めません。</string>
     <string name="account_play_confirms">登録前に、適用資格、最終価格、請求日がGoogle Playで確認されます。</string>
-    <string name="account_subscribe">登録する</string>
+    <string name="account_subscribe">今すぐ購読</string>
     <string name="account_restore">購入を復元</string>
     <string name="account_manage">サブスクリプションを管理</string>
     <string name="account_manage_account">アカウントを管理</string>
@@ -75,12 +75,12 @@
     <string name="feedback_send_failed">現在送信できません。接続を確認してもう一度お試しください。</string>
     <string name="feedback_open_github">GitHub Issuesを開く</string>
     <string name="account_pro_restored">Pro を復元しました。すべての機能を利用できます。</string>
-    <string name="account_signed_in_no_pro">%1$s でログインしました。このアカウントに有効な Offzone Pro はありません。プランを選ぶか無料基本モードで続けられます。</string>
+    <string name="account_signed_in_no_pro">%1$s でログインしました。このアカウントに有効な Offzone Pro はありません。プランを選ぶか、無料の基本機能で続けてください。</string>
     <string name="account_reset_dialog_body">パスワード再設定リンクを送るメールアドレスを入力してください。</string>
     <string name="starter_expired_title">14日間の無料利用が終了しました</string>
     <string name="starter_expired_summary">この端末で %1$s 集中・%2$d 回完了しました。</string>
     <string name="starter_expired_empty_summary">ルールと端末内のふりかえりはそのまま残ります。</string>
-    <string name="free_basics_continue">無料基本モードで続ける</string>
+    <string name="free_basics_continue">無料の基本機能で続ける</string>
     <string name="free_basics_badge">無料基本</string>
     <string name="free_basics_journal_upgrade">新しい週間計画とふりかえりの作成には Pro が必要です。</string>
     <string name="lock_mode_pro_tag">Pro</string>

@@ -35,8 +35,8 @@
     <string name="goal_rest">休息</string>
     <string name="goal_presence">相處時光</string>
     <string name="goal_personal">個人時間</string>
-    <string name="onboarding_title">別再輕點「忽略限制」。</string>
-    <string name="onboarding_detail">防移除深度鎖定與番茄鐘封鎖器，免 VPN、免綁卡免費試用 14 天。</string>
+    <string name="onboarding_title">專注期間無法繞過的 App 鎖定。</string>
+    <string name="onboarding_detail">強制停止與重新開機後仍維持深度鎖定，免綁卡免費試用 14 天。</string>
     <string name="onboarding_start">開始使用</string>
     <string name="onboarding_continue">繼續</string>
     <string name="nook_description">Nook 貓咪，你的專注夥伴</string>

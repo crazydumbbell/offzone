@@ -302,8 +302,8 @@ internal fun OffzoneChip(
         colors = FilterChipDefaults.filterChipColors(
             containerColor = WarmIvory,
             labelColor = Ink,
-            selectedContainerColor = Mint,
-            selectedLabelColor = Ink,
+            selectedContainerColor = Pine,
+            selectedLabelColor = OnPine,
         ),
         border = FilterChipDefaults.filterChipBorder(
             enabled = enabled,
@@ -337,7 +337,12 @@ internal object OffzoneIcons {
                 arcToRelative(9f, 9f, 0f, true, true, 0f, 18f)
                 arcToRelative(9f, 9f, 0f, true, true, 0f, -18f)
             }
-            path(fill = SolidColor(Color.Black)) {
+            path(
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 2f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            ) {
                 moveTo(12f, 9f)
                 arcToRelative(3f, 3f, 0f, true, true, 0f, 6f)
                 arcToRelative(3f, 3f, 0f, true, true, 0f, -6f)
@@ -379,7 +384,7 @@ internal object OffzoneIcons {
         strokeIcon("Insights") {
             path(
                 stroke = SolidColor(Color.Black),
-                strokeLineWidth = 2.2f,
+                strokeLineWidth = 2f,
                 strokeLineCap = StrokeCap.Round,
                 strokeLineJoin = StrokeJoin.Round,
             ) {

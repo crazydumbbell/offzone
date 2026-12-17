@@ -132,7 +132,8 @@ fun ProPaywallScreen(
                 onRestoreSession = onRestoreSession,
                 signedIn = preview != "signedout" && (preview != null || account.verified),
                 preview = preview != null,
-                isStarterExpired = isStarterExpired && preview == null && !effectivePro,
+                showPreviewBanner = preview != null && preview != "expired",
+                isStarterExpired = (isStarterExpired && !effectivePro) || preview == "expired",
                 focusStats = focusStats,
                 onContinueFreeBasics = onContinueFreeBasics,
                 resumePlanId = resumePlanId,
@@ -184,10 +185,10 @@ private fun ExpiredStarterSummaryCard(
         border = BorderStroke(1.dp, PineLine),
         modifier = modifier.fillMaxWidth(),
     ) {
-        Column(Modifier.fillMaxWidth().padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
                 stringResource(R.string.starter_expired_title),
-                style = MaterialTheme.typography.titleMedium,
+                style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Bold,
                 color = Ink,
             )
@@ -345,6 +346,7 @@ private fun ProFunnel(
     onRestoreSession: () -> Unit,
     signedIn: Boolean,
     preview: Boolean,
+    showPreviewBanner: Boolean = preview,
     isStarterExpired: Boolean,
     focusStats: FocusStatsSnapshot,
     onContinueFreeBasics: (() -> Unit)?,
@@ -361,7 +363,7 @@ private fun ProFunnel(
     val default = ProPlans.defaultPlan(plans)!!
     val steps = remember(default.trialDays, isStarterExpired) {
         if (!isStarterExpired && default.trialDays != null) listOf(Step.INVITE, Step.REMIND, Step.HOW, Step.PLANS)
-        else listOf(Step.INVITE, Step.PLANS)
+        else listOf(Step.PLANS)
     }
     // Coming back from the sign-in screen that the purchase button opened (D-50): land on the plans step with the same choices.
     val resumed = plans.any { it.id == resumePlanId }
@@ -417,7 +419,7 @@ private fun ProFunnel(
                 }
             }
         }
-        if (preview) Text(stringResource(R.string.pro_preview_note), style = MaterialTheme.typography.bodyMedium, color = InkMuted,
+        if (showPreviewBanner) Text(stringResource(R.string.pro_preview_note), style = MaterialTheme.typography.bodyMedium, color = InkMuted,
             modifier = Modifier.padding(horizontal = 24.dp))
         AnimatedContent(
             targetState = step, modifier = Modifier.weight(1f), label = "pro-step",
@@ -610,14 +612,26 @@ private fun Modifier.reveal(progress: Animatable<Float, AnimationVector1D>, rise
 }
 
 @Composable
-private fun BenefitList(modifier: Modifier = Modifier) {
-    Column(modifier.fillMaxWidth().background(WarmIvory, RoundedCornerShape(24.dp)).border(1.dp, PineHairline, RoundedCornerShape(24.dp))
-        .padding(horizontal = 20.dp, vertical = 8.dp)) {
+private fun BenefitList(modifier: Modifier = Modifier, compact: Boolean = false) {
+    Column(
+        modifier
+            .fillMaxWidth()
+            .background(WarmIvory, RoundedCornerShape(20.dp))
+            .border(1.dp, PineHairline, RoundedCornerShape(20.dp))
+            .padding(horizontal = 16.dp, vertical = if (compact) 6.dp else 10.dp),
+    ) {
         listOf(R.string.pro_benefit_plan, R.string.pro_benefit_journal, R.string.pro_benefit_review).forEachIndexed { index, label ->
-            if (index > 0) HorizontalDivider()
-            Row(Modifier.fillMaxWidth().heightIn(min = 58.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("✓", color = Pine, modifier = Modifier.padding(end = 14.dp))
-                Text(stringResource(label), style = MaterialTheme.typography.bodyLarge)
+            if (index > 0) HorizontalDivider(color = PineHairline, modifier = Modifier.padding(vertical = if (compact) 3.dp else 6.dp))
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = if (compact) 28.dp else 48.dp).padding(vertical = if (compact) 1.dp else 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("✓", color = Pine, fontWeight = FontWeight.Bold, modifier = Modifier.padding(end = 8.dp))
+                Text(
+                    stringResource(label),
+                    style = if (compact) MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp, lineHeight = 16.sp) else MaterialTheme.typography.bodyMedium,
+                    color = Ink,
+                )
             }
         }
     }
@@ -827,15 +841,17 @@ private fun PlansStep(
     val save = ProPlans.savingsPercent(yearly, monthly)
     var burst by remember { mutableIntStateOf(0) }
     LaunchedEffect(Unit) { if (motion) { delay(700); burst++ } }
-    val trial = selected.trialDays
+    val trial = if (isStarterExpired) null else selected.trialDays
     val zero = remember(selected, locale) { ProPlans.money(0, selected.currency, locale) ?: NumberFormat.getNumberInstance(locale).format(0) }
+    val compactPlans = largeFont || isStarterExpired
     StepScaffold(
-        spacing = if (largeFont) 8.dp else 10.dp,
-        bottomPadding = if (largeFont) 8.dp else 10.dp,
+        spacing = if (compactPlans) 6.dp else 10.dp,
+        bottomPadding = if (compactPlans) 6.dp else 10.dp,
         bottom = {
+            HorizontalDivider(color = PineHairline, modifier = Modifier.padding(bottom = 4.dp))
             if (trial != null) Text(stringResource(R.string.pro_due_today, zero), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold,
                 textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().reveal(rememberReveal(520)))
-            if (!signedIn) Text(stringResource(R.string.pro_sign_in_note), style = MaterialTheme.typography.bodyMedium, color = InkMuted,
+            if (!signedIn) Text(stringResource(R.string.pro_sign_in_note), style = MaterialTheme.typography.bodySmall, color = InkMuted,
                 textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
             PrimaryButton(onClick = onPurchase, enabled = !account.busy, modifier = Modifier.fillMaxWidth().reveal(rememberReveal(560))) {
                 if (account.busy) CircularProgressIndicator(Modifier.size(24.dp), color = OnPine, strokeWidth = 2.dp)
@@ -845,12 +861,37 @@ private fun PlansStep(
                     else -> R.string.account_subscribe
                 }))
             }
+            if (isStarterExpired && onContinueFreeBasics != null) {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    TextButton(
+                        onClick = onContinueFreeBasics,
+                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp),
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    ) {
+                        Text(stringResource(R.string.free_basics_continue), style = MaterialTheme.typography.bodySmall, color = Pine, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    }
+                    Text("·", color = InkMuted)
+                    TextButton(
+                        onClick = onRestore,
+                        enabled = !account.busy,
+                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp),
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    ) {
+                        Text(stringResource(R.string.account_restore), style = MaterialTheme.typography.bodySmall, color = InkMuted, maxLines = 1)
+                    }
+                }
+            }
         },
     ) {
         if (isStarterExpired) {
-            ExpiredStarterSummaryCard(focusStats, onContinueFreeBasics)
+            Spacer(Modifier.height(2.dp))
+            ExpiredStarterSummaryCard(focusStats, onContinueFreeBasics = null)
         }
-        PaywallSignedInNoProBanner(account, onContinueFreeBasics)
+        PaywallSignedInNoProBanner(account, onContinueFreeBasics = null)
         if (!largeFont && !compactHeader) {
             val peek = rememberReveal(0, 420)
             Box(Modifier.fillMaxWidth().height(54.dp).graphicsLayer { translationY = (1f - peek.value) * 20.dp.toPx(); alpha = peek.value }, contentAlignment = Alignment.BottomCenter) {
@@ -859,14 +900,16 @@ private fun PlansStep(
         }
         Text(
             stringResource(R.string.pro_plans_title),
-            style = if (largeFont) MaterialTheme.typography.headlineSmall.copy(lineBreak = LineBreak.Heading) else headline(),
+            style = if (compactPlans) MaterialTheme.typography.headlineSmall.copy(lineBreak = LineBreak.Heading) else headline(),
             modifier = Modifier.reveal(rememberReveal(120)),
         )
+        BenefitList(Modifier.reveal(rememberReveal(160)), compact = compactPlans)
         plans.forEachIndexed { i, plan ->
             val badges = buildList {
                 if (plan.lifetime) add(stringResource(R.string.pro_one_time_badge))
                 else if (plan.annual && save != null) { add(stringResource(R.string.pro_best_value)); add(stringResource(R.string.pro_save, save)) }
             }
+            val planTrial = if (isStarterExpired) null else plan.trialDays
             PlanCard(
                 selected = plan.id == selected.id, badges = badges, burst = if (plan.annual) burst else 0,
                 title = stringResource(when {
@@ -876,18 +919,32 @@ private fun PlansStep(
                 }),
                 detail = when {
                     plan.lifetime -> plan.price
-                    plan.trialDays != null -> stringResource(R.string.pro_free_then, pluralStringResource(R.plurals.pro_days, plan.trialDays, plan.trialDays),
+                    planTrial != null -> stringResource(R.string.pro_free_then, pluralStringResource(R.plurals.pro_days, planTrial, planTrial),
                         stringResource(if (plan.annual) R.string.pro_per_year else R.string.pro_per_month, plan.price))
                     else -> stringResource(if (plan.annual) R.string.pro_per_year else R.string.pro_per_month, plan.price)
                 },
                 extra = when {
-                    plan.lifetime -> stringResource(R.string.pro_lifetime_sub)
+                    plan.lifetime -> stringResource(R.string.pro_lifetime_ratio)
                     plan.annual -> ProPlans.perMonth(plan, locale)?.let { stringResource(R.string.pro_per_month, it) }
                     else -> null
                 },
-                compact = largeFont,
+                compact = compactPlans,
                 modifier = Modifier.reveal(rememberReveal(240 + 90 * i), 24.dp),
                 onClick = { onSelect(plan); if (plan.annual && plan.id != selected.id) burst++ },
+            )
+        }
+        Surface(
+            color = WarmIvory,
+            shape = RoundedCornerShape(14.dp),
+            border = BorderStroke(1.dp, PineHairline),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text(
+                stringResource(R.string.pro_free_basics_row),
+                style = MaterialTheme.typography.bodySmall,
+                color = InkMuted,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
             )
         }
         account.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
@@ -899,16 +956,20 @@ private fun PlansStep(
                 stringResource(R.string.account_play_confirms),
                 stringResource(R.string.account_journal_local),
             ).joinToString(" "),
-            style = MaterialTheme.typography.bodySmall,
+            style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp, lineHeight = 14.sp),
             color = InkMuted,
         )
-        PaywallSecondaryActions(
-            busy = account.busy,
-            showsSignIn = AccountIdentity.shouldShowSignInAction(account.uid),
-            onRestore = onRestore,
-            onSignIn = onSignIn,
-            onOpenAccount = onOpenAccount,
-        )
+        if (!(isStarterExpired && onContinueFreeBasics != null)) {
+            PaywallSecondaryActions(
+                busy = account.busy,
+                showsSignIn = AccountIdentity.shouldShowSignInAction(account.uid),
+                onRestore = onRestore,
+                onSignIn = onSignIn,
+                onOpenAccount = onOpenAccount,
+            )
+        } else {
+            PaywallLinksRow(onOpenAccount)
+        }
     }
 }
 

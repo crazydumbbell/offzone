@@ -22,17 +22,26 @@ final class AccountStoreTests: XCTestCase {
         XCTAssertTrue(baseline.hasChanges(plan: editedPlan, reflection: editedReflection))
     }
 
-    func testPendingUnlockRequestIsDurableUntilExplicitCompletion() throws {
-        let directory = FileManager.default.temporaryDirectory
-            .appendingPathComponent("offzone-pending-\(UUID().uuidString)", isDirectory: true)
-        defer { try? FileManager.default.removeItem(at: directory) }
-        let uid = "firebase-user"
-        let sessionID = String(repeating: "a", count: 64)
-        XCTAssertNil(try UnlockPassPendingStore.load(uid: uid, directory: directory))
-        try UnlockPassPendingStore.save(sessionID: sessionID, uid: uid, directory: directory)
-        XCTAssertEqual(try UnlockPassPendingStore.load(uid: uid, directory: directory), sessionID)
-        try UnlockPassPendingStore.remove(uid: uid, directory: directory)
-        XCTAssertNil(try UnlockPassPendingStore.load(uid: uid, directory: directory))
+    @MainActor
+    func testResetIdentitySynchronouslyPreservesStarterAccessAndAnonymousSyncPolicy() {
+        let suiteName = "com.exchip.roomdns.account-reset.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let now = Date.now
+        let start = now.addingTimeInterval(-2 * 86_400)
+        _ = StarterAccessPolicy.ensureStarted(defaults: defaults, now: start)
+
+        let account = AccountStore(bundle: Bundle(for: Self.self), starterDefaults: defaults)
+        account.refreshStarterAccess(now: now)
+        XCTAssertEqual(account.starterRemainingDays, 12)
+
+        account.resetIdentityStateSynchronously(now: now)
+        XCTAssertFalse(account.isPro)
+        XCTAssertEqual(account.starterRemainingDays, 12)
+        XCTAssertTrue(account.hasAppAccess)
+
+        XCTAssertTrue(AccountStore.shouldSyncPurchasesAfterLogin(pendingAnonymousRestore: true))
+        XCTAssertFalse(AccountStore.shouldSyncPurchasesAfterLogin(pendingAnonymousRestore: false))
     }
 
     @MainActor
@@ -75,9 +84,6 @@ final class AccountStoreTests: XCTestCase {
         XCTAssertFalse(account.isSignedIn)
         XCTAssertFalse(account.purchasesConfigured)
         XCTAssertFalse(account.canShowOffer)
-        XCTAssertFalse(account.unlockPassEnabled)
-        XCTAssertFalse(account.canPurchaseUnlockPass)
-        XCTAssertFalse(account.canUseUnlockPass)
         await account.refresh()
         await account.loadOfferings()
         await account.saveGoal("work")
@@ -104,9 +110,6 @@ final class AccountStoreTests: XCTestCase {
         XCTAssertFalse(AccountStore.offerIsReady(ready: true, offeringID: "main", entitlementID: "pro", benefits: [], termsURL: legal, privacyURL: legal))
         XCTAssertFalse(AccountStore.offerIsReady(ready: true, offeringID: "main", entitlementID: "pro", benefits: ["Implemented benefit"], termsURL: nil, privacyURL: legal))
         XCTAssertTrue(AccountStore.offerIsReady(ready: true, offeringID: "main", entitlementID: "pro", benefits: ["Implemented benefit"], termsURL: legal, privacyURL: legal))
-        XCTAssertFalse(AccountStore.unlockIsReady(ready: false, productID: "unlock"))
-        XCTAssertFalse(AccountStore.unlockIsReady(ready: true, productID: ""))
-        XCTAssertTrue(AccountStore.unlockIsReady(ready: true, productID: "unlock"))
     }
 
     func testSDKAndStoreErrorsMapToCleanLocalizedMessages() {
@@ -227,6 +230,34 @@ final class AccountStoreTests: XCTestCase {
             ),
             .none
         )
+        XCTAssertEqual(
+            AccountStore.resolveSignInOutcome(
+                isSignedIn: true, needsEmailVerification: false, hasProAccess: false,
+                email: "free@example.com", accountName: "Free",
+                proCheckFailedMessage: "Timed out.", proCheckConfirmed: false,
+                errorMessage: nil, isChecking: false
+            ),
+            .signedInProCheckFailed(email: "free@example.com", message: "Timed out.")
+        )
+        XCTAssertEqual(
+            AccountStore.resolveSignInOutcome(
+                isSignedIn: true, needsEmailVerification: false, hasProAccess: false,
+                email: "free@example.com", accountName: "Free",
+                proCheckConfirmed: false,
+                errorMessage: nil, isChecking: false
+            ),
+            .signedInProCheckFailed(
+                email: "free@example.com",
+                message: NSLocalizedString("Subscription service is unavailable right now. Please try again.", comment: "")
+            )
+        )
+        XCTAssertTrue(AccountViewPolicy.showsSignInOutcomeBanner(
+            .signedInProCheckFailed(email: "free@example.com", message: "Timed out.")
+        ))
+        XCTAssertFalse(AccountViewPolicy.showsInlineError(
+            "Timed out.",
+            outcome: .signedInProCheckFailed(email: "free@example.com", message: "Timed out.")
+        ))
         XCTAssertEqual(
             AccountStore.resolveSignInOutcome(
                 isSignedIn: false, needsEmailVerification: false, hasProAccess: false,

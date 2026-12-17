@@ -1435,9 +1435,13 @@ final class RestrictionPolicyTests: XCTestCase {
         let lockPath = url.deletingLastPathComponent().appendingPathComponent("runtime.lock").path
         let descriptor = open(lockPath, O_RDWR)
         XCTAssertGreaterThanOrEqual(descriptor, 0)
+        var lockReleased = false
         defer {
-            flock(descriptor, LOCK_UN)
-            close(descriptor)
+            if !lockReleased {
+                flock(descriptor, LOCK_UN)
+                close(descriptor)
+            }
+            SharedState.clearPendingDailyThresholdEvents()
             try? SharedState.disableRule(rule.id)
         }
         XCTAssertEqual(flock(descriptor, LOCK_EX | LOCK_NB), 0)
@@ -1448,6 +1452,16 @@ final class RestrictionPolicyTests: XCTestCase {
 
         XCTAssertEqual(try Data(contentsOf: url), beforeBytes)
         XCTAssertEqual(SharedState.defaults.string(forKey: SharedState.activeLockModeKey), FocusLockMode.deepLock.rawValue)
+        XCTAssertEqual(SharedState.pendingDailyThresholdEvents().count, 1)
+
+        // Once the lock is released, the next reconcile drains the queued threshold event and applies the daily limit.
+        flock(descriptor, LOCK_UN)
+        close(descriptor)
+        lockReleased = true
+        SharedState.reconcileRestrictions(at: .now)
+        XCTAssertTrue(SharedState.pendingDailyThresholdEvents().isEmpty)
+        let drained = try XCTUnwrap(SharedState.activeRules.first { $0.rule.id == rule.id })
+        XCTAssertTrue(drained.isDailyLimitReached(at: .now))
     }
 
     func testAutoStartBoundaryPlusMinusSixtySeconds() throws {
@@ -1498,6 +1512,97 @@ final class RestrictionPolicyTests: XCTestCase {
         SharedState.reconcileRestrictions(at: try utc(10, 1, 0), calendar: calendar)
         runtime = try XCTUnwrap(SharedState.activeRules.first { $0.rule.id == rule.id })
         XCTAssertFalse(runtime.shouldShield(at: try utc(10, 1, 0), hasSelection: true, calendar: calendar))
+    }
+
+    func testAutoStartEarlyIntervalDidStartTenSecondsBeforeBoundaryShieldsImmediately() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try XCTUnwrap(TimeZone(identifier: "UTC"))
+        func utc(_ hour: Int, _ minute: Int, _ second: Int) throws -> Date {
+            try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: 6, day: 15, hour: hour, minute: minute, second: second)))
+        }
+
+        var rule = sampleRule(mode: .anywhere)
+        rule.startMinutes = 9 * 60
+        rule.endMinutes = 10 * 60
+        rule.days = RestrictionPolicy.everyDay
+        rule.autoStart = true
+        rule.lockMode = .flexible
+        let enabled = try SharedState.enableRule(rule)
+        defer { try? SharedState.deactivate() }
+
+        let earlyStart = try utc(8, 59, 50)
+        SharedState.reconcileRestrictions(
+            intervalStarted: true,
+            startedSlot: enabled.slot,
+            at: earlyStart,
+            calendar: calendar
+        )
+        let runtime = try XCTUnwrap(SharedState.activeRules.first { $0.rule.id == rule.id })
+        XCTAssertEqual(runtime.focusOccurrenceStart, try utc(9, 0, 0))
+        XCTAssertTrue(runtime.shouldShield(at: earlyStart, hasSelection: true, calendar: calendar))
+
+        // Follow-up reconcile before the exact minute keeps shielding active.
+        SharedState.reconcileRestrictions(at: try utc(8, 59, 55), calendar: calendar)
+        let stillPending = try XCTUnwrap(SharedState.activeRules.first { $0.rule.id == rule.id })
+        XCTAssertTrue(stillPending.shouldShield(at: try utc(8, 59, 55), hasSelection: true, calendar: calendar))
+    }
+
+    @MainActor
+    func testPlanLimitExpiryPausesExcessRulesAndDefersDuringActiveFocusThenRestores() async throws {
+        let model = AppModel()
+        _ = await model.requestScreenTimeAuthorization()
+        defer {
+            QuickFocus.finish(completed: false)
+            SharedState.planLimitPausedRuleIDs = []
+            SharedState.pendingPlanDowngrade = false
+            try? SharedState.deactivate()
+            try? SharedState.saveRules([])
+            model.refresh()
+        }
+
+        // Create 1 Flexible rule (stays on Free Forever) + 1 Deep Lock rule (paused by plan limit).
+        model.beginNewRuleDraft()
+        model.requestTargetSelection()
+        model.ruleName = "Free flex"
+        model.lockMode = .flexible
+        model.startTime = .now.addingTimeInterval(3600)
+        model.endTime = .now.addingTimeInterval(7200)
+        model.days = RestrictionPolicy.everyDay
+        XCTAssertTrue(model.saveRule(placeMode: .anywhere))
+        let flexID = try XCTUnwrap(model.editingRuleID)
+
+        model.beginNewRuleDraft()
+        model.requestTargetSelection()
+        model.ruleName = "Pro deep"
+        model.lockMode = .deepLock
+        model.startTime = .now.addingTimeInterval(7200)
+        model.endTime = .now.addingTimeInterval(10800)
+        model.days = RestrictionPolicy.everyDay
+        XCTAssertTrue(model.saveRule(placeMode: .anywhere))
+        let deepID = try XCTUnwrap(model.editingRuleID)
+
+        XCTAssertTrue(model.setRuleEnabled(flexID, enabled: true))
+        XCTAssertTrue(model.setRuleEnabled(deepID, enabled: true))
+
+        // While Quick Focus is running, downgrade must defer via pendingPlanDowngrade.
+        model.requestQuickSelection()
+        XCTAssertTrue(model.startQuickFocus(minutes: 25, lockMode: .flexible))
+        model.pauseAutomationWhenAccessExpired()
+        XCTAssertTrue(SharedState.pendingPlanDowngrade)
+        XCTAssertTrue(model.enabledRuleIDs.contains(deepID))
+
+        // Ending focus drains the pending downgrade: keeps Flexible rule, pauses Deep Lock rule.
+        QuickFocus.finish(completed: false)
+        model.refresh()
+        XCTAssertFalse(SharedState.pendingPlanDowngrade)
+        XCTAssertTrue(model.enabledRuleIDs.contains(flexID))
+        XCTAssertFalse(model.enabledRuleIDs.contains(deepID))
+        XCTAssertTrue(model.planLimitPausedRuleIDs.contains(deepID))
+
+        // Restoring Pro re-enables the paused Deep Lock rule automatically.
+        XCTAssertTrue(model.restorePlanLimitPausedRules())
+        XCTAssertTrue(model.enabledRuleIDs.contains(deepID))
+        XCTAssertFalse(model.planLimitPausedRuleIDs.contains(deepID))
     }
 
     func testFocusStatsStoreRecentSummary14Days() throws {

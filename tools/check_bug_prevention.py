@@ -2,18 +2,26 @@
 """
 Offzone Permanent Bug Prevention & Persona State-Machine CI Checker.
 
-Extends the BG-5 persona simulation harness with all BG-1..BG-6 invariants:
-  - BPR-01 .. BPR-13 (auth, offline cache, timeouts, strictest lock, paywall UX,
-    Free Forever floor, expiry guidance, 3-branch sign-in result, docs version & links,
-    10-locale paywall copy)
-  - BPR-ENT          (iOS extension App Group entitlements parity)
-  - BPR-FPS          (no 30fps TimelineView hard cap in RoomDNS/)
-  - BPR-SLOP         (no ProShimmer/proShimmer/.shimmer CTA slop or pro_eyebrow abuse)
-  - BPR-DEEP-ANDROID (FocusAccessibilityService.onInterrupt must not call FocusController.stop)
-  - BPR-EXT-LOCK     (DeviceActivityMonitorExtension / RestrictionState must not blindly clearRestrictions on transient lock failure)
-  - 5 core persona state machines (P1..P5) + JSON report output (--json-out)
+Enforces 24 static code, resource, entitlement, and docs invariants:
+  - BPR-01 .. BPR-13   (auth, offline cache, timeouts, strictest lock, paywall UX,
+                        Free Forever floor, expiry guidance, 3-branch sign-in result,
+                        docs version/links/pricing, 10-locale paywall copy)
+  - BPR-ENT            (iOS extension App Group entitlements parity)
+  - BPR-FPS            (no 30fps TimelineView hard cap in RoomDNS/)
+  - BPR-SLOP           (no ProShimmer/proShimmer/.shimmer CTA slop or pro_eyebrow abuse)
+  - BPR-DEEP-ANDROID   (FocusAccessibilityService.onInterrupt must not call FocusController.stop)
+  - BPR-EXT-LOCK       (DeviceActivityMonitorExtension / RestrictionState must not blindly clearRestrictions on transient lock failure)
+  - BPR-DEEP-ESCAPE    (Android restoreByUser Deep Lock guard must not depend on connected; stopPlaceMonitoring must not call stopInternal)
+  - BPR-CLAIM-PARITY   (Android string resources must not claim uninstall protection without implementation)
+  - BPR-DOWNGRADE      (Both iOS & Android pause rules beyond Free Forever floor on access expiry)
+  - BPR-OUTCOME-FAIL   (RC failure paths on iOS & Android must not misclassify as SIGNED_IN_NO_PRO / .signedInNoPro)
+  - BPR-EXT-EVENT      (iOS RestrictionState extension write failure must queue daily threshold events for next reconcile)
+  - BPR-120FPS         (If docs claim 120fps, RoomDNS/Info.plist must enable CADisableMinimumFrameDurationOnPhone)
 
-Read-only against app code: never mutates production sources, signing state, or simulators.
+Persona scores are calculated strictly from linked static BPR pass ratios (85%)
+plus automated test-suite presence (15%) — zero hardcoded score constants.
+Real-device UX, visual QA, and WTP scores must come from external audits, XCUITest,
+and Android instrumented tests.
 
 Usage:
   python3 tools/check_bug_prevention.py
@@ -29,10 +37,15 @@ import re
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Tuple
 from urllib.parse import urlsplit
 
 ROOT = Path(__file__).resolve().parent.parent
+
+SCORE_DISCLAIMER = (
+    "코드 정적 불변식 통과 비율(85%) + 자동 테스트 존재 비율(15%) 기반 점수입니다. "
+    "실기기 UX·시각 QA·WTP 점수는 외부 감사/XCUITest/계측 테스트 결과를 참조하세요."
+)
 
 
 def read(rel: str) -> str:
@@ -52,6 +65,49 @@ def line_of(rel: str, pattern: str, flags: int = 0) -> Optional[int]:
     if not m:
         return None
     return text.count("\n", 0, m.start()) + 1
+
+
+def extract_brace_block(text: str, start_pattern: str, flags: int = 0) -> Optional[str]:
+    """Extract the full `{ ... }` body following the first match of start_pattern."""
+    m = re.search(start_pattern, text, flags)
+    if not m:
+        return None
+    open_idx = text.find("{", m.end() - 1)
+    if open_idx == -1:
+        return None
+    depth = 0
+    in_str: Optional[str] = None
+    escaped = False
+    i = open_idx
+    n = len(text)
+    while i < n:
+        ch = text[i]
+        if in_str:
+            if escaped:
+                escaped = False
+            elif ch == "\\":
+                escaped = True
+            elif ch == in_str:
+                in_str = None
+        else:
+            if ch == "/" and i + 1 < n and text[i + 1] == "/":
+                nl = text.find("\n", i)
+                i = n if nl == -1 else nl
+                continue
+            if ch == "/" and i + 1 < n and text[i + 1] == "*":
+                end_c = text.find("*/", i + 2)
+                i = n if end_c == -1 else end_c + 2
+                continue
+            if ch in ('"', "'"):
+                in_str = ch
+            elif ch == "{":
+                depth += 1
+            elif ch == "}":
+                depth -= 1
+                if depth == 0:
+                    return text[m.start():i + 1]
+        i += 1
+    return None
 
 
 @dataclass
@@ -83,6 +139,7 @@ class PersonaReport:
     summary: str
     transitions: List[Transition] = field(default_factory=list)
     scores: Dict[str, int] = field(default_factory=dict)
+    dimension_breakdown: Dict[str, Dict[str, object]] = field(default_factory=dict)
     blockers: List[str] = field(default_factory=list)
     improvements: List[str] = field(default_factory=list)
 
@@ -120,6 +177,23 @@ def check_docs_local_links() -> List[str]:
     return broken
 
 
+def detect_test_presence() -> Dict[str, bool]:
+    """Inspect real automated test suites present in the repository."""
+    pbxproj = read("RoomDNS.xcodeproj/project.pbxproj")
+    ios_unit_files = list((ROOT / "RoomDNSTests").glob("*Tests.swift"))
+    ios_ui_files = list((ROOT / "RoomDNSUITests").glob("*Tests.swift"))
+    and_unit_files = list((ROOT / "android/app/src/test").rglob("*Test.kt"))
+    and_ui_files = list((ROOT / "android/app/src/androidTest").rglob("*Test.kt"))
+    fn_test_files = list((ROOT / "functions").glob("*.test.js")) + list((ROOT / "functions/test").glob("*.test.js"))
+    return {
+        "ios_unit": len(ios_unit_files) >= 3,
+        "ios_ui": ("ui-testing" in pbxproj) and len(ios_ui_files) >= 1,
+        "android_unit": len(and_unit_files) >= 3,
+        "android_ui": len(and_ui_files) >= 5,
+        "functions_unit": len(fn_test_files) >= 3,
+    }
+
+
 def check_invariants() -> List[InvariantResult]:
     ios_account = "RoomDNS/App/AccountStore.swift"
     ios_account_views = "RoomDNS/App/AccountViews.swift"
@@ -129,6 +203,7 @@ def check_invariants() -> List[InvariantResult]:
     ios_onboarding = "RoomDNS/App/OnboardingProfile.swift"
     ios_restriction = "RoomDNS/Shared/RestrictionState.swift"
     ios_monitor = "Extensions/DeviceActivityMonitor/DeviceActivityMonitorExtension.swift"
+    ios_info_plist = "RoomDNS/Info.plist"
     and_account = "android/app/src/main/java/com/exchip/offzone/AccountStore.kt"
     and_account_screen = "android/app/src/main/java/com/exchip/offzone/AccountScreen.kt"
     and_paywall = "android/app/src/main/java/com/exchip/offzone/ProPaywallScreen.kt"
@@ -177,11 +252,11 @@ def check_invariants() -> List[InvariantResult]:
     # BPR-03: Strictest lock precedence (Deep Lock > 45s delay > Flexible) in both engine and UI
     ios_ui_strict = has_regex(ios_model, r"modes\.max \{ \$0\.precedenceRank < \$1\.precedenceRank \}")
     and_ui_all_bug = has_regex(and_main, r"activeRuleSessions\.values\.all \{ it\.lockMode == FocusLockMode\.DEEP_LOCK \}")
-    and_restore_block = re.search(r"fun restoreByUser\([\s\S]{0,1800}", read(and_fc))
+    and_restore_body = extract_brace_block(read(and_fc), r"fun restoreByUser\s*\(") or ""
     and_restore_msg_bug = bool(
-        and_restore_block
-        and re.search(r"if \(!changed\) return false[\s\S]{0,1200}message = R\.string\.access_restored", and_restore_block.group(0))
-        and not re.search(r"hasDeepLock|deepLockRemaining|partial", and_restore_block.group(0), re.I)
+        and_restore_body
+        and re.search(r"if \(!changed\) return false[\s\S]{0,1200}message = R\.string\.access_restored", and_restore_body)
+        and not re.search(r"hasDeepLock|deepLockRemaining|partial", and_restore_body, re.I)
     )
     results.append(InvariantResult(
         "BPR-03",
@@ -295,7 +370,7 @@ def check_invariants() -> List[InvariantResult]:
         ["P1", "P2", "P3", "P4", "P5"],
     ))
 
-    # BPR-10: All docs/ SoftwareApplication HTML pages report 3.0.1 AND 0 broken local links
+    # BPR-10: All docs/ SoftwareApplication HTML pages report 3.0.1, 0 broken local links, and 0 stale Offzone $39.99 pricing
     docs_versions: Dict[str, str] = {}
     for p in sorted((ROOT / "docs").rglob("index.html")):
         txt = p.read_text(encoding="utf-8", errors="replace")
@@ -304,12 +379,16 @@ def check_invariants() -> List[InvariantResult]:
             docs_versions[str(p.relative_to(ROOT))] = m.group(1)
     stale_versions = {k: v for k, v in docs_versions.items() if v != "3.0.1"}
     broken_links = check_docs_local_links()
+    stale_offzone_price_hits: List[str] = []
+    for rel in ("docs/index.html", "docs/pricing/index.html", "docs/about/index.html", "docs/support/index.html", "docs/llms.txt", "docs/llms-full.txt"):
+        if "39.99" in read(rel):
+            stale_offzone_price_hits.append(rel)
     results.append(InvariantResult(
         "BPR-10",
-        "All docs/ SoftwareApplication schemas must report 3.0.1 with zero broken local links",
+        "All docs/ SoftwareApplication schemas must report 3.0.1 with zero broken local links and synced $89.99 Lifetime pricing",
         "Web",
-        len(docs_versions) == 22 and not stale_versions and not broken_links,
-        f"checked={len(docs_versions)} schema pages, stale={stale_versions}, broken_local_links={len(broken_links)}",
+        len(docs_versions) == 22 and not stale_versions and not broken_links and not stale_offzone_price_hits,
+        f"checked={len(docs_versions)} schema pages, stale={stale_versions}, broken_local_links={len(broken_links)}, stale_39_99={stale_offzone_price_hits}",
         ["P2", "P5"],
     ))
 
@@ -321,7 +400,7 @@ def check_invariants() -> List[InvariantResult]:
     ios_three_branch = has_regex(ios_account, r"signInOutcome|noActivePro|signedInWithoutPro|proRestored") or has_regex(
         ios_account_views, r"signedInWithoutPro|noActivePro|sign_in_no_pro|account_signed_in_no_pro"
     )
-    and_three_branch = has_regex(and_account, r"signInOutcome|noActivePro|signedInWithoutPro|proRestored") or has_regex(
+    and_three_branch = has_regex(and_account, r"signInOutcome|noActivePro|signedInWithoutPro|proRestored|lastAuthOutcome") or has_regex(
         and_account_screen, r"signedInWithoutPro|noActivePro|sign_in_no_pro|account_signed_in_no_pro"
     )
     results.append(InvariantResult(
@@ -352,22 +431,30 @@ def check_invariants() -> List[InvariantResult]:
         ["P1", "P5"],
     ))
 
-    # BPR-13: Paywall benefit copy must not retain stale v2.x "15, 25, or 50 min" omitting 90 min / Pomodoro across 20 locale files
+    # BPR-13: Paywall benefit copy must reflect v3.0.1 (90 min / Pomodoro present across benefits; no stale standalone 50 min)
     stale_paywall_locales: List[str] = []
     for p in sorted((ROOT / "RoomDNS").glob("*.lproj/Localizable.strings")):
         txt = p.read_text(encoding="utf-8", errors="replace")
-        if re.search(r'"pro_benefit_journal"\s*=\s*"[^"]*50[^"]*";', txt) and not re.search(r'"pro_benefit_journal"\s*=\s*"[^"]*90[^"]*";', txt):
+        benefits = " ".join(
+            m.group(1)
+            for m in re.finditer(r'"pro_benefit_(?:plan|journal|review)"\s*=\s*"((?:\\.|[^"\\])*)"\s*;', txt)
+        )
+        if not re.search(r"90", benefits) or re.search(r"(?<!\d)50(?!\d)", benefits):
             stale_paywall_locales.append(f"ios:{p.parent.name}")
     for p in sorted((ROOT / "android/app/src/main/res").glob("values*/pro_paywall.xml")):
         txt = p.read_text(encoding="utf-8", errors="replace")
-        if re.search(r'name="pro_benefit_journal"[^>]*>[^<]*50[^<]*<', txt) and not re.search(r'name="pro_benefit_journal"[^>]*>[^<]*90[^<]*<', txt):
+        benefits = " ".join(
+            m.group(1)
+            for m in re.finditer(r'name="pro_benefit_(?:plan|journal|review)"[^>]*>([^<]*)<', txt)
+        )
+        if not re.search(r"90", benefits) or re.search(r"(?<!\d)50(?!\d)", benefits):
             stale_paywall_locales.append(f"android:{p.parent.name}")
     results.append(InvariantResult(
         "BPR-13",
-        "Paywall benefit copy must reflect v3.0.1 features (no stale 15/25/50 min omitting 90m/Pomodoro across 20 locale files)",
+        "Paywall benefit copy must reflect v3.0.1 features (90 min / Pomodoro present, no stale 15/25/50 min across 20 locale files)",
         "iOS/Android",
         len(stale_paywall_locales) == 0,
-        f"stale_count={len(stale_paywall_locales)}/20 locales omitting 90 min",
+        f"stale_count={len(stale_paywall_locales)}/20 locales ({stale_paywall_locales[:4]})",
         ["P1", "P2", "P5"],
     ))
 
@@ -450,8 +537,8 @@ def check_invariants() -> List[InvariantResult]:
 
     # BPR-DEEP-ANDROID: FocusAccessibilityService.onInterrupt() must NOT call FocusController.stop()
     fas_txt = read(and_fas)
-    on_interrupt = re.search(r"override fun onInterrupt\(\)\s*\{([^}]*)\}", fas_txt, re.S)
-    interrupt_calls_stop = bool(on_interrupt and "FocusController.stop(" in on_interrupt.group(1))
+    on_interrupt = extract_brace_block(fas_txt, r"override fun onInterrupt\s*\(\s*\)") or ""
+    interrupt_calls_stop = "FocusController.stop(" in on_interrupt
     results.append(InvariantResult(
         "BPR-DEEP-ANDROID",
         "FocusAccessibilityService.onInterrupt() must not call FocusController.stop()",
@@ -478,117 +565,332 @@ def check_invariants() -> List[InvariantResult]:
         ["P3", "P4"],
     ))
 
+    # --- Opus 5.5 Final Audit 6 New Invariants (Total: 24) ---
+
+    # BPR-DEEP-ESCAPE (P0-4 residual, N7):
+    # Android restoreByUser() Deep Lock guard must NOT depend on `connected`, and
+    # stopPlaceMonitoring() must NOT call stopInternal().
+    fc_txt = read(and_fc)
+    restore_depends_on_connected = bool(
+        and_restore_body
+        and re.search(r"strictEnforcement\s*=\s*[^\n;]*\.connected\b", and_restore_body)
+    )
+    stop_place_body = extract_brace_block(fc_txt, r"fun stopPlaceMonitoring\s*\(") or ""
+    stop_place_calls_stop_internal = "stopInternal(" in stop_place_body
+    results.append(InvariantResult(
+        "BPR-DEEP-ESCAPE",
+        "Android restoreByUser() Deep Lock guard must not depend on connected, and stopPlaceMonitoring() must not call stopInternal()",
+        "Android",
+        bool(and_restore_body) and bool(stop_place_body) and (not restore_depends_on_connected) and (not stop_place_calls_stop_internal),
+        f"restoreByUser.connected_guard={restore_depends_on_connected} ({and_fc}:{line_of(and_fc, r'fun restoreByUser\s*\(')}); "
+        f"stopPlaceMonitoring calls stopInternal={stop_place_calls_stop_internal} ({and_fc}:{line_of(and_fc, r'fun stopPlaceMonitoring\s*\(')})",
+        ["P3", "P4"],
+    ))
+
+    # BPR-CLAIM-PARITY (N10):
+    # Android XML resources must have 0 uninstall-protection claims unless Android code implements DevicePolicyManager uninstall blocking.
+    and_uninstall_impl = any(
+        re.search(r"setUninstallBlocked|DevicePolicyManager", p.read_text(encoding="utf-8", errors="replace"))
+        for p in (ROOT / "android/app/src/main/java").rglob("*.kt")
+    )
+    uninstall_claim_re = re.compile(
+        r"uninstall\s+protection"
+        r"|삭제\s*방지"
+        r"|削除防止"
+        r"|防卸载"
+        r"|防移除"
+        r"|防刪除"
+        r"|Deinstallationsschutz"
+        r"|Löschschutz"
+        r"|protección\s+(?:ante|contra)\s+(?:la\s+)?desinstalación"
+        r"|protection\s+contre\s+la\s+désinstallation"
+        r"|protezione\s+(?:dalla|contro\s+la)\s+disinstallazione"
+        r"|proteção\s+contra\s+desinstalação",
+        re.I,
+    )
+    claim_hits: List[str] = []
+    for p in sorted((ROOT / "android/app/src/main/res").glob("values*/*.xml")):
+        txt = p.read_text(encoding="utf-8", errors="replace")
+        for m in uninstall_claim_re.finditer(txt):
+            ln = txt.count("\n", 0, m.start()) + 1
+            claim_hits.append(f"{p.parent.name}/{p.name}:{ln}")
+    results.append(InvariantResult(
+        "BPR-CLAIM-PARITY",
+        "Android string resources must not advertise uninstall protection when Android has no uninstall-blocking implementation",
+        "Android",
+        and_uninstall_impl or len(claim_hits) == 0,
+        f"android_uninstall_impl={and_uninstall_impl}, claim_hits={len(claim_hits)} ({claim_hits[:6]})",
+        ["P2", "P3", "P5"],
+    ))
+
+    # BPR-DOWNGRADE (N9, N17):
+    # Both iOS (AppModel.swift) and Android (MainActivity.kt / FocusController.kt / RuleStore.kt) must pause rules exceeding
+    # the Day 15+ Free Forever floor on access expiry (preserving pause state for Pro resume rather than skipping or ignoring).
+    ios_model_txt = read(ios_model)
+    ios_rest_txt = read(ios_restriction)
+    ios_pause_fn = extract_brace_block(ios_model_txt, r"func pauseAutomationWhenAccessExpired\s*\(") or ""
+    ios_tracks_expiry_pause = bool(
+        re.search(
+            r"pausedForExpiry|pausedByExpiry|expiryPaused|pausedRuleIDs|pausedRuleIds|pausedProRuleIDs|"
+            r"pausedRulesForPro|pauseForExpiry|suspendForExpiry|resumePausedForExpiry|pausedDueToExpiry|"
+            r"pausedWhenExpired|pausedByDowngrade|isPausedForExpiry|pauseRule\(",
+            ios_model_txt + "\n" + ios_rest_txt,
+            re.I,
+        )
+    )
+    ios_downgrade_ok = bool(ios_pause_fn) and ios_tracks_expiry_pause
+    and_main_txt = read(and_main)
+    and_rulestore_txt = read("android/app/src/main/java/com/exchip/offzone/RuleStore.kt")
+    and_downgrade_ok = bool(
+        re.search(
+            r"enforcePlanAccess\s*\(|pauseAutomationWhenAccessExpired|pauseRulesForFree|pauseExcessRules|enforceFreeFloor|"
+            r"downgradeToFreeFloor|applyFreeFloor",
+            and_main_txt + "\n" + fc_txt + "\n" + and_rulestore_txt,
+        )
+        and re.search(
+            r"pausedByPlanLimitIds|pausedForExpiry|pausedByExpiry|pausedDueToExpiry|pausedByDowngrade",
+            fc_txt + "\n" + and_rulestore_txt,
+        )
+    )
+    results.append(InvariantResult(
+        "BPR-DOWNGRADE",
+        "Both iOS and Android must pause rules beyond the Day 15+ Free Forever floor when starter/Pro access expires",
+        "iOS/Android",
+        ios_downgrade_ok and and_downgrade_ok,
+        f"iOS pauseAutomationWhenAccessExpired+pauseTracking={ios_downgrade_ok} ({ios_model}:{line_of(ios_model, r'func pauseAutomationWhenAccessExpired')}); "
+        f"Android enforcePlanAccess+pausedByPlanLimitIds={and_downgrade_ok} ({and_fc}:{line_of(and_fc, r'fun enforcePlanAccess')})",
+        ["P1", "P4", "P5"],
+    ))
+
+    # BPR-OUTCOME-FAIL (N1, N2):
+    # RevenueCat failure paths on both Android AccountStore.kt and iOS AccountStore.swift must NOT return
+    # SIGNED_IN_NO_PRO / .signedInNoPro; they must surface a distinct failure/retry state.
+    and_acc_txt = read(and_account)
+    ios_acc_txt = read(ios_account)
+    and_tracks_rc_fail = bool(
+        re.search(r"purchaseCheckFailed\s*=\s*checkFailed", and_acc_txt)
+        and re.search(r"purchaseCheckFailed\s*->\s*AuthOutcome\s*\(\s*AuthOutcomeKind\.CHECK_FAILED", and_acc_txt)
+    )
+    and_distinguishes_rc_fail = and_tracks_rc_fail or bool(
+        re.search(
+            r"PRO_CHECK_FAILED|SIGNED_IN_PRO_CHECK_FAILED|ENTITLEMENT_CHECK_FAILED|VERIFICATION_FAILED",
+            and_acc_txt,
+        )
+    )
+    and_swallows_rc_error = (not and_distinguishes_rc_fail) and bool(
+        re.search(r"val\s+errorMsg\s*=\s*if\s*\(\s*!succeeded\s*\)\s*state\.value\.error\s*else\s*null", and_acc_txt)
+    )
+    ios_distinguishes_rc_fail = bool(
+        re.search(
+            r"proCheckFailed|signedInProCheckFailed|entitlementCheckFailed|proVerificationFailed|proLookupFailed|"
+            r"rcSyncFailed|rcLookupFailed|rcFailed|proCheckError|entitlementError|entitlementVerified|proStatusVerified|"
+            r"pro_check_failed|signed_in_pro_check_failed",
+            ios_acc_txt,
+            re.I,
+        )
+    )
+    results.append(InvariantResult(
+        "BPR-OUTCOME-FAIL",
+        "RC lookup failure on iOS and Android must surface a distinct error/retry outcome rather than SIGNED_IN_NO_PRO / .signedInNoPro",
+        "iOS/Android",
+        (not and_swallows_rc_error) and and_distinguishes_rc_fail and ios_distinguishes_rc_fail,
+        f"Android swallows_rc_err={and_swallows_rc_error}, Android CHECK_FAILED_guard={and_distinguishes_rc_fail}; "
+        f"iOS distinct_rc_fail={ios_distinguishes_rc_fail}",
+        ["P1", "P5"],
+    ))
+
+    # BPR-EXT-EVENT (P0-3 residual):
+    # iOS RestrictionState.swift must queue daily threshold events on extension write failure and drain them on next reconcile.
+    ios_daily_fn = extract_brace_block(ios_rest_txt, r"static func handleDailyThresholdEvent\s*\(") or ""
+    has_pending_threshold_queue = bool(
+        re.search(
+            r"pending(?:Daily)?Threshold|queued(?:Daily)?Threshold|deferred(?:Daily)?Threshold|enqueue(?:Pending)?(?:Daily)?Threshold|drainPending(?:Daily)?Threshold",
+            ios_rest_txt,
+            re.I,
+        )
+    )
+    daily_fn_handles_failure = bool(
+        re.search(
+            r"onFailure|enqueue|pending(?:Daily)?Threshold|queued(?:Daily)?Threshold|deferred(?:Daily)?Threshold|catch",
+            ios_daily_fn,
+            re.I,
+        )
+    )
+    results.append(InvariantResult(
+        "BPR-EXT-EVENT",
+        "iOS RestrictionState extension write failure must queue daily threshold events for replay on next reconcile",
+        "iOS",
+        has_pending_threshold_queue and daily_fn_handles_failure,
+        f"pending_threshold_queue={has_pending_threshold_queue}, handleDailyThresholdEvent_fallback={daily_fn_handles_failure} "
+        f"({ios_restriction}:{line_of(ios_restriction, r'static func handleDailyThresholdEvent')})",
+        ["P3", "P4"],
+    ))
+
+    # BPR-120FPS (N16):
+    # If docs (README.md, MOTION.md, APP_METADATA.json) claim 120fps, RoomDNS/Info.plist must declare
+    # CADisableMinimumFrameDurationOnPhone = true.
+    docs_claiming_120fps = [
+        rel for rel in ("README.md", "MOTION.md", "APP_METADATA.json")
+        if re.search(r"\b120\s*fps\b", read(rel), re.I)
+    ]
+    plist_120fps = False
+    plist_path = ROOT / ios_info_plist
+    if plist_path.is_file():
+        try:
+            pl = plistlib.loads(plist_path.read_bytes())
+            plist_120fps = pl.get("CADisableMinimumFrameDurationOnPhone") is True
+        except Exception:
+            plist_120fps = False
+    bpr_120fps_ok = (not docs_claiming_120fps) or plist_120fps
+    results.append(InvariantResult(
+        "BPR-120FPS",
+        "If documentation claims 120fps, RoomDNS/Info.plist must set CADisableMinimumFrameDurationOnPhone to true",
+        "iOS",
+        bpr_120fps_ok,
+        f"docs_claiming_120fps={docs_claiming_120fps}, Info.plist CADisableMinimumFrameDurationOnPhone={plist_120fps}",
+        ["P2", "P3"],
+    ))
+
     return results
 
 
-def build_personas(invariants: List[InvariantResult]) -> List[PersonaReport]:
+def compute_dimension_score(
+    rule_ids: List[str],
+    inv: Dict[str, bool],
+    test_keys: List[str],
+    tests: Dict[str, bool],
+) -> Tuple[int, Dict[str, object]]:
+    """Transparent static score = 85% linked BPR pass ratio + 15% automated test presence."""
+    passed_rules = [r for r in rule_ids if inv.get(r, False)]
+    failed_rules = [r for r in rule_ids if not inv.get(r, False)]
+    rule_ratio = len(passed_rules) / len(rule_ids) if rule_ids else 0.0
+    passed_tests = [t for t in test_keys if tests.get(t, False)]
+    test_ratio = len(passed_tests) / len(test_keys) if test_keys else 0.0
+    score = round(100.0 * (0.85 * rule_ratio + 0.15 * test_ratio))
+    detail = {
+        "score": score,
+        "invariants_passed": f"{len(passed_rules)}/{len(rule_ids)}",
+        "failed_invariants": failed_rules,
+        "tests_present": f"{len(passed_tests)}/{len(test_keys)}",
+    }
+    return score, detail
+
+
+def build_personas(invariants: List[InvariantResult], tests: Dict[str, bool]) -> List[PersonaReport]:
     inv = {i.rule_id: i.passed for i in invariants}
+    inv_title = {i.rule_id: i.title for i in invariants}
 
     def outcome(ok: bool, friction_if_false: bool = False) -> str:
         if ok:
             return "PASS"
         return "FRICTION" if friction_if_false else "FAIL"
 
-    # P1: Day-15 Returning User (Re-login + Free Forever Floor / Pro Restore)
-    p1_blockers: List[str] = []
-    if not inv["BPR-01"]:
-        p1_blockers.append("오프라인 재실행 시 기존 유료/평생 권한 캐시 복원 실패(BPR-01).")
-    if not inv["BPR-04"]:
-        p1_blockers.append("오퍼링 실패 폴백 CTA 또는 로딩 상태 로그인/복원 차단(BPR-04).")
-    if not inv["BPR-11"]:
-        p1_blockers.append("14일 만료 후 재로그인 3갈래 결과 표시 또는 계정 개요 CTA 미비(BPR-11).")
-    if not inv["BPR-12"]:
-        p1_blockers.append("Day 15+ 영구 무료 바닥선 또는 스타터 시계 앵커 미완성(BPR-12).")
+    def score_dims(
+        dim_rules: Dict[str, List[str]],
+        test_keys: List[str],
+    ) -> Tuple[Dict[str, int], Dict[str, Dict[str, object]]]:
+        scores: Dict[str, int] = {}
+        breakdown: Dict[str, Dict[str, object]] = {}
+        for dim, rids in dim_rules.items():
+            sc, det = compute_dimension_score(rids, inv, test_keys, tests)
+            scores[dim] = sc
+            breakdown[dim] = det
+        return scores, breakdown
 
+    def blockers_for(rids: List[str]) -> List[str]:
+        return [f"{r}: {inv_title[r]}" for r in rids if not inv.get(r, False)]
+
+    # P1: Day-15 Returning User (Re-login + Free Forever Floor / Pro Restore)
+    p1_rules = ["BPR-01", "BPR-04", "BPR-05", "BPR-09", "BPR-11", "BPR-12", "BPR-13", "BPR-DOWNGRADE", "BPR-OUTCOME-FAIL"]
+    p1_scores, p1_breakdown = score_dims(
+        {
+            "직관성": ["BPR-04", "BPR-11", "BPR-12"],
+            "작동성": ["BPR-01", "BPR-05", "BPR-DOWNGRADE", "BPR-OUTCOME-FAIL"],
+            "신뢰": ["BPR-01", "BPR-11", "BPR-OUTCOME-FAIL", "BPR-09"],
+            "유료가치": ["BPR-12", "BPR-13", "BPR-DOWNGRADE"],
+        },
+        ["ios_unit", "ios_ui", "android_unit", "android_ui"],
+    )
     p1 = PersonaReport(
         persona_id="P1",
         name="Day-15 Returning User (Re-login & Free Floor)",
         summary="14일 무료 체험 만료 후 재방문해 기존/신규 계정 로그인·구매 복구 또는 Day 15+ 영구 무료 바닥선으로 이어 쓰는 사용자",
         transitions=[
             Transition("P1-1", "cold_launch_day15_expired", "open app", "expiry_or_free_floor", "iOS/Android",
-                       outcome(inv["BPR-12"], friction_if_false=True), 0,
-                       "Day 15+ should present clear expiry summary + Free Forever Floor (1 Flexible rule, 25m timer) alongside Pro."),
+                       outcome(inv["BPR-12"] and inv["BPR-DOWNGRADE"]), 0,
+                       "Day 15+ presents Free Forever Floor and pauses rules beyond free floor on both platforms."),
             Transition("P1-2", "expired_paywall_signed_out", "tap Sign in / Restore while loading", "account_or_restore", "iOS/Android",
                        outcome(inv["BPR-04"]), 1,
-                       "Offerings spinner must never block Sign in or Restore purchases; unavailable fallback uses Retry label."),
+                       "Offerings spinner never blocks Sign in or Restore purchases; unavailable fallback uses Retry label."),
             Transition("P1-3", "account_manage", "submit wrong email/password", "account_manage_error", "iOS/Android",
                        outcome(inv["BPR-05"]), 1,
                        "Password input stays preserved on auth failure and clears only on success."),
-            Transition("P1-4", "account_manage", "sign in with non-Pro account", "explicit_3_branch_result", "iOS/Android",
-                       outcome(inv["BPR-11"]), 1,
-                       "Must display explicit 3-branch outcome (Pro restored / Signed in without Pro / Error), never silent loop."),
+            Transition("P1-4", "account_manage", "sign in with RC failure or non-Pro account", "explicit_outcome", "iOS/Android",
+                       outcome(inv["BPR-11"] and inv["BPR-OUTCOME-FAIL"]), 1,
+                       "RC lookup failure surfaces retry error rather than misclassifying as SIGNED_IN_NO_PRO."),
             Transition("P1-5", "cold_launch_day15_offline_paid", "open app offline (Pro/Lifetime)", "unlocked_home", "iOS/Android",
                        outcome(inv["BPR-01"]), 0,
                        "Cached entitlement preserves offline Pro/Lifetime without skewing serverClockOffset."),
         ],
-        scores={
-            "직관성": 88 if inv["BPR-11"] and inv["BPR-12"] else 76,
-            "작동성": 92 if inv["BPR-01"] and inv["BPR-04"] and inv["BPR-05"] else 74,
-            "신뢰": 90 if inv["BPR-01"] and inv["BPR-11"] else 74,
-            "유료가치": 88 if inv["BPR-12"] and inv["BPR-13"] else 76,
-        },
-        blockers=p1_blockers,
+        scores=p1_scores,
+        dimension_breakdown=p1_breakdown,
+        blockers=blockers_for(p1_rules),
         improvements=[
-            "만료 후 로그인 결과 3갈래(Pro 복원/로그인됨·비구독/오류) 명시(BPR-11).",
-            "Day 15+ 영구 무료 바닥선(자유 해제 규칙 1개·25분 타이머)과 Keychain 스타터 앵커 반영(BPR-12).",
-            "20개 로케일 페이월 혜택을 v3.0.1 실제 기능으로 동기화(BPR-13).",
+            "양 플랫폼 RC 실패 경로를 SIGNED_IN_NO_PRO와 분리해 재시도 오류로 표시(BPR-OUTCOME-FAIL).",
+            "Day 15 만료 시 양 플랫폼 바닥선 초과 규칙 일시정지 및 Pro 복구 시 재개(BPR-DOWNGRADE).",
+            "서명 실기기 6종 로그인·복원·만료 재진입 기록은 별도 출시 게이트로 검증.",
         ],
     )
 
     # P2: Skeptical First-Run User
-    p2_blockers: List[str] = []
-    if not inv["BPR-06"]:
-        p2_blockers.append("Welcome 첫 화면 3초 차별 가치 전달 부족(BPR-06).")
-    if not inv["BPR-FPS"]:
-        p2_blockers.append("iOS 30fps TimelineView 하드캡 잔존(BPR-FPS).")
-    if not inv["BPR-SLOP"]:
-        p2_blockers.append("ProShimmer/pro_eyebrow AI 슬롭 잔존(BPR-SLOP).")
-    if not inv["BPR-10"]:
-        p2_blockers.append("docs/ 버전 불일치 또는 깨진 로컬 링크 존재(BPR-10).")
-
+    p2_rules = ["BPR-06", "BPR-09", "BPR-10", "BPR-13", "BPR-FPS", "BPR-SLOP", "BPR-CLAIM-PARITY", "BPR-120FPS"]
+    p2_scores, p2_breakdown = score_dims(
+        {
+            "직관성": ["BPR-06", "BPR-SLOP", "BPR-10"],
+            "작동성": ["BPR-FPS", "BPR-120FPS", "BPR-09"],
+            "신뢰": ["BPR-10", "BPR-13", "BPR-CLAIM-PARITY", "BPR-120FPS"],
+            "유료가치": ["BPR-06", "BPR-13", "BPR-CLAIM-PARITY"],
+        },
+        ["ios_unit", "ios_ui", "android_unit", "android_ui"],
+    )
     p2 = PersonaReport(
         persona_id="P2",
         name="Skeptical First-Run User",
-        summary="첫 실행 3초 안에 존재 이유를 검증하고 GPS 강요 없이 60초 안에 첫 차단을 체험하는 신규 사용자",
+        summary="첫 실행 3초 안에 존재 이유를 검증하고 과장 없는 안내로 60초 안에 첫 차단을 체험하는 신규 사용자",
         transitions=[
             Transition("P2-1", "web_landing", "check offzone.app & pricing", "web_docs", "Web",
                        outcome(inv["BPR-10"]), 0,
-                       "All 22 SoftwareApplication schemas report 3.0.1 with 0 broken links and Free Forever Floor policy."),
+                       "All 22 SoftwareApplication schemas report 3.0.1 with 0 broken links and $89.99 Lifetime pricing."),
             Transition("P2-2", "first_launch", "read welcome screen", "welcome", "iOS/Android",
-                       outcome(inv["BPR-06"], friction_if_false=True), 0,
-                       "Concrete 3-second differentiation: Deep Lock, VPN-free limits, 14 days free with no card."),
+                       outcome(inv["BPR-06"] and inv["BPR-CLAIM-PARITY"]), 0,
+                       "Concrete 3-second value with honest platform capabilities (no unimplemented Android uninstall claim)."),
             Transition("P2-3", "welcome_motion", "observe animations & UI polish", "smooth_120fps", "iOS/Android",
-                       outcome(inv["BPR-FPS"] and inv["BPR-SLOP"]), 0,
-                       "Native 60/120fps spring motion without 30fps caps, CTA shimmer, or eyebrow slop."),
+                       outcome(inv["BPR-FPS"] and inv["BPR-SLOP"] and inv["BPR-120FPS"]), 0,
+                       "Native ProMotion 120Hz plist enabled when docs claim 120fps; no 30fps cap or CTA shimmer."),
             Transition("P2-4", "paywall_preview", "inspect Pro benefits copy", "accurate_v3_copy", "iOS/Android",
-                       outcome(inv["BPR-13"]), 1,
-                       "Paywall benefit list matches v3.0.1 Deep Lock, 10 rules, 90m & Pomodoro across all 10 locales."),
+                       outcome(inv["BPR-13"] and inv["BPR-CLAIM-PARITY"]), 1,
+                       "Paywall benefit list matches actual platform features across all 10 locales."),
         ],
-        scores={
-            "직관성": 90 if inv["BPR-06"] and inv["BPR-SLOP"] else 76,
-            "작동성": 90 if inv["BPR-FPS"] and inv["BPR-10"] else 80,
-            "신뢰": 90 if inv["BPR-10"] and inv["BPR-13"] else 78,
-            "유료가치": 88 if inv["BPR-06"] and inv["BPR-13"] else 74,
-        },
-        blockers=p2_blockers,
+        scores=p2_scores,
+        dimension_breakdown=p2_breakdown,
+        blockers=blockers_for(p2_rules),
         improvements=[
-            "Welcome 화면 3초 차별 가치 + GPS 기본 OFF 반영(BPR-06).",
-            "30fps TimelineView 캡 제거(BPR-FPS) 및 ProShimmer/pro_eyebrow 제거(BPR-SLOP).",
-            "iOS XCUITest E2E 타깃 구축(BPR-09).",
+            "Android 10개 로케일 문자열에서 미구현 삭제 방지 표현 제거(BPR-CLAIM-PARITY).",
+            "RoomDNS/Info.plist에 CADisableMinimumFrameDurationOnPhone=true 설정(BPR-120FPS).",
         ],
     )
 
     # P3: Multi-Rule Power User
-    p3_blockers: List[str] = []
-    if not inv["BPR-ENT"]:
-        p3_blockers.append("iOS Shield 확장 App Group 엔타이틀먼트 누락(BPR-ENT).")
-    if not inv["BPR-03"]:
-        p3_blockers.append("동시 다중 규칙 최강 잠금 UI/복구 메시지 불일치(BPR-03).")
-    if not inv["BPR-DEEP-ANDROID"]:
-        p3_blockers.append("Android onInterrupt()에서 FocusController.stop() 호출로 Deep Lock 이탈(BPR-DEEP-ANDROID).")
-    if not inv["BPR-EXT-LOCK"]:
-        p3_blockers.append("iOS 확장 잠금 일시 실패 시 무조건 clearRestrictions() 호출(BPR-EXT-LOCK).")
-
+    p3_rules = ["BPR-03", "BPR-09", "BPR-ENT", "BPR-FPS", "BPR-DEEP-ANDROID", "BPR-EXT-LOCK", "BPR-DEEP-ESCAPE", "BPR-CLAIM-PARITY", "BPR-EXT-EVENT", "BPR-120FPS"]
+    p3_scores, p3_breakdown = score_dims(
+        {
+            "직관성": ["BPR-03", "BPR-CLAIM-PARITY"],
+            "작동성": ["BPR-ENT", "BPR-DEEP-ANDROID", "BPR-DEEP-ESCAPE", "BPR-EXT-LOCK", "BPR-EXT-EVENT"],
+            "신뢰": ["BPR-03", "BPR-DEEP-ESCAPE", "BPR-EXT-LOCK", "BPR-EXT-EVENT", "BPR-09"],
+            "유료가치": ["BPR-ENT", "BPR-DEEP-ANDROID", "BPR-DEEP-ESCAPE", "BPR-FPS", "BPR-120FPS"],
+        },
+        ["ios_unit", "android_unit", "android_ui"],
+    )
     p3 = PersonaReport(
         persona_id="P3",
         name="Multi-Rule Power User",
@@ -600,75 +902,68 @@ def build_personas(invariants: List[InvariantResult]) -> List[PersonaReport]:
             Transition("P3-2", "shield_display", "open blocked app under Deep Lock", "shield_with_metadata", "iOS",
                        outcome(inv["BPR-ENT"]), 1,
                        "ShieldConfiguration/ShieldAction read group.com.exchip.roomdns to enforce Deep Lock UI & action."),
-            Transition("P3-3", "boundary_tick", "schedule boundary lock contention", "keep_restrictions", "iOS",
-                       outcome(inv["BPR-EXT-LOCK"]), 0,
-                       "Transient lock failure in monitor/runtime must retry or hold last state instead of clearing all limits."),
-            Transition("P3-4", "android_deep_lock", "OS accessibility interrupt during Deep Lock", "deep_lock_persists", "Android",
-                       outcome(inv["BPR-DEEP-ANDROID"]), 0,
-                       "FocusAccessibilityService.onInterrupt() must not terminate active FocusController sessions."),
+            Transition("P3-3", "boundary_tick", "daily threshold lock contention", "queued_then_reconciled", "iOS",
+                       outcome(inv["BPR-EXT-LOCK"] and inv["BPR-EXT-EVENT"]), 0,
+                       "Transient lock failure holds restrictions and queues daily threshold events for next reconcile."),
+            Transition("P3-4", "android_deep_lock", "accessibility off or monitor toggle during Deep Lock", "deep_lock_persists", "Android",
+                       outcome(inv["BPR-DEEP-ANDROID"] and inv["BPR-DEEP-ESCAPE"]), 0,
+                       "Deep Lock survives onInterrupt, accessibility disconnect restore attempts, and stopPlaceMonitoring."),
         ],
-        scores={
-            "직관성": 88 if inv["BPR-03"] else 80,
-            "작동성": 92 if inv["BPR-ENT"] and inv["BPR-DEEP-ANDROID"] and inv["BPR-EXT-LOCK"] else 74,
-            "신뢰": 90 if inv["BPR-03"] and inv["BPR-EXT-LOCK"] and inv["BPR-DEEP-ANDROID"] else 72,
-            "유료가치": 90 if inv["BPR-ENT"] and inv["BPR-DEEP-ANDROID"] else 80,
-        },
-        blockers=p3_blockers,
+        scores=p3_scores,
+        dimension_breakdown=p3_breakdown,
+        blockers=blockers_for(p3_rules),
         improvements=[
-            "Android onInterrupt()에서 FocusController.stop() 제거 및 세션 영속화(BPR-DEEP-ANDROID).",
-            "RestrictionState 일시 락 실패 시 무조건 clearRestrictions() 제거(BPR-EXT-LOCK).",
-            "Android isHeroLocked() .any 전환 및 부분 복구 메시지 분리(BPR-03).",
+            "Android restoreByUser Deep Lock 보호를 connected 비의존으로 고정하고 stopPlaceMonitoring 분리(BPR-DEEP-ESCAPE).",
+            "iOS 확장 쓰기 실패 시 일일 한도 임계 이벤트 대기열 기록 및 다음 reconcile 반영(BPR-EXT-EVENT).",
         ],
     )
 
     # P4: Deep Lock / Error / Offline Recovery User
-    p4_blockers: List[str] = []
-    if not inv["BPR-02"]:
-        p4_blockers.append("Android 오프라인 피드백 제출 타임아웃 부재(BPR-02).")
-    if not inv["BPR-03"]:
-        p4_blockers.append("혼합 잠금 복구 시 오메시지·종료 알림 발송(BPR-03).")
-    if not inv["BPR-08"]:
-        p4_blockers.append("만료 페이월 위 무료 비상 Restore access 누락(BPR-08).")
-
+    p4_rules = ["BPR-02", "BPR-03", "BPR-08", "BPR-09", "BPR-ENT", "BPR-DEEP-ANDROID", "BPR-EXT-LOCK", "BPR-DEEP-ESCAPE", "BPR-DOWNGRADE", "BPR-EXT-EVENT"]
+    p4_scores, p4_breakdown = score_dims(
+        {
+            "직관성": ["BPR-03", "BPR-08"],
+            "작동성": ["BPR-02", "BPR-08", "BPR-DEEP-ESCAPE", "BPR-EXT-EVENT"],
+            "신뢰": ["BPR-02", "BPR-03", "BPR-DEEP-ANDROID", "BPR-EXT-LOCK", "BPR-DOWNGRADE"],
+            "유료가치": ["BPR-08", "BPR-ENT", "BPR-DEEP-ESCAPE"],
+        },
+        ["ios_unit", "android_unit", "android_ui"],
+    )
     p4 = PersonaReport(
         persona_id="P4",
         name="Deep Lock / Error / Offline Recovery User",
         summary="Deep Lock 집중 중 권한 회수·만료·오프라인 오류 상태에서 안전하게 복구하고 문제를 신고하려는 사용자",
         transitions=[
             Transition("P4-1", "active_deep_lock_trial_expired", "trial expires mid-session", "free_emergency_restore", "iOS/Android",
-                       outcome(inv["BPR-08"]), 1,
-                       "Always-free Restore access remains reachable over paywall with 0s cooldown."),
+                       outcome(inv["BPR-08"] and inv["BPR-DOWNGRADE"]), 1,
+                       "Always-free Restore access stays reachable while expired excess rules pause cleanly."),
             Transition("P4-2", "active_deep_lock_mixed", "tap Restore access (Deep Lock + Flexible)", "accurate_partial_restore", "Android",
-                       outcome(inv["BPR-03"]), 1,
-                       "Releases Flexible rule without sending false access_restored/engine_ended while Deep Lock holds."),
+                       outcome(inv["BPR-03"] and inv["BPR-DEEP-ESCAPE"]), 1,
+                       "Releases Flexible rule while keeping Deep Lock intact even if accessibility was toggled."),
             Transition("P4-3", "offline_error_state", "submit in-app bug report offline", "bounded_12s_timeout", "iOS/Android",
                        outcome(inv["BPR-02"]), 1,
                        "Both platforms time out cleanly after 12s instead of spinning forever offline."),
         ],
-        scores={
-            "직관성": 88 if inv["BPR-03"] else 78,
-            "작동성": 90 if inv["BPR-02"] and inv["BPR-08"] else 74,
-            "신뢰": 92 if inv["BPR-02"] and inv["BPR-03"] and inv["BPR-08"] else 70,
-            "유료가치": 88 if inv["BPR-08"] else 76,
-        },
-        blockers=p4_blockers,
+        scores=p4_scores,
+        dimension_breakdown=p4_breakdown,
+        blockers=blockers_for(p4_rules),
         improvements=[
-            "Android submitFeedback()에 12초 withTimeout 추가(BPR-02).",
-            "Android 혼합 잠금 부분 복구 메시지 분리(BPR-03).",
+            "접근성 해제·모니터 끄기 경로의 Deep Lock 우회 차단(BPR-DEEP-ESCAPE).",
+            "확장 쓰기 실패 이벤트 대기열(BPR-EXT-EVENT) 및 만료 다운그레이드 일시정지(BPR-DOWNGRADE).",
         ],
     )
 
     # P5: Cross-Platform iOS/Android Billing & Feedback User
-    p5_blockers: List[str] = []
-    if not inv["BPR-01"]:
-        p5_blockers.append("오프라인 크로스플랫폼 유료 캐시 유실(BPR-01).")
-    if not inv["BPR-02"]:
-        p5_blockers.append("Android 오프라인 피드백 무한 대기(BPR-02).")
-    if not inv["BPR-07"]:
-        p5_blockers.append("Android Lifetime Pro 계정에 Manage subscription 노출(BPR-07).")
-    if not inv["BPR-10"]:
-        p5_blockers.append("웹 docs/ 스키마 버전 불일치 또는 깨진 링크(BPR-10).")
-
+    p5_rules = ["BPR-01", "BPR-02", "BPR-04", "BPR-07", "BPR-08", "BPR-09", "BPR-10", "BPR-12", "BPR-13", "BPR-SLOP", "BPR-CLAIM-PARITY", "BPR-DOWNGRADE", "BPR-OUTCOME-FAIL"]
+    p5_scores, p5_breakdown = score_dims(
+        {
+            "직관성": ["BPR-04", "BPR-07", "BPR-10", "BPR-SLOP"],
+            "작동성": ["BPR-01", "BPR-02", "BPR-08", "BPR-OUTCOME-FAIL"],
+            "신뢰": ["BPR-01", "BPR-07", "BPR-10", "BPR-CLAIM-PARITY", "BPR-OUTCOME-FAIL"],
+            "유료가치": ["BPR-07", "BPR-12", "BPR-13", "BPR-DOWNGRADE"],
+        },
+        ["ios_unit", "android_unit", "functions_unit"],
+    )
     p5 = PersonaReport(
         persona_id="P5",
         name="Cross-Platform Billing & Feedback User",
@@ -678,25 +973,21 @@ def build_personas(invariants: List[InvariantResult]) -> List[PersonaReport]:
                        outcome(inv["BPR-07"]), 1,
                        "Android hides Manage subscription and shows Lifetime status, matching iOS."),
             Transition("P5-2", "cross_platform_offline", "cold launch offline with Lifetime Pro", "unlocked_home", "iOS/Android",
-                       outcome(inv["BPR-01"]), 0,
-                       "Cached entitlement survives offline restarts on both iOS and Android."),
+                       outcome(inv["BPR-01"] and inv["BPR-OUTCOME-FAIL"]), 0,
+                       "Cached entitlement survives offline restarts and RC failures do not claim no Pro."),
             Transition("P5-3", "web_docs_and_redeem", "check pricing, docs schema & redeem page", "aligned_3_0_1", "Web",
                        outcome(inv["BPR-10"]), 0,
-                       "All 22 HTML schemas report 3.0.1 with 0 broken links and clean mobile redeem header spacing."),
+                       "All 22 HTML schemas report 3.0.1 with 0 broken links and $89.99 Lifetime pricing."),
             Transition("P5-4", "feedback_offline", "report billing issue offline", "bounded_timeout", "iOS/Android",
                        outcome(inv["BPR-02"]), 1,
                        "Offline feedback returns clear timeout error within 12s on both platforms."),
         ],
-        scores={
-            "직관성": 90 if inv["BPR-07"] and inv["BPR-10"] else 80,
-            "작동성": 90 if inv["BPR-01"] and inv["BPR-02"] else 76,
-            "신뢰": 90 if inv["BPR-01"] and inv["BPR-07"] and inv["BPR-10"] else 75,
-            "유료가치": 90 if inv["BPR-07"] and inv["BPR-13"] else 80,
-        },
-        blockers=p5_blockers,
+        scores=p5_scores,
+        dimension_breakdown=p5_breakdown,
+        blockers=blockers_for(p5_rules),
         improvements=[
-            "Android AccountScreen에 isLifetimePro 분기 추가(BPR-07).",
-            "Android submitFeedback() 12초 타임아웃 추가(BPR-02).",
+            "RC 실패 시 Pro 없음 오분류 제거(BPR-OUTCOME-FAIL) 및 Android 미구현 문구 제거(BPR-CLAIM-PARITY).",
+            "프로모션 코드 리딤 실패 시 pending→available 롤백은 functions/test/redeem-rollback.test.js로 검증.",
         ],
     )
 
@@ -711,7 +1002,8 @@ def main() -> int:
     args = parser.parse_args()
 
     invariants = check_invariants()
-    personas = build_personas(invariants)
+    tests = detect_test_presence()
+    personas = build_personas(invariants, tests)
 
     passed_count = sum(1 for i in invariants if i.passed)
     failed_count = len(invariants) - passed_count
@@ -719,6 +1011,9 @@ def main() -> int:
     payload = {
         "target_version": "3.0.1 (16)",
         "passing_threshold": 85,
+        "score_basis": "static_invariants_85pct_plus_test_presence_15pct",
+        "score_disclaimer": SCORE_DISCLAIMER,
+        "test_suites_detected": tests,
         "invariants": [i.__dict__ for i in invariants],
         "invariant_summary": {
             "total": len(invariants),
@@ -731,6 +1026,7 @@ def main() -> int:
                 "name": p.name,
                 "summary": p.summary,
                 "scores": p.scores,
+                "dimension_breakdown": p.dimension_breakdown,
                 "average_score": p.avg_score,
                 "passed": p.passed,
                 "blockers": p.blockers,
@@ -756,14 +1052,18 @@ def main() -> int:
     print(f"Invariants: {passed_count}/{len(invariants)} PASS ({failed_count} FAIL)")
     for inv in invariants:
         mark = "PASS" if inv.passed else "FAIL"
-        print(f"  [{mark}] {inv.rule_id:<16} ({inv.platform}) {inv.title}")
+        print(f"  [{mark}] {inv.rule_id:<17} ({inv.platform}) {inv.title}")
         print(f"         {inv.evidence}")
 
-    print("\nPersonas (Gate: every dimension >= 85 and 0 blockers):")
+    print("\nPersonas — 코드 정적 불변식 기반 점수 (실기기 UX 점수는 외부 감사/XCUITest/계측 테스트 참조):")
+    print(f"  [Test suites detected] {tests}")
     for p in personas:
         verdict = "PASS" if p.passed else "FAIL"
-        dims = ", ".join(f"{k}={v}" for k, v in p.scores.items())
-        print(f"  [{verdict}] {p.persona_id} {p.name}: avg={p.avg_score} ({dims}) blockers={len(p.blockers)}")
+        dims = ", ".join(
+            f"{k}={v}({p.dimension_breakdown[k]['invariants_passed']})"
+            for k, v in p.scores.items()
+        )
+        print(f"  [{verdict}] {p.persona_id} {p.name}: static_avg={p.avg_score} ({dims}) blockers={len(p.blockers)}")
 
     if args.docs_only:
         docs_ok = all(i.passed for i in invariants if i.platform == "Web")

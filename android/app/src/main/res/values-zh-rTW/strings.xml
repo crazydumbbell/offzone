@@ -20,7 +20,7 @@
     <string name="disclosure_body">Offzone 會使用 Android 無障礙功能偵測開啟的 App、統計本機每日上限時間，並在啟用的專注階段或規則期間於你選取的 App 上顯示暫停畫面。此功能僅使用 App 套件名稱，絕不讀取螢幕內容或輸入文字。你的選取項目與使用時間只會保留在此裝置上，不會傳送或分享。你隨時都能免費恢復存取，或在 Android 設定中關閉此服務。請在下一個畫面中選取 Offzone 並開啟服務。</string>
     <string name="agree">同意並開啟設定</string>
     <string name="not_now">稍後再說</string>
-    <string name="service_description">於你開始的專注階段期間暫停所選 App。僅使用 App 名稱，不讀取螢幕內容，且隨時可免費恢復存取。</string>
+    <string name="service_description">於專注階段期間暫停所選 App。僅在深度鎖定期間偵測 Offzone 設定頁以防止繞過。免費恢復適用於彈性與 45 秒緩衝階段，深度鎖定會維持到計時結束。</string>
     <string name="session_finished">專注階段已結束，App 現已恢復可用。</string>
     <string name="access_restored">已恢復存取，準備好後可重新開始。</string>
     <string name="service_stopped">應用程式封鎖已停止，你的專注階段已結束。</string>
@@ -112,4 +112,14 @@
     <string name="lock_mode_sheet_title">選擇鎖定強度</string>
     <string name="place_pro_hint">150 公尺地點條件為 Pro 功能。</string>
     <string name="free_basics_rule_limit">免費基礎版最多啟用 1 條彈性規則。</string>
+    <string name="a11y_off_deep_lock_title">無障礙服務已關閉 — 重新開啟 Offzone 以恢復深度鎖定保護。</string>
+    <string name="a11y_off_open_settings">開啟設定</string>
+    <string name="rule_paused_plan_limit">免費基礎版已暫停 · 需要 Pro</string>
+    <string name="setup_start_25m_now">立即開始 25 分鐘專注</string>
+    <string name="setup_create_rule">建立排程規則</string>
+    <string name="pro_free_basics_row">1 條彈性規則 · 25 分鐘計時 · 永久免費</string>
+    <string name="pro_lifetime_ratio">年費的 3 倍，一次買斷</string>
+    <string name="account_check_failed_title">已登入，但無法驗證 Pro</string>
+    <string name="account_retry_pro_check">重試</string>
+    <string name="settings_place_locked_hint">深度鎖定進行中。階段結束後可關閉監測。</string>
 </resources>

@@ -187,6 +187,12 @@ class MainActivity : ComponentActivity() {
         val hasAppAccess = hasProAccess || starterAccessActive
         val isStarterExpired = !hasProAccess && !starterAccessActive
         var freeBasicsAccepted by rememberSaveable { mutableStateOf(StarterAccess.freeBasicsAccepted(this)) }
+        var previousHasPro by remember { mutableStateOf(hasProAccess) }
+        var pendingProNotice by rememberSaveable { mutableStateOf<String?>(null) }
+        val homeSnackbar = remember { SnackbarHostState() }
+        LaunchedEffect(hasAppAccess) {
+            FocusController.enforcePlanAccess(hasAppAccess)
+        }
         LaunchedEffect(hasProAccess, starterRemainingDays, foreground, starterClockVersion) {
             if (!foreground || hasProAccess || starterRemainingDays <= 0) return@LaunchedEffect
             val delayMs = StarterAccess.nextTransitionDelayMs(this@MainActivity) ?: return@LaunchedEffect
@@ -458,11 +464,23 @@ class MainActivity : ComponentActivity() {
             }
         }
         LaunchedEffect(hasProAccess, activeRoute) {
+            val unlockedNow = hasProAccess && !previousHasPro
+            previousHasPro = hasProAccess
             if (!hasProAccess) return@LaunchedEffect
             if (activeRoute == HardPaywallFlow.ROUTE_WELCOME ||
                 (activeRoute == HardPaywallFlow.ROUTE_ACCOUNT && accountReturnRoute in setOf(HardPaywallFlow.ROUTE_WELCOME, HardPaywallFlow.ROUTE_PAYWALL))
             ) {
+                if (unlockedNow || identity.lastAuthOutcome?.kind == AuthOutcomeKind.PRO_RESTORED) {
+                    pendingProNotice = getString(R.string.account_pro_restored)
+                }
                 enterAfterPro()
+            }
+        }
+        LaunchedEffect(activeRoute, pendingProNotice) {
+            if (activeRoute == HardPaywallFlow.ROUTE_HOME && pendingProNotice != null) {
+                val msg = pendingProNotice!!
+                pendingProNotice = null
+                homeSnackbar.showSnackbar(msg)
             }
         }
         val paywallBackTarget: String? = when {
@@ -549,6 +567,7 @@ class MainActivity : ComponentActivity() {
                         else openPaywall(returnTo = HardPaywallFlow.ROUTE_WELCOME)
                     },
                     onSignIn = { openAccount(returnTo = HardPaywallFlow.ROUTE_WELCOME, manageDirectly = true) },
+                    onGoalSelected = { goal -> if (identity.verified) account.saveGoal(goal) },
                 )
                 HardPaywallFlow.ROUTE_EDIT -> RuleEditorScreen(
                     rule = rules.firstOrNull { it.id == editing },
@@ -584,17 +603,36 @@ class MainActivity : ComponentActivity() {
                     connected = state.connected,
                     onEnable = { disclosure = true },
                     onSkip = { route = HardPaywallFlow.ROUTE_HOME },
-                    onConnected = { route = HardPaywallFlow.ROUTE_HOME },
+                    onStart25MinNow = {
+                        currentTab = HomeTab.FOCUS
+                        val selected = AppSelection.selected(this@MainActivity)
+                        if (selected.isNotEmpty() && state.connected && state.session == null) {
+                            val started = FocusController.start(selected, 25, lockMode = FocusLockMode.FLEXIBLE)
+                            if (started) FunnelAnalytics.log(this@MainActivity, "quick_focus_started")
+                        } else if (selected.isEmpty()) {
+                            error = R.string.select_hint
+                        }
+                        route = HardPaywallFlow.ROUTE_HOME
+                    },
+                    onCreateScheduleRule = {
+                        editing = null
+                        editingTemplateId = null
+                        editorReturnTab = HomeTab.FOCUS
+                        route = HardPaywallFlow.ROUTE_EDIT
+                    },
                 )
                 HardPaywallFlow.ROUTE_PAYWALL -> ProPaywallScreen(
                     store = account,
                     hasProAccess = hasProAccess,
-                    hasActiveSession = state.session != null,
+                    hasActiveSession = state.session != null && !isHeroLocked(),
                     remainingMillis = state.remaining,
-                    onRestoreSession = { FocusController.stop(); error = null },
+                    onRestoreSession = { requestRestoreSession() },
                     onDone = {
                         if (hasProAccess && rules.isNotEmpty() && state.enabledRules.isEmpty()) {
                             FocusController.autoArmSavedRule()
+                        }
+                        if (hasProAccess) {
+                            pendingProNotice = getString(R.string.account_pro_restored)
                         }
                         enterAfterPro()
                     },
@@ -609,20 +647,17 @@ class MainActivity : ComponentActivity() {
                     preview = previewPaywall,
                     isStarterExpired = isStarterExpired,
                     focusStats = focusStats,
-                    onContinueFreeBasics = if (isStarterExpired && previewPaywall == null) ::acceptFreeBasics else null,
+                    onContinueFreeBasics = when {
+                        isStarterExpired && previewPaywall == null -> ::acceptFreeBasics
+                        previewPaywall == "expired" -> ({ route = HardPaywallFlow.ROUTE_HOME })
+                        else -> null
+                    },
                 )
                 HardPaywallFlow.ROUTE_ACCOUNT -> AccountScreen(
                     store = account,
                     hasProAccess = hasProAccess,
-                    hasActiveSession = state.session != null && (!hasAppAccess || !isHeroLocked()),
-                    onRestoreSession = {
-                        if (!hasAppAccess && !freeBasicsAccepted) {
-                            FocusController.stop()
-                            error = null
-                        } else {
-                            requestRestoreSession()
-                        }
-                    },
+                    hasActiveSession = state.session != null && !isHeroLocked(),
+                    onRestoreSession = { requestRestoreSession() },
                     onBack = {
                         route = HardPaywallFlow.accountBackRoute(
                             returnRoute = accountReturnRoute,
@@ -874,12 +909,14 @@ class MainActivity : ComponentActivity() {
                             VerticalDivider(color = PineHairline)
                             Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.TopCenter) {
                                 tabContent(Modifier.fillMaxSize().widthIn(max = 760.dp))
+                                SnackbarHost(homeSnackbar, Modifier.align(Alignment.BottomCenter).padding(16.dp))
                             }
                         }
                     } else {
                         Scaffold(
                             containerColor = Butter,
                             contentWindowInsets = WindowInsets.safeDrawing,
+                            snackbarHost = { SnackbarHost(homeSnackbar) },
                             bottomBar = {
                                 Column {
                                     HorizontalDivider(color = PineHairline)
@@ -1110,6 +1147,27 @@ private fun FocusTab(
                 }
             }
         }
+        if (state.hasDeepLockWithoutAccessibility) {
+            item {
+                Surface(
+                    color = SoftButter,
+                    shape = RoundedCornerShape(20.dp),
+                    border = BorderStroke(1.dp, Warning.copy(alpha = 0.5f)),
+                ) {
+                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(
+                            stringResource(R.string.a11y_off_deep_lock_title),
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Warning,
+                        )
+                        PrimaryButton(onClick = onEnableAccessibility, modifier = Modifier.fillMaxWidth()) {
+                            Text(stringResource(R.string.a11y_off_open_settings))
+                        }
+                    }
+                }
+            }
+        }
         item {
             val needsAction = storageError || !state.connected
             val isRest = interval?.phase == IntervalPhase.REST
@@ -1131,10 +1189,10 @@ private fun FocusTab(
                 isRest -> R.string.interval_phase_break
                 focused -> R.string.home_in_focus
                 storageError -> R.string.home_check_rules
+                rules.isEmpty() -> R.string.home_create_first_rule
                 state.message == R.string.engine_paused -> R.string.home_paused
                 state.message == R.string.access_restored -> R.string.home_access_restored
                 !state.connected -> R.string.home_setup_needed
-                rules.isEmpty() -> R.string.home_create_first_rule
                 !state.ruleEnabled -> R.string.home_ready_when_you_are
                 active?.kind == RuleKind.DAILY_LIMIT -> R.string.home_ready
                 scheduled -> R.string.home_scheduled
@@ -1315,9 +1373,9 @@ private fun FocusTab(
                                         },
                                         shape = SegmentedButtonDefaults.itemShape(index = index, count = LauncherMode.entries.size),
                                         colors = SegmentedButtonDefaults.colors(
-                                            activeContainerColor = Mint,
-                                            activeContentColor = Ink,
-                                            inactiveContainerColor = Butter.copy(alpha = 0.45f),
+                                            activeContainerColor = Pine,
+                                            activeContentColor = OnPine,
+                                            inactiveContainerColor = WarmIvory,
                                             inactiveContentColor = InkMuted,
                                             activeBorderColor = Pine,
                                             inactiveBorderColor = PineLine,
@@ -1363,7 +1421,7 @@ private fun FocusTab(
                                                             quickMinutes = value
                                                         },
                                                     ),
-                                                color = if (selected) Mint else WarmIvory,
+                                                color = if (selected) Pine else WarmIvory,
                                                 shape = RoundedCornerShape(16.dp),
                                                 border = BorderStroke(if (selected) 1.5.dp else 1.dp, if (selected) Pine else PineLine),
                                             ) {
@@ -1374,7 +1432,7 @@ private fun FocusTab(
                                                     Text(
                                                         stringResource(R.string.minutes, value),
                                                         style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
-                                                        color = Ink,
+                                                        color = if (selected) OnPine else Ink,
                                                         maxLines = 1,
                                                         softWrap = false,
                                                         overflow = TextOverflow.Ellipsis,
@@ -1627,6 +1685,35 @@ private fun FocusTab(
             }
         }
 
+        if (rules.isEmpty() && !storageError && !focused) {
+            item {
+                Surface(
+                    color = WarmIvory,
+                    shape = RoundedCornerShape(22.dp),
+                    border = BorderStroke(1.dp, PineHairline),
+                ) {
+                    Column(
+                        Modifier.fillMaxWidth().padding(20.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Text(
+                            stringResource(R.string.template_section_title),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Ink,
+                        )
+                        Text(
+                            "${stringResource(R.string.template_deep_work)} · ${stringResource(R.string.template_sleep_shield)} · ${stringResource(R.string.template_social_limit)}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = InkMuted,
+                        )
+                        SecondaryButton(onClick = onCreateRule, modifier = Modifier.fillMaxWidth()) {
+                            Text(stringResource(R.string.home_create_rule))
+                        }
+                    }
+                }
+            }
+        }
         if (state.enabledRules.isNotEmpty()) {
             item {
                 Text(stringResource(R.string.focus_armed_rules_title), style = MaterialTheme.typography.titleLarge)
@@ -1932,6 +2019,9 @@ private fun RulesTab(
                         }
                     }
                     if (unapplied) Text(stringResource(R.string.m_unapplied), color = Warning, style = MaterialTheme.typography.bodyMedium)
+                    if (!isEnabled && rule.id in state.pausedByPlanLimitIds) {
+                        Text(stringResource(R.string.rule_paused_plan_limit), color = Warning, style = MaterialTheme.typography.bodySmall)
+                    }
                     if (ruleLocked) {
                         Text(
                             stringResource(R.string.lock_mode_active_edit_blocked),
@@ -2240,23 +2330,30 @@ private fun AccessibilitySetupScreen(
     connected: Boolean,
     onEnable: () -> Unit,
     onSkip: () -> Unit,
-    onConnected: () -> Unit,
+    onStart25MinNow: () -> Unit,
+    onCreateScheduleRule: () -> Unit,
 ) {
-    LaunchedEffect(connected) {
-        if (connected) onConnected()
-    }
     Scaffold(
         containerColor = Butter,
         bottomBar = {
             Column(
                 Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp).navigationBarsPadding(),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                PrimaryButton(onClick = onEnable, modifier = Modifier.fillMaxWidth()) {
-                    Text(stringResource(R.string.enable))
-                }
-                TextButton(onClick = onSkip, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                    Text(stringResource(R.string.not_now), color = InkMuted)
+                if (connected) {
+                    PrimaryButton(onClick = onStart25MinNow, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.setup_start_25m_now))
+                    }
+                    SecondaryButton(onClick = onCreateScheduleRule, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.setup_create_rule))
+                    }
+                } else {
+                    PrimaryButton(onClick = onEnable, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.enable))
+                    }
+                    TextButton(onClick = onSkip, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                        Text(stringResource(R.string.not_now), color = InkMuted)
+                    }
                 }
             }
         },
@@ -2267,9 +2364,9 @@ private fun AccessibilitySetupScreen(
             verticalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterVertically),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            NookCatView(NookExpression.NEEDS_ACTION, Modifier.size(164.dp))
+            NookCatView(if (connected) NookExpression.READY_FULL else NookExpression.NEEDS_ACTION, Modifier.size(164.dp))
             Text(
-                stringResource(R.string.home_setup_needed),
+                stringResource(if (connected) R.string.home_ready_when_you_are else R.string.home_setup_needed),
                 style = MaterialTheme.typography.headlineLarge,
                 color = Ink,
                 textAlign = TextAlign.Center,
@@ -2317,10 +2414,17 @@ private fun SettingsScreen(
                     HorizontalDivider(color = PineHairline)
                     SecondaryButton(
                         onClick = onToggleMonitor,
-                        enabled = state.monitoringPlace || (state.session == null && !state.checkingPlace),
+                        enabled = !state.deepLockActive && (state.monitoringPlace || (state.session == null && !state.checkingPlace)),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Text(stringResource(if (state.monitoringPlace) R.string.engine_monitor_stop else R.string.engine_monitor_start))
+                    }
+                    if (state.deepLockActive) {
+                        Text(
+                            stringResource(R.string.settings_place_locked_hint),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Pine,
+                        )
                     }
                     if (state.session == null) {
                         if (!state.monitoringPlace) {

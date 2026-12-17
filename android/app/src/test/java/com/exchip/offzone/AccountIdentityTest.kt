@@ -115,7 +115,7 @@ class AccountIdentityTest {
         assertNull(AccountIdentity.effectiveEntitlementUID("u2", null, "u1", "u1"))
         assertNull(AccountIdentity.effectiveEntitlementUID(null, null, "u1", "u1"))
 
-        // 3-way login outcome contract (Opus P0-1).
+        // 4-way login outcome contract: RC failures never masquerade as SIGNED_IN_NO_PRO (Opus N1).
         assertEquals(
             AuthOutcomeKind.PRO_RESTORED,
             AccountIdentity.classifyAuthOutcome(signedIn = true, verified = true, hasPro = true, email = "a@b.com", error = null)?.kind,
@@ -124,6 +124,17 @@ class AccountIdentityTest {
             AuthOutcomeKind.SIGNED_IN_NO_PRO,
             AccountIdentity.classifyAuthOutcome(signedIn = true, verified = true, hasPro = false, email = "a@b.com", error = null)?.kind,
         )
+        val checkFailed = AccountIdentity.classifyAuthOutcome(
+            signedIn = true,
+            verified = true,
+            hasPro = false,
+            email = "a@b.com",
+            error = null,
+            purchaseCheckFailed = true,
+            purchaseCheckError = "network timeout",
+        )
+        assertEquals(AuthOutcomeKind.CHECK_FAILED, checkFailed?.kind)
+        assertEquals("network timeout", checkFailed?.message)
         assertEquals(
             AuthOutcomeKind.ERROR,
             AccountIdentity.classifyAuthOutcome(signedIn = false, verified = false, hasPro = false, email = "", error = "network")?.kind,

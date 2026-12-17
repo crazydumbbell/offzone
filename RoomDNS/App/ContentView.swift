@@ -189,6 +189,7 @@ struct ContentView: View {
     @State private var permissionDestination: RoomScreen = .targets
     @State private var setupIncludesPermission = false
     @State private var isRequestingPermission = false
+    @State private var ruleEditorStep: RuleEditorStep = .basics
     @State private var placeMode: PlaceMode = .anywhere
     @State private var placeQuery = ""
     @State private var placeResults: [MKMapItem] = []
@@ -495,6 +496,7 @@ struct ContentView: View {
                 accountPresented = false
                 upgradePaywallPresented = false
                 model.autoArmSavedRuleIfNeeded()
+                model.restorePlanLimitPausedRules()
                 if rootGate != .unlocked {
                     enterUnlockedDestination()
                 }
@@ -507,6 +509,7 @@ struct ContentView: View {
                     accountPresented = false
                     upgradePaywallPresented = false
                     model.autoArmSavedRuleIfNeeded()
+                    model.restorePlanLimitPausedRules()
                     enterUnlockedDestination()
                 }
             } else if !hasAccess && hadAccess {
@@ -540,6 +543,10 @@ struct ContentView: View {
             if !model.rules.isEmpty { onboardingCompleted = true }
 #if DEBUG
             let arguments = ProcessInfo.processInfo.arguments
+            if arguments.contains("-offzoneResetExpiredNotice") {
+                UserDefaults.standard.removeObject(forKey: "starter.expiredNoticeShown")
+                expiredPaywallDismissed = false
+            }
             if arguments.contains("-offzonePreviewQuick") { quickFocusPresented = true }
             if arguments.contains("-offzonePreviewAccount") {
                 accountStartInManage = arguments.contains("-offzonePreviewAccountManage")
@@ -548,6 +555,7 @@ struct ContentView: View {
             if arguments.contains("-offzonePreviewPlace") {
                 model.beginNewRuleDraft()
                 placeMode = .gps
+                ruleEditorStep = .lockAndPlace
                 setupIncludesPermission = !model.screenTimeAuthorized || (!onboardingCompleted && model.rules.isEmpty)
                 permissionDestination = .targets
                 screen = .schedule
@@ -555,11 +563,20 @@ struct ContentView: View {
             if arguments.contains("-offzonePreviewSchedule") {
                 model.beginNewRuleDraft()
                 placeMode = .anywhere
+                ruleEditorStep = arguments.contains("-offzonePreviewRuleLockStep") ? .lockAndPlace : .basics
                 model.days = RestrictionPolicy.weekdays
                 setupIncludesPermission = !model.screenTimeAuthorized || (!onboardingCompleted && model.rules.isEmpty)
                 permissionDestination = .targets
                 screen = .schedule
             }
+            #if targetEnvironment(simulator)
+            if arguments.contains("-offzonePreviewActiveFocus") {
+                onboardingCompleted = true
+                screen = .home
+                selectedTab = .focus
+                model.startDebugActiveFocusPreview()
+            }
+            #endif
 #endif
         }
         .onChange(of: screen) { _, value in
@@ -634,7 +651,7 @@ struct ContentView: View {
             Tab(roomString("tab_rules"), systemImage: "slider.horizontal.3", value: .rules) {
                 rulesTab
             }
-            Tab(roomString("tab_insights"), systemImage: "chart.bar.fill", value: .insights) {
+            Tab(roomString("tab_insights"), systemImage: "chart.bar.xaxis", value: .insights) {
                 insightsTab
             }
         }
@@ -715,12 +732,14 @@ struct ContentView: View {
 
                     if !model.activeRuntimes.isEmpty {
                         armedRulesStrip
+                    } else if model.screenTimeAuthorized && !isActiveSession {
+                        focusQuickFooter
                     }
                 }
                 .frame(maxWidth: 560, alignment: .leading)
                 .padding(.horizontal, 20)
                 .padding(.top, 8)
-                .padding(.bottom, 32)
+                .padding(.bottom, 20)
                 .frame(maxWidth: .infinity)
             }
             .scrollBounceBehavior(.basedOnSize)
@@ -763,6 +782,75 @@ struct ContentView: View {
             .animation(reduceMotion ? OffzoneMotion.reduced : OffzoneMotion.stateMorph, value: model.isFocused)
             .animation(reduceMotion ? OffzoneMotion.reduced : OffzoneMotion.stateMorph, value: model.quickEndsAt != nil)
             .animation(reduceMotion ? OffzoneMotion.reduced : OffzoneMotion.stateMorph, value: model.intervalState?.phase)
+        }
+    }
+
+    private var focusQuickFooter: some View {
+        let weekMinutes = model.insightsSnapshot.weekMinutes
+        let streak = model.insightsSnapshot.streakDays
+        return VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(roomString("insights_week_label"))
+                        .font(.suit(.caption, weight: .semibold))
+                        .foregroundStyle(Color.roomInkSecondary)
+                    Text(formatFocusMinutes(weekMinutes))
+                        .font(.suit(.title3, weight: .bold))
+                        .monospacedDigit()
+                        .foregroundStyle(Color.roomInk)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+
+                Divider().frame(height: 32).overlay(Color.roomLine)
+
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(roomString("tab_rules"))
+                        .font(.suit(.caption, weight: .semibold))
+                        .foregroundStyle(Color.roomInkSecondary)
+                    Text(roomString("%d saved", model.rules.count))
+                        .font(.suit(.title3, weight: .bold))
+                        .monospacedDigit()
+                        .foregroundStyle(Color.roomInk)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .padding(.horizontal, 18)
+            .padding(.vertical, 14)
+            .editorialPanel(.roomCard, cornerRadius: 20)
+
+            Button {
+                if model.rules.isEmpty {
+                    addRule()
+                } else {
+                    selectedTab = .rules
+                }
+            } label: {
+                HStack(spacing: 12) {
+                    Image(systemName: model.rules.isEmpty ? "plus.circle.fill" : "slider.horizontal.3")
+                        .font(.suit(.headline))
+                        .foregroundStyle(Color.roomAccent)
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(roomString(model.rules.isEmpty ? "onboarding_create_rule" : "Your rules"))
+                            .font(.suit(.subheadline, weight: .semibold))
+                            .foregroundStyle(Color.roomInk)
+                        Text(roomString(streak > 0 ? "pro_days" : "Choose when and where to block distractions.", streak))
+                            .font(.suit(.footnote))
+                            .foregroundStyle(Color.roomInkSecondary)
+                            .lineLimit(2)
+                    }
+                    Spacer(minLength: 8)
+                    Image(systemName: "chevron.right")
+                        .font(.suit(.caption, weight: .bold))
+                        .foregroundStyle(Color.roomInkSecondary)
+                        .accessibilityHidden(true)
+                }
+                .padding(.horizontal, 18)
+                .padding(.vertical, 14)
+                .editorialPanel(.roomMint, cornerRadius: 20, outlined: false)
+            }
+            .buttonStyle(TactileButtonStyle())
+            .accessibilityIdentifier("focus.ruleShortcut")
         }
     }
 
@@ -1868,49 +1956,22 @@ struct ContentView: View {
     // MARK: - Welcome & Setup Screens
 
     private var welcomeScreen: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
-                VStack(alignment: .leading, spacing: 12) {
-                    Text(roomString("welcome_headline"))
-                        .font(.suit(dynamicTypeSize.isAccessibilitySize ? .title : .largeTitle, weight: .bold))
-                        .foregroundStyle(Color.roomInk)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .accessibilityAddTraits(.isHeader)
-                    Text(roomString("welcome_subtitle"))
-                        .font(.suit(.body))
-                        .foregroundStyle(Color.roomInkSecondary)
-                        .fixedSize(horizontal: false, vertical: true)
+        WelcomeView(
+            goalRaw: $goalRaw,
+            onStart: {
+                if FirebaseApp.app() != nil {
+                    Analytics.logEvent("welcome_started", parameters: nil)
                 }
-
-                WelcomeProofChips()
-
-                WelcomeHeroPreview()
+                welcomeDismissed = true
+                if account.hasAppAccess || expiredPaywallDismissed {
+                    enterUnlockedDestination()
+                }
+            },
+            onSignIn: {
+                accountStartInManage = true
+                accountPresented = true
             }
-            .frame(maxWidth: 560, alignment: .leading)
-            .padding(.horizontal, 24).padding(.vertical, 28)
-            .frame(maxWidth: .infinity)
-        }
-        .scrollBounceBehavior(.basedOnSize)
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            VStack(spacing: 4) {
-                primaryButton(roomString("Get started")) {
-                    if FirebaseApp.app() != nil {
-                        Analytics.logEvent("welcome_started", parameters: nil)
-                    }
-                    welcomeDismissed = true
-                    if account.hasAppAccess || expiredPaywallDismissed {
-                        enterUnlockedDestination()
-                    }
-                }
-                Button(roomString("Already subscribed? Sign in")) {
-                    accountStartInManage = true
-                    accountPresented = true
-                }
-                .font(.suit(.subheadline, weight: .semibold))
-                .foregroundStyle(Color.roomAccent)
-                .frame(minHeight: 44)
-            }.bottomBarStyle()
-        }
+        )
     }
 
     private var goal: FocusGoal { FocusGoal(rawValue: goalRaw) ?? .work }
@@ -1919,9 +1980,23 @@ struct ContentView: View {
         setupScreen(
             title: model.screenTimeAuthorized ? roomString("You’re connected.") : roomString("Connect Screen Time"),
             detail: model.screenTimeAuthorized ? nil : roomString("Allow Screen Time to block your selected apps."),
-            actionTitle: permissionActionTitle,
+            actionTitle: model.screenTimeAuthorized && permissionDestination != .home
+                ? roomString("onboarding_start_25_now")
+                : permissionActionTitle,
             actionEnabled: !isRequestingPermission,
-            action: handlePermissionAction
+            action: {
+                if model.screenTimeAuthorized && permissionDestination != .home {
+                    startQuick25FromOnboarding()
+                } else {
+                    handlePermissionAction()
+                }
+            },
+            secondaryActionTitle: model.screenTimeAuthorized && permissionDestination != .home
+                ? roomString("onboarding_create_rule")
+                : nil,
+            secondaryAction: {
+                screen = permissionDestination
+            }
         ) {
             HStack(spacing: 14) {
                 Image(systemName: model.screenTimeAuthorized ? "checkmark.circle" : "shield.lefthalf.filled")
@@ -1942,6 +2017,20 @@ struct ContentView: View {
                     .frame(minHeight: 44)
             }
             actionFeedback
+        }
+    }
+
+    private func startQuick25FromOnboarding() {
+        onboardingCompleted = true
+        setupIncludesPermission = false
+        screen = .home
+        selectedTab = .focus
+        launcherMode = .single
+        quickDurationMinutes = 25
+        if model.quickSelectionCount > 0 {
+            _ = model.startQuickFocus(minutes: 25, lockMode: .flexible)
+        } else {
+            model.requestQuickSelection()
         }
     }
 
@@ -1994,181 +2083,28 @@ struct ContentView: View {
         }
     }
 
-    private var placeMapPicker: some View {
-        let mapButtons = Group {
-            Button {
-                guard let coordinate = mapCenter else { return }
-                model.selectPlace(coordinate)
-            } label: {
-                Label("Use map center", systemImage: "scope")
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.85)
-                    .frame(maxWidth: .infinity, minHeight: 44)
-            }.disabled(mapCenter == nil)
-            Button {
-                mapPosition = .userLocation(followsHeading: false, fallback: mapPosition)
-                model.requestCurrentPlace()
-            } label: {
-                Label(roomString("Current location"), systemImage: "location")
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.85)
-                    .frame(maxWidth: .infinity, minHeight: 44)
-            }
-        }
-        return VStack(spacing: 0) {
-            VStack(alignment: .leading, spacing: 8) {
-                HStack {
-                    TextField("Search places or addresses", text: $placeQuery)
-                        .foregroundStyle(Color.roomInk)
-                        .submitLabel(.search)
-                        .onSubmit { searchPlaces() }
-                    Button { searchPlaces() } label: {
-                        Image(systemName: "magnifyingglass").frame(minWidth: 44, minHeight: 44)
-                    }
-                    .accessibilityLabel("Search places")
-                    .disabled(placeQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                }
-                .font(.suit(.body))
-                .padding(.leading, 14)
-                .roomField()
-                .onChange(of: placeQuery) {
-                    placeSearch?.cancel()
-                    placeSearchID = UUID()
-                    placeResults = []
-                    placeSearchMessage = nil
-                }
-                if let placeSearchMessage {
-                    Text(placeSearchMessage).font(.suit(.subheadline)).foregroundStyle(Color.roomInkSecondary)
-                }
-                ForEach(placeResults.indices, id: \.self) { index in
-                    let item = placeResults[index]
-                    Button {
-                        model.selectPlace(item.placemark.coordinate)
-                        centerMap(on: item.placemark.coordinate)
-                        placeResults = []
-                        placeSearchMessage = nil
-                    } label: {
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text(item.name ?? roomString("Focus place")).font(.suit(.headline))
-                            if let address = item.placemark.title {
-                                Text(address).font(.suit(.subheadline)).foregroundStyle(Color.roomInkSecondary)
-                            }
-                        }.frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                    }.buttonStyle(.plain)
-                }
-            }.padding(16)
-            MapReader { proxy in
-                Map(position: $mapPosition) {
-                    UserAnnotation()
-                    if let coordinate = model.draftPlaceCoordinate {
-                        MapCircle(center: coordinate, radius: 150)
-                            .foregroundStyle(Color.roomAccent.opacity(0.18))
-                            .stroke(Color.roomAccent, lineWidth: 2)
-                        Marker(roomString("Focus place"), coordinate: coordinate)
-                            .tint(Color.roomAccent)
-                    }
-                }
-                .mapStyle(.standard(elevation: .flat))
-                .onMapCameraChange(frequency: .onEnd) { context in
-                    mapCenter = context.region.center
-                    mapSpan = context.region.span
-                }
-                .overlay {
-                    Image(systemName: "plus").foregroundStyle(Color.roomInk)
-                        .padding(6).background(.regularMaterial, in: Circle())
-                        .allowsHitTesting(false).accessibilityHidden(true)
-                }
-                .mapControls {
-                    MapCompass()
-                    MapScaleView()
-                }
-                .simultaneousGesture(
-                    SpatialTapGesture().onEnded { value in
-                        guard let coordinate = proxy.convert(value.location, from: .local) else { return }
-                        preserveSpanOnNextCenter = true
-                        model.selectPlace(coordinate)
-                        centerMap(on: coordinate, preserveSpan: true)
-                    }
-                )
-                .accessibilityLabel(roomString("Focus place map"))
-                .accessibilityHint(roomString("Tap the map or use your current location."))
-            }
-            .frame(height: 260)
-
-            VStack(alignment: .leading, spacing: 14) {
-                Label(model.placeConfigured ? roomString("150 m place selected") : roomString("Tap the map to choose"),
-                      systemImage: model.placeConfigured ? "checkmark.circle" : "hand.tap")
-                    .font(.suit(.subheadline)).foregroundStyle(Color.roomInkSecondary)
-                Group {
-                    if dynamicTypeSize.isAccessibilitySize {
-                        VStack(alignment: .leading, spacing: 12) { mapButtons }
-                    } else {
-                        ViewThatFits(in: .horizontal) {
-                            HStack(spacing: 12) { mapButtons }
-                            VStack(alignment: .leading, spacing: 12) { mapButtons }
-                        }
-                    }
-                }.font(.suit(.body, weight: .medium)).buttonStyle(RoomSecondaryActionStyle(horizontalPadding: 8))
-            }.padding(16).background(Color.roomCard)
-        }
-        .editorialPanel()
-        .onDisappear { placeSearch?.cancel(); placeSearchID = UUID() }
-        .onAppear {
-            if let coordinate = model.draftPlaceCoordinate {
-                centerMap(on: coordinate)
-            }
-        }
-        .onChange(of: draftPlaceCoordinateSignature) {
-            if let coordinate = model.draftPlaceCoordinate {
-                centerMap(on: coordinate, preserveSpan: preserveSpanOnNextCenter)
-                preserveSpanOnNextCenter = false
-            }
-        }
-    }
-
-    private func searchPlaces() {
-        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
-        let query = placeQuery.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !query.isEmpty else { return }
-        placeSearch?.cancel()
-        let requestID = UUID()
-        placeSearchID = requestID
-        let request = MKLocalSearch.Request()
-        request.naturalLanguageQuery = query
-        if let center = mapCenter {
-            request.region = MKCoordinateRegion(center: center, latitudinalMeters: 10_000, longitudinalMeters: 10_000)
-        }
-        let search = MKLocalSearch(request: request)
-        placeSearch = search
-        placeResults = []
-        placeSearchMessage = roomString("Searching…")
-        Task { @MainActor in
-            do {
-                let response = try await search.start()
-                guard placeSearchID == requestID else { return }
-                placeResults = Array(response.mapItems.prefix(6))
-                placeSearchMessage = placeResults.isEmpty ? roomString("No places found. Try another name or address.") : nil
-            } catch {
-                guard placeSearchID == requestID else { return }
-                placeSearchMessage = roomString("Search unavailable. Try again or choose on the map.")
-            }
-        }
-    }
-
-    private var draftPlaceCoordinateSignature: String? {
-        model.draftPlaceCoordinate.map { "\($0.latitude),\($0.longitude)" }
-    }
-
-    private func centerMap(on coordinate: CLLocationCoordinate2D, preserveSpan: Bool = false) {
-        if preserveSpan, let mapSpan {
-            mapPosition = .region(MKCoordinateRegion(center: coordinate, span: mapSpan))
-            return
-        }
-        mapPosition = .region(MKCoordinateRegion(
-            center: coordinate,
-            latitudinalMeters: 700,
-            longitudinalMeters: 700
-        ))
+    private var scheduleScreen: some View {
+        RuleEditorView(
+            model: model,
+            step: $ruleEditorStep,
+            placeMode: $placeMode,
+            placeQuery: $placeQuery,
+            placeResults: $placeResults,
+            placeSearch: $placeSearch,
+            placeSearchID: $placeSearchID,
+            placeSearchMessage: $placeSearchMessage,
+            mapCenter: $mapCenter,
+            mapSpan: $mapSpan,
+            mapPosition: $mapPosition,
+            preserveSpanOnNextCenter: $preserveSpanOnNextCenter,
+            hasFullAccess: account.hasAppAccess,
+            progress: setupProgress,
+            canReturnHome: onboardingCompleted || !model.rules.isEmpty,
+            onBack: { screen = .targets },
+            onCancel: cancelEditing,
+            onRequestUpgrade: { upgradePaywallPresented = true },
+            onSave: saveAndFinish
+        )
     }
 
     private func resetPlaceSearchState() {
@@ -2181,257 +2117,6 @@ struct ContentView: View {
         mapCenter = nil
         mapSpan = nil
         mapPosition = .userLocation(followsHeading: false, fallback: .automatic)
-    }
-
-    private var scheduleScreen: some View {
-        let canSave: Bool = {
-            guard model.days != 0 else { return false }
-            if model.ruleKind == .dailyLimit {
-                return (5...720).contains(model.dailyLimitMinutes)
-            }
-            return scheduleIsValid && (placeMode == .anywhere || model.placeConfigured)
-        }()
-
-        return ScrollViewReader { scrollProxy in
-            setupScreen(
-                title: roomString("Choose your schedule"),
-                actionTitle: roomString("Save rule"),
-                actionEnabled: canSave,
-                action: saveAndFinish
-            ) {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("Rule name")
-                        .font(.suit(.subheadline, weight: .semibold))
-                        .foregroundStyle(Color.roomInkSecondary)
-                    TextField("e.g. Work time or Wind-down", text: $model.ruleName)
-                        .textInputAutocapitalization(.words)
-                        .font(.suit(.body))
-                        .foregroundStyle(Color.roomInk)
-                        .padding(16)
-                        .roomField()
-                }
-
-                Picker(roomString("rule_kind_schedule"), selection: $model.ruleKind) {
-                    Text(roomString("rule_kind_schedule")).tag(RuleKind.schedule)
-                    Text(roomString("rule_kind_daily_limit")).tag(RuleKind.dailyLimit)
-                }
-                .pickerStyle(.segmented)
-                .onChange(of: model.ruleKind) { _, newKind in
-                    RoomHaptics.selection()
-                    if newKind == .dailyLimit {
-                        placeMode = .anywhere
-                        model.autoStart = false
-                    }
-                }
-
-                dayPicker
-
-                if model.days == 0 {
-                    Label("Choose at least one day.", systemImage: "exclamationmark.circle.fill")
-                        .font(.suit(.subheadline))
-                        .foregroundStyle(Color.roomWarning)
-                }
-
-                if model.ruleKind == .schedule {
-                    VStack(spacing: 0) {
-                        DatePicker("Start", selection: $model.startTime, displayedComponents: .hourAndMinute)
-                            .padding(.horizontal, 16)
-                            .padding(.vertical, 12)
-                        Divider().overlay(Color.roomLine)
-                        DatePicker("End", selection: $model.endTime, displayedComponents: .hourAndMinute)
-                            .padding(.horizontal, 16)
-                            .padding(.vertical, 12)
-                    }
-                    .font(.suit(.body, weight: .semibold))
-                    .foregroundStyle(Color.roomInk)
-                    .editorialPanel()
-
-                    if !scheduleIsValid && model.days != 0 {
-                        Label("Choose a focus window of at least 15 minutes.", systemImage: "exclamationmark.circle.fill")
-                            .font(.suit(.subheadline))
-                            .foregroundStyle(Color.roomWarning)
-                    }
-                    if AppModel.minutes(from: model.endTime) < AppModel.minutes(from: model.startTime) {
-                        Text("Ends the next day.")
-                            .font(.suit(.subheadline))
-                            .foregroundStyle(Color.roomInkSecondary)
-                    }
-
-                    VStack(alignment: .leading, spacing: 12) {
-                        Toggle("Trigger at a place (optional)", isOn: Binding(
-                            get: { placeMode == .gps },
-                            set: { enabled in
-                                RoomHaptics.selection()
-                                if enabled && !ProAccessGate.canUsePlaceMode(hasFullAccess: account.hasAppAccess) {
-                                    upgradePaywallPresented = true
-                                    return
-                                }
-                                withAnimation(reduceMotion ? OffzoneMotion.reduced : OffzoneMotion.selectionSnap) {
-                                    placeMode = enabled ? .gps : .anywhere
-                                    if enabled { model.autoStart = false }
-                                }
-                                if enabled {
-                                    Task { @MainActor in
-                                        try? await Task.sleep(for: .milliseconds(120))
-                                        withAnimation(reduceMotion ? OffzoneMotion.reduced : OffzoneMotion.routePush) {
-                                            scrollProxy.scrollTo("schedule.placeSection", anchor: .top)
-                                        }
-                                    }
-                                }
-                            }
-                        ))
-                        .font(.suit(.body, weight: .semibold))
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 12)
-                        .editorialPanel(placeMode == .gps ? .roomMint : .roomCard, cornerRadius: 16)
-                        .id("schedule.placeSection")
-
-                        if placeMode == .gps {
-                            if !model.placeConfigured {
-                                Label(roomString("Choose a place before saving this rule."), systemImage: "mappin.and.ellipse")
-                                    .font(.suit(.subheadline, weight: .medium))
-                                    .foregroundStyle(Color.roomWarning)
-                            }
-                            placeMapPicker
-                                .transition(reduceMotion ? .identity : .opacity.combined(with: .move(edge: .top)))
-                            if !model.hasRequiredLocationPermission {
-                                Text("Requires Always and Precise Location. Detection timing varies.")
-                                    .font(.suit(.subheadline))
-                                    .foregroundStyle(Color.roomInkSecondary)
-                                    .fixedSize(horizontal: false, vertical: true)
-                            }
-                            if model.placeConfigured && !model.gpsPlaceReady {
-                                Button(model.gpsNeedsSettings ? roomString("Open Location Settings") : roomString("Allow location")) {
-                                    if model.gpsNeedsSettings {
-                                        if let url = URL(string: UIApplication.openSettingsURLString) {
-                                            UIApplication.shared.open(url)
-                                        }
-                                    } else {
-                                        model.requestPlaceAuthorization()
-                                    }
-                                }
-                                .roomSecondaryAction()
-                            }
-                        } else {
-                            Toggle(roomString("rule_auto_start_toggle"), isOn: $model.autoStart)
-                                .font(.suit(.body, weight: .semibold))
-                                .padding(.horizontal, 16)
-                                .padding(.vertical, 12)
-                                .editorialPanel(model.autoStart ? .roomMint : .roomCard, cornerRadius: 16)
-                                .onChange(of: model.autoStart) { _, _ in
-                                    RoomHaptics.selection()
-                                }
-                        }
-                    }
-                } else {
-                    dailyLimitBudgetSection
-                }
-
-                LockModePicker(
-                    selection: $model.lockMode,
-                    includeAppDeletionNote: true,
-                    hasFullAccess: account.hasAppAccess,
-                    onRequestUpgrade: { upgradePaywallPresented = true }
-                )
-                    .onChange(of: model.lockMode) { oldMode, newMode in
-                        if oldMode == .deepLock && newMode != .deepLock {
-                            model.preventAppRemoval = false
-                        }
-                    }
-
-                if model.lockMode != .deepLock {
-                    VStack(alignment: .leading, spacing: 10) {
-                        Toggle("Prevent app deletion during blocking", isOn: $model.preventAppRemoval)
-                            .font(.suit(.body, weight: .semibold))
-                        if model.preventAppRemoval {
-                            Text("Restricts deleting any app while this rule is blocking. This does not lock your iPhone. You can revoke Screen Time access in Settings. Emergency recovery is free.")
-                                .font(.suit(.subheadline)).foregroundStyle(Color.roomInkSecondary)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                    }
-                    .padding(18).editorialPanel(Color.roomButter, outlined: false)
-                }
-
-                actionFeedback
-            }
-        }
-    }
-
-    private var dailyLimitBudgetSection: some View {
-        let presets = [15, 30, 45, 60, 90, 120]
-        let columns = [GridItem(.adaptive(minimum: dynamicTypeSize.isAccessibilitySize ? 104 : 74), spacing: 8)]
-        return VStack(alignment: .leading, spacing: 14) {
-            Text(roomString("rule_daily_limit_minutes", model.dailyLimitMinutes))
-                .font(.suit(.headline, weight: .bold))
-                .monospacedDigit()
-                .foregroundStyle(Color.roomInk)
-
-            LazyVGrid(columns: columns, spacing: 8) {
-                ForEach(presets, id: \.self) { option in
-                    let selected = model.dailyLimitMinutes == option
-                    Button {
-                        RoomHaptics.selection()
-                        model.dailyLimitMinutes = option
-                    } label: {
-                        Text(roomString("%d min", option))
-                            .font(.suit(.subheadline, weight: .semibold))
-                            .monospacedDigit()
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.8)
-                            .frame(maxWidth: .infinity, minHeight: 44)
-                            .background(selected ? Color.roomAccent : Color.roomCanvas, in: Capsule())
-                            .overlay {
-                                if !selected { Capsule().strokeBorder(Color.roomOutline, lineWidth: 1) }
-                            }
-                            .foregroundStyle(selected ? Color.roomCanvas : Color.roomInk)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityAddTraits(selected ? .isSelected : [])
-                }
-            }
-
-            Stepper(value: $model.dailyLimitMinutes, in: 5...720, step: 5) {
-                Text(roomString("%d min", model.dailyLimitMinutes))
-                    .font(.suit(.body, weight: .semibold))
-                    .monospacedDigit()
-            }
-            .frame(minHeight: 44)
-            .onChange(of: model.dailyLimitMinutes) { _, _ in
-                RoomHaptics.selection()
-            }
-        }
-        .padding(18)
-        .editorialPanel(.roomCard, cornerRadius: 20)
-    }
-
-    private var dayPicker: some View {
-        let symbols = Calendar.current.shortWeekdaySymbols
-        let columns = [GridItem(.adaptive(minimum: dynamicTypeSize.isAccessibilitySize ? 96 : 40), spacing: 8)]
-        return VStack(alignment: .leading, spacing: 10) {
-            Text("Days").font(.suit(.subheadline, weight: .semibold)).foregroundStyle(Color.roomInkSecondary)
-            LazyVGrid(columns: columns, spacing: 8) {
-                ForEach(Self.mondayFirstWeekdays, id: \.self) { weekday in
-                    let bit = RestrictionPolicy.dayBit(weekday: weekday)
-                    let on = model.days & bit != 0
-                    Button {
-                        RoomHaptics.selection()
-                        model.days ^= bit
-                    } label: {
-                        Text(symbols[weekday - 1])
-                            .font(.suit(.subheadline, weight: .semibold))
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.8)
-                            .frame(maxWidth: .infinity, minHeight: 44)
-                            .background(on ? Color.roomAccent : Color.roomCard, in: Capsule())
-                            .overlay { if !on { Capsule().strokeBorder(Color.roomOutline, lineWidth: 1) } }
-                            .foregroundStyle(on ? Color.roomCanvas : Color.roomInk)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(Calendar.current.weekdaySymbols[weekday - 1])
-                    .accessibilityAddTraits(on ? .isSelected : [])
-                }
-            }
-        }
     }
 
     private static let mondayFirstWeekdays = [2, 3, 4, 5, 6, 7, 1]
@@ -2708,6 +2393,8 @@ struct ContentView: View {
         actionTitle: String,
         actionEnabled: Bool = true,
         action: @escaping () -> Void,
+        secondaryActionTitle: String? = nil,
+        secondaryAction: (() -> Void)? = nil,
         @ViewBuilder content: () -> Content
     ) -> some View {
         VStack(spacing: 0) {
@@ -2745,10 +2432,19 @@ struct ContentView: View {
             .scrollDismissesKeyboard(.interactively)
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            VStack(spacing: 0) {
+            VStack(spacing: 4) {
                 Divider().overlay(Color.roomLine)
-                primaryButton(actionTitle, enabled: actionEnabled, action: action)
-                    .bottomBarStyle()
+                VStack(spacing: 6) {
+                    primaryButton(actionTitle, enabled: actionEnabled, action: action)
+                    if let secondaryActionTitle, let secondaryAction {
+                        Button(secondaryActionTitle, action: secondaryAction)
+                            .font(.suit(.subheadline, weight: .semibold))
+                            .foregroundStyle(Color.roomAccent)
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                            .accessibilityIdentifier("setup.secondaryAction")
+                    }
+                }
+                .bottomBarStyle()
             }
             .background(Color.roomCanvas)
         }
@@ -2943,6 +2639,7 @@ struct ContentView: View {
     private func saveAndFinish() {
         if model.saveRule(placeMode: placeMode) {
             resetPlaceSearchState()
+            ruleEditorStep = .basics
             onboardingCompleted = true
             setupIncludesPermission = false
             roomieReaction = .celebrating
@@ -2950,7 +2647,7 @@ struct ContentView: View {
                 Analytics.logEvent("rule_saved", parameters: nil)
             }
             screen = .home
-            selectedTab = .rules
+            selectedTab = .focus
         }
     }
 
@@ -2964,6 +2661,7 @@ struct ContentView: View {
 
     private func openEditor(from template: SmartRuleTemplate) {
         resetPlaceSearchState()
+        ruleEditorStep = .basics
         placeMode = model.applyTemplate(template)
         setupIncludesPermission = !model.screenTimeAuthorized
         permissionDestination = .targets
@@ -2972,6 +2670,7 @@ struct ContentView: View {
 
     private func addRule() {
         resetPlaceSearchState()
+        ruleEditorStep = .basics
         model.beginNewRuleDraft()
         placeMode = .anywhere
         setupIncludesPermission = !model.screenTimeAuthorized
@@ -2985,6 +2684,7 @@ struct ContentView: View {
             return
         }
         resetPlaceSearchState()
+        ruleEditorStep = .basics
         model.loadRuleForEditing(rule.id)
         placeMode = rule.effectiveKind == .dailyLimit ? .anywhere : (rule.placeMode == .anywhere ? .anywhere : .gps)
         setupIncludesPermission = !model.screenTimeAuthorized
@@ -2994,6 +2694,7 @@ struct ContentView: View {
 
     private func cancelEditing() {
         resetPlaceSearchState()
+        ruleEditorStep = .basics
         model.resetRuleDraft()
         placeMode = .anywhere
         setupIncludesPermission = false
@@ -3013,77 +2714,6 @@ struct ContentView: View {
         case .deepLock: return "lock.fill"
         case .cooldown: return "wind"
         case .flexible: return "lock.open"
-        }
-    }
-}
-
-private struct FlowChipLayout: Layout {
-    var spacing: CGFloat = 8
-    var lineSpacing: CGFloat = 8
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let maxWidth = proposal.width ?? .greatestFiniteMagnitude
-        var currentX: CGFloat = 0
-        var currentY: CGFloat = 0
-        var rowHeight: CGFloat = 0
-        var totalWidth: CGFloat = 0
-
-        for subview in subviews {
-            let size = subview.sizeThatFits(.unspecified)
-            if currentX > 0 && currentX + size.width > maxWidth {
-                currentY += rowHeight + lineSpacing
-                currentX = 0
-                rowHeight = 0
-            }
-            totalWidth = max(totalWidth, currentX + size.width)
-            currentX += size.width + spacing
-            rowHeight = max(rowHeight, size.height)
-        }
-        return CGSize(width: min(totalWidth, maxWidth), height: currentY + rowHeight)
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        var currentX = bounds.minX
-        var currentY = bounds.minY
-        var rowHeight: CGFloat = 0
-
-        for subview in subviews {
-            let size = subview.sizeThatFits(.unspecified)
-            if currentX > bounds.minX && currentX + size.width > bounds.maxX {
-                currentY += rowHeight + lineSpacing
-                currentX = bounds.minX
-                rowHeight = 0
-            }
-            subview.place(
-                at: CGPoint(x: currentX, y: currentY),
-                anchor: .topLeading,
-                proposal: ProposedViewSize(size)
-            )
-            currentX += size.width + spacing
-            rowHeight = max(rowHeight, size.height)
-        }
-    }
-}
-
-private struct WelcomeProofChips: View {
-    private let chipKeys = [
-        "welcome_chip_deep_lock",
-        "welcome_chip_no_vpn_pomo",
-        "welcome_chip_free_trial"
-    ]
-
-    var body: some View {
-        FlowChipLayout(spacing: 8, lineSpacing: 8) {
-            ForEach(chipKeys, id: \.self) { key in
-                Text(roomString(key))
-                    .font(.suit(.caption, weight: .semibold))
-                    .foregroundStyle(Color.roomAccent)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 7)
-                    .background(Color.roomMint, in: Capsule())
-                    .overlay { Capsule().strokeBorder(Color.roomOutline, lineWidth: 1) }
-                    .lineLimit(1)
-            }
         }
     }
 }
@@ -3146,7 +2776,7 @@ private struct LockModeSheet: View {
     }
 }
 
-private struct LockModePicker: View {
+struct LockModePicker: View {
     @Binding var selection: FocusLockMode
     var includeAppDeletionNote: Bool = false
     var hasFullAccess: Bool = true
@@ -3159,7 +2789,7 @@ private struct LockModePicker: View {
                 .font(.suit(.subheadline, weight: .semibold))
                 .foregroundStyle(Color.roomInkSecondary)
 
-            VStack(spacing: 10) {
+            VStack(spacing: 8) {
                 ForEach(FocusLockMode.allCases) { mode in
                     let isLocked = !ProAccessGate.canUseLockMode(mode, hasFullAccess: hasFullAccess)
                     let isSelected = selection == mode && !isLocked
@@ -3174,18 +2804,18 @@ private struct LockModePicker: View {
                             selection = mode
                         }
                     } label: {
-                        HStack(alignment: .top, spacing: 14) {
+                        HStack(alignment: .top, spacing: 12) {
                             Image(systemName: symbol(for: mode))
-                                .font(.suit(.body, weight: .semibold))
+                                .font(.suit(.subheadline, weight: .semibold))
                                 .foregroundStyle(isSelected ? Color.roomOnAccent : Color.roomAccent)
-                                .frame(width: 36, height: 36)
-                                .background(isSelected ? Color.roomAccent : Color.roomMint, in: RoundedRectangle(cornerRadius: 12))
+                                .frame(width: 34, height: 34)
+                                .background(isSelected ? Color.roomAccent : Color.roomMint, in: RoundedRectangle(cornerRadius: 10))
                                 .accessibilityHidden(true)
 
-                            VStack(alignment: .leading, spacing: 4) {
+                            VStack(alignment: .leading, spacing: 2) {
                                 HStack(spacing: 6) {
                                     Text(title(for: mode))
-                                        .font(.suit(.body, weight: .bold))
+                                        .font(.suit(.subheadline, weight: .bold))
                                         .foregroundStyle(Color.roomInk)
                                         .fixedSize(horizontal: false, vertical: true)
                                     if isLocked {
@@ -3198,7 +2828,7 @@ private struct LockModePicker: View {
                                     }
                                 }
                                 Text(subtitle(for: mode))
-                                    .font(.suit(.subheadline))
+                                    .font(.suit(.footnote))
                                     .foregroundStyle(Color.roomInkSecondary)
                                     .fixedSize(horizontal: false, vertical: true)
                             }
@@ -3210,11 +2840,12 @@ private struct LockModePicker: View {
                                 .foregroundStyle(isSelected || isLocked ? Color.roomAccent : Color.roomOutline)
                                 .accessibilityHidden(true)
                         }
-                        .padding(16)
-                        .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
-                        .background(isSelected ? Color.roomMint : Color.roomCard, in: RoundedRectangle(cornerRadius: 18))
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 11)
+                        .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
+                        .background(isSelected ? Color.roomMint : Color.roomCard, in: RoundedRectangle(cornerRadius: 16))
                         .overlay {
-                            RoundedRectangle(cornerRadius: 18)
+                            RoundedRectangle(cornerRadius: 16)
                                 .strokeBorder(isSelected ? Color.roomAccent : Color.roomLine, lineWidth: isSelected ? 1.5 : 1)
                         }
                     }
@@ -3768,7 +3399,7 @@ struct RoomSpirit: View {
 }
 
 // Pill button for the one main action on a screen. Inverse sits on deep Pine sanctuary surfaces.
-private struct RoomPrimaryButton: View {
+struct RoomPrimaryButton: View {
     let title: String
     var enabled = true
     var inverted = false
@@ -3796,7 +3427,7 @@ private struct RoomPrimaryButton: View {
 }
 
 // Pine fill on a Pine 14% track, 4pt tall.
-private struct RoomProgressStyle: ProgressViewStyle {
+struct RoomProgressStyle: ProgressViewStyle {
     func makeBody(configuration: Configuration) -> some View {
         let fraction = configuration.fractionCompleted ?? 0
         Capsule().fill(Color.roomLine)

@@ -1,11 +1,11 @@
 <resources>
-    <string name="pro_headline_work">Abra espaço para o seu foco.</string>
-    <string name="pro_headline_rest">Abra espaço para noites mais calmas.</string>
-    <string name="pro_headline_presence">Abra espaço para estar presente.</string>
-    <string name="pro_headline_personal">Abra espaço para você.</string>
-    <string name="pro_benefit_plan">Deep Lock com proteção contra desinstalação e pausa de respiração de 45 s.</string>
-    <string name="pro_benefit_journal">Até 10 regras simultâneas sem VPN, limites diários, 15/25/50/90 min e Pomodoro.</string>
-    <string name="pro_benefit_review">Uma conta para iOS e Android, opção vitalícia e reflexões no aparelho.</string>
+    <string name="pro_headline_work">Proteja seus blocos de foco.</string>
+    <string name="pro_headline_rest">Mantenha suas noites longe do feed.</string>
+    <string name="pro_headline_presence">Fique presente com quem importa.</string>
+    <string name="pro_headline_personal">Reserve seu tempo para o essencial.</string>
+    <string name="pro_benefit_plan">Deep Lock após forçar parada e reiniciar</string>
+    <string name="pro_benefit_journal">Até 10 regras simultâneas, limites diários e zona de 150 m</string>
+    <string name="pro_benefit_review">Foco de 15–90 min e Pomodoro no iOS e Android</string>
     <string name="pro_tomorrow">Amanhã</string>
     <string name="pro_preview_note">Prévia · planos de exemplo, nada é cobrado</string>
     <string name="pro_try_title">Experimente o Offzone Pro grátis por %1$s.</string>

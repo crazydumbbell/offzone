@@ -19,7 +19,7 @@
     <string name="disclosure_body">Offzone은 Android 접근성 기능으로 열린 앱을 감지해 기기 내 하루 제한 시간을 확인하고, 활성화된 집중 세션이나 규칙에 따라 선택한 앱 위에 차단 화면을 표시해요. 앱 패키지 이름만 사용하며 화면 내용이나 입력한 글은 읽지 않아요. 선택한 앱과 사용 시간은 기기에만 보관되며 전송하거나 공유하지 않아요. 언제든 무료로 해제하거나 Android 설정에서 서비스를 끌 수 있어요. 다음 화면에서 Offzone을 선택하고 서비스를 켜 주세요.</string>
     <string name="agree">동의하고 설정 열기</string>
     <string name="not_now">나중에</string>
-    <string name="service_description">직접 시작한 집중 세션 동안 선택한 앱을 차단해요. 앱 이름만 사용하며 화면 내용은 읽지 않아요. 언제든 무료로 해제할 수 있어요.</string>
+    <string name="service_description">직접 시작한 집중 세션 동안 선택한 앱을 차단해요. 완전 잠금 중 우회 방지 목적으로만 Offzone 설정 화면을 감지해요. 무료 해제는 유연·45초 지연 세션에 제공되며, 완전 잠금은 타이머가 끝날 때까지 유지돼요.</string>
     <string name="session_finished">집중이 끝났어요. 앱을 사용할 수 있어요.</string>
     <string name="access_restored">차단을 해제했어요. 준비되면 다시 시작하세요.</string>
     <string name="service_stopped">앱 차단이 중단되어 세션을 종료했어요.</string>
@@ -111,4 +111,14 @@
     <string name="lock_mode_sheet_title">잠금 강도 선택</string>
     <string name="place_pro_hint">150m 장소 조건은 Pro 기능이에요.</string>
     <string name="free_basics_rule_limit">무료 기본 모드에서는 자유 해제 규칙 1개만 켤 수 있어요.</string>
+    <string name="a11y_off_deep_lock_title">접근성이 꺼져 있어요 — Offzone을 다시 켜면 완전 잠금 보호가 복구돼요.</string>
+    <string name="a11y_off_open_settings">설정 열기</string>
+    <string name="rule_paused_plan_limit">무료 기본에서 일시정지됨 · Pro 필요</string>
+    <string name="setup_start_25m_now">지금 25분 집중 시작</string>
+    <string name="setup_create_rule">일정 규칙 만들기</string>
+    <string name="pro_free_basics_row">유연 규칙 1개 · 25분 타이머 · 계속 무료</string>
+    <string name="pro_lifetime_ratio">연간의 3배, 1회 결제</string>
+    <string name="account_check_failed_title">로그인됐지만 Pro를 확인하지 못했어요</string>
+    <string name="account_retry_pro_check">다시 시도</string>
+    <string name="settings_place_locked_hint">완전 잠금 중이에요. 세션이 끝난 뒤 모니터링을 끌 수 있어요.</string>
 </resources>

@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="pro_headline_work">为专注留出空间。</string>
-    <string name="pro_headline_rest">为宁静的夜晚留出空间。</string>
-    <string name="pro_headline_presence">为当下此刻留出空间。</string>
-    <string name="pro_headline_personal">为自己留出空间。</string>
-    <string name="pro_benefit_plan">防卸载深度锁定与 45 秒呼吸延迟，挡住一时冲动。</string>
-    <string name="pro_benefit_journal">无需 VPN，最多 10 条并发规则、每日限额、15/25/50/90 分钟与番茄钟。</string>
-    <string name="pro_benefit_review">iOS 与 Android 通用账号、买断选项与仅存本机的回顾。</string>
+    <string name="pro_headline_work">守住你的深度专注时段。</string>
+    <string name="pro_headline_rest">让夜晚远离信息流打扰。</string>
+    <string name="pro_headline_presence">专心陪伴眼前的人和事。</string>
+    <string name="pro_headline_personal">把时间留给真正重要的事。</string>
+    <string name="pro_benefit_plan">强行停止与重启后仍保持深度锁定</string>
+    <string name="pro_benefit_journal">最多 10 条并发规则、每日限额与 150 米区域</string>
+    <string name="pro_benefit_review">iOS 与 Android 通用 15–90 分钟专注与番茄钟</string>
     <string name="pro_tomorrow">明天</string>
     <plurals name="pro_days">
         <item quantity="other">%d 天</item>

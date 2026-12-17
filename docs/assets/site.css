@@ -519,25 +519,36 @@ tbody tr:last-child th,tbody tr:last-child td{border-bottom:none}
   height:100%;
   padding:0;
   border:0;
-  background:var(--ink);
+  background:var(--pine);
   cursor:pointer;
   display:block;
+}
+.demo-facade::after{
+  content:"";
+  position:absolute;
+  inset:0;
+  background:rgba(31,42,34,.24);
+  pointer-events:none;
+  transition:background-color .16s ease;
+}
+.demo-facade:hover::after{
+  background:rgba(31,42,34,.14);
 }
 .demo-facade img{
   width:100%;
   height:100%;
   object-fit:cover;
-  opacity:.82;
-  transition:opacity .16s ease,transform .2s ease;
+  opacity:1;
+  transition:transform .2s ease;
 }
 .demo-facade:hover img{
-  opacity:.95;
   transform:scale(1.01);
 }
 .demo-play{
   position:absolute;
   inset:0;
   margin:auto;
+  z-index:2;
   width:72px;
   height:72px;
   border-radius:50%;
@@ -557,7 +568,8 @@ tbody tr:last-child th,tbody tr:last-child td{border-bottom:none}
   position:absolute;
   left:14px;
   bottom:14px;
-  background:rgba(31,42,34,.86);
+  z-index:2;
+  background:rgba(31,42,34,.88);
   color:var(--butter);
   font-size:13.5px;
   font-weight:600;
@@ -804,8 +816,119 @@ footer a:hover{color:var(--pine);text-decoration:underline}
   .pricing-card,.faq-grid{grid-template-columns:1fr}
   .pricing-card{padding:20px}
 }
+/* Pricing cards on /pricing/ */
+.plan-grid{
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:16px;
+  margin:20px 0 16px;
+  align-items:stretch;
+}
+.plan-card{
+  background:var(--ivory);
+  border:1.5px solid var(--line);
+  border-radius:22px;
+  padding:22px 20px;
+  display:flex;
+  flex-direction:column;
+  gap:8px;
+}
+.plan-card.recommended{
+  background:var(--mint);
+  border:2px solid var(--pine);
+}
+.plan-badge{
+  display:inline-block;
+  align-self:flex-start;
+  font-size:12px;
+  font-weight:700;
+  letter-spacing:.03em;
+  text-transform:uppercase;
+  padding:4px 10px;
+  border-radius:var(--radius-pill);
+  background:var(--soft-butter);
+  color:var(--ink);
+}
+.plan-card.recommended .plan-badge{
+  background:var(--pine);
+  color:var(--butter);
+}
+.plan-card h2{
+  margin:4px 0 0;
+  font-size:1.15rem;
+  color:var(--ink);
+}
+.plan-price{
+  margin:2px 0 0;
+  font-family:"Fredoka",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  font-size:2rem;
+  line-height:1.1;
+  color:var(--pine);
+  font-variant-numeric:tabular-nums;
+}
+.plan-unit{
+  font-size:1rem;
+  font-weight:600;
+  color:var(--soft);
+}
+.plan-sub{
+  margin:0;
+  font-size:14px;
+  font-weight:600;
+  color:var(--pine);
+}
+.plan-desc{
+  margin:4px 0 0;
+  font-size:14.5px;
+  line-height:1.52;
+  color:var(--soft);
+  flex:1;
+}
+.free-floor-row{
+  background:var(--ivory);
+  border:1px solid var(--line-strong);
+  border-radius:20px;
+  padding:18px 22px;
+  margin:0 0 22px;
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px 20px;
+}
+.free-floor-row strong{
+  font-family:"Fredoka",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  font-size:1.05rem;
+  color:var(--pine);
+}
+.free-floor-row p{
+  margin:4px 0 0;
+  font-size:14.5px;
+  color:var(--ink);
+  max-width:60ch;
+}
+.free-floor-pill{
+  font-size:13px;
+  font-weight:700;
+  color:var(--pine);
+  background:var(--mint);
+  border:1px solid var(--line);
+  border-radius:var(--radius-pill);
+  padding:6px 14px;
+  white-space:nowrap;
+}
+
 @media (max-width:680px){
-  .split,.hub-grid{grid-template-columns:1fr}
+  .split,.hub-grid,.plan-grid{grid-template-columns:1fr}
+}
+@media (max-width:640px){
+  .wrap{padding:0 16px}
+  .sub-header{padding:16px 16px 8px}
+  main.sub-main{padding:10px 16px 48px}
+  .sub-footer{padding:16px 16px 32px}
+  .nav{gap:10px 14px}
+  .nav-links{gap:8px 14px}
+  .nav-links a{font-size:14px;white-space:nowrap}
 }
 @media (max-width:560px){
   .cta-group{flex-direction:column}

@@ -34,7 +34,7 @@
     <string name="account_no_purchase">Nessun abbonamento Pro attivo trovato.</string>
     <string name="account_plans_unavailable">I piani non sono al momento disponibili.</string>
     <string name="account_play_confirms">Google Play conferma idoneità, prezzo finale e date di fatturazione prima dell’abbonamento.</string>
-    <string name="account_subscribe">Abbonati</string>
+    <string name="account_subscribe">Abbonati ora</string>
     <string name="account_restore">Ripristina acquisti</string>
     <string name="account_manage">Gestisci abbonamento</string>
     <string name="account_manage_account">Gestisci account</string>
@@ -74,12 +74,12 @@
     <string name="feedback_send_failed">Impossibile inviare il feedback ora. Controlla la connessione e riprova.</string>
     <string name="feedback_open_github">Apri GitHub Issues</string>
     <string name="account_pro_restored">Pro ripristinato. Tutte le funzioni sono attive.</string>
-    <string name="account_signed_in_no_pro">Accesso eseguito come %1$s. Nessun Offzone Pro attivo su questo account. Scegli un piano o tieni le funzioni base gratuite.</string>
+    <string name="account_signed_in_no_pro">Accesso eseguito come %1$s. Nessun Offzone Pro attivo su questo account. Scegli un piano o continua con le funzioni base gratis.</string>
     <string name="account_reset_dialog_body">Inserisci la tua email per ricevere il link di reimpostazione.</string>
     <string name="starter_expired_title">I tuoi 14 giorni gratis sono terminati</string>
     <string name="starter_expired_summary">%1$s di focus · %2$d sessioni completate su questo dispositivo.</string>
     <string name="starter_expired_empty_summary">Le tue regole e il diario locale restano su questo dispositivo.</string>
-    <string name="free_basics_continue">Tieni le funzioni base gratis</string>
+    <string name="free_basics_continue">Continua con le funzioni base gratis</string>
     <string name="free_basics_badge">Base gratis</string>
     <string name="free_basics_journal_upgrade">Passa a Pro per scrivere nuovi piani settimanali e riflessioni.</string>
     <string name="lock_mode_pro_tag">Pro</string>

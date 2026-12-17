@@ -36,7 +36,20 @@ enum AccountViewPolicy {
     static func showsSignInOutcomeBanner(_ outcome: AccountSignInOutcome) -> Bool {
         switch outcome {
         case .none: return false
-        case .checking, .proRestored, .signedInNoPro, .error: return true
+        case .checking, .proRestored, .signedInNoPro, .signedInProCheckFailed, .error: return true
+        }
+    }
+
+    static func showsInlineError(_ error: String, outcome: AccountSignInOutcome) -> Bool {
+        switch outcome {
+        case .error(let shown):
+            return shown != error
+        case .signedInProCheckFailed(_, let shown):
+            return shown != error
+        case .checking:
+            return false
+        case .none, .proRestored, .signedInNoPro:
+            return true
         }
     }
 
@@ -59,15 +72,17 @@ private enum AccountRoute: Hashable {
 struct RoomAccountView: View {
     let goal: FocusGoal
     var startInManage = false
+    var clearOutcomeOnDismiss = true
     var onUpgrade: (() -> Void)? = nil
     @EnvironmentObject private var account: AccountStore
     @Environment(\.dismiss) private var dismiss
     @State private var path: [AccountRoute]
     @State private var feedbackPresented = false
 
-    init(goal: FocusGoal, startInManage: Bool = false, onUpgrade: (() -> Void)? = nil) {
+    init(goal: FocusGoal, startInManage: Bool = false, clearOutcomeOnDismiss: Bool = true, onUpgrade: (() -> Void)? = nil) {
         self.goal = goal
         self.startInManage = startInManage
+        self.clearOutcomeOnDismiss = clearOutcomeOnDismiss
         self.onUpgrade = onUpgrade
         _path = State(initialValue: startInManage ? [.manage] : [])
     }
@@ -112,7 +127,11 @@ struct RoomAccountView: View {
                             .fixedSize(horizontal: false, vertical: true)
                             .accessibilityIdentifier("account.subscriptionStatus")
                     }
-                    AccountSignInOutcomeBanner(outcome: account.signInOutcome, onSeePlans: onUpgrade)
+                    AccountSignInOutcomeBanner(
+                        outcome: account.signInOutcome,
+                        onSeePlans: onUpgrade,
+                        onRetry: { Task { await account.refresh(forceFetch: true) } }
+                    )
                     if AccountViewPolicy.showsManageSubscriptionOnOverview(
                         hasProAccess: account.hasProAccess,
                         isLifetimePro: account.isLifetimePro
@@ -191,6 +210,78 @@ struct RoomAccountView: View {
             await account.refresh(forceFetch: true, silent: true)
             await account.loadOfferings()
         }
+        .onDisappear {
+            if clearOutcomeOnDismiss {
+                account.clearSignInOutcome()
+            }
+        }
+    }
+}
+
+struct GoogleGMark: View {
+    var size: CGFloat = 18
+
+    var body: some View {
+        Canvas { context, canvasSize in
+            let w = canvasSize.width
+            let h = canvasSize.height
+            let s = min(w, h) / 24.0
+            let tx = (w - 24 * s) / 2
+            let ty = (h - 24 * s) / 2
+            context.translateBy(x: tx, y: ty)
+            context.scaleBy(x: s, y: s)
+
+            // Blue bar & lower-right arc
+            var blue = Path()
+            blue.move(to: CGPoint(x: 22.56, y: 12.25))
+            blue.addCurve(to: CGPoint(x: 22.36, y: 10), control1: CGPoint(x: 22.56, y: 11.47), control2: CGPoint(x: 22.49, y: 10.72))
+            blue.addLine(to: CGPoint(x: 12, y: 10))
+            blue.addLine(to: CGPoint(x: 12, y: 14.26))
+            blue.addLine(to: CGPoint(x: 17.92, y: 14.26))
+            blue.addCurve(to: CGPoint(x: 15.71, y: 17.57), control1: CGPoint(x: 17.66, y: 15.63), control2: CGPoint(x: 16.88, y: 16.79))
+            blue.addLine(to: CGPoint(x: 15.71, y: 20.34))
+            blue.addLine(to: CGPoint(x: 19.28, y: 20.34))
+            blue.addCurve(to: CGPoint(x: 22.56, y: 12.25), control1: CGPoint(x: 21.36, y: 18.42), control2: CGPoint(x: 22.56, y: 15.6))
+            blue.closeSubpath()
+            context.fill(blue, with: .color(Color(red: 0x42/255.0, green: 0x85/255.0, blue: 0xF4/255.0)))
+
+            // Green bottom arc
+            var green = Path()
+            green.move(to: CGPoint(x: 12, y: 23))
+            green.addCurve(to: CGPoint(x: 19.28, y: 20.34), control1: CGPoint(x: 14.97, y: 23), control2: CGPoint(x: 17.46, y: 22.02))
+            green.addLine(to: CGPoint(x: 15.71, y: 17.57))
+            green.addCurve(to: CGPoint(x: 12, y: 19), control1: CGPoint(x: 14.73, y: 18.23), control2: CGPoint(x: 13.48, y: 18.63))
+            green.addCurve(to: CGPoint(x: 5.84, y: 14.09), control1: CGPoint(x: 9.14, y: 19), control2: CGPoint(x: 6.71, y: 16.69))
+            green.addLine(to: CGPoint(x: 2.18, y: 16.93))
+            green.addCurve(to: CGPoint(x: 12, y: 23), control1: CGPoint(x: 3.99, y: 20.53), control2: CGPoint(x: 7.7, y: 23))
+            green.closeSubpath()
+            context.fill(green, with: .color(Color(red: 0x34/255.0, green: 0xA8/255.0, blue: 0x53/255.0)))
+
+            // Yellow left arc
+            var yellow = Path()
+            yellow.move(to: CGPoint(x: 5.84, y: 14.09))
+            yellow.addCurve(to: CGPoint(x: 5.49, y: 12), control1: CGPoint(x: 5.62, y: 13.43), control2: CGPoint(x: 5.49, y: 12.73))
+            yellow.addCurve(to: CGPoint(x: 5.84, y: 9.91), control1: CGPoint(x: 5.49, y: 11.27), control2: CGPoint(x: 5.62, y: 10.57))
+            yellow.addLine(to: CGPoint(x: 2.18, y: 7.07))
+            yellow.addCurve(to: CGPoint(x: 1, y: 12), control1: CGPoint(x: 1.43, y: 8.55), control2: CGPoint(x: 1, y: 10.22))
+            yellow.addCurve(to: CGPoint(x: 2.18, y: 16.93), control1: CGPoint(x: 1, y: 13.78), control2: CGPoint(x: 1.43, y: 15.45))
+            yellow.closeSubpath()
+            context.fill(yellow, with: .color(Color(red: 0xFB/255.0, green: 0xBC/255.0, blue: 0x05/255.0)))
+
+            // Red top arc
+            var red = Path()
+            red.move(to: CGPoint(x: 12, y: 5.38))
+            red.addCurve(to: CGPoint(x: 16.21, y: 7.02), control1: CGPoint(x: 13.62, y: 5.38), control2: CGPoint(x: 15.06, y: 5.94))
+            red.addLine(to: CGPoint(x: 19.36, y: 3.87))
+            red.addCurve(to: CGPoint(x: 12, y: 1), control1: CGPoint(x: 17.45, y: 2.09), control2: CGPoint(x: 14.97, y: 1))
+            red.addCurve(to: CGPoint(x: 2.18, y: 7.07), control1: CGPoint(x: 7.7, y: 1), control2: CGPoint(x: 3.99, y: 3.47))
+            red.addLine(to: CGPoint(x: 5.84, y: 9.91))
+            red.addCurve(to: CGPoint(x: 12, y: 5.38), control1: CGPoint(x: 6.71, y: 7.31), control2: CGPoint(x: 9.14, y: 5.38))
+            red.closeSubpath()
+            context.fill(red, with: .color(Color(red: 0xEA/255.0, green: 0x43/255.0, blue: 0x35/255.0)))
+        }
+        .frame(width: size, height: size)
+        .accessibilityHidden(true)
     }
 }
 
@@ -198,6 +289,7 @@ struct AccountSignInOutcomeBanner: View {
     let outcome: AccountSignInOutcome
     var onSeePlans: (() -> Void)? = nil
     var onContinueFree: (() -> Void)? = nil
+    var onRetry: (() -> Void)? = nil
 
     var body: some View {
         switch outcome {
@@ -247,7 +339,31 @@ struct AccountSignInOutcomeBanner: View {
             .padding(14)
             .frame(maxWidth: .infinity, alignment: .leading)
             .editorialPanel(Color.roomButter, cornerRadius: 16, outlined: false)
+            .accessibilityElement(children: .contain)
             .accessibilityIdentifier("account.outcome.noPro")
+        case .signedInProCheckFailed(let email, let message):
+            VStack(alignment: .leading, spacing: 8) {
+                Label(roomString("pro_check_failed_title"), systemImage: "wifi.exclamationmark")
+                    .font(.suit(.subheadline, weight: .bold))
+                    .foregroundStyle(Color.roomWarning)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text(roomString("sign_in_pro_check_failed_banner", email, message))
+                    .font(.suit(.footnote))
+                    .foregroundStyle(Color.roomInkSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                if let onRetry {
+                    Button(roomString("Try again"), action: onRetry)
+                        .font(.suit(.subheadline, weight: .bold))
+                        .foregroundStyle(Color.roomAccent)
+                        .frame(minHeight: 44)
+                        .accessibilityIdentifier("account.outcome.retry")
+                }
+            }
+            .padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .editorialPanel(Color.roomButter, cornerRadius: 16, outlined: false)
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("account.outcome.proCheckFailed")
         case .error(let message):
             Label(message, systemImage: "exclamationmark.triangle.fill")
                 .font(.suit(.subheadline, weight: .medium))
@@ -298,13 +414,14 @@ private struct AccountManageView: View {
                     .accessibilityIdentifier("account.manage.journal")
                     Divider().overlay(Color.roomLine)
                 }
+                AccountSignInOutcomeBanner(
+                    outcome: account.signInOutcome,
+                    onSeePlans: onUpgrade ?? { dismissSheet() },
+                    onRetry: { Task { await account.refresh(forceFetch: true) } }
+                )
                 if account.isSignedIn {
                     Label(account.accountName, systemImage: "person.crop.circle.fill")
                         .font(.suit(.headline))
-                    AccountSignInOutcomeBanner(
-                        outcome: account.signInOutcome,
-                        onSeePlans: onUpgrade ?? { dismissSheet() }
-                    )
                     if AccountViewPolicy.showsRestorePurchases(
                         needsEmailVerification: account.needsEmailVerification,
                         offersEnabled: account.offersEnabled,
@@ -386,19 +503,38 @@ private struct AccountManageView: View {
                             Button {
                                 emailFlow = .signIn
                             } label: {
-                                Label("Continue with email", systemImage: "envelope")
-                                    .font(.suit(.body, weight: .semibold))
-                                    .foregroundStyle(Color.roomInk)
-                                    .frame(maxWidth: .infinity, minHeight: 56, maxHeight: 56)
-                                    .background(Color.roomCard, in: RoundedRectangle(cornerRadius: 16))
-                                    .overlay {
-                                        RoundedRectangle(cornerRadius: 16)
-                                            .strokeBorder(Color.roomOutline, lineWidth: 1)
-                                    }
+                                HStack(spacing: 8) {
+                                    Image(systemName: "envelope.fill")
+                                        .font(.system(size: 16, weight: .semibold))
+                                        .foregroundStyle(Color.roomInk)
+                                        .accessibilityHidden(true)
+                                    Text(roomString("Continue with email"))
+                                        .font(.system(size: 17, weight: .semibold))
+                                        .foregroundStyle(Color.roomInk)
+                                }
+                                .frame(maxWidth: .infinity, minHeight: 50, maxHeight: 50)
+                                .background(Color.roomCard, in: RoundedRectangle(cornerRadius: 14))
+                                .overlay {
+                                    RoundedRectangle(cornerRadius: 14)
+                                        .strokeBorder(Color.roomOutline, lineWidth: 1)
+                                }
                             }
                             .buttonStyle(TactileButtonStyle())
                             .disabled(account.isBusy)
                         }
+                        VStack(alignment: .leading, spacing: 10) {
+                            Label(roomString("account_benefit_sync"), systemImage: "arrow.triangle.2.circlepath")
+                                .font(.suit(.subheadline, weight: .medium))
+                                .foregroundStyle(Color.roomInkSecondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                            Label(roomString("account_benefit_privacy"), systemImage: "lock.shield")
+                                .font(.suit(.subheadline, weight: .medium))
+                                .foregroundStyle(Color.roomInkSecondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .padding(16)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .editorialPanel(Color.roomCard, cornerRadius: 16)
                     } else {
                         Button("Sign in to Offzone") {
                             signInExpanded = true
@@ -417,19 +553,21 @@ private struct AccountManageView: View {
                     Text(message).font(.suit(.subheadline)).accessibilityAddTraits(.updatesFrequently)
                 }
                 if let error = account.errorMessage,
-                   account.signInOutcome != .error(error) {
+                   AccountViewPolicy.showsInlineError(error, outcome: account.signInOutcome) {
                     Text(error).foregroundStyle(Color.roomWarning).font(.suit(.subheadline))
                 }
                 Divider().overlay(Color.roomLine)
-                if let terms = account.termsURL {
-                    Link("Terms of use", destination: terms).foregroundStyle(Color.roomAccent).frame(minHeight: 44)
-                }
-                if let privacy = account.privacyURL {
-                    Link("Privacy policy", destination: privacy).foregroundStyle(Color.roomAccent).frame(minHeight: 44)
+                HStack(spacing: 20) {
+                    if let terms = account.termsURL {
+                        Link("Terms of use", destination: terms).foregroundStyle(Color.roomAccent).frame(minHeight: 44)
+                    }
+                    if let privacy = account.privacyURL {
+                        Link("Privacy policy", destination: privacy).foregroundStyle(Color.roomAccent).frame(minHeight: 44)
+                    }
                 }
             }
             .font(.suit(.body)).foregroundStyle(Color.roomInk).roomTextActions()
-            .padding(24).frame(maxWidth: 560, alignment: .leading).frame(maxWidth: .infinity)
+            .padding(.horizontal, 24).padding(.vertical, 20).frame(maxWidth: 560, alignment: .leading).frame(maxWidth: .infinity)
         }
         .background(Color.roomCanvas)
         .navigationTitle("Manage account").navigationBarTitleDisplayMode(.inline)
@@ -453,8 +591,8 @@ private struct AccountManageView: View {
             Task { await account.completeAppleSignIn(result) }
         }
         .signInWithAppleButtonStyle(colorScheme == .dark ? .white : .black)
-        .frame(maxWidth: .infinity, minHeight: 56, maxHeight: 56)
-        .clipShape(RoundedRectangle(cornerRadius: 16))
+        .frame(maxWidth: .infinity, minHeight: 50, maxHeight: 50)
+        .clipShape(RoundedRectangle(cornerRadius: 14))
         .disabled(account.isBusy)
     }
 
@@ -468,18 +606,16 @@ private struct AccountManageView: View {
                 }
             }
         } label: {
-            HStack(spacing: 10) {
-                Image(systemName: "g.circle.fill")
-                    .font(.system(size: 19, weight: .semibold))
-                    .foregroundStyle(Color.roomInk)
+            HStack(spacing: 8) {
+                GoogleGMark(size: 18)
                 Text(roomString("Sign in with Google"))
-                    .font(.suit(.body, weight: .semibold))
+                    .font(.system(size: 17, weight: .semibold))
                     .foregroundStyle(Color.roomInk)
             }
-            .frame(maxWidth: .infinity, minHeight: 56, maxHeight: 56)
-            .background(Color.roomCard, in: RoundedRectangle(cornerRadius: 16))
+            .frame(maxWidth: .infinity, minHeight: 50, maxHeight: 50)
+            .background(Color.roomCard, in: RoundedRectangle(cornerRadius: 14))
             .overlay {
-                RoundedRectangle(cornerRadius: 16)
+                RoundedRectangle(cornerRadius: 14)
                     .strokeBorder(Color.roomOutline, lineWidth: 1)
             }
         }

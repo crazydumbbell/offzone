@@ -34,7 +34,7 @@
     <string name="account_no_purchase">Nenhuma assinatura Pro ativa foi encontrada.</string>
     <string name="account_plans_unavailable">Os planos não estão disponíveis no momento.</string>
     <string name="account_play_confirms">O Google Play confirma a elegibilidade, o preço final e as datas de cobrança antes de você assinar.</string>
-    <string name="account_subscribe">Assinar</string>
+    <string name="account_subscribe">Assinar agora</string>
     <string name="account_restore">Restaurar compras</string>
     <string name="account_manage">Gerenciar assinatura</string>
     <string name="account_manage_account">Gerenciar conta</string>
@@ -74,12 +74,12 @@
     <string name="feedback_send_failed">Não foi possível enviar o feedback agora. Verifique sua conexão e tente novamente.</string>
     <string name="feedback_open_github">Abrir GitHub Issues</string>
     <string name="account_pro_restored">Pro restaurado. Todos os recursos estão liberados.</string>
-    <string name="account_signed_in_no_pro">Conectado como %1$s. Não há Offzone Pro ativo nesta conta. Escolha um plano ou mantenha o básico grátis.</string>
+    <string name="account_signed_in_no_pro">Conectado como %1$s. Nenhum Offzone Pro ativo nesta conta. Escolha um plano ou continue com o básico grátis.</string>
     <string name="account_reset_dialog_body">Digite seu e-mail para receber o link de redefinição.</string>
     <string name="starter_expired_title">Seus 14 dias grátis terminaram</string>
     <string name="starter_expired_summary">%1$s de foco · %2$d sessões concluídas neste aparelho.</string>
     <string name="starter_expired_empty_summary">Suas regras e seu diário local continuam neste aparelho.</string>
-    <string name="free_basics_continue">Manter o básico grátis</string>
+    <string name="free_basics_continue">Continuar com o básico grátis</string>
     <string name="free_basics_badge">Básico grátis</string>
     <string name="free_basics_journal_upgrade">Assine o Pro para criar novos planos semanais e reflexões.</string>
     <string name="lock_mode_pro_tag">Pro</string>

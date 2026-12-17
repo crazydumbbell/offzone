@@ -7,11 +7,11 @@ final class RoomDNSMonitor: DeviceActivityMonitor {
         if let slot = DeviceActivityName.slot(for: activity) {
             // Location authorization belongs to the main app's TCC identity; never query CLLocationManager here.
             SharedState.handleDailySlotIntervalStart(slot: slot)
-            SharedState.reconcileRestrictions(locationAllowed: nil, intervalEnded: false, waitForNotifications: true)
+            SharedState.reconcileRestrictions(locationAllowed: nil, intervalEnded: false, intervalStarted: true, startedSlot: slot, waitForNotifications: true)
             return
         }
         guard activity == .roomDNS else { return }
-        SharedState.reconcileRestrictions(locationAllowed: nil, intervalEnded: false, waitForNotifications: true)
+        SharedState.reconcileRestrictions(locationAllowed: nil, intervalEnded: false, intervalStarted: true, waitForNotifications: true)
     }
 
     override func intervalDidEnd(for activity: DeviceActivityName) {

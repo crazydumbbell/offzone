@@ -14,12 +14,10 @@
 	<array>
 		<string>location</string>
 	</array>
+	<key>CADisableMinimumFrameDurationOnPhone</key>
+	<true/>
 	<key>RoomProOfferReady</key>
 	<true/>
-	<key>RoomUnlockPassReady</key>
-	<false/>
-	<key>RoomUnlockProductID</key>
-	<string>com.exchip.roomdns.unlock.single</string>
 	<key>RevenueCatPublicSDKKey</key>
 	<string>appl_WRfvNiEtCZLOFdcceSzxUUVZvig</string>
 	<key>RoomProEntitlementID</key>

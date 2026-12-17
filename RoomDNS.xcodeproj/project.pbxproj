@@ -52,6 +52,8 @@
 		F913FBA478A584BB0C78409B /* ProPaywallMotion.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5B05868AD2013BD8ADC5CE23 /* ProPaywallMotion.swift */; };
 		69697D3FBDD1BD0448B273C9 /* ProPlansTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 82B1FF037A5148E91694F72E /* ProPlansTests.swift */; };
 		A20000000000000000000001 /* OffzonePersonaUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000002 /* OffzonePersonaUITests.swift */; };
+		A21000000000000000000001 /* WelcomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A21000000000000000000002 /* WelcomeView.swift */; };
+		A21000000000000000000011 /* RuleEditorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A21000000000000000000012 /* RuleEditorView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -170,6 +172,8 @@
 		5B05868AD2013BD8ADC5CE23 /* ProPaywallMotion.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProPaywallMotion.swift; sourceTree = "<group>"; };
 		82B1FF037A5148E91694F72E /* ProPlansTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProPlansTests.swift; sourceTree = "<group>"; };
 		A20000000000000000000002 /* OffzonePersonaUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OffzonePersonaUITests.swift; sourceTree = "<group>"; };
+		A21000000000000000000002 /* WelcomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WelcomeView.swift; sourceTree = "<group>"; };
+		A21000000000000000000012 /* RuleEditorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RuleEditorView.swift; sourceTree = "<group>"; };
 		A20000000000000000000004 /* RoomDNSUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = RoomDNSUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
@@ -268,6 +272,8 @@
 				5B05868AD2013BD8ADC5CE23 /* ProPaywallMotion.swift */,
 				A15000000000000000000002 /* OffzoneMotion.swift */,
 				5B28352F05B57F58AD5B2BA1 /* ProPaywallView.swift */,
+				A21000000000000000000002 /* WelcomeView.swift */,
+				A21000000000000000000012 /* RuleEditorView.swift */,
 				1AB4CCFF68722E2114D828F3 /* ProPlans.swift */,
 				73CE663F252B84BB247A6827 /* RoomDNSApp.swift */,
 				F8250C908EA1209E09C7C045 /* AppModel.swift */,
@@ -615,6 +621,8 @@
 				F913FBA478A584BB0C78409B /* ProPaywallMotion.swift in Sources */,
 				A15000000000000000000001 /* OffzoneMotion.swift in Sources */,
 				9B32582F9D0EB0FF40627420 /* ProPaywallView.swift in Sources */,
+				A21000000000000000000001 /* WelcomeView.swift in Sources */,
+				A21000000000000000000011 /* RuleEditorView.swift in Sources */,
 				5A08AE1C45E58ADE84794D4D /* ProPlans.swift in Sources */,
 				EBBC5723EF2F43430BACBEE2 /* RoomDNSApp.swift in Sources */,
 				39B01724D5610B64C9790864 /* AppModel.swift in Sources */,

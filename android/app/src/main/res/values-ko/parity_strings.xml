@@ -1,5 +1,5 @@
 <resources>
-    <string name="home_your_space">나의 공간</string>
+    <string name="home_your_space">집중</string>
     <string name="home_new_rule">+ 새 규칙</string>
     <string name="home_scheduled">예정됨</string>
     <string name="home_starts_at">%1$s에 시작</string>

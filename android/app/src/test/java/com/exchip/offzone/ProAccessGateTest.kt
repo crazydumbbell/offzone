@@ -321,6 +321,20 @@ class ProAccessGateTest {
     }
 
     @Test
+    fun clockRollbackCannotExtendStarterAccessWindow() {
+        val day0 = 1_700_000_000_000L
+        val day10 = day0 + 10 * StarterAccess.DAY_MS
+        val day15 = day0 + 15 * StarterAccess.DAY_MS
+        val rolledBackToDay2 = day0 + 2 * StarterAccess.DAY_MS
+
+        assertEquals(day10, StarterAccess.effectiveNow(rolledBackToDay2, day10))
+        assertEquals(4, StarterAccess.remainingDays(day0, rolledBackToDay2, maxObservedMs = day10))
+        assertEquals(0, StarterAccess.remainingDays(day0, rolledBackToDay2, maxObservedMs = day15))
+        assertFalse(StarterAccess.isActive(day0, rolledBackToDay2, maxObservedMs = day15))
+        assertNull(StarterAccess.nextTransitionDelayMs(day0, rolledBackToDay2, maxObservedMs = day15))
+    }
+
+    @Test
     fun feedbackValidationTrimsAndRejectsInvalidInputs() {
         assertNull(FeedbackValidation.sanitize("unknown", "hello world", ""))
         assertNull(FeedbackValidation.sanitize("bug", "  ", ""))

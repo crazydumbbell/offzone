@@ -3,6 +3,7 @@ package com.exchip.offzone
 import android.app.Activity
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -13,8 +14,15 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -82,8 +90,10 @@ fun AccountScreen(
                 AuthOutcomeBanner(
                     outcome = state.lastAuthOutcome,
                     fallbackEmail = state.email,
+                    busy = state.busy,
                     onUpgrade = onUpgrade,
                     onContinueFreeBasics = onContinueFreeBasics,
+                    onRetryProCheck = store::retryProCheck,
                 )
                 if (hasProAccess) {
                     Surface(color = WarmIvory, shape = RoundedCornerShape(24.dp), border = BorderStroke(1.dp, PineHairline)) {
@@ -184,7 +194,7 @@ fun AccountScreen(
                     }
                 }
                 if (state.busy) CircularProgressIndicator()
-                if (onFeedback != null) {
+                if (onFeedback != null && state.uid != null) {
                     SecondaryButton(
                         onClick = onFeedback,
                         modifier = Modifier.fillMaxWidth(),
@@ -203,7 +213,11 @@ fun AccountScreen(
                     }
                 }
             } else {
-                TextButton(onClick = { if (initialManage) onBack() else managingAccount = false }) {
+                TextButton(
+                    onClick = { if (initialManage) onBack() else managingAccount = false },
+                    contentPadding = PaddingValues(horizontal = 0.dp, vertical = 8.dp),
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) {
                     Text(stringResource(R.string.m_back))
                 }
                 Text(stringResource(R.string.account_manage_account), style = MaterialTheme.typography.headlineSmall)
@@ -215,8 +229,10 @@ fun AccountScreen(
                 AuthOutcomeBanner(
                     outcome = state.lastAuthOutcome,
                     fallbackEmail = state.email,
+                    busy = state.busy,
                     onUpgrade = onUpgrade,
                     onContinueFreeBasics = onContinueFreeBasics,
+                    onRetryProCheck = store::retryProCheck,
                 )
                 if (!state.configured) {
                     Surface(color = WarmIvory, shape = RoundedCornerShape(24.dp), border = BorderStroke(1.dp, PineHairline)) {
@@ -271,7 +287,7 @@ fun AccountScreen(
                                 if (activity != null && store.googleConfigured && "google.com" !in state.providers) {
                                     TextButton(onClick = { store.google(activity, linking = true) }, enabled = !state.busy) { Text(stringResource(R.string.account_link_google)) }
                                 }
-                                if (activity != null && "apple.com" !in state.providers) {
+                                if (activity != null && store.appleConfigured && "apple.com" !in state.providers) {
                                     TextButton(onClick = { store.apple(activity, linking = true) }, enabled = !state.busy) { Text(stringResource(R.string.account_link_apple)) }
                                 }
                                 if ("password" !in state.providers) {
@@ -419,8 +435,10 @@ fun AccountScreen(
 private fun AuthOutcomeBanner(
     outcome: AuthOutcome?,
     fallbackEmail: String,
+    busy: Boolean,
     onUpgrade: (() -> Unit)?,
     onContinueFreeBasics: (() -> Unit)?,
+    onRetryProCheck: (() -> Unit)?,
 ) {
     if (outcome == null) return
     when (outcome.kind) {
@@ -459,6 +477,28 @@ private fun AuthOutcomeBanner(
                 }
             }
         }
+        AuthOutcomeKind.CHECK_FAILED -> Surface(
+            color = SoftButter,
+            shape = RoundedCornerShape(20.dp),
+            border = BorderStroke(1.dp, Warning.copy(alpha = 0.45f)),
+        ) {
+            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    stringResource(R.string.account_check_failed_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Ink,
+                )
+                outcome.message?.takeIf { it.isNotBlank() }?.let { detail ->
+                    Text(detail, style = MaterialTheme.typography.bodyMedium, color = InkMuted)
+                }
+                if (onRetryProCheck != null) {
+                    PrimaryButton(onClick = onRetryProCheck, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.account_retry_pro_check))
+                    }
+                }
+            }
+        }
         AuthOutcomeKind.ERROR -> outcome.message?.takeIf { it.isNotBlank() }?.let { msg ->
             Surface(
                 color = SoftButter,
@@ -468,6 +508,57 @@ private fun AuthOutcomeBanner(
                 Text(msg, style = MaterialTheme.typography.bodyMedium, color = Warning, modifier = Modifier.fillMaxWidth().padding(16.dp))
             }
         }
+    }
+}
+
+/** Multi-color Google "G" mark drawn directly in Compose with official brand hues. */
+@Composable
+private fun GoogleGMark(modifier: Modifier = Modifier) {
+    Canvas(modifier.size(20.dp)) {
+        val strokeWidth = size.minDimension * 0.22f
+        val inset = strokeWidth / 2f
+        val arcSize = Size(size.width - strokeWidth, size.height - strokeWidth)
+        val topLeft = Offset(inset, inset)
+        val stroke = Stroke(width = strokeWidth, cap = StrokeCap.Butt)
+        drawArc(Color(0xFFEA4335), startAngle = -155f, sweepAngle = 115f, useCenter = false, topLeft = topLeft, size = arcSize, style = stroke)
+        drawArc(Color(0xFFFBBC05), startAngle = 135f, sweepAngle = 70f, useCenter = false, topLeft = topLeft, size = arcSize, style = stroke)
+        drawArc(Color(0xFF34A853), startAngle = 35f, sweepAngle = 100f, useCenter = false, topLeft = topLeft, size = arcSize, style = stroke)
+        drawArc(Color(0xFF4285F4), startAngle = -15f, sweepAngle = 55f, useCenter = false, topLeft = topLeft, size = arcSize, style = stroke)
+        drawLine(
+            color = Color(0xFF4285F4),
+            start = Offset(size.width * 0.50f, size.height * 0.50f),
+            end = Offset(size.width - inset * 0.35f, size.height * 0.50f),
+            strokeWidth = strokeWidth,
+            cap = StrokeCap.Butt,
+        )
+    }
+}
+
+/** Filled Apple mark for Apple Sign-In when BuildConfig.APPLE_SIGN_IN_ENABLED is true. */
+@Composable
+private fun AppleMark(tint: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier.size(20.dp)) {
+        val w = size.width
+        val h = size.height
+        val body = Path().apply {
+            moveTo(w * 0.50f, h * 0.30f)
+            cubicTo(w * 0.36f, h * 0.24f, w * 0.19f, h * 0.32f, w * 0.19f, h * 0.56f)
+            cubicTo(w * 0.19f, h * 0.77f, w * 0.32f, h * 0.94f, w * 0.42f, h * 0.94f)
+            cubicTo(w * 0.46f, h * 0.94f, w * 0.48f, h * 0.91f, w * 0.52f, h * 0.91f)
+            cubicTo(w * 0.56f, h * 0.91f, w * 0.58f, h * 0.94f, w * 0.62f, h * 0.94f)
+            cubicTo(w * 0.71f, h * 0.94f, w * 0.82f, h * 0.79f, w * 0.85f, h * 0.67f)
+            cubicTo(w * 0.72f, h * 0.61f, w * 0.72f, h * 0.45f, w * 0.83f, h * 0.39f)
+            cubicTo(w * 0.76f, h * 0.28f, w * 0.63f, h * 0.25f, w * 0.50f, h * 0.30f)
+            close()
+        }
+        val leaf = Path().apply {
+            moveTo(w * 0.52f, h * 0.25f)
+            cubicTo(w * 0.52f, h * 0.14f, w * 0.61f, h * 0.06f, w * 0.69f, h * 0.06f)
+            cubicTo(w * 0.69f, h * 0.17f, w * 0.60f, h * 0.26f, w * 0.52f, h * 0.25f)
+            close()
+        }
+        drawPath(body, color = tint)
+        drawPath(leaf, color = tint)
     }
 }
 
@@ -484,17 +575,36 @@ private fun AccountSignInCard(
     mismatch: Boolean, onMismatch: (Boolean) -> Unit,
     onOpenResetPassword: () -> Unit,
 ) {
+    val showGoogle = activity != null && (store.googleConfigured || BuildConfig.DEBUG)
     Surface(color = WarmIvory, shape = RoundedCornerShape(24.dp), border = BorderStroke(1.dp, PineHairline)) {
         Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (activity != null) {
-                if (store.googleConfigured) {
-                    SecondaryButton(onClick = { store.google(activity) }, enabled = !state.busy, modifier = Modifier.fillMaxWidth()) {
-                        Text(stringResource(R.string.account_google))
+            if (activity != null && store.appleConfigured) {
+                Button(
+                    onClick = { store.apple(activity) },
+                    enabled = !state.busy,
+                    colors = ButtonDefaults.buttonColors(containerColor = Ink, contentColor = Butter),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        AppleMark(tint = Butter)
+                        Text(stringResource(R.string.account_apple), style = MaterialTheme.typography.labelLarge)
                     }
                 }
-                SecondaryButton(onClick = { store.apple(activity) }, enabled = !state.busy, modifier = Modifier.fillMaxWidth()) {
-                    Text(stringResource(R.string.account_apple))
+            }
+            if (showGoogle) {
+                SecondaryButton(
+                    onClick = { if (store.googleConfigured) store.google(activity) },
+                    enabled = !state.busy && store.googleConfigured,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        GoogleGMark()
+                        Text(stringResource(R.string.account_google), style = MaterialTheme.typography.labelLarge, color = Ink)
+                    }
                 }
+            }
+            if ((activity != null && store.appleConfigured) || showGoogle) {
+                HorizontalDivider(color = PineHairline, modifier = Modifier.padding(vertical = 2.dp))
             }
             AccountEmailFields(email, onEmail, password, onPassword, confirmation, onConfirmation, mode == "create")
             if (mismatch) Text(stringResource(R.string.account_password_mismatch), color = MaterialTheme.colorScheme.error)

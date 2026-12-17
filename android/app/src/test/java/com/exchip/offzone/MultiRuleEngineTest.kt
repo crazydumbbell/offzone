@@ -310,7 +310,7 @@ class MultiRuleEngineTest {
         val cooldownSession = FocusSession(setOf("example.news"), now, now + 60_000L, FocusLockMode.COOLDOWN)
         val deepSession = FocusSession(setOf("example.video"), now, now + 60_000L, FocusLockMode.DEEP_LOCK)
 
-        // BPR-03: Mixed FLEXIBLE + DEEP_LOCK must report heroLocked = true (.any, not .all).
+        // BPR-03 + P0-4: Mixed FLEXIBLE + DEEP_LOCK stays locked even when Accessibility disconnects; only storageError fails open.
         val mixedState = FocusState(
             connected = true,
             session = flexSession,
@@ -318,7 +318,7 @@ class MultiRuleEngineTest {
         )
         assertTrue(FocusController.isHeroLocked(mixedState, storageError = false))
         assertFalse(FocusController.isHeroLocked(mixedState, storageError = true))
-        assertFalse(FocusController.isHeroLocked(mixedState.copy(connected = false), storageError = false))
+        assertTrue(FocusController.isHeroLocked(mixedState.copy(connected = false), storageError = false))
 
         val nonDeepState = FocusState(
             connected = true,
@@ -426,5 +426,92 @@ class MultiRuleEngineTest {
         assertEquals(FocusLockMode.DEEP_LOCK, restoredRule!!.lockMode)
         assertEquals(50 * 60_000L, restoredRule.remaining(nowElapsed))
         assertNull(FocusPersistence.restoreRuleSession(roundTripped.ruleSessions.first(), nowElapsed, nowWall + 60 * 60_000L))
+    }
+
+    @Test fun monotonicPersistenceBlocksClockForwardBypassAndPreservesPlaceMetadata() {
+        val nowWall = 1_750_000_000_000L
+        val savedElapsed = 100_000L
+        val boot = 7
+        val snapshot = PersistedFocusSnapshot(
+            quick = PersistedFocusSession(
+                packages = setOf("example.social"),
+                wallStartMs = nowWall - 5 * 60_000L,
+                wallEndMs = nowWall + 20 * 60_000L,
+                lockMode = FocusLockMode.DEEP_LOCK,
+                remainingMs = 20 * 60_000L,
+                elapsedSinceStartMs = 5 * 60_000L,
+            ),
+            ruleSessions = listOf(
+                PersistedRuleSession(
+                    ruleId = "place-1",
+                    packages = setOf("example.video"),
+                    wallStartMs = nowWall - 10 * 60_000L,
+                    wallEndMs = nowWall + 50 * 60_000L,
+                    lockMode = FocusLockMode.DEEP_LOCK,
+                    dayKey = "2026-12-18",
+                    isPlace = true,
+                    remainingMs = 50 * 60_000L,
+                    elapsedSinceStartMs = 10 * 60_000L,
+                    placeLatitude = 37.5665,
+                    placeLongitude = 126.9780,
+                    placeLabel = "Library",
+                ),
+            ),
+            savedBootCount = boot,
+            savedElapsedMs = savedElapsed,
+            activePlaceRuleId = "place-1",
+        )
+        val decoded = FocusPersistence.decodeMap(FocusPersistence.encodeMap(snapshot))
+        assertEquals(snapshot, decoded)
+        assertTrue(decoded.hasDeepLock())
+        assertEquals("place-1", decoded.activePlaceRuleId)
+        assertEquals(37.5665, decoded.ruleSessions.single().placeLatitude, 0.0001)
+        assertEquals("Library", decoded.ruleSessions.single().placeLabel)
+
+        // Same boot + wall clock pushed forward by 10 hours: monotonic timer keeps Deep Lock alive!
+        val jumpedWall = nowWall + 10 * 3_600_000L
+        val sameBootElapsed = savedElapsed + 60_000L
+        val qStillAlive = FocusPersistence.restoreQuickSession(
+            decoded.quick, sameBootElapsed, jumpedWall, boot, boot, savedElapsed,
+        )
+        assertNotNull(qStillAlive)
+        assertEquals(19 * 60_000L, qStillAlive!!.remaining(sameBootElapsed))
+
+        val rStillAlive = FocusPersistence.restoreRuleSession(
+            decoded.ruleSessions.single(), sameBootElapsed, jumpedWall, boot, boot, savedElapsed,
+        )
+        assertNotNull(rStillAlive)
+        assertEquals(49 * 60_000L, rStillAlive!!.remaining(sameBootElapsed))
+
+        // Different boot (reboot): falls back to wall-clock expiration.
+        assertNull(
+            FocusPersistence.restoreQuickSession(
+                decoded.quick, 5_000L, jumpedWall, boot, boot + 1, savedElapsed,
+            ),
+        )
+    }
+
+    @Test fun planDowngradeKeepsOneFlexibleRuleAndTamperDetectorTargetsOffzoneOnly() {
+        val flex1 = FocusRule(
+            id = "f1", name = "Flex 1", packages = setOf("a"),
+            startMinutes = 540, endMinutes = 1020, latitude = 0.0, longitude = 0.0,
+            anywhere = true, lockMode = FocusLockMode.FLEXIBLE,
+        )
+        val flex2 = flex1.copy(id = "f2", name = "Flex 2")
+        val deep = flex1.copy(id = "d1", name = "Deep", lockMode = FocusLockMode.DEEP_LOCK)
+        val place = flex1.copy(id = "p1", name = "Place", anywhere = false, latitude = 37.5, longitude = 127.0)
+        val cooldown = flex1.copy(id = "c1", name = "Cooldown", lockMode = FocusLockMode.COOLDOWN)
+
+        val (keep, pause) = FocusController.computePlanDowngrade(listOf(deep, place, flex1, flex2, cooldown))
+        assertEquals(listOf("f1"), keep.map { it.id })
+        assertEquals(setOf("d1", "p1", "f2", "c1"), pause.map { it.id }.toSet())
+
+        // Settings tamper shield targets Offzone Accessibility/App Info only during active Deep Lock.
+        assertTrue(SettingsTamperDetector.shouldShield("com.android.settings", "SubSettings", listOf("Accessibility", "Offzone"), true))
+        assertTrue(SettingsTamperDetector.shouldShield("com.android.settings", "InstalledAppDetails", listOf("Offzone", "Force stop", "Uninstall"), true))
+        assertTrue(SettingsTamperDetector.shouldShield("com.android.settings", "SubSettings", listOf("접근성", "Offzone"), true))
+        assertFalse(SettingsTamperDetector.shouldShield("com.android.settings", "SubSettings", listOf("Wi-Fi", "Sound", "Display"), true))
+        assertFalse(SettingsTamperDetector.shouldShield("com.android.settings", "InstalledAppDetails", listOf("Offzone", "Force stop"), false))
+        assertFalse(SettingsTamperDetector.shouldShield("com.example.other", "SubSettings", listOf("Offzone", "Uninstall"), true))
     }
 }

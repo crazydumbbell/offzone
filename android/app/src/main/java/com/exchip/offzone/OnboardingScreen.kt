@@ -44,6 +44,12 @@ object OnboardingProfile {
     }
     fun endMinutes(context: Context) = (startMinutes(context) + 60) % (24 * 60)
 
+    /** Persists the user's selected focus goal without marking onboarding completed. */
+    fun saveGoal(context: Context, goal: String): Boolean {
+        require(goal in JournalStore.contexts)
+        return prefs(context).edit().putString("goal", goal).commit()
+    }
+
     /** Marks first-run onboarding as completed on this device. */
     fun complete(context: Context): Boolean = prefs(context).edit().putBoolean("completed", true).commit()
 
@@ -76,14 +82,20 @@ private val welcomeTiles = listOf(
     WelcomeTileSpec(R.drawable.pro_tile_4, 88f, 54f, -8f, 56),
 )
 
-/** Single-step welcome screen leading into first-rule creation or existing subscriber sign-in. */
+/** Single-step welcome screen aligned left with iOS, featuring a compact Nook hero and goal selector chips. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun OnboardingScreen(onGetStarted: () -> Unit, onSignIn: () -> Unit) {
+fun OnboardingScreen(
+    onGetStarted: () -> Unit,
+    onSignIn: () -> Unit,
+    onGoalSelected: ((String) -> Unit)? = null,
+) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     val motion = LocalMotion.current
     val haptic = LocalHapticFeedback.current
     val spread = remember { Animatable(if (motion) 0f else 1f) }
     var replayToken by remember { mutableIntStateOf(0) }
+    var selectedGoal by remember { mutableStateOf(OnboardingProfile.goal(context)) }
 
     LaunchedEffect(motion, replayToken) {
         if (!motion) {
@@ -102,27 +114,33 @@ fun OnboardingScreen(onGetStarted: () -> Unit, onSignIn: () -> Unit) {
         containerColor = Butter,
         bottomBar = {
             Column(
-                Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp).navigationBarsPadding(),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+                Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 14.dp).navigationBarsPadding(),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 PrimaryButton(onClick = onGetStarted, modifier = Modifier.fillMaxWidth()) {
                     Text(stringResource(R.string.onboarding_start))
                 }
                 TextButton(onClick = onSignIn, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                    Text(stringResource(R.string.onboarding_sign_in), color = Ink)
+                    Text(stringResource(R.string.onboarding_sign_in), color = Pine)
                 }
             }
         },
     ) { innerPadding ->
         Column(
-            Modifier.fillMaxSize().padding(innerPadding).verticalScroll(rememberScrollState())
-                .padding(horizontal = 24.dp, vertical = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterVertically),
-            horizontalAlignment = Alignment.CenterHorizontally,
+            Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 24.dp, vertical = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(22.dp, Alignment.CenterVertically),
+            horizontalAlignment = Alignment.Start,
         ) {
             val previewInteraction = remember { MutableInteractionSource() }
-            BoxWithConstraints(
-                Modifier
+            Surface(
+                color = WarmIvory,
+                shape = RoundedCornerShape(28.dp),
+                border = BorderStroke(1.dp, PineHairline),
+                modifier = Modifier
                     .fillMaxWidth()
                     .clickable(
                         interactionSource = previewInteraction,
@@ -133,81 +151,104 @@ fun OnboardingScreen(onGetStarted: () -> Unit, onSignIn: () -> Unit) {
                             replayToken++
                         },
                     ),
-                contentAlignment = Alignment.Center,
             ) {
-                val scale = (maxWidth.value / 300f).coerceIn(0.76f, 1.05f)
-                Box(Modifier.fillMaxWidth().height((228 * scale).dp), contentAlignment = Alignment.Center) {
-                    Box(
-                        Modifier
-                            .size((196 * scale).dp)
-                            .graphicsLayer {
-                                val p = 0.7f + 0.3f * spread.value
-                                scaleX = p
-                                scaleY = p
-                                alpha = 0.55f + 0.45f * spread.value
-                            }
-                            .background(Mint, CircleShape),
-                    )
-                    welcomeTiles.forEach { tile ->
-                        Image(
-                            painter = painterResource(tile.res),
-                            contentDescription = null,
-                            modifier = Modifier
-                                .size((tile.sizeDp * scale).dp)
+                BoxWithConstraints(
+                    Modifier.fillMaxWidth().padding(vertical = 26.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    val scale = (maxWidth.value / 300f).coerceIn(0.76f, 1.0f)
+                    Box(Modifier.fillMaxWidth().height((216 * scale).dp), contentAlignment = Alignment.Center) {
+                        Box(
+                            Modifier
+                                .size((182 * scale).dp)
                                 .graphicsLayer {
-                                    val p = spread.value
-                                    translationX = (tile.dx * scale).dp.toPx() * p
-                                    translationY = (tile.dy * scale).dp.toPx() * p
-                                    rotationZ = tile.rotation * p
-                                    val s = 0.58f + 0.42f * p
-                                    scaleX = s
-                                    scaleY = s
-                                    alpha = p.coerceIn(0f, 1f)
-                                },
-                            contentScale = ContentScale.Fit,
+                                    val p = 0.7f + 0.3f * spread.value
+                                    scaleX = p
+                                    scaleY = p
+                                    alpha = 0.55f + 0.45f * spread.value
+                                }
+                                .background(Mint, CircleShape),
+                        )
+                        welcomeTiles.forEach { tile ->
+                            Image(
+                                painter = painterResource(tile.res),
+                                contentDescription = null,
+                                modifier = Modifier
+                                    .size((tile.sizeDp * scale * 0.92f).dp)
+                                    .graphicsLayer {
+                                        val p = spread.value
+                                        translationX = (tile.dx * scale * 0.95f).dp.toPx() * p
+                                        translationY = (tile.dy * scale * 0.9f).dp.toPx() * p
+                                        rotationZ = tile.rotation * p
+                                        val s = 0.58f + 0.42f * p
+                                        scaleX = s
+                                        scaleY = s
+                                        alpha = p.coerceIn(0f, 1f)
+                                    },
+                                contentScale = ContentScale.Fit,
+                            )
+                        }
+                        NookCatView(
+                            expression = NookExpression.WELCOME_FULL,
+                            modifier = Modifier.height((168 * scale).dp),
+                            interactive = true,
+                            onTap = { replayToken++ },
                         )
                     }
-                    NookCatView(
-                        expression = NookExpression.WELCOME_FULL,
-                        modifier = Modifier.height((178 * scale).dp),
-                        interactive = true,
-                        onTap = { replayToken++ },
-                    )
                 }
             }
-            Text(
-                stringResource(R.string.onboarding_title),
-                style = MaterialTheme.typography.headlineLarge,
-                color = Ink,
-                textAlign = TextAlign.Center,
-            )
-            Text(
-                stringResource(R.string.onboarding_detail),
-                style = MaterialTheme.typography.bodyLarge,
-                color = InkMuted,
-                textAlign = TextAlign.Center,
-            )
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+            Column(
+                Modifier.fillMaxWidth().padding(end = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalAlignment = Alignment.Start,
             ) {
-                listOf(
-                    R.string.onboarding_chip_deep_lock,
-                    R.string.onboarding_chip_no_vpn,
-                    R.string.onboarding_chip_free_trial,
-                ).forEach { chipRes ->
+                Text(
+                    stringResource(R.string.onboarding_title),
+                    style = MaterialTheme.typography.headlineLarge,
+                    color = Ink,
+                    textAlign = TextAlign.Start,
+                )
+                Text(
+                    stringResource(R.string.onboarding_detail),
+                    style = MaterialTheme.typography.bodyLarge.copy(lineBreak = androidx.compose.ui.text.style.LineBreak.Heading),
+                    color = InkMuted,
+                    textAlign = TextAlign.Start,
+                )
+            }
+            androidx.compose.foundation.layout.Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                listOf("work", "rest", "presence", "personal").forEach { goalKey ->
+                    val isSelected = selectedGoal == goalKey
+                    val rawLabel = stringResource(goalLabel(goalKey))
+                    val displayLabel = if (goalKey == "personal" && rawLabel == "Personal time") "Personal" else rawLabel
                     Surface(
-                        color = WarmIvory,
+                        color = if (isSelected) Pine else WarmIvory,
                         shape = RoundedCornerShape(999.dp),
-                        border = BorderStroke(1.dp, PineHairline),
+                        border = BorderStroke(if (isSelected) 1.5.dp else 1.dp, if (isSelected) Pine else PineLine),
+                        modifier = Modifier
+                            .heightIn(min = 44.dp)
+                            .clickable(role = Role.RadioButton) {
+                                haptic.segmentTick()
+                                selectedGoal = goalKey
+                                OnboardingProfile.saveGoal(context, goalKey)
+                                onGoalSelected?.invoke(goalKey)
+                            },
                     ) {
-                        Text(
-                            stringResource(chipRes),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = Pine,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-                        )
+                        Box(
+                            Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                displayLabel,
+                                style = MaterialTheme.typography.bodySmall.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold),
+                                color = if (isSelected) OnPine else Ink,
+                                maxLines = 1,
+                                softWrap = false,
+                            )
+                        }
                     }
                 }
             }

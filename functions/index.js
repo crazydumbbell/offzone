@@ -1,11 +1,12 @@
 import { initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
-import { getFirestore } from 'firebase-admin/firestore';
+import { FieldValue, getFirestore } from 'firebase-admin/firestore';
 import { onCall, onRequest, HttpsError } from 'firebase-functions/v2/https';
 import { defineSecret } from 'firebase-functions/params';
 import * as functionsV1 from 'firebase-functions/v1';
 import { chargePass, deleteCustomer, spendRequest } from './purchases.js';
 import {
+  executePromoRedemption,
   grantLifetimePro,
   hashPromoCode,
   isVerifiedAuthToken,
@@ -153,50 +154,19 @@ export const redeemPromoCode = onRequest({
 
     const normalized = normalizePromoCode(req.body?.code);
     const codeHash = hashPromoCode(normalized);
-    const codeRef = db.collection('promoCodes').doc(codeHash);
-    const accountRef = db.collection('purchaseAccounts').doc(uid);
 
-    const claim = await db.runTransaction(async tx => {
-      const [ownerDoc, codeDoc] = await Promise.all([tx.get(accountRef), tx.get(codeRef)]);
-      if (ownerDoc.get('deleted')) {
-        throw new RedeemError('unauthenticated', 401, 'Account deleted.');
-      }
-      if (!codeDoc.exists) {
-        throw new RedeemError('invalid-code', 404, 'Code not found. Check for typos and try again.');
-      }
-      const data = codeDoc.data() || {};
-      if (data.status === 'redeemed') {
-        if (data.redeemedBy === uid) return { state: 'already-owned', batch: data.batch || null };
-        throw new RedeemError('already-redeemed', 409, 'This code has already been redeemed.');
-      }
-      if (data.status === 'pending') {
-        if (data.redeemedBy === uid) return { state: 'retry-grant', batch: data.batch || null };
-        throw new RedeemError('already-redeemed', 409, 'This code is currently being redeemed.');
-      }
-      if (data.status !== 'available') {
-        throw new RedeemError('invalid-code', 404, 'Code is not active.');
-      }
-      tx.update(codeRef, {
-        status: 'pending',
-        redeemedBy: uid,
-        claimedAt: Date.now(),
-      });
-      return { state: 'grant', batch: data.batch || null };
+    const result = await executePromoRedemption({
+      db,
+      uid,
+      codeHash,
+      secretValue: secret.value(),
+      project,
+      grantFn: grantLifetimePro,
+      now: Date.now,
+      deleteFieldValue: () => FieldValue.delete(),
     });
 
-    if (claim.state !== 'already-owned') {
-      await grantLifetimePro({ uid, secret: secret.value(), project });
-      await codeRef.update({
-        status: 'redeemed',
-        redeemedAt: Date.now(),
-      });
-    }
-
-    res.status(200).json({
-      ok: true,
-      alreadyRedeemed: claim.state === 'already-owned',
-      entitlement: 'offzone_pro',
-    });
+    res.status(200).json(result);
   } catch (error) {
     if (error instanceof RedeemError) {
       res.status(error.status).json({ error: error.code, message: error.message });

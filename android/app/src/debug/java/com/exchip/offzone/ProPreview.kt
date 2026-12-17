@@ -9,11 +9,11 @@ internal object ProPreview {
     fun variant(intent: Intent?): String? = intent?.getStringExtra("offzone_preview_paywall")
 
     fun plans(variant: String?): List<ProPlan>? {
-        val trial = when (variant) { "trial", "signedout" -> 14; "plain" -> null; else -> return null }
+        val trial = when (variant) { "trial", "signedout" -> 14; "plain", "expired" -> null; else -> return null }
         return listOf(
-            ProPlan("preview_monthly", false, ProPlans.money(4_990_000, "USD") ?: "$4.99", 4_990_000, "USD", trial),
             ProPlan("preview_annual", true, ProPlans.money(29_990_000, "USD") ?: "$29.99", 29_990_000, "USD", null),
-            ProPlan("preview_lifetime", false, ProPlans.money(39_990_000, "USD") ?: "$39.99", 39_990_000, "USD", null, lifetime = true),
+            ProPlan("preview_lifetime", false, ProPlans.money(89_990_000, "USD") ?: "$89.99", 89_990_000, "USD", null, lifetime = true),
+            ProPlan("preview_monthly", false, ProPlans.money(4_990_000, "USD") ?: "$4.99", 4_990_000, "USD", trial),
         )
     }
 

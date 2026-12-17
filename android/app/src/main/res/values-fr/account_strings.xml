@@ -34,7 +34,7 @@
     <string name="account_no_purchase">Aucun abonnement Pro actif n’a été trouvé.</string>
     <string name="account_plans_unavailable">Les forfaits sont indisponibles pour le moment.</string>
     <string name="account_play_confirms">Google Play confirme l’éligibilité, le prix final et les dates de facturation avant votre abonnement.</string>
-    <string name="account_subscribe">S’abonner</string>
+    <string name="account_subscribe">S\'abonner maintenant</string>
     <string name="account_restore">Restaurer les achats</string>
     <string name="account_manage">Gérer l’abonnement</string>
     <string name="account_manage_account">Gérer le compte</string>
@@ -74,12 +74,12 @@
     <string name="feedback_send_failed">Envoi impossible pour le moment. Vérifiez votre connexion et réessayez.</string>
     <string name="feedback_open_github">Ouvrir GitHub Issues</string>
     <string name="account_pro_restored">Pro restauré. Toutes les fonctions sont débloquées.</string>
-    <string name="account_signed_in_no_pro">Connecté en tant que %1$s. Aucun Offzone Pro actif sur ce compte. Choisissez une formule ou gardez l’essentiel gratuit.</string>
+    <string name="account_signed_in_no_pro">Connecté en tant que %1$s. Aucun Offzone Pro actif sur ce compte. Choisissez un forfait ou continuez avec la base gratuite.</string>
     <string name="account_reset_dialog_body">Saisissez votre e-mail pour recevoir le lien de réinitialisation.</string>
     <string name="starter_expired_title">Vos 14 jours gratuits sont terminés</string>
     <string name="starter_expired_summary">%1$s de focus · %2$d sessions terminées sur cet appareil.</string>
     <string name="starter_expired_empty_summary">Vos règles et votre journal local restent sur cet appareil.</string>
-    <string name="free_basics_continue">Garder l’essentiel gratuit</string>
+    <string name="free_basics_continue">Continuer avec la base gratuite</string>
     <string name="free_basics_badge">Essentiel gratuit</string>
     <string name="free_basics_journal_upgrade">Passez à Pro pour créer de nouveaux plans et réflexions.</string>
     <string name="lock_mode_pro_tag">Pro</string>

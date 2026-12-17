@@ -118,7 +118,14 @@ struct RoomPaywallView: View {
                 let showExpiredBanner = account.isStarterExpired
                 let showOutcome = preview == nil && AccountViewPolicy.showsSignInOutcomeBanner(account.signInOutcome)
                 let showAnonymousRestore = preview == nil && account.pendingAnonymousRestoreFound && !account.isSignedIn
-                if activeSessionRestore != nil || preview != nil || showExpiredBanner || showOutcome || showAnonymousRestore {
+                let showPreviewNote: Bool = {
+#if DEBUG
+                    return preview != nil && !ProPaywallPreview.hidePreviewNote
+#else
+                    return false
+#endif
+                }()
+                if activeSessionRestore != nil || showPreviewNote || showExpiredBanner || showOutcome || showAnonymousRestore {
                     VStack(spacing: 8) {
                         if let activeSessionRestore {
                             PaywallActiveSessionBar(
@@ -135,7 +142,8 @@ struct RoomPaywallView: View {
                         if showOutcome {
                             AccountSignInOutcomeBanner(
                                 outcome: account.signInOutcome,
-                                onContinueFree: onContinueFree
+                                onContinueFree: onContinueFree,
+                                onRetry: { Task { await account.refresh(forceFetch: true) } }
                             )
                             .padding(.horizontal, 24)
                         } else if showAnonymousRestore {
@@ -157,17 +165,17 @@ struct RoomPaywallView: View {
                             .editorialPanel(Color.roomMint, cornerRadius: 16, outlined: false)
                             .padding(.horizontal, 24)
                         }
-                        if preview != nil {
+                        if showPreviewNote {
                             Text(roomString("pro_preview_note"))
                                 .font(.suit(.footnote)).foregroundStyle(Color.roomInkSecondary)
                                 .fixedSize(horizontal: false, vertical: true)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .padding(.horizontal, 24)
-                                .padding(.bottom, 6)
+                                .padding(.bottom, 4)
                         }
                     }
                     .padding(.top, 4)
-                    .padding(.bottom, 6)
+                    .padding(.bottom, 4)
                     .background(Color.roomCanvas)
                 }
             }
@@ -214,6 +222,11 @@ struct RoomPaywallView: View {
             if !loading {
                 updateDisplayPlans()
                 if awaitingOffer { loadMissingOffer() }
+            }
+        }
+        .onDisappear {
+            if !accountPresented {
+                account.clearSignInOutcome()
             }
         }
     }
@@ -327,21 +340,26 @@ private struct PaywallExpiredStarterBanner: View {
                     .monospacedDigit()
                     .foregroundStyle(Color.roomInkSecondary)
                     .fixedSize(horizontal: false, vertical: true)
+            } else {
+                Text(roomString("starter_expired_empty_summary"))
+                    .font(.suit(.footnote))
+                    .foregroundStyle(Color.roomInkSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             if let onContinueFree {
                 Button(roomString("continue_free_basics"), action: onContinueFree)
                     .font(.suit(.subheadline, weight: .bold))
                     .foregroundStyle(Color.roomAccent)
-                    .frame(minHeight: 44, alignment: .leading)
+                    .frame(minHeight: 40, alignment: .leading)
                     .accessibilityIdentifier("pro.continueFree")
             }
         }
         .padding(.horizontal, 16)
         .padding(.top, 10)
-        .padding(.bottom, 2)
+        .padding(.bottom, 4)
         .frame(maxWidth: 560, alignment: .leading)
         .editorialPanel(Color.roomButter, cornerRadius: 16, outlined: false)
-        .padding(.horizontal, 24)
+        .padding(.horizontal, 20)
     }
 }
 
@@ -391,7 +409,7 @@ private struct ProFunnelView: View {
 #if DEBUG
         if preview, let initial = ProPaywallPreview.initialStep {
             let trial = !starterExpired && ProPlanMath.defaultPlan(plans)?.trialDays != nil
-            let steps: [ProStep] = trial ? [.invite, .remind, .how, .plans] : [.invite, .plans]
+            let steps: [ProStep] = trial ? [.plans, .remind, .how] : [.plans]
             _index = State(initialValue: steps.firstIndex(where: { $0.rawValue == initial }) ?? 0)
             _done = State(initialValue: initial == "done")
             _trialStarted = State(initialValue: initial == "done" && trial)
@@ -402,18 +420,18 @@ private struct ProFunnelView: View {
     private var defaultPlan: ProPlanDisplay { ProPlanMath.defaultPlan(plans)! }
     private var selected: ProPlanDisplay { plans.first(where: { $0.id == selectedID }) ?? defaultPlan }
     private var showsIntroTrialFunnel: Bool { !starterExpired && defaultPlan.trialDays != nil }
-    private var steps: [ProStep] { showsIntroTrialFunnel ? [.invite, .remind, .how, .plans] : [.invite, .plans] }
+    private var steps: [ProStep] { showsIntroTrialFunnel ? [.plans, .remind, .how] : [.plans] }
     private var activeIndex: Int { min(index, max(0, steps.count - 1)) }
     private var step: ProStep { done ? .done : steps[activeIndex] }
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 10) {
-                if activeIndex > 0 && !done {
-                    Button { go(activeIndex - 1) } label: { Image(systemName: "chevron.left").frame(width: 44, height: 44) }
-                        .accessibilityLabel(roomString("Back")).accessibilityIdentifier("pro.back")
-                }
-                if !done {
+            if steps.count > 1 && !done {
+                HStack(spacing: 10) {
+                    if activeIndex > 0 {
+                        Button { go(activeIndex - 1) } label: { Image(systemName: "chevron.left").frame(width: 44, height: 44) }
+                            .accessibilityLabel(roomString("Back")).accessibilityIdentifier("pro.back")
+                    }
                     HStack(spacing: 6) {
                         ForEach(steps.indices, id: \.self) { i in
                             Capsule()
@@ -423,9 +441,9 @@ private struct ProFunnelView: View {
                                 .animation(reduceMotion ? OffzoneMotion.reduced : OffzoneMotion.selectionSnap, value: activeIndex)
                         }
                     }.accessibilityElement(children: .ignore).accessibilityLabel(roomString("pro_step_of", activeIndex + 1, steps.count))
-                }
-                Spacer()
-            }.padding(.horizontal, 24).frame(height: 44)
+                    Spacer()
+                }.padding(.horizontal, 20).frame(height: 40)
+            }
             ZStack {
                 page.id(step).transition(transition)
             }
@@ -665,7 +683,7 @@ private struct PaywallSecondaryActions: View {
         Button("Restore purchases", action: restore)
             .disabled(busy)
             .lineLimit(1)
-            .frame(minHeight: 44)
+            .frame(minHeight: 36)
             .accessibilityIdentifier("pro.restore")
     }
 
@@ -673,7 +691,7 @@ private struct PaywallSecondaryActions: View {
         Button(roomString("Already subscribed? Sign in"), action: signIn)
             .disabled(busy)
             .lineLimit(1)
-            .frame(minHeight: 44)
+            .frame(minHeight: 36)
             .accessibilityIdentifier("pro.alreadySubscribed")
     }
 
@@ -714,7 +732,7 @@ private struct PaywallUtilityLinks: View {
         if let termsURL {
             Link("Terms of use", destination: termsURL)
                 .lineLimit(1)
-                .frame(minHeight: 44)
+                .frame(minHeight: 32)
         }
     }
 
@@ -722,14 +740,14 @@ private struct PaywallUtilityLinks: View {
         if let privacyURL {
             Link("Privacy policy", destination: privacyURL)
                 .lineLimit(1)
-                .frame(minHeight: 44)
+                .frame(minHeight: 32)
         }
     }
 
     private var accountButton: some View {
         Button("Account", action: openAccount)
             .lineLimit(1)
-            .frame(minHeight: 44)
+            .frame(minHeight: 32)
             .accessibilityIdentifier("pro.account")
     }
 
@@ -800,40 +818,68 @@ private struct ProPlansPage: View {
     }
 
     var body: some View {
-        ProPage(spacing: 12, verticalPadding: 12) {
-            if !dynamicTypeSize.isAccessibilitySize {
-                Image("OffzonePro-nook-peek").resizable().scaledToFit().frame(height: 48)
-                    .frame(maxWidth: .infinity).accessibilityHidden(true).proReveal(delay: 0, duration: 360, rise: 20)
-            }
-            Text(roomString("pro_plans_title")).proHeading().proReveal(delay: 100)
-            VStack(spacing: 10) {
+        ProPage(spacing: 8, verticalPadding: 4) {
+            Text(roomString("pro_plans_title"))
+                .font(.suit(.title3, weight: .bold))
+                .foregroundStyle(Color.roomInk)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+
+            VStack(spacing: 7) {
                 ForEach(Array(plans.enumerated()), id: \.element.id) { i, plan in
                     ProPlanCard(plan: plan, selected: selected.id == plan.id,
                                 savings: plan.annual ? ProPlanMath.savingsPercent(annual: annual, monthly: monthly) : nil,
                                 perMonth: plan.annual ? ProPlanMath.monthlyEquivalent(annual: annual, monthly: monthly).flatMap { ProPlanMath.money($0, currency: plan.currency) } : nil,
+                                lifetimeSubtitleKey: {
+                                    guard plan.lifetime, let annual, annual.price > 0, annual.currency == plan.currency else {
+                                        return "pro_lifetime_sub"
+                                    }
+                                    return plan.price >= annual.price * Decimal(string: "2.5")! ? "pro_lifetime_plan_sub" : "pro_lifetime_sub"
+                                }(),
                                 burst: plan.annual ? burst : 0,
                                 starterExpired: starterExpired) {
                         withAnimation(reduceMotion ? OffzoneMotion.reduced : OffzoneMotion.selectionSnap) { select(plan) }
                     }
-                    .disabled(busy).proReveal(delay: 140 + i * 70, rise: 20)
+                    .disabled(busy).proReveal(delay: 60 + i * 50, rise: 14)
                     .id(plan.lifetime ? "pro.plan.lifetime" : (plan.annual ? "pro.plan.annual" : "pro.plan.monthly"))
                 }
             }
+
+            ProBenefits(compact: true)
+
+            HStack(spacing: 8) {
+                Image(systemName: "checkmark.shield")
+                    .font(.suit(.caption, weight: .semibold))
+                    .foregroundStyle(Color.roomAccent)
+                    .accessibilityHidden(true)
+                Text(roomString("paywall_free_basics_row"))
+                    .font(.suit(.caption, weight: .medium))
+                    .foregroundStyle(Color.roomInkSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .editorialPanel(Color.roomMint, cornerRadius: 12, outlined: false)
+            .accessibilityIdentifier("pro.freeBasicsRow")
+
             Text(legalNoticeText)
-                .font(.suit(.footnote))
+                .font(.suit(.caption2))
                 .foregroundStyle(Color.roomInkSecondary)
                 .fixedSize(horizontal: false, vertical: true)
-            PaywallSecondaryActions(
-                showsSignIn: showsSignInAction,
-                busy: busy,
-                restore: restore,
-                signIn: signIn
-            )
-            PaywallUtilityLinks(
-                termsURL: account.termsURL,
-                privacyURL: account.privacyURL,
-                openAccount: openAccount
-            )
+            VStack(spacing: 0) {
+                PaywallSecondaryActions(
+                    showsSignIn: showsSignInAction,
+                    busy: busy,
+                    restore: restore,
+                    signIn: signIn
+                )
+                PaywallUtilityLinks(
+                    termsURL: account.termsURL,
+                    privacyURL: account.privacyURL,
+                    openAccount: openAccount
+                )
+            }
             if let error = account.errorMessage, account.signInOutcome != .error(error) {
                 Text(error).font(.suit(.subheadline)).foregroundStyle(Color.roomWarning)
             }
@@ -877,13 +923,13 @@ struct ProPage<Content: View, Footer: View>: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: spacing) {
                         content()
-                        Color.clear.frame(height: 16).id("pro.page.bottom")
+                        Color.clear.frame(height: 2).id("pro.page.bottom")
                     }
                     .frame(maxWidth: 560).frame(maxWidth: .infinity)
                     .frame(minHeight: max(0, proxy.size.height - verticalPadding * 2), alignment: centered ? .center : .top)
-                    .padding(.horizontal, 24)
+                    .padding(.horizontal, 20)
                     .padding(.top, verticalPadding)
-                    .padding(.bottom, max(20, verticalPadding))
+                    .padding(.bottom, max(8, verticalPadding))
                 }
                 .scrollBounceBehavior(.basedOnSize)
 #if DEBUG
@@ -910,18 +956,26 @@ struct ProPage<Content: View, Footer: View>: View {
 
 private struct ProBenefits: View {
     var benefits = ["pro_benefit_plan", "pro_benefit_journal", "pro_benefit_review"]
+    var compact = false
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             ForEach(Array(benefits.enumerated()), id: \.offset) { i, benefit in
-                HStack(alignment: .firstTextBaseline, spacing: 12) {
-                    Image(systemName: "checkmark").foregroundStyle(Color.roomAccent).accessibilityHidden(true)
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    Image(systemName: "checkmark")
+                        .font(.suit(compact ? .caption : .subheadline, weight: .bold))
+                        .foregroundStyle(Color.roomAccent)
+                        .accessibilityHidden(true)
                     Text(roomString(benefit))
-                        .font(.suit(.subheadline, weight: .medium))
+                        .font(.suit(compact ? .caption : .subheadline, weight: .medium))
                         .fixedSize(horizontal: false, vertical: true)
-                }.frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).padding(.vertical, 8)
+                }
+                .frame(maxWidth: .infinity, minHeight: compact ? 28 : 44, alignment: .leading)
+                .padding(.vertical, compact ? 4 : 8)
                 if i < benefits.count - 1 { Divider().overlay(Color.roomLine) }
             }
-        }.padding(.horizontal, 18).editorialPanel()
+        }
+        .padding(.horizontal, compact ? 14 : 18)
+        .editorialPanel(cornerRadius: compact ? 14 : 24)
     }
 }
 

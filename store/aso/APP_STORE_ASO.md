@@ -5,7 +5,7 @@
 - **Name (28/30)**: `Offzone: App Blocker & Focus`
 - **Subtitle (28/30)**: `Deep Lock, Limits & Pomodoro`
 - **Keywords (100/100)**: `schedule,timer,social,routine,distraction,study,detox,habit,location,journal,phone,scroll,sleep,work`
-- **Promotional Text (146/170)**: Stop tapping Ignore Limit. Deep Lock, VPN-free daily limits & Pomodoro. 14 days full access with no card, permanent free tier, or $39.99 Lifetime.
+- **Promotional Text (158/170)**: Stop tapping Ignore Limit. 14 days full access with no card, permanent free tier, or Pro Annual $29.99/yr (~$2.50/mo, save 50%). Deep Lock, limits & Pomodoro.
 - **What’s New**: Offzone 3.0.1 hardens sign-in, trial expiry, and shield reliability, introduces the permanent Day 15+ free tier (1 Flexible rule, 25-min timer, free Restore access), sets place triggers off by default, and keeps Deep Lock, VPN-free daily limits, and Pomodoro 25/5, 50/10 & 90/15 ready across iOS and Android.
 
 ### Description (2961/4000)
@@ -28,7 +28,7 @@ Permissions and privacy
 • Location access is optional and off by default. It is used only when you add a 150 m zone to a rule (requires Always and Precise Location in Settings). Radius checks are approximate, do not separate indoor rooms, and arrival never starts blocking on its own.
 
 Free tier, Subscriptions & Lifetime
-Every install includes 14 days of full access with no sign-in or card. From day 15 onward without Pro, you keep 1 active Flexible rule (schedule or daily limit), a 25-minute single timer, 7-day summary view, saved journal read/export/delete, and emergency Restore access free forever. Offzone Pro ($4.99/mo, $29.99/yr, or $39.99 one-time Lifetime; local currency shown at checkout) requires an Offzone account and unlocks Deep Lock, 45s delay, up to 10 concurrent rules, Pomodoro cycles, optional 150 m places, and journal writing across iOS and Android. Subscriptions charge your Apple ID and renew automatically unless cancelled at least 24 hours before the end of the current period; Lifetime is a one-time purchase with no renewal.
+Every install includes 14 days of full access with no sign-in or card. From day 15 onward without Pro, you keep 1 active Flexible rule (schedule or daily limit), a 25-minute single timer, 7-day summary view, saved journal read/export/delete, and emergency Restore access free forever. Offzone Pro ($4.99/mo, $29.99/yr, or $89.99 one-time Lifetime; local currency shown at checkout) requires an Offzone account and unlocks Deep Lock, 45s delay, up to 10 concurrent rules, Pomodoro cycles, optional 150 m places, and journal writing across iOS and Android. Subscriptions charge your Apple ID and renew automatically unless cancelled at least 24 hours before the end of the current period; Lifetime is a one-time purchase with no renewal.
 
 Terms of Use (EULA): https://www.apple.com/legal/internet-services/itunes/dev/stdeula/
 Privacy Policy: https://offzone.app/privacy/
@@ -40,7 +40,7 @@ Privacy Policy: https://offzone.app/privacy/
 - **Name (22/30)**: `Offzone: 앱 차단 · 집중 타이머`
 - **Subtitle (20/30)**: `완전 잠금 · 하루 제한 · 뽀모도로`
 - **Keywords (94/100)**: `공부,앱잠금,폰잠금,웹사이트,포모도로,사용시간,시간관리,화면제한,스마트폰중독,디지털디톡스,방해금지,습관,루틴,회고,몰입,수험생,위치,자기관리,SNS,계획,업무,독서,수면`
-- **Promotional Text (88/170)**: 연 10만 원 구독 없이 완전 잠금과 뽀모도로를 한 번에. 카드 없는 14일 전체 체험 뒤 영구 무료(규칙 1개·25분 타이머) 또는 평생권으로 이어 가세요.
+- **Promotional Text (99/170)**: 14일 무카드 전체 체험 뒤 영구 무료 기본 기능(규칙 1개·25분 타이머) 또는 Pro 연간 $29.99(월 약 $2.50, 50% 절약). VPN 없는 완전 잠금과 뽀모도로.
 - **What’s New**: Offzone 3.0.1은 로그인·만료 처리와 차단 화면 안정성을 다듬고, 15일 차 이후 영구 무료(자유 해제 규칙 1개·25분 타이머·무료 복구)와 장소 기본 꺼짐을 반영했어요. 완전 잠금, VPN 없는 하루 제한, 뽀모도로 25/5·50/10·90/15를 iOS·Android 한 계정으로 이용해 보세요.
 
 ### Description (1678/4000)
@@ -63,7 +63,7 @@ Privacy Policy: https://offzone.app/privacy/
 • 위치 권한은 기본 꺼짐이며 150m 장소를 직접 추가한 규칙에서만 선택적으로 쓰여요(설정에서 항상 허용과 정확한 위치 필요). 반경 감지는 대략적이며 방 단위로 구분하지 않고, 도착만으로 차단이 자동 켜지지 않아요.
 
 영구 무료, 구독 및 평생 이용권 안내
-신규 설치 시 14일 동안 카드 없이 모든 기능을 이용할 수 있어요. 15일 차 이후 구독하지 않아도 활성 규칙 1개(시간표 또는 하루 제한, 자유 해제), 25분 단일 타이머, 7일 요약 조회, 기존 회고 열람·내보내기·삭제, 비상 복구는 영구 무료로 유지돼요. 완전 잠금, 45초 대기, 최대 10개 동시 규칙, 뽀모도로 인터벌, 150m 장소 조건, 새 회고 작성은 Offzone 계정 로그인과 Offzone Pro(월 $4.99·연 $29.99·평생 $39.99 기준, 실제 결제액은 스토어 표시 금액)로 열려요. 구독은 현재 기간 종료 24시간 전까지 해지하지 않으면 Apple ID로 자동 갱신되며 App Store 설정에서 언제든 관리할 수 있어요. 평생 이용권은 자동 갱신 없는 1회 결제예요.
+신규 설치 시 14일 동안 카드 없이 모든 기능을 이용할 수 있어요. 15일 차 이후 구독하지 않아도 활성 규칙 1개(시간표 또는 하루 제한, 자유 해제), 25분 단일 타이머, 7일 요약 조회, 기존 회고 열람·내보내기·삭제, 비상 복구는 영구 무료로 유지돼요. 완전 잠금, 45초 대기, 최대 10개 동시 규칙, 뽀모도로 인터벌, 150m 장소 조건, 새 회고 작성은 Offzone 계정 로그인과 Offzone Pro(월 $4.99·연 $29.99·평생 $89.99 기준, 실제 결제액은 스토어 표시 금액)로 열려요. 구독은 현재 기간 종료 24시간 전까지 해지하지 않으면 Apple ID로 자동 갱신되며 App Store 설정에서 언제든 관리할 수 있어요. 평생 이용권은 자동 갱신 없는 1회 결제예요.
 
 이용약관(EULA): https://www.apple.com/legal/internet-services/itunes/dev/stdeula/
 개인정보 처리방침: https://offzone.app/privacy/
@@ -75,7 +75,7 @@ Privacy Policy: https://offzone.app/privacy/
 - **Name (21/30)**: `Offzone: アプリ制限・集中タイマー`
 - **Subtitle (16/30)**: `完全ロック・1日上限・ポモドーロ`
 - **Keywords (97/100)**: `スマホ依存,勉強,SNS,使いすぎ防止,習慣,受験,作業,時間管理,ふりかえり,記録,位置情報,ウェブサイト,デジタルデトックス,先延ばし,ルーティン,遮断,計画,読書,資格,自習,スケジュール`
-- **Promotional Text (70/170)**: 高額な年額課金やVPNなしで完全ロックとポモドーロを両立。14日間全機能無料・カード不要、15日目以降も永続無料枠つき。買い切りプラン対応。
+- **Promotional Text (76/170)**: 14日間全機能無料・カード不要。15日目以降も永続無料枠つき、Pro年額$29.99（月約$2.50・50%お得）。VPN不要の完全ロックとポモドーロ。
 - **What’s New**: Offzone 3.0.1ではログイン・体験終了処理とシールドの安定性を改善し、15日目以降の永続無料枠（いつでも解除ルール1件・25分タイマー・無料復元）と場所条件の初期オフに対応しました。完全ロック・VPN不要の1日上限・ポモドーロをiOSとAndroidでご利用いただけます。
 
 ### Description (1400/4000)
@@ -110,7 +110,7 @@ Privacy Policy: https://offzone.app/privacy/
 - **Name (18/30)**: `Offzone: 应用屏蔽与专注计时`
 - **Subtitle (17/30)**: `深度锁定 · 每日限额 · 番茄钟`
 - **Keywords (94/100)**: `App锁,应用锁,网站,自律,戒手机,防沉迷,学习,工作,备考,考研,复盘,习惯,时间管理,手机控,位置,数字排毒,自控,日记,规划,社交,作息,自习,极简,拖延症,分心,学生,办公,睡眠`
-- **Promotional Text (63/170)**: 告别高价年费与本地VPN冲突。深度锁定、免VPN每日限额与番茄钟合一。14天免卡完整体验，之后保留永久免费版或一次性终身买断。
+- **Promotional Text (78/170)**: 14天免卡完整体验，之后保留永久免费版，或选 Pro 年付 $29.99/年（约 $2.50/月，省 50%）。深度锁定、免 VPN 每日限额与番茄钟合一。
 - **What’s New**: Offzone 3.0.1 优化了登录、到期提示与屏蔽稳定性，新增第 15 天起永久免费基础版（1 条随时解除规则、25 分钟计时与免费恢复），并将新建规则的地点开关设为默认关闭。
 
 ### Description (1234/4000)
@@ -145,7 +145,7 @@ Privacy Policy: https://offzone.app/privacy/
 - **Name (19/30)**: `Offzone: App封鎖與專注計時`
 - **Subtitle (17/30)**: `深度鎖定 · 每日上限 · 番茄鐘`
 - **Keywords (94/100)**: `鎖手機,上鎖,網站,戒手機,防沉迷,讀書,學習,自律,習慣,工作,考試,備考,時間管理,回顧,日誌,位置,專心,阻擋,數位排毒,規劃,社群,作息,自習,拖延症,分心,學生,辦公,極簡,睡眠`
-- **Promotional Text (67/170)**: 告別高價年費與本機 VPN 衝突。深度鎖定、免 VPN 每日上限與番茄鐘合一。14 天免卡完整體驗，之後保留永久免費版或一次終身買斷。
+- **Promotional Text (79/170)**: 14 天免卡完整體驗，之後保留永久免費版，或選 Pro 年訂 $29.99/年（約 $2.50/月，省 50%）。深度鎖定、免 VPN 每日上限與番茄鐘合一。
 - **What’s New**: Offzone 3.0.1 強化了登入、到期引導與封鎖穩定性，加入第 15 天起永久免費基礎版（1 條隨時解除規則、25 分鐘計時與免費恢復），並將新規則的地點選項改為預設關閉。
 
 ### Description (1247/4000)
@@ -180,7 +180,7 @@ Privacy Policy: https://offzone.app/privacy/
 - **Name (27/30)**: `Offzone: Bloqueador de Apps`
 - **Subtitle (28/30)**: `Bloqueo total, Límites, Foco`
 - **Keywords (97/100)**: `bloquear,web,pantalla,temporizador,pomodoro,estudio,hábito,rutina,detox,lugar,diario,tiempo,sueño`
-- **Promotional Text (149/170)**: Deja de pulsar Ignorar límite. Bloqueo total, límites sin VPN y Pomodoro. 14 días gratis sin tarjeta, nivel gratis permanente o pago único vitalicio.
+- **Promotional Text (157/170)**: Deja de pulsar Ignorar límite. 14 días gratis sin tarjeta, nivel gratis permanente o Pro Anual $29.99/año (~$2.50/mes, ahorra 50%). Bloqueo total y Pomodoro.
 - **What’s New**: Offzone 3.0.1 mejora la estabilidad de inicio de sesión, vencimiento y pantallas de bloqueo, añade el nivel gratis permanente desde el día 15 (1 regla Flexible, temporizador de 25 min y rescate gratis) y deja la ubicación desactivada por defecto.
 
 ### Description (2793/4000)
@@ -203,7 +203,7 @@ Permisos y privacidad
 • La ubicación es opcional y está apagada por defecto; solo se usa si añades una zona de 150 m (requiere Siempre y Ubicación precisa en Ajustes). El radio es aproximado, no distingue habitaciones y llegar nunca inicia el bloqueo por sí solo.
 
 Nivel gratis, Suscripciones y Plan vitalicio
-Cada instalación incluye 14 días de acceso completo sin tarjeta. Desde el día 15 sin Pro conservas gratis 1 regla Flexible activa (horario o límite diario), temporizador de 25 min, vista resumen de 7 días, lectura/exportación/borrado del diario y Restaurar acceso. Offzone Pro ($4.99/mes, $29.99/año o $39.99 vitalicio en compra única; precio local en tienda) requiere cuenta Offzone y desbloquea Bloqueo total, espera de 45 s, hasta 10 reglas simultáneas, Pomodoro, zonas de 150 m y nuevas entradas del diario en iOS y Android. Las suscripciones se cargan a tu Apple ID y se renuevan salvo cancelación 24 h antes; el plan vitalicio es un pago único sin renovación.
+Cada instalación incluye 14 días de acceso completo sin tarjeta. Desde el día 15 sin Pro conservas gratis 1 regla Flexible activa (horario o límite diario), temporizador de 25 min, vista resumen de 7 días, lectura/exportación/borrado del diario y Restaurar acceso. Offzone Pro ($4.99/mes, $29.99/año o $89.99 vitalicio en compra única; precio local en tienda) requiere cuenta Offzone y desbloquea Bloqueo total, espera de 45 s, hasta 10 reglas simultáneas, Pomodoro, zonas de 150 m y nuevas entradas del diario en iOS y Android. Las suscripciones se cargan a tu Apple ID y se renuevan salvo cancelación 24 h antes; el plan vitalicio es un pago único sin renovación.
 
 Condiciones de uso (EULA): https://www.apple.com/legal/internet-services/itunes/dev/stdeula/
 Política de privacidad: https://offzone.app/privacy/
@@ -215,7 +215,7 @@ Política de privacidad: https://offzone.app/privacy/
 - **Name (25/30)**: `Offzone : Bloqueur d’apps`
 - **Subtitle (30/30)**: `Verrou strict, Limites & Focus`
 - **Keywords (95/100)**: `bloquer,site,minuteur,pomodoro,étude,habitude,routine,détox,distraction,lieu,journal,temps,nuit`
-- **Promotional Text (151/170)**: Ne contournez plus vos limites. Verrouillage strict, quotas sans VPN et Pomodoro. 14 jours complets sans carte, offre gratuite durable ou achat unique.
+- **Promotional Text (159/170)**: Ne contournez plus vos limites. 14 jours complets sans carte, offre gratuite durable ou Pro Annuel 29,99 $/an (~2,50 $/mois, -50 %). Verrou strict et Pomodoro.
 - **What’s New**: Offzone 3.0.1 fiabilise la connexion, la fin d’essai et les écrans de blocage, ajoute l’accès gratuit permanent dès le 15e jour (1 règle Flexible, minuteur 25 min et secours gratuit) et désactive la localisation par défaut.
 
 ### Description (2831/4000)
@@ -238,7 +238,7 @@ Autorisations et confidentialité
 • La localisation est facultative et désactivée par défaut ; elle ne sert que si vous ajoutez une zone de 150 m (« Toujours » et « Position exacte » requis). Le rayon est approximatif et l’arrivée ne bloque jamais automatiquement.
 
 Accès gratuit, Abonnements et Accès à vie
-Chaque installation inclut 14 jours complets sans carte. Dès le 15e jour sans Pro, vous gardez gratuitement 1 règle Flexible active (horaire ou quota quotidien), un minuteur 25 min, l’aperçu 7 jours, la lecture/export/suppression du journal et le secours d’urgence. Offzone Pro (4,99 $/mois, 29,99 $/an ou 39,99 $ à vie ; prix local en boutique) nécessite un compte Offzone et débloque Verrouillage strict, délai 45 s, jusqu’à 10 règles simultanées, Pomodoro, zones 150 m et rédaction du journal sur iOS et Android. Les abonnements sont facturés sur votre Apple ID et renouvelés sauf annulation 24 h avant l’échéance ; l’accès à vie est un achat unique sans renouvellement.
+Chaque installation inclut 14 jours complets sans carte. Dès le 15e jour sans Pro, vous gardez gratuitement 1 règle Flexible active (horaire ou quota quotidien), un minuteur 25 min, l’aperçu 7 jours, la lecture/export/suppression du journal et le secours d’urgence. Offzone Pro (4,99 $/mois, 29,99 $/an ou 89,99 $ à vie ; prix local en boutique) nécessite un compte Offzone et débloque Verrouillage strict, délai 45 s, jusqu’à 10 règles simultanées, Pomodoro, zones 150 m et rédaction du journal sur iOS et Android. Les abonnements sont facturés sur votre Apple ID et renouvelés sauf annulation 24 h avant l’échéance ; l’accès à vie est un achat unique sans renouvellement.
 
 Conditions d’utilisation (EULA) : https://www.apple.com/legal/internet-services/itunes/dev/stdeula/
 Politique de confidentialité : https://offzone.app/privacy/
@@ -250,7 +250,7 @@ Politique de confidentialité : https://offzone.app/privacy/
 - **Name (28/30)**: `Offzone: App-Blocker & Fokus`
 - **Subtitle (29/30)**: `Strikte Sperre, Limit & Timer`
 - **Keywords (93/100)**: `sperren,website,ablenkung,konzentration,pomodoro,lernen,routine,detox,zeitplan,handy,ort,ruhe`
-- **Promotional Text (146/170)**: Schluss mit „Limit ignorieren“. Strikte Sperre, Tageslimits ohne VPN & Pomodoro. 14 Tage gratis ohne Karte, dauerhafte Gratis-Basis oder Lifetime.
+- **Promotional Text (157/170)**: Schluss mit „Limit ignorieren“. 14 Tage gratis ohne Karte, Gratis-Basis oder Pro Jahresabo $29.99/Jahr (~$2.50/Mon., 50 % sparen). Strikte Sperre & Pomodoro.
 - **What’s New**: Offzone 3.0.1 stabilisiert Anmeldung, Testzeit-Ende und Sperrbildschirme, führt die dauerhafte Gratis-Basis ab Tag 15 ein (1 Flexible Regel, 25-Min-Timer, kostenlose Freigabe) und deaktiviert Ortsregeln standardmäßig.
 
 ### Description (2768/4000)
@@ -273,7 +273,7 @@ Berechtigungen und Datenschutz
 • Standortzugriff ist optional und standardmäßig aus. Er wird nur bei hinzugefügter 150-m-Zone genutzt („Immer“ und „Genauer Standort“ nötig). Der Radius ist ungefähr, unterscheidet keine Räume und startet nie automatisch eine Sperre.
 
 Gratis-Basis, Abos & Lifetime
-Jede Neuinstallation enthält 14 Tage Vollzugang ohne Karte. Ab Tag 15 ohne Pro behältst du dauerhaft 1 aktive Flexible Regel (Zeitplan oder Tageslimit), 25-Minuten-Timer, 7-Tage-Überblick, Lesen/Export/Löschen gespeicherter Einträge und Notfallfreigabe. Offzone Pro ($4.99/Monat, $29.99/Jahr oder $39.99 Lifetime-Einmalkauf; lokaler Store-Preis beim Kauf) erfordert ein Offzone-Konto und schaltet Strikte Sperre, 45-s-Pause, bis zu 10 parallele Regeln, Pomodoro, 150-m-Zonen und neue Journaleinträge auf iOS & Android frei. Abos verlängern sich über deine Apple ID, sofern nicht mindestens 24 Stunden vorher gekündigt; Lifetime ist ein Einmalkauf ohne Verlängerung.
+Jede Neuinstallation enthält 14 Tage Vollzugang ohne Karte. Ab Tag 15 ohne Pro behältst du dauerhaft 1 aktive Flexible Regel (Zeitplan oder Tageslimit), 25-Minuten-Timer, 7-Tage-Überblick, Lesen/Export/Löschen gespeicherter Einträge und Notfallfreigabe. Offzone Pro ($4.99/Monat, $29.99/Jahr oder $89.99 Lifetime-Einmalkauf; lokaler Store-Preis beim Kauf) erfordert ein Offzone-Konto und schaltet Strikte Sperre, 45-s-Pause, bis zu 10 parallele Regeln, Pomodoro, 150-m-Zonen und neue Journaleinträge auf iOS & Android frei. Abos verlängern sich über deine Apple ID, sofern nicht mindestens 24 Stunden vorher gekündigt; Lifetime ist ein Einmalkauf ohne Verlängerung.
 
 Nutzungsbedingungen (EULA): https://www.apple.com/legal/internet-services/itunes/dev/stdeula/
 Datenschutzerklärung: https://offzone.app/privacy/
@@ -285,7 +285,7 @@ Datenschutzerklärung: https://offzone.app/privacy/
 - **Name (27/30)**: `Offzone: Bloqueador de Apps`
 - **Subtitle (29/30)**: `Bloqueio Total, Limite & Foco`
 - **Keywords (95/100)**: `bloquear,site,tela,aplicativos,distração,pomodoro,estudo,hábito,rotina,detox,timer,local,diário`
-- **Promotional Text (149/170)**: Pare de tocar em Ignorar limite. Bloqueio total, limites sem VPN e Pomodoro. 14 dias completos sem cartão, base grátis permanente ou plano vitalício.
+- **Promotional Text (154/170)**: Pare de ignorar limites. 14 dias grátis sem cartão, base grátis permanente ou Pro Anual US$ 29,99/ano (~US$ 2,50/mês, 50% off). Bloqueio total e Pomodoro.
 - **What’s New**: O Offzone 3.0.1 reforça login, fim do teste e estabilidade dos bloqueios, traz a base gratuita permanente a partir do dia 15 (1 regra Flexível, timer de 25 min e resgate grátis) e deixa o local desligado por padrão.
 
 ### Description (2731/4000)
@@ -308,7 +308,7 @@ Permissões e privacidade
 • A localização é opcional e vem desativada por padrão; só é usada quando você adiciona uma zona de 150 m (exige Sempre e Localização Precisa nos Ajustes). O raio é aproximado, não distingue cômodos e chegar ao local nunca inicia o bloqueio sozinho.
 
 Base gratuita, Assinaturas e Vitalício
-Toda instalação inclui 14 dias completos sem cartão. Do dia 15 em diante sem Pro, você mantém grátis 1 regra Flexível ativa (horário ou limite diário), timer de 25 min, resumo de 7 dias, leitura/exportação/exclusão do diário e Restaurar acesso. O Offzone Pro (US$ 4,99/mês, US$ 29,99/ano ou US$ 39,99 vitalício único; preço local na loja) exige conta Offzone e libera Bloqueio total, espera de 45 s, até 10 regras simultâneas, Pomodoro, zonas de 150 m e novas anotações no iOS e Android. Assinaturas renovam pela conta Apple ID salvo cancelamento com 24 h de antecedência; o vitalício é pagamento único sem renovação.
+Toda instalação inclui 14 dias completos sem cartão. Do dia 15 em diante sem Pro, você mantém grátis 1 regra Flexível ativa (horário ou limite diário), timer de 25 min, resumo de 7 dias, leitura/exportação/exclusão do diário e Restaurar acesso. O Offzone Pro (US$ 4,99/mês, US$ 29,99/ano ou US$ 89,99 vitalício único; preço local na loja) exige conta Offzone e libera Bloqueio total, espera de 45 s, até 10 regras simultâneas, Pomodoro, zonas de 150 m e novas anotações no iOS e Android. Assinaturas renovam pela conta Apple ID salvo cancelamento com 24 h de antecedência; o vitalício é pagamento único sem renovação.
 
 Termos de Uso (EULA): https://www.apple.com/legal/internet-services/itunes/dev/stdeula/
 Política de Privacidade: https://offzone.app/privacy/
@@ -320,7 +320,7 @@ Política de Privacidade: https://offzone.app/privacy/
 - **Name (27/30)**: `Offzone: Blocca App e Focus`
 - **Subtitle (28/30)**: `Blocco Totale, Limiti, Timer`
 - **Keywords (100/100)**: `orari,siti,schermo,concentrazione,pomodoro,studio,abitudine,routine,detox,luogo,diario,lavoro,social`
-- **Promotional Text (147/170)**: Basta toccare Ignora limite. Blocco totale, limiti senza VPN e Pomodoro. 14 giorni completi senza carta, piano gratis per sempre o acquisto a vita.
+- **Promotional Text (155/170)**: Basta toccare Ignora limite. 14 giorni gratis senza carta, piano gratis permanente o Pro Annuale $29.99/anno (~$2.50/mese, -50%). Blocco totale e Pomodoro.
 - **What’s New**: Offzone 3.0.1 migliora stabilità di accesso, fine prova e schermate di blocco, introduce il piano gratis permanente dal giorno 15 (1 regola Flessibile, timer 25 min e ripristino gratis) e imposta il luogo su disattivato di default.
 
 ### Description (2756/4000)
@@ -343,7 +343,7 @@ Permessi e privacy
 • La posizione è facoltativa e disattivata di default; serve solo se aggiungi una zona di 150 m (richiede Sempre e Posizione esatta in Impostazioni). Il raggio è approssimativo, non distingue le stanze e l’arrivo non avvia mai il blocco in automatico.
 
 Piano gratis, Abbonamenti e Piano a vita
-Ogni installazione include 14 giorni completi senza carta. Dal giorno 15 senza Pro mantieni gratis 1 regola Flessibile attiva (orario o limite giornaliero), timer da 25 min, riepilogo 7 giorni, lettura/esportazione/eliminazione del diario e Ripristina accesso. Offzone Pro ($4.99/mese, $29.99/anno o $39.99 a vita una tantum; prezzo locale in store) richiede un account Offzone e sblocca Blocco totale, attesa 45 s, fino a 10 regole simultanee, Pomodoro, zone 150 m e nuove note su iOS e Android. Gli abbonamenti si rinnovano sull’account Apple ID se non annullati almeno 24 ore prima; il piano a vita è un pagamento unico senza rinnovo.
+Ogni installazione include 14 giorni completi senza carta. Dal giorno 15 senza Pro mantieni gratis 1 regola Flessibile attiva (orario o limite giornaliero), timer da 25 min, riepilogo 7 giorni, lettura/esportazione/eliminazione del diario e Ripristina accesso. Offzone Pro ($4.99/mese, $29.99/anno o $89.99 a vita una tantum; prezzo locale in store) richiede un account Offzone e sblocca Blocco totale, attesa 45 s, fino a 10 regole simultanee, Pomodoro, zone 150 m e nuove note su iOS e Android. Gli abbonamenti si rinnovano sull’account Apple ID se non annullati almeno 24 ore prima; il piano a vita è un pagamento unico senza rinnovo.
 
 Termini di utilizzo (EULA): https://www.apple.com/legal/internet-services/itunes/dev/stdeula/
 Informativa sulla privacy: https://offzone.app/privacy/

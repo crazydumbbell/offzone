@@ -22,14 +22,12 @@ class ProPlansTest {
         assertEquals(listOf(0, 1), ProPlans.timelineDays(1))
     }
 
-    @Test fun monthlyTrialLeadsAndYearlyFollows() {
+    @Test fun annualAlwaysLeadsRegardlessOfTrials() {
         val monthly = ProPlan("m", false, "x", 4_990_000, "USD", 14)
         val yearly = ProPlan("a", true, "x", 29_990_000, "USD", null)
-        assertEquals("m", ProPlans.defaultPlan(listOf(yearly, monthly))?.id)
-        assertEquals(listOf("m", "a"), ProPlans.ordered(listOf(yearly, monthly)).map { it.id })
-        // The trial is on the monthly plan: the trial then rolls into that monthly price.
-        assertEquals(14, ProPlans.ordered(listOf(yearly, monthly)).first().trialDays)
-        // Without any trial the yearly plan stays the default, and nothing is lost.
+        // Explicit annual default even when monthly advertises a store trial.
+        assertEquals("a", ProPlans.defaultPlan(listOf(monthly, yearly))?.id)
+        assertEquals(listOf("a", "m"), ProPlans.ordered(listOf(monthly, yearly)).map { it.id })
         val plain = ProPlan("m", false, "x", 4_990_000, "USD", null)
         assertEquals("a", ProPlans.defaultPlan(listOf(plain, yearly))?.id)
         assertEquals(setOf("m", "a"), ProPlans.ordered(listOf(plain, yearly)).map { it.id }.toSet())
@@ -39,11 +37,12 @@ class ProPlansTest {
     @Test fun lifetimePlanOrderingAndSavingsExclusion() {
         val monthly = ProPlan("m", false, "$4.99", 4_990_000, "USD", null)
         val yearly = ProPlan("a", true, "$29.99", 29_990_000, "USD", null)
-        val lifetime = ProPlan("l", false, "$39.99", 39_990_000, "USD", null, lifetime = true)
+        val lifetime = ProPlan("l", false, "$89.99", 89_990_000, "USD", null, lifetime = true)
         assertNull(ProPlans.savingsPercent(yearly, lifetime))
         assertEquals(listOf("a", "l", "m"), ProPlans.ordered(listOf(monthly, lifetime, yearly)).map { it.id })
         val trialMonthly = ProPlan("m", false, "$4.99", 4_990_000, "USD", 14)
-        assertEquals(listOf("m", "a", "l"), ProPlans.ordered(listOf(lifetime, yearly, trialMonthly)).map { it.id })
+        assertEquals(listOf("a", "l", "m"), ProPlans.ordered(listOf(lifetime, yearly, trialMonthly)).map { it.id })
+        assertEquals(3, (lifetime.micros / yearly.micros).toInt())
     }
 
     @Test fun reminderIsOneDayBeforeTheTrialEndsAndSkippedForShortTrials() {

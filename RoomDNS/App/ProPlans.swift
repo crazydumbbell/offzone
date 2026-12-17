@@ -40,8 +40,6 @@ enum ProPlanMath {
         eligibility == .eligible && mode == .freeTrial
     }
     static func defaultPlan(_ plans: [ProPlanDisplay]) -> ProPlanDisplay? {
-        plans.first { !$0.annual && !$0.lifetime && ($0.trialDays ?? 0) > 0 } ??
-        plans.first { ($0.trialDays ?? 0) > 0 } ??
         plans.first(where: \.annual) ?? plans.first
     }
 
@@ -222,9 +220,13 @@ enum ProPaywallPreview {
         let trial = variant == "plain" ? nil : 14
         return ProPlanMath.ordered([
             .init(id: "preview_annual", annual: true, price: Decimal(string: "29.99")!, priceText: "$29.99", currency: "USD", trialDays: nil),
-            .init(id: "preview_lifetime", annual: false, lifetime: true, price: Decimal(string: "39.99")!, priceText: "$39.99", currency: "USD", trialDays: nil),
+            .init(id: "preview_lifetime", annual: false, lifetime: true, price: Decimal(string: "89.99")!, priceText: "$89.99", currency: "USD", trialDays: nil),
             .init(id: "preview_monthly", annual: false, price: Decimal(string: "4.99")!, priceText: "$4.99", currency: "USD", trialDays: trial)
         ])
+    }
+
+    static var hidePreviewNote: Bool {
+        ProcessInfo.processInfo.arguments.contains("-offzoneHidePreviewNote")
     }
 
     static var initialStep: String? {

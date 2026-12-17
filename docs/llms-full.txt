@@ -1,6 +1,6 @@
 # Offzone — Complete Reference (llms-full.txt)
 
-> Offzone: App Blocker & Focus (v3.0.1) is a Deep Lock and Pomodoro app blocker for iOS 18+ and Android 8.0+ with no local VPN and no $99/yr subscription trap. Organized around three tabs (Focus, Rules, Insights), it starts with 14 days of full access with no card, keeps a permanent Day 15+ free floor (1 Flexible rule, 25-minute timer, free Restore access), and offers Offzone Pro ($4.99/mo, $29.99/yr, or $39.99 one-time Lifetime across iOS & Android).
+> Offzone: App Blocker & Focus (v3.0.1) is a Deep Lock and Pomodoro app blocker for iOS 18+ and Android 8.0+ with no local VPN and no $99/yr subscription trap. Organized around three tabs (Focus, Rules, Insights), it starts with 14 days of full access with no card, keeps a permanent Day 15+ free floor (1 Flexible rule, 25-minute timer, free Restore access), and offers Offzone Pro ($4.99/mo, $29.99/yr, or $89.99 one-time Lifetime across iOS & Android).
 
 Last updated: 2026-12-18
 Canonical URL: https://offzone.app/
@@ -90,7 +90,7 @@ Concise index: https://offzone.app/llms.txt
 | Day 15+ Free Forever Floor | US$0 | No | 1 active Flexible rule (schedule or daily limit), 25-minute single focus timer, 7-day summary view, permanent read/export/delete access to saved journal entries (plus Android JSON import), and always-free emergency `Restore access`. |
 | Offzone Pro (Monthly) | US$4.99/month | Yes (Apple, Google, or email) | Deep Lock (with iOS app-removal protection), 45s breathing delay, up to 10 concurrent rules (strictest lock wins), Pomodoro 25/5 · 50/10 · 90/15 & full single timers, optional 150 m place zones, and writing weekly plans & daily reflections across iOS & Android. |
 | Offzone Pro (Annual) | US$29.99/year | Yes (Apple, Google, or email) | Full Pro access (~$2.50/month equivalent) across iOS & Android. |
-| Offzone Pro (Lifetime) | US$39.99 one-time | Yes (Apple, Google, or email) | Permanent Pro unlock across iOS & Android with no recurring renewal. |
+| Offzone Pro (Lifetime) | US$89.99 one-time | Yes (Apple, Google, or email) | Permanent Pro unlock across iOS & Android with no recurring renewal. |
 
 ## Privacy & Data Architecture
 

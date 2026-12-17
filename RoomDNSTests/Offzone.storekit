@@ -3,22 +3,7 @@
   "nonRenewingSubscriptions": [],
   "products": [
     {
-      "displayPrice": "0.99",
-      "familyShareable": false,
-      "internalID": "68190764",
-      "localizations": [
-        {
-          "description": "One early session ending",
-          "displayName": "One Unlock Pass",
-          "locale": "en_US"
-        }
-      ],
-      "productID": "com.exchip.roomdns.unlock.single",
-      "referenceName": "One Unlock Pass",
-      "type": "Consumable"
-    },
-    {
-      "displayPrice": "39.99",
+      "displayPrice": "89.99",
       "familyShareable": false,
       "internalID": "6840891470",
       "localizations": [
@@ -54,7 +39,7 @@
           "introductoryOffer": null,
           "localizations": [
             {
-              "description": "Personal planning and reflection",
+              "description": "Deep Lock, 10 concurrent rules, Pomodoro & daily limits.",
               "displayName": "Offzone Pro Monthly",
               "locale": "en_US"
             }
@@ -75,7 +60,7 @@
           "introductoryOffer": null,
           "localizations": [
             {
-              "description": "Personal planning and reflection",
+              "description": "Deep Lock, 10 concurrent rules, Pomodoro & daily limits.",
               "displayName": "Offzone Pro Annual",
               "locale": "en_US"
             }

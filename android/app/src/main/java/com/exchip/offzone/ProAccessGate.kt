@@ -13,6 +13,7 @@ object StarterAccess {
     const val REMINDER_BANNER_THRESHOLD_DAYS = 3
     private const val PREFS_NAME = "starter_access"
     private const val KEY_FIRST_LAUNCH_MS = "first_launch_ms"
+    private const val KEY_MAX_OBSERVED_MS = "starter_max_observed_ms"
     private const val KEY_FREE_BASICS_ACCEPTED = "free_basics_accepted"
 
     /** Debug-only override for tests. Ignored in release builds. */
@@ -26,26 +27,61 @@ object StarterAccess {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().putBoolean(KEY_FREE_BASICS_ACCEPTED, accepted).apply()
     }
 
-    fun ensureStarted(context: Context, nowMs: Long = System.currentTimeMillis()): Long {
+    /** Prevents rolling the device clock backwards from extending the 14-day starter window. */
+    internal fun effectiveNow(rawNowMs: Long, maxObservedMs: Long): Long = maxOf(rawNowMs, maxObservedMs)
+
+    internal fun effectiveNowMs(context: Context, rawNowMs: Long = System.currentTimeMillis()): Long {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        val existing = prefs.getLong(KEY_FIRST_LAUNCH_MS, 0L)
-        if (existing > 0L) return existing
-        prefs.edit().putLong(KEY_FIRST_LAUNCH_MS, nowMs).apply()
-        return nowMs
+        val observed = prefs.getLong(KEY_MAX_OBSERVED_MS, 0L)
+        val effective = effectiveNow(rawNowMs, observed)
+        if (rawNowMs > observed) {
+            prefs.edit().putLong(KEY_MAX_OBSERVED_MS, rawNowMs).apply()
+        }
+        return effective
     }
 
-    fun remainingDays(firstLaunchMs: Long, nowMs: Long): Int {
-        val elapsed = (nowMs - firstLaunchMs).coerceAtLeast(0L)
+    /** Adopts the earliest known starter start timestamp between local storage and the signed-in account. */
+    internal fun mergeRemoteStart(
+        context: Context,
+        remoteStartMs: Long?,
+        nowMs: Long = System.currentTimeMillis(),
+    ): Long {
+        val local = ensureStarted(context, nowMs)
+        val validRemote = remoteStartMs?.takeIf { it > 0L } ?: return local
+        val earliest = minOf(local, validRemote)
+        if (earliest < local) {
+            context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .edit()
+                .putLong(KEY_FIRST_LAUNCH_MS, earliest)
+                .apply()
+        }
+        return earliest
+    }
+
+    fun ensureStarted(context: Context, nowMs: Long = System.currentTimeMillis()): Long {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val observed = effectiveNowMs(context, nowMs)
+        val existing = prefs.getLong(KEY_FIRST_LAUNCH_MS, 0L)
+        if (existing > 0L) return existing
+        prefs.edit().putLong(KEY_FIRST_LAUNCH_MS, observed).apply()
+        return observed
+    }
+
+    fun remainingDays(firstLaunchMs: Long, nowMs: Long, maxObservedMs: Long = nowMs): Int {
+        val effective = effectiveNow(nowMs, maxObservedMs)
+        val elapsed = (effective - firstLaunchMs).coerceAtLeast(0L)
         if (elapsed >= DURATION_MS) return 0
         return ceil((DURATION_MS - elapsed).toDouble() / DAY_MS.toDouble()).toInt().coerceIn(0, DURATION_DAYS)
     }
 
-    fun isActive(firstLaunchMs: Long, nowMs: Long): Boolean = remainingDays(firstLaunchMs, nowMs) > 0
+    fun isActive(firstLaunchMs: Long, nowMs: Long, maxObservedMs: Long = nowMs): Boolean =
+        remainingDays(firstLaunchMs, nowMs, maxObservedMs) > 0
 
-    fun nextTransitionDelayMs(firstLaunchMs: Long, nowMs: Long): Long? {
-        val remaining = remainingDays(firstLaunchMs, nowMs)
+    fun nextTransitionDelayMs(firstLaunchMs: Long, nowMs: Long, maxObservedMs: Long = nowMs): Long? {
+        val effective = effectiveNow(nowMs, maxObservedMs)
+        val remaining = remainingDays(firstLaunchMs, effective, effective)
         if (remaining <= 0) return null
-        val elapsed = (nowMs - firstLaunchMs).coerceAtLeast(0L)
+        val elapsed = (effective - firstLaunchMs).coerceAtLeast(0L)
         val totalRemaining = DURATION_MS - elapsed
         if (totalRemaining <= 0L) return 1_000L
         val lowerBoundForCurrentDay = (remaining - 1).toLong() * DAY_MS
@@ -54,14 +90,16 @@ object StarterAccess {
 
     fun nextTransitionDelayMs(context: Context, nowMs: Long = System.currentTimeMillis()): Long? {
         if (BuildConfig.DEBUG && debugExpiredOverride == true) return null
-        val started = ensureStarted(context, nowMs)
-        return nextTransitionDelayMs(started, nowMs)
+        val effective = effectiveNowMs(context, nowMs)
+        val started = ensureStarted(context, effective)
+        return nextTransitionDelayMs(started, effective, effective)
     }
 
     fun remainingDays(context: Context, nowMs: Long = System.currentTimeMillis()): Int {
         if (BuildConfig.DEBUG && debugExpiredOverride == true) return 0
-        val started = ensureStarted(context, nowMs)
-        return remainingDays(started, nowMs)
+        val effective = effectiveNowMs(context, nowMs)
+        val started = ensureStarted(context, effective)
+        return remainingDays(started, effective, effective)
     }
 
     fun isActive(context: Context, nowMs: Long = System.currentTimeMillis()): Boolean =

@@ -47,6 +47,7 @@ android {
             buildConfigField("String", key, "\"${value.replace("\\", "\\\\").replace("\"", "\\\"")}\"")
         }
         buildConfigField("boolean", "PRO_OFFER_READY", providers.gradleProperty("PRO_OFFER_READY").orElse("false").get())
+        buildConfigField("boolean", "APPLE_SIGN_IN_ENABLED", providers.gradleProperty("APPLE_SIGN_IN_ENABLED").orElse("false").get())
     }
     buildFeatures { compose = true; buildConfig = true }
     compileOptions {
@@ -67,6 +68,22 @@ android {
     } }
 }
 androidComponents { onVariants(selector().withBuildType("debug")) { it.applicationId.set("com.exchip.offzone.debug") } }
+val validateReleaseOfferConfig = tasks.register("validateReleaseOfferConfig") {
+    val offerReady = providers.gradleProperty("PRO_OFFER_READY").orElse("false").get().toBoolean()
+    val rcKey = providers.gradleProperty("REVENUECAT_PUBLIC_KEY").orElse("").get()
+    val rcAltKey = providers.gradleProperty("REVENUECAT_ANDROID_API_KEY").orElse("").get()
+    val googleClientId = providers.gradleProperty("GOOGLE_WEB_CLIENT_ID").orElse("").get()
+    doLast {
+        if (offerReady && (rcKey.isBlank() && rcAltKey.isBlank())) {
+            throw GradleException("Release build blocked: PRO_OFFER_READY=true requires REVENUECAT_PUBLIC_KEY.")
+        }
+        if (offerReady && googleClientId.isBlank()) {
+            throw GradleException("Release build blocked: PRO_OFFER_READY=true requires GOOGLE_WEB_CLIENT_ID.")
+        }
+    }
+}
+tasks.matching { it.name in setOf("preReleaseBuild", "assembleRelease", "bundleRelease", "compileReleaseKotlin") }
+    .configureEach { dependsOn(validateReleaseOfferConfig) }
 kotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) } }
 dependencies {
     implementation(platform("androidx.compose:compose-bom:2025.06.01"))

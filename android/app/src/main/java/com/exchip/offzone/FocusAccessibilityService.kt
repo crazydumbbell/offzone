@@ -18,16 +18,65 @@ import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
+import android.util.Log
 import android.view.Gravity
 import android.view.View
 import android.view.WindowInsets
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityNodeInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+
+/** Precision detector that shields Offzone's Accessibility toggle and App Info screens during Deep Lock only. */
+internal object SettingsTamperDetector {
+    val SETTINGS_PACKAGES = setOf(
+        "com.android.settings",
+        "com.samsung.android.settings",
+        "com.miui.securitycenter",
+    )
+
+    private val DANGER_KEYWORDS = listOf(
+        "accessibility", "force stop", "uninstall", "disable", "app info",
+        "접근성", "강제 중지", "제거", "사용 중지", "앱 정보",
+        "ユーザー補助", "強制停止", "アンインストール", "アプリ情報",
+        "無障礙", "无障碍", "強行停止", "强行停止", "解除安裝", "卸载", "卸載", "應用程式資訊", "应用信息",
+        "bedienungshilfen", "stopp erzwingen", "deinstallieren", "app-info",
+        "accesibilidad", "forzar detención", "desinstalar", "información de la aplicación",
+        "accessibilité", "forcer l'arrêt", "désinstaller", "informations sur l'application",
+        "accessibilità", "termina", "disinstalla", "informazioni app",
+        "acessibilidade", "forçar parada", "desinstalar", "informações do app",
+    )
+
+    private val TARGET_CLASS_HINTS = listOf(
+        "installedappdetails",
+        "accessibilitysettings",
+        "accessibilitydetails",
+        "toggleaccessibility",
+        "appdashboard",
+    )
+
+    fun isSettingsPackage(packageName: String): Boolean = packageName in SETTINGS_PACKAGES
+
+    fun shouldShield(
+        packageName: String,
+        className: String?,
+        visibleTexts: List<String>,
+        deepLockActive: Boolean,
+    ): Boolean {
+        if (!deepLockActive || packageName !in SETTINGS_PACKAGES) return false
+        val normalizedTexts = visibleTexts.map { it.lowercase() }
+        val mentionsOffzone = normalizedTexts.any { "offzone" in it }
+        if (!mentionsOffzone) return false
+        val normalizedClass = className.orEmpty().lowercase()
+        val isTargetClass = TARGET_CLASS_HINTS.any { it in normalizedClass }
+        val hasDangerKeyword = normalizedTexts.any { text -> DANGER_KEYWORDS.any { it in text } }
+        return hasDangerKeyword || (isTargetClass && mentionsOffzone)
+    }
+}
 
 class FocusAccessibilityService : AccessibilityService() {
     private val handler = Handler(Looper.getMainLooper())
@@ -36,7 +85,12 @@ class FocusAccessibilityService : AccessibilityService() {
     private var overlayReason: BlockReason? = null
     private var timeLabel: TextView? = null
     private var foreground: String? = null
+    private var foregroundClass: String? = null
     private var receiverRegistered = false
+    private var overlayRetryCount = 0
+    private var overlayRetryScheduled = false
+    private var lastTamperScanMs = 0L
+    private var settingsTamperDetected = false
     private val windows by lazy { getSystemService(WindowManager::class.java) }
 
     private val screenReceiver = object : BroadcastReceiver() {
@@ -46,7 +100,9 @@ class FocusAccessibilityService : AccessibilityService() {
                 UsageLimitTracker.FallbackAccumulator.onScreenOff(this@FocusAccessibilityService, nowElapsed)
             }
             // Never leave an overlay over the lock screen; wait for the next app event on unlock.
+            settingsTamperDetected = false
             foreground = null
+            foregroundClass = null
             hideOverlay()
             FocusController.tick()
             if (intent?.action != Intent.ACTION_SCREEN_OFF && FocusController.needsBackgroundTicker()) {
@@ -96,9 +152,28 @@ class FocusAccessibilityService : AccessibilityService() {
         if (FocusController.needsBackgroundTicker()) handler.post(ticker)
     }
 
+    private val overlayRetryRunnable = Runnable {
+        overlayRetryScheduled = false
+        reconcile()
+    }
+
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        if (event?.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
+        val type = event?.eventType ?: return
+        if (type != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
+            type != AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED
+        ) return
         val packageName = event.packageName?.toString() ?: return
+        if (type == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED) {
+            if (!SettingsTamperDetector.isSettingsPackage(packageName) || !FocusController.isActiveDeepLock()) return
+            val nowMs = SystemClock.elapsedRealtime()
+            if (nowMs - lastTamperScanMs < 120L) return
+            lastTamperScanMs = nowMs
+            foreground = packageName
+            foregroundClass = event.className?.toString() ?: foregroundClass
+            settingsTamperDetected = inspectSettingsTamper(packageName, foregroundClass)
+            reconcile()
+            return
+        }
         // Overlay events use our package too. Only the actual activity means the user opened Offzone.
         if (packageName == this.packageName && event.className?.toString() != MainActivity::class.java.name) return
         val nowElapsed = SystemClock.elapsedRealtime()
@@ -110,7 +185,47 @@ class FocusAccessibilityService : AccessibilityService() {
         }
         FocusController.tick()
         foreground = packageName
+        foregroundClass = event.className?.toString()
+        settingsTamperDetected = if (SettingsTamperDetector.isSettingsPackage(packageName) && FocusController.isActiveDeepLock()) {
+            inspectSettingsTamper(packageName, foregroundClass)
+        } else {
+            false
+        }
         reconcile()
+    }
+
+    private fun inspectSettingsTamper(packageName: String, className: String?): Boolean {
+        val root = runCatching { rootInActiveWindow }.getOrNull() ?: return false
+        val texts = ArrayList<String>(64)
+        collectNodeTexts(root, texts, depth = 0, maxNodes = 120, maxDepth = 10)
+        return SettingsTamperDetector.shouldShield(
+            packageName = packageName,
+            className = className,
+            visibleTexts = texts,
+            deepLockActive = FocusController.isActiveDeepLock(),
+        )
+    }
+
+    @Suppress("DEPRECATION")
+    private fun collectNodeTexts(
+        node: AccessibilityNodeInfo?,
+        out: MutableList<String>,
+        depth: Int,
+        maxNodes: Int,
+        maxDepth: Int,
+    ) {
+        if (node == null || depth > maxDepth || out.size >= maxNodes) return
+        node.text?.toString()?.takeIf { it.isNotBlank() }?.let(out::add)
+        node.contentDescription?.toString()?.takeIf { it.isNotBlank() }?.let(out::add)
+        for (i in 0 until node.childCount) {
+            if (out.size >= maxNodes) break
+            val child = node.getChild(i) ?: continue
+            try {
+                collectNodeTexts(child, out, depth + 1, maxNodes, maxDepth)
+            } finally {
+                if (Build.VERSION.SDK_INT < 33) runCatching { child.recycle() }
+            }
+        }
     }
 
     private fun isUnlockedAndInteractive(): Boolean =
@@ -121,7 +236,21 @@ class FocusAccessibilityService : AccessibilityService() {
         val packageName = foreground
         val nowElapsed = SystemClock.elapsedRealtime()
         val unlocked = isUnlockedAndInteractive()
-        val match = if (unlocked && packageName != null) {
+        val tamperMatch = if (unlocked && packageName != null &&
+            SettingsTamperDetector.isSettingsPackage(packageName) &&
+            settingsTamperDetected && FocusController.isActiveDeepLock()
+        ) {
+            val remaining = FocusController.state.value.remaining.coerceAtLeast(1_000L)
+            BlockingMatch(
+                packageName = packageName,
+                lockMode = FocusLockMode.DEEP_LOCK,
+                remainingMillis = remaining,
+                reason = BlockReason.SETTINGS_TAMPER,
+            )
+        } else {
+            null
+        }
+        val match = tamperMatch ?: if (unlocked && packageName != null) {
             FocusController.blockingMatchFor(packageName, nowElapsed)
         } else {
             null
@@ -133,7 +262,7 @@ class FocusAccessibilityService : AccessibilityService() {
         if (overlay != null && (overlayLockMode != match.lockMode || overlayReason != match.reason)) {
             hideOverlay()
         }
-        if (overlay == null) showOverlay(match)
+        if (overlay == null && !overlayRetryScheduled) showOverlay(match)
         val seconds = (match.remainingMillis + 999L) / 1000L
         val formatted = if (seconds >= 3600L) {
             "%d:%02d:%02d".format(seconds / 3600L, (seconds % 3600L) / 60L, seconds % 60L)
@@ -211,7 +340,9 @@ class FocusAccessibilityService : AccessibilityService() {
         button(R.string.go_home, primary = true) {
             // Keep the shield if Android rejects navigation.
             if (performGlobalAction(GLOBAL_ACTION_HOME)) {
+                settingsTamperDetected = false
                 foreground = null
+                foregroundClass = null
                 hideOverlay()
             }
         }
@@ -261,15 +392,27 @@ class FocusAccessibilityService : AccessibilityService() {
             overlay = scroll
             overlayLockMode = lockMode
             overlayReason = match.reason
-        } catch (_: RuntimeException) {
+            overlayRetryCount = 0
+        } catch (err: RuntimeException) {
+            // Never stop an active or Deep Lock session because one overlay attach failed transiently.
+            Log.w(TAG, "Overlay addView failed (attempt ${overlayRetryCount + 1}/$MAX_OVERLAY_RETRIES)", err)
+            overlay = null
             timeLabel = null
             overlayLockMode = null
             overlayReason = null
-            FocusController.stop(R.string.blocking_error)
+            if (overlayRetryCount < MAX_OVERLAY_RETRIES && !overlayRetryScheduled) {
+                val delayMs = OVERLAY_RETRY_BASE_MS shl overlayRetryCount
+                overlayRetryCount++
+                overlayRetryScheduled = true
+                handler.postDelayed(overlayRetryRunnable, delayMs)
+            }
         }
     }
 
     private fun hideOverlay() {
+        handler.removeCallbacks(overlayRetryRunnable)
+        overlayRetryScheduled = false
+        overlayRetryCount = 0
         overlay?.let { view -> runCatching { windows.removeViewImmediate(view) } }
         overlay = null
         overlayLockMode = null
@@ -278,6 +421,9 @@ class FocusAccessibilityService : AccessibilityService() {
     }
 
     private companion object {
+        const val TAG = "FocusA11yService"
+        const val MAX_OVERLAY_RETRIES = 3
+        const val OVERLAY_RETRY_BASE_MS = 250L
         // Same Light/Night Sanctuary palette as OffzoneTheme.kt; this overlay is plain Views, outside Compose.
         val BUTTER = Color.rgb(247, 240, 199)
         val IVORY = Color.rgb(250, 247, 232)
@@ -310,7 +456,9 @@ class FocusAccessibilityService : AccessibilityService() {
         UsageLimitTracker.FallbackAccumulator.onScreenOff(this, SystemClock.elapsedRealtime())
         handler.removeCallbacksAndMessages(null)
         hideOverlay()
+        settingsTamperDetected = false
         foreground = null
+        foregroundClass = null
         if (receiverRegistered) {
             unregisterReceiver(screenReceiver)
             receiverRegistered = false

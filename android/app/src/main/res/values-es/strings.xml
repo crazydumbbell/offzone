@@ -19,7 +19,7 @@
     <string name="disclosure_body">Offzone usa la Accesibilidad de Android para detectar qué app se abre, medir el tiempo local de tus límites diarios y mostrar una pantalla de pausa sobre las apps que elijas durante sesiones o reglas activas. Usa solo los nombres de paquete de las apps, sin leer el contenido de la pantalla ni el texto que escribes. Tu selección y tus tiempos de uso se quedan en este dispositivo y no se envían ni comparten. Puedes restaurar el acceso gratis o desactivar el servicio en los ajustes de Android en cualquier momento. En la siguiente pantalla, selecciona Offzone y activa el servicio.</string>
     <string name="agree">Aceptar y abrir ajustes</string>
     <string name="not_now">Ahora no</string>
-    <string name="service_description">Pausa las apps seleccionadas durante las sesiones de concentración que inicies. Usa solo los nombres de las apps; no lee el contenido de la pantalla. Siempre puedes restaurar el acceso gratis.</string>
+    <string name="service_description">Pausa las apps seleccionadas durante tus sesiones. Solo detecta ajustes de Offzone para proteger un Deep Lock activo. La restauración gratuita está disponible en sesiones Flexible y con espera (Deep Lock sigue activo hasta terminar).</string>
     <string name="session_finished">Sesión finalizada. Tus apps vuelven a estar disponibles.</string>
     <string name="access_restored">Acceso restaurado. Vuelve a empezar cuando quieras.</string>
     <string name="service_stopped">El bloqueo de apps se detuvo. Tu sesión ha terminado.</string>
@@ -111,4 +111,14 @@
     <string name="lock_mode_sheet_title">Elige el modo de bloqueo</string>
     <string name="place_pro_hint">La zona de 150 m requiere Pro.</string>
     <string name="free_basics_rule_limit">Lo básico gratis permite 1 regla flexible activa.</string>
+    <string name="a11y_off_deep_lock_title">La accesibilidad está desactivada — reactiva Offzone para restaurar Deep Lock.</string>
+    <string name="a11y_off_open_settings">Abrir ajustes</string>
+    <string name="rule_paused_plan_limit">En pausa en básico gratis · Requiere Pro</string>
+    <string name="setup_start_25m_now">Iniciar 25 min de enfoque</string>
+    <string name="setup_create_rule">Crear regla de horario</string>
+    <string name="pro_free_basics_row">1 regla Flexible · Temporizador 25 min · Siempre gratis</string>
+    <string name="pro_lifetime_ratio">3× anual, pago único</string>
+    <string name="account_check_failed_title">Sesión iniciada, no se pudo verificar Pro</string>
+    <string name="account_retry_pro_check">Reintentar</string>
+    <string name="settings_place_locked_hint">Deep Lock activo. Desactiva el monitoreo al terminar la sesión.</string>
 </resources>

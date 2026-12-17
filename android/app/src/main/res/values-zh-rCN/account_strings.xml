@@ -35,7 +35,7 @@
     <string name="account_no_purchase">未找到有效的 Pro 订阅。</string>
     <string name="account_plans_unavailable">暂无法获取方案。</string>
     <string name="account_play_confirms">订阅前，Google Play 会向你确认优惠资格、最终价格及扣款日期。</string>
-    <string name="account_subscribe">订阅</string>
+    <string name="account_subscribe">立即订阅</string>
     <string name="account_restore">恢复购买</string>
     <string name="account_manage">管理订阅</string>
     <string name="account_manage_account">管理账号</string>
@@ -75,12 +75,12 @@
     <string name="feedback_send_failed">暂时无法发送反馈，请检查网络后重试。</string>
     <string name="feedback_open_github">打开 GitHub Issues</string>
     <string name="account_pro_restored">已恢复 Pro，全部功能已解锁。</string>
-    <string name="account_signed_in_no_pro">已登录 %1$s。此账号下没有有效的 Offzone Pro。请选择方案或继续使用免费基础版。</string>
+    <string name="account_signed_in_no_pro">已登录为 %1$s。此账号没有有效的 Offzone Pro。请选择方案或继续使用免费基础版。</string>
     <string name="account_reset_dialog_body">请输入接收密码重置链接的邮箱。</string>
     <string name="starter_expired_title">14 天免费体验已结束</string>
     <string name="starter_expired_summary">此设备已完成 %1$s 专注 · %2$d 次会话。</string>
     <string name="starter_expired_empty_summary">你的规则和本机回顾仍保留在此设备上。</string>
-    <string name="free_basics_continue">使用免费基础版</string>
+    <string name="free_basics_continue">继续使用免费基础版</string>
     <string name="free_basics_badge">免费基础版</string>
     <string name="free_basics_journal_upgrade">升级 Pro 以撰写新的每周计划和回顾。</string>
     <string name="lock_mode_pro_tag">Pro</string>

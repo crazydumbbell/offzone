@@ -773,7 +773,9 @@ struct AppliedRuleRuntime: Codable, Equatable, Identifiable {
         case .dailyLimit:
             return isDailyLimitReached(at: date, calendar: calendar)
         case .schedule:
-            let active = RestrictionPolicy.isScheduleActive(at: date, rule: rule, calendar: calendar)
+            let earlyStartActive = rule.isAutoStart
+                && focusOccurrenceStart.map({ $0 > date && $0.timeIntervalSince(date) <= 60 }) == true
+            let active = RestrictionPolicy.isScheduleActive(at: date, rule: rule, calendar: calendar) || earlyStartActive
             let placeOK = rule.placeMode == .anywhere || (rule.placeMode == .gps && insidePlace)
             let confirmed = focusConfirmed(at: date, calendar: calendar) || rule.isAutoStart
             return active && placeOK && confirmed
@@ -1139,12 +1141,61 @@ struct RuntimeState: Codable {
     }
 }
 
+struct PendingDailyThresholdEvent: Codable, Equatable {
+    let slot: Int
+    let quarter: Int?
+    let occurredAt: Date
+}
+
 enum SharedState {
     static let maxConcurrentRules = 10
     static let appGroupIdentifier = "group.com.exchip.roomdns"
     static let defaults = UserDefaults(suiteName: appGroupIdentifier) ?? .standard
     private static let emergencyClearedAtKey = "runtime.emergencyClearedAt"
     private static let emergencyClearedPauseKey = "runtime.emergencyClearedPause"
+    static let pendingDailyThresholdEventsKey = "runtime.pendingDailyThresholdEvents"
+    private static let planLimitPausedRuleIDsKey = "rules.pausedByPlanLimit"
+    private static let pendingPlanDowngradeKey = "rules.pendingPlanDowngrade"
+
+    static var planLimitPausedRuleIDs: Set<UUID> {
+        get {
+            Set((defaults.stringArray(forKey: planLimitPausedRuleIDsKey) ?? []).compactMap(UUID.init(uuidString:)))
+        }
+        set {
+            if newValue.isEmpty {
+                defaults.removeObject(forKey: planLimitPausedRuleIDsKey)
+            } else {
+                defaults.set(newValue.map(\.uuidString).sorted(), forKey: planLimitPausedRuleIDsKey)
+            }
+        }
+    }
+
+    static var pendingPlanDowngrade: Bool {
+        get { defaults.bool(forKey: pendingPlanDowngradeKey) }
+        set { defaults.set(newValue, forKey: pendingPlanDowngradeKey) }
+    }
+
+    static func enqueuePendingDailyThresholdEvent(_ event: PendingDailyThresholdEvent) {
+        var queue = pendingDailyThresholdEvents()
+        if !queue.contains(event) {
+            queue.append(event)
+            if let data = try? JSONEncoder().encode(queue) {
+                defaults.set(data, forKey: pendingDailyThresholdEventsKey)
+            }
+        }
+    }
+
+    static func pendingDailyThresholdEvents() -> [PendingDailyThresholdEvent] {
+        guard let data = defaults.data(forKey: pendingDailyThresholdEventsKey),
+              let events = try? JSONDecoder().decode([PendingDailyThresholdEvent].self, from: data) else {
+            return []
+        }
+        return events
+    }
+
+    static func clearPendingDailyThresholdEvents() {
+        defaults.removeObject(forKey: pendingDailyThresholdEventsKey)
+    }
 
     enum StorageError: LocalizedError {
         case unavailable, invalidRules, invalidRuntime, placeNotReady, slotLimitReached
@@ -1234,6 +1285,21 @@ enum SharedState {
                 applyEmergencyClear(to: &state, pause: emergencyPause, at: emergencyAt)
                 consumedEmergencyTombstone = true
             }
+            // Drain any daily threshold events queued while runtime.lock was contended.
+            let queuedDailyEvents = pendingDailyThresholdEvents()
+            var drainedDailyEvents = false
+            if !queuedDailyEvents.isEmpty {
+                for event in queuedDailyEvents {
+                    applyDailyThresholdEvent(
+                        slot: event.slot,
+                        quarter: event.quarter,
+                        at: event.occurredAt,
+                        calendar: .current,
+                        to: &state
+                    )
+                }
+                drainedDailyEvents = true
+            }
             let previousSnapshots = Dictionary(
                 uniqueKeysWithValues: (state.activeRules ?? []).compactMap { entry in
                     entry.notificationSnapshot.map { (entry.rule.id, $0) }
@@ -1242,8 +1308,8 @@ enum SharedState {
             let previousFallback = state.notificationSnapshot
 
             result = try body(&state)
-            let shouldPersist = write || !exists || consumedEmergencyTombstone || needsMigrationWrite
-            if write || consumedEmergencyTombstone {
+            let shouldPersist = write || !exists || consumedEmergencyTombstone || drainedDailyEvents || needsMigrationWrite
+            if write || consumedEmergencyTombstone || drainedDailyEvents {
                 var list = state.activeRules ?? []
                 var seenIDs = Set<UUID>()
                 for idx in list.indices {
@@ -1282,8 +1348,11 @@ enum SharedState {
                     defaults.removeObject(forKey: emergencyClearedAtKey)
                     defaults.removeObject(forKey: emergencyClearedPauseKey)
                 }
+                if drainedDailyEvents {
+                    clearPendingDailyThresholdEvents()
+                }
             }
-            if write || consumedEmergencyTombstone {
+            if write || consumedEmergencyTombstone || drainedDailyEvents {
                 apply(state, at: appliedAt)
             }
         }
@@ -1706,21 +1775,23 @@ enum SharedState {
         }
     }
 
+    @discardableResult
     private static func runExtensionRuntimeWrite(
         waitForNotifications: Bool,
         _ body: (inout RuntimeState) throws -> Void
-    ) {
+    ) -> Bool {
         for attempt in 0..<2 {
             do {
                 try accessRuntime(write: true, waitForNotifications: waitForNotifications, body)
-                return
+                return true
             } catch StorageError.unavailable where attempt == 0 {
                 usleep(50_000)
             } catch {
                 handleExtensionRuntimeError(error)
-                return
+                return false
             }
         }
+        return false
     }
 
     static func handleDailySlotIntervalStart(slot: Int, at now: Date = .now, calendar: Calendar = .current) {
@@ -1742,38 +1813,54 @@ enum SharedState {
         }
     }
 
+    private static func applyDailyThresholdEvent(
+        slot: Int,
+        quarter: Int?,
+        at now: Date,
+        calendar: Calendar,
+        to state: inout RuntimeState
+    ) {
+        var list = state.activeRules ?? []
+        guard let index = list.firstIndex(where: { $0.slot == slot }),
+              list[index].rule.effectiveKind == .dailyLimit else { return }
+        let todayKey = FocusStatsStore.dayKey(for: now, calendar: calendar)
+        if list[index].budgetDayKey != todayKey {
+            list[index].budgetUsedMinutesToday = 0
+            list[index].budgetReachedDayKey = nil
+        }
+        list[index].budgetDayKey = todayKey
+        let limit = list[index].rule.effectiveDailyLimitMinutes
+        let dayOn = list[index].rule.activeDays & RestrictionPolicy.dayBit(now, calendar: calendar) != 0
+        guard dayOn else {
+            state.activeRules = list
+            state.syncLegacyProjection()
+            return
+        }
+        if let quarter {
+            let milestoneMinutes = max(1, (limit * quarter) / 4)
+            list[index].budgetUsedMinutesToday = max(list[index].budgetUsedMinutesToday ?? 0, milestoneMinutes)
+        } else {
+            list[index].budgetReachedDayKey = todayKey
+            list[index].budgetUsedMinutesToday = limit
+        }
+        state.activeRules = list
+        state.syncLegacyProjection()
+    }
+
     static func handleDailyThresholdEvent(
         slot: Int,
         quarter: Int?,
         at now: Date = .now,
         calendar: Calendar = .current
     ) {
-        runExtensionRuntimeWrite(waitForNotifications: true) { state in
-            var list = state.activeRules ?? []
-            guard let index = list.firstIndex(where: { $0.slot == slot }),
-                  list[index].rule.effectiveKind == .dailyLimit else { return }
-            let todayKey = FocusStatsStore.dayKey(for: now, calendar: calendar)
-            if list[index].budgetDayKey != todayKey {
-                list[index].budgetUsedMinutesToday = 0
-                list[index].budgetReachedDayKey = nil
-            }
-            list[index].budgetDayKey = todayKey
-            let limit = list[index].rule.effectiveDailyLimitMinutes
-            let dayOn = list[index].rule.activeDays & RestrictionPolicy.dayBit(now, calendar: calendar) != 0
-            guard dayOn else {
-                state.activeRules = list
-                state.syncLegacyProjection()
-                return
-            }
-            if let quarter {
-                let milestoneMinutes = max(1, (limit * quarter) / 4)
-                list[index].budgetUsedMinutesToday = max(list[index].budgetUsedMinutesToday ?? 0, milestoneMinutes)
-            } else {
-                list[index].budgetReachedDayKey = todayKey
-                list[index].budgetUsedMinutesToday = limit
-            }
-            state.activeRules = list
-            state.syncLegacyProjection()
+        let applied = runExtensionRuntimeWrite(waitForNotifications: true) { state in
+            applyDailyThresholdEvent(slot: slot, quarter: quarter, at: now, calendar: calendar, to: &state)
+        }
+        if !applied {
+            // Preserve non-replayed threshold events in App Group defaults for the next accessRuntime/reconcile drain.
+            enqueuePendingDailyThresholdEvent(
+                PendingDailyThresholdEvent(slot: slot, quarter: quarter, occurredAt: now)
+            )
         }
     }
 
@@ -1781,6 +1868,8 @@ enum SharedState {
         locationAllowed: Bool? = nil,
         intervalEnded: Bool = false,
         endedSlot: Int? = nil,
+        intervalStarted: Bool = false,
+        startedSlot: Int? = nil,
         waitForNotifications: Bool = false,
         at now: Date = .now,
         calendar: Calendar = .current
@@ -1810,23 +1899,32 @@ enum SharedState {
                     continue
                 }
 
+                let startedSlotMatches = startedSlot == nil || startedSlot == list[idx].slot
+                // iOS timer coalescing can fire intervalDidStart up to 60s before the start minute.
+                let startingImminently = intervalStarted && startedSlotMatches
+                    && RestrictionPolicy.isScheduleActive(at: now.addingTimeInterval(60), rule: rule, calendar: calendar)
+                let activeNow = RestrictionPolicy.isScheduleActive(at: now, rule: rule, calendar: calendar)
                 if rule.isAutoStart,
-                   RestrictionPolicy.isScheduleActive(at: now, rule: rule, calendar: calendar),
+                   (activeNow || startingImminently),
                    list[idx].focusOccurrenceStart == nil,
                    !(list[idx].safetyReleaseUntil.map { $0 > now } ?? false) {
+                    let effectiveStartAt = activeNow ? now : now.addingTimeInterval(60)
                     list[idx].focusOccurrenceStart = RestrictionPolicy.scheduleOccurrenceStart(
-                        at: now, startMinutes: rule.startMinutes, endMinutes: rule.endMinutes,
+                        at: effectiveStartAt, startMinutes: rule.startMinutes, endMinutes: rule.endMinutes,
                         days: rule.activeDays, calendar: calendar
                     )
                 }
 
-                let inactiveNow = !RestrictionPolicy.isScheduleActive(at: now, rule: rule, calendar: calendar)
+                let earlyStartPending = rule.isAutoStart
+                    && list[idx].focusOccurrenceStart.map({ $0 > now && $0.timeIntervalSince(now) <= 60 }) == true
+                let inactiveNow = !activeNow && !startingImminently && !earlyStartPending
                 let slotMatches = endedSlot == nil || endedSlot == list[idx].slot
                 // iOS timer coalescing can fire intervalDidEnd seconds before the end minute.
                 let endingImminently = intervalEnded && slotMatches
                     && !RestrictionPolicy.isScheduleActive(at: now.addingTimeInterval(60), rule: rule, calendar: calendar)
                 if inactiveNow || endingImminently {
                     if let occurrence = list[idx].focusOccurrenceStart,
+                       occurrence <= now,
                        !(list[idx].safetyReleaseUntil.map { $0 > now } ?? false) {
                         let scheduled = RestrictionPolicy.intervalMinutes(start: rule.startMinutes, end: rule.endMinutes)
                         let elapsed = max(1, min(scheduled, Int(round(now.timeIntervalSince(occurrence) / 60))))

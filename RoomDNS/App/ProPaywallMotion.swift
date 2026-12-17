@@ -274,6 +274,7 @@ struct ProPlanCard: View {
     let selected: Bool
     let savings: Int?
     let perMonth: String?
+    var lifetimeSubtitleKey: String = "pro_lifetime_plan_sub"
     let burst: Int
     var starterExpired: Bool = false
     let action: () -> Void
@@ -282,39 +283,58 @@ struct ProPlanCard: View {
     @State private var scale: CGFloat = 1
     var body: some View {
         Button(action: action) {
-            HStack(alignment: .center, spacing: 12) {
+            HStack(alignment: .center, spacing: 10) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(roomString(plan.lifetime ? "pro_lifetime" : (plan.annual ? "pro_yearly" : "pro_monthly"))).font(.suit(.headline, weight: .semibold))
-                    if plan.lifetime {
-                        oneTimeBadge
-                    } else if let savings {
-                        badges(savings)
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Text(roomString(plan.lifetime ? "pro_lifetime" : (plan.annual ? "pro_yearly" : "pro_monthly")))
+                            .font(.suit(.headline, weight: .semibold))
+                            .fixedSize(horizontal: true, vertical: false)
+                        Spacer(minLength: 4)
+                        Text(plan.cadence)
+                            .font(.suit(.subheadline, weight: .bold))
+                            .monospacedDigit()
+                            .foregroundStyle(Color.roomInk)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.85)
                     }
-                    Text(plan.trialDays.map {
-                        roomString(starterExpired ? "pro_store_offer_then" : "pro_free_then", ProPlanMath.dayLabel($0), plan.cadence)
-                    } ?? plan.cadence)
-                        .font(.suit(.subheadline))
-                        .monospacedDigit()
-                        .fixedSize(horizontal: false, vertical: true)
                     if plan.lifetime {
-                        Text(roomString("pro_lifetime_sub")).font(.suit(.subheadline)).foregroundStyle(Color.roomInkSecondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                    } else if let perMonth {
-                        Text(roomString("pro_per_month", perMonth))
-                            .font(.suit(.subheadline))
+                        HStack(spacing: 6) {
+                            oneTimeBadge
+                            Text(roomString(lifetimeSubtitleKey))
+                                .font(.suit(.caption))
+                                .foregroundStyle(Color.roomInkSecondary)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.85)
+                        }
+                    } else if let savings {
+                        HStack(spacing: 6) {
+                            badges(savings)
+                            if let perMonth {
+                                Text(roomString("pro_per_month", perMonth))
+                                    .font(.suit(.caption))
+                                    .monospacedDigit()
+                                    .foregroundStyle(Color.roomInkSecondary)
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.85)
+                            }
+                        }
+                    } else if let trial = plan.trialDays {
+                        Text(roomString(starterExpired ? "pro_store_offer_then" : "pro_free_then", ProPlanMath.dayLabel(trial), plan.cadence))
+                            .font(.suit(.caption))
                             .monospacedDigit()
                             .foregroundStyle(Color.roomInkSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                 }.frame(maxWidth: .infinity, alignment: .leading)
                 ZStack {
                     Circle().strokeBorder(selected ? Color.roomAccent : Color.roomInkSecondary, lineWidth: 1.5)
-                    Circle().fill(Color.roomAccent).frame(width: 14, height: 14).scaleEffect(selected ? 1 : 0)
+                    Circle().fill(Color.roomAccent).frame(width: 12, height: 12).scaleEffect(selected ? 1 : 0)
                         .animation(reduceMotion ? OffzoneMotion.reduced : OffzoneMotion.selectionSnap, value: selected)
-                }.frame(width: 24, height: 24).accessibilityHidden(true)
-            }.padding(.horizontal, 16).padding(.vertical, 12).frame(maxWidth: .infinity, minHeight: 72, alignment: .leading)
+                }.frame(width: 22, height: 22).accessibilityHidden(true)
+            }.padding(.horizontal, 14).padding(.vertical, 9).frame(maxWidth: .infinity, minHeight: 54, alignment: .leading)
                 .foregroundStyle(Color.roomInk).multilineTextAlignment(.leading)
-                .background(selected ? Color.roomMint : Color.roomCard, in: RoundedRectangle(cornerRadius: 24))
-                .overlay { RoundedRectangle(cornerRadius: 24).strokeBorder(selected ? Color.roomAccent : Color.roomOutline, lineWidth: selected ? 2 : 1) }
+                .background(selected ? Color.roomMint : Color.roomCard, in: RoundedRectangle(cornerRadius: 16))
+                .overlay { RoundedRectangle(cornerRadius: 16).strokeBorder(selected ? Color.roomAccent : Color.roomOutline, lineWidth: selected ? 2 : 1) }
                 .animation(reduceMotion ? OffzoneMotion.reduced : OffzoneMotion.selectionSnap, value: selected)
         }.buttonStyle(TactileButtonStyle(scale: 0.985, emitsHaptic: false)).scaleEffect(reduceMotion ? 1 : scale)
             .sensoryFeedback(.selection, trigger: selected) { _, isSelected in isSelected }
@@ -328,25 +348,26 @@ struct ProPlanCard: View {
     }
     private var oneTimeBadge: some View {
         Text(roomString("pro_one_time_badge"))
-            .padding(.horizontal, 8).padding(.vertical, 3)
+            .padding(.horizontal, 7).padding(.vertical, 2)
             .background(Color.roomButter, in: Capsule())
             .font(.suit(.caption2, weight: .bold))
             .lineLimit(1)
-            .minimumScaleFactor(0.8)
+            .fixedSize(horizontal: true, vertical: false)
     }
     @ViewBuilder private func badges(_ savings: Int) -> some View {
         let content = Group {
             Text(roomString("pro_best_value"))
-                .padding(.horizontal, 8).padding(.vertical, 3)
+                .padding(.horizontal, 7).padding(.vertical, 2)
                 .foregroundStyle(Color.roomOnAccent)
                 .background(Color.roomAccent, in: Capsule())
+                .fixedSize(horizontal: true, vertical: false)
             Text(roomString("pro_save", savings))
-                .padding(.horizontal, 8).padding(.vertical, 3)
+                .padding(.horizontal, 7).padding(.vertical, 2)
                 .background(Color.roomButter, in: Capsule())
+                .fixedSize(horizontal: true, vertical: false)
         }
         .font(.suit(.caption2, weight: .bold))
         .lineLimit(1)
-        .minimumScaleFactor(0.8)
         if dynamicTypeSize.isAccessibilitySize {
             VStack(alignment: .leading, spacing: 4) { content }
         } else {

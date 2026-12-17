@@ -14,10 +14,10 @@ enum FocusGoal: String, CaseIterable, Identifiable {
     }
     var headline: String {
         switch self {
-        case .work: "Make room for your focus."
-        case .rest: "Make room for calmer evenings."
-        case .presence: "Make room for being here."
-        case .personal: "Make room for yourself."
+        case .work: "Lock distractions during deep work."
+        case .rest: "Protect your evenings from scrolling."
+        case .presence: "Stay present with the people in front of you."
+        case .personal: "Keep distractions out of your personal time."
         }
     }
     var suggestedWindow: FocusWindow { self == .work ? .morning : .evening }
@@ -116,18 +116,20 @@ enum ReviewPromptPolicy {
 /// Grants 14 days of full free starter access from first launch before transitioning to Free Forever / Offzone Pro.
 enum StarterAccessPolicy {
     static let firstLaunchKey = "starter.firstLaunchAt"
+    static let maxObservedKey = "starter.maxObservedAt"
     static let durationDays = 14
     static let durationSeconds: TimeInterval = TimeInterval(durationDays) * 86_400
     static let reminderBannerThresholdDays = 3
     private static let keychainService = "com.exchip.roomdns.starter"
     private static let keychainAccount = "firstLaunchAt"
+    private static let keychainMaxObservedAccount = "maxObservedAt"
 
     @discardableResult
     static func ensureStarted(defaults: UserDefaults = .standard, now: Date = .now) -> Date {
         let usesStandardStore = defaults === UserDefaults.standard
         let defaultsTimestamp = defaults.double(forKey: firstLaunchKey)
         let validDefaultsDate = defaultsTimestamp > 0 ? Date(timeIntervalSince1970: defaultsTimestamp) : nil
-        let keychainDate = usesStandardStore ? readKeychainDate() : nil
+        let keychainDate = usesStandardStore ? readKeychainDate(account: keychainAccount) : nil
 
         let resolved: Date
         if let validDefaultsDate, let keychainDate {
@@ -146,16 +148,50 @@ enum StarterAccessPolicy {
             defaults.set(resolvedTimestamp, forKey: firstLaunchKey)
         }
         if usesStandardStore && keychainDate?.timeIntervalSince1970 != resolvedTimestamp {
-            writeKeychainDate(resolved)
+            writeKeychainDate(resolved, account: keychainAccount)
         }
+        _ = recordAndEffectiveNow(defaults: defaults, now: max(now, resolved))
         return resolved
     }
 
-    private static func readKeychainDate() -> Date? {
+    @discardableResult
+    static func mergeAnchorDate(local: Date, remote: Date?, defaults: UserDefaults = .standard) -> Date {
+        guard let remote, remote.timeIntervalSince1970 > 0 else { return local }
+        let merged = min(local, remote)
+        let usesStandardStore = defaults === UserDefaults.standard
+        let mergedTimestamp = merged.timeIntervalSince1970
+        if defaults.double(forKey: firstLaunchKey) != mergedTimestamp {
+            defaults.set(mergedTimestamp, forKey: firstLaunchKey)
+        }
+        if usesStandardStore, readKeychainDate(account: keychainAccount)?.timeIntervalSince1970 != mergedTimestamp {
+            writeKeychainDate(merged, account: keychainAccount)
+        }
+        return merged
+    }
+
+    @discardableResult
+    static func recordAndEffectiveNow(defaults: UserDefaults = .standard, now: Date = .now) -> Date {
+        let usesStandardStore = defaults === UserDefaults.standard
+        let defaultsMaxRaw = defaults.double(forKey: maxObservedKey)
+        let defaultsMax = defaultsMaxRaw > 0 ? Date(timeIntervalSince1970: defaultsMaxRaw) : nil
+        let keychainMax = usesStandardStore ? readKeychainDate(account: keychainMaxObservedAccount) : nil
+
+        let effective = [now, defaultsMax, keychainMax].compactMap { $0 }.max() ?? now
+        let effectiveTimestamp = effective.timeIntervalSince1970
+        if defaultsMax?.timeIntervalSince1970 != effectiveTimestamp {
+            defaults.set(effectiveTimestamp, forKey: maxObservedKey)
+        }
+        if usesStandardStore && keychainMax?.timeIntervalSince1970 != effectiveTimestamp {
+            writeKeychainDate(effective, account: keychainMaxObservedAccount)
+        }
+        return effective
+    }
+
+    private static func readKeychainDate(account: String) -> Date? {
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: keychainService,
-            kSecAttrAccount as String: keychainAccount,
+            kSecAttrAccount as String: account,
             kSecReturnData as String: true,
             kSecMatchLimit as String: kSecMatchLimitOne
         ]
@@ -172,12 +208,12 @@ enum StarterAccessPolicy {
         return Date(timeIntervalSince1970: interval)
     }
 
-    private static func writeKeychainDate(_ date: Date) {
+    private static func writeKeychainDate(_ date: Date, account: String) {
         let data = Data(String(date.timeIntervalSince1970).utf8)
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: keychainService,
-            kSecAttrAccount as String: keychainAccount
+            kSecAttrAccount as String: account
         ]
         let attributes: [String: Any] = [
             kSecValueData as String: data,
@@ -192,21 +228,23 @@ enum StarterAccessPolicy {
         }
     }
 
-    static func remainingDays(firstLaunchAt: Date, now: Date = .now) -> Int {
-        let elapsed = max(0, now.timeIntervalSince(firstLaunchAt))
+    static func remainingDays(firstLaunchAt: Date, now: Date = .now, maxObservedAt: Date? = nil) -> Int {
+        let effectiveNow = maxObservedAt.map { max(now, $0) } ?? now
+        let elapsed = max(0, effectiveNow.timeIntervalSince(firstLaunchAt))
         guard elapsed < durationSeconds else { return 0 }
         return min(durationDays, Int(ceil((durationSeconds - elapsed) / 86_400)))
     }
 
-    static func isActive(firstLaunchAt: Date, now: Date = .now) -> Bool {
-        remainingDays(firstLaunchAt: firstLaunchAt, now: now) > 0
+    static func isActive(firstLaunchAt: Date, now: Date = .now, maxObservedAt: Date? = nil) -> Bool {
+        remainingDays(firstLaunchAt: firstLaunchAt, now: now, maxObservedAt: maxObservedAt) > 0
     }
 
     static func nextTransitionDelay(defaults: UserDefaults = .standard, now: Date = .now) -> TimeInterval? {
         let remaining = remainingDays(defaults: defaults, now: now)
         guard remaining > 0 else { return nil }
         let startedAt = ensureStarted(defaults: defaults, now: now)
-        let elapsed = max(0, now.timeIntervalSince(startedAt))
+        let effectiveNow = recordAndEffectiveNow(defaults: defaults, now: now)
+        let elapsed = max(0, effectiveNow.timeIntervalSince(startedAt))
         let totalRemaining = durationSeconds - elapsed
         guard totalRemaining > 0 else { return 1 }
         // Wake at the next day-remaining step (or final expiry) with a 1s margin.
@@ -221,7 +259,8 @@ enum StarterAccessPolicy {
         }
 #endif
         let startedAt = ensureStarted(defaults: defaults, now: now)
-        return remainingDays(firstLaunchAt: startedAt, now: now)
+        let effectiveNow = recordAndEffectiveNow(defaults: defaults, now: now)
+        return remainingDays(firstLaunchAt: startedAt, now: now, maxObservedAt: effectiveNow)
     }
 
     static func isActive(defaults: UserDefaults = .standard, now: Date = .now) -> Bool {

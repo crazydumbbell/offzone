@@ -20,7 +20,7 @@
     <string name="disclosure_body">OffzoneはAndroidのユーザー補助機能を使用し、どのアプリが開かれたかを検知して端末内の1日の利用上限時間を計測し、有効な集中セッションやルールに応じて選択したアプリ上に一時停止画面を表示します。アプリのパッケージ名のみを使用し、画面の内容や入力した文字は読み取りません。選択内容や利用時間は端末内にのみ保存され、外部へ送信・共有されることはありません。アクセスはいつでも無料で復元でき、Androidの設定からいつでもサービスをオフにできます。次の画面でOffzoneを選択し、サービスをオンにしてください。</string>
     <string name="agree">同意して設定を開く</string>
     <string name="not_now">今はしない</string>
-    <string name="service_description">ユーザーが開始した集中セッション中、選択したアプリを一時停止します。アプリ名のみを使用し、画面内容は読み取りません。いつでも無料で復元できます。</string>
+    <string name="service_description">開始した集中セッション中に選択したアプリを一時停止します。ディープロック保護のためOffzoneの設定画面のみを検出します。無料解除は柔軟・45秒待機セッションで利用でき、ディープロックはタイマー終了まで維持されます。</string>
     <string name="session_finished">セッションが終了しました。アプリを利用できます。</string>
     <string name="access_restored">アクセスを復元しました。準備ができたら再開できます。</string>
     <string name="service_stopped">アプリ制限が停止されたため、セッションを終了しました。</string>
@@ -112,4 +112,14 @@
     <string name="lock_mode_sheet_title">ロック強度を選択</string>
     <string name="place_pro_hint">150m の場所条件は Pro 機能です。</string>
     <string name="free_basics_rule_limit">無料基本モードでは有効にできるフレックスルールは1件です。</string>
+    <string name="a11y_off_deep_lock_title">ユーザー補助がオフです — Offzoneを再度有効にしてディープロック保護を戻してください。</string>
+    <string name="a11y_off_open_settings">設定を開く</string>
+    <string name="rule_paused_plan_limit">無料基本で一時停止中 · Proが必要</string>
+    <string name="setup_start_25m_now">今すぐ25分集中を開始</string>
+    <string name="setup_create_rule">スケジュールルールを作成</string>
+    <string name="pro_free_basics_row">柔軟ルール1件 · 25分タイマー · ずっと無料</string>
+    <string name="pro_lifetime_ratio">年額の3倍・買い切り</string>
+    <string name="account_check_failed_title">ログイン済みですがProを確認できませんでした</string>
+    <string name="account_retry_pro_check">再試行</string>
+    <string name="settings_place_locked_hint">ディープロック中です。セッション終了後に監視をオフにできます。</string>
 </resources>

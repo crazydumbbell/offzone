@@ -40,23 +40,22 @@ final class ProPlansTests: XCTestCase {
         XCTAssertNil(ProPlanMath.monthlyEquivalent(annual: annual, monthly: nil))
     }
 
-    func testDefaultPlanPrefersMonthlyTrialThenAnyTrialThenAnnual() {
+    func testDefaultPlanExplicitlyPinsAnnual() {
         let monthly = plan("4.99", trial: 14)
         let annual = plan("29.99", annual: true)
-        XCTAssertEqual(ProPlanMath.defaultPlan([annual, monthly])?.id, monthly.id)
-        XCTAssertEqual(ProPlanMath.defaultPlan([annual, monthly])?.trialDays, 14)
-        XCTAssertEqual(ProPlanMath.defaultPlan([plan("29.99", annual: true, trial: 7), monthly])?.id, monthly.id)
-        XCTAssertEqual(ProPlanMath.defaultPlan([plan("4.99"), plan("29.99", annual: true, trial: 7)])?.trialDays, 7)
+        XCTAssertEqual(ProPlanMath.defaultPlan([annual, monthly])?.id, annual.id)
+        XCTAssertEqual(ProPlanMath.defaultPlan([monthly, annual])?.id, annual.id)
+        XCTAssertEqual(ProPlanMath.defaultPlan([plan("4.99"), plan("29.99", annual: true, trial: 7)])?.id, annual.id)
         XCTAssertEqual(ProPlanMath.defaultPlan([plan("4.99"), annual])?.id, annual.id)
         XCTAssertEqual(ProPlanMath.defaultPlan([monthly])?.id, monthly.id)
         XCTAssertNil(ProPlanMath.defaultPlan([]))
     }
 
-    func testCardOrderPlacesDefaultFirstAndPreservesOtherOrder() {
+    func testCardOrderPlacesAnnualFirstThenLifetimeThenMonthly() {
         let monthly = plan("4.99", trial: 14)
         let annual = plan("29.99", annual: true)
-        XCTAssertEqual(ProPlanMath.ordered([annual, monthly]).map(\.id), [monthly.id, annual.id])
-        XCTAssertEqual(ProPlanMath.ordered([monthly, annual]).map(\.id), [monthly.id, annual.id])
+        XCTAssertEqual(ProPlanMath.ordered([annual, monthly]).map(\.id), [annual.id, monthly.id])
+        XCTAssertEqual(ProPlanMath.ordered([monthly, annual]).map(\.id), [annual.id, monthly.id])
         XCTAssertEqual(ProPlanMath.ordered([plan("4.99"), annual]).map(\.id), [annual.id, monthly.id])
         XCTAssertTrue(ProPlanMath.ordered([]).isEmpty)
     }
@@ -64,13 +63,14 @@ final class ProPlansTests: XCTestCase {
     func testLifetimePlanOrderingCadenceAndSavingsExclusion() {
         let monthly = plan("4.99")
         let annual = plan("29.99", annual: true)
-        let lifetime = ProPlanDisplay(id: "lifetime", annual: false, lifetime: true, price: Decimal(string: "39.99")!, priceText: "$39.99", currency: "USD", trialDays: 14)
+        let lifetime = ProPlanDisplay(id: "lifetime", annual: false, lifetime: true, price: Decimal(string: "89.99")!, priceText: "$89.99", currency: "USD", trialDays: 14)
         XCTAssertNil(lifetime.trialDays)
-        XCTAssertEqual(lifetime.cadence, "$39.99")
+        XCTAssertEqual(lifetime.cadence, "$89.99")
+        XCTAssertEqual(lifetime.price, Decimal(string: "89.99")!)
         XCTAssertNil(ProPlanMath.savingsPercent(annual: annual, monthly: lifetime))
         XCTAssertEqual(ProPlanMath.ordered([monthly, lifetime, annual]).map(\.id), ["annual", "lifetime", "monthly"])
         let trialMonthly = plan("4.99", trial: 14)
-        XCTAssertEqual(ProPlanMath.ordered([lifetime, annual, trialMonthly]).map(\.id), ["monthly", "annual", "lifetime"])
+        XCTAssertEqual(ProPlanMath.ordered([lifetime, annual, trialMonthly]).map(\.id), ["annual", "lifetime", "monthly"])
     }
 
     func testStoreActionsAllowUnauthenticatedRestoreButRequireAccountForPurchase() {
@@ -248,8 +248,11 @@ final class ProPlansTests: XCTestCase {
         XCTAssertFalse(StarterAccessPolicy.isActive(firstLaunchAt: day0, now: day14))
         XCTAssertFalse(StarterAccessPolicy.showsExpiryReminderBanner(hasProAccess: false, remainingDays: 0))
 
-        // Clock skew backward does not exceed 14 days.
+        // Clock skew backward cannot extend remaining days past the highest observed timestamp.
         XCTAssertEqual(StarterAccessPolicy.remainingDays(firstLaunchAt: day0, now: day0.addingTimeInterval(-3600)), 14)
+        XCTAssertEqual(StarterAccessPolicy.remainingDays(firstLaunchAt: day0, now: day0, maxObservedAt: day11), 3)
+        XCTAssertEqual(StarterAccessPolicy.remainingDays(firstLaunchAt: day0, now: day0, maxObservedAt: day14), 0)
+        XCTAssertFalse(StarterAccessPolicy.isActive(firstLaunchAt: day0, now: day0, maxObservedAt: day14))
 
         // Transition delay wakes at the next day step and stops once expired.
         let suiteName = "com.exchip.roomdns.starter-delay-test.\(UUID().uuidString)"
@@ -259,6 +262,18 @@ final class ProPlansTests: XCTestCase {
         XCTAssertEqual(try XCTUnwrap(StarterAccessPolicy.nextTransitionDelay(defaults: defaults, now: day0)), 86_401, accuracy: 0.01)
         XCTAssertEqual(try XCTUnwrap(StarterAccessPolicy.nextTransitionDelay(defaults: defaults, now: day0.addingTimeInterval(13 * 86_400 + 86_300))), 101, accuracy: 0.01)
         XCTAssertNil(StarterAccessPolicy.nextTransitionDelay(defaults: defaults, now: day14))
+
+        // Rolling device clock backwards after advancing keeps remaining days monotonic.
+        let clockSuite = "com.exchip.roomdns.starter-clock-test.\(UUID().uuidString)"
+        let clockDefaults = UserDefaults(suiteName: clockSuite)!
+        defer { clockDefaults.removePersistentDomain(forName: clockSuite) }
+        _ = StarterAccessPolicy.ensureStarted(defaults: clockDefaults, now: day0)
+        XCTAssertEqual(StarterAccessPolicy.remainingDays(defaults: clockDefaults, now: day11), 3)
+        XCTAssertEqual(StarterAccessPolicy.remainingDays(defaults: clockDefaults, now: day0), 3)
+        // Earlier remote Firestore anchor tightens local start date monotonically.
+        let earlier = day0.addingTimeInterval(-10 * 86_400)
+        XCTAssertEqual(StarterAccessPolicy.mergeAnchorDate(local: day0, remote: earlier, defaults: clockDefaults), earlier)
+        XCTAssertEqual(StarterAccessPolicy.remainingDays(defaults: clockDefaults, now: day11), 0)
     }
 
     func testHardPaywallPolicyUnlocksDuringActiveStarterThenGatesAfterExpiry() {

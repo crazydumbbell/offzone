@@ -33,6 +33,7 @@ import java.io.IOException
 enum class AuthOutcomeKind {
     PRO_RESTORED,
     SIGNED_IN_NO_PRO,
+    CHECK_FAILED,
     ERROR,
 }
 
@@ -110,8 +111,11 @@ internal object AccountIdentity {
         hasPro: Boolean,
         email: String,
         error: String?,
+        purchaseCheckFailed: Boolean = false,
+        purchaseCheckError: String? = null,
     ): AuthOutcome? = when {
         error != null -> AuthOutcome(AuthOutcomeKind.ERROR, email, error)
+        signedIn && verified && purchaseCheckFailed -> AuthOutcome(AuthOutcomeKind.CHECK_FAILED, email, purchaseCheckError)
         signedIn && verified && hasPro -> AuthOutcome(AuthOutcomeKind.PRO_RESTORED, email)
         signedIn && verified && !hasPro -> AuthOutcome(AuthOutcomeKind.SIGNED_IN_NO_PRO, email)
         else -> null
@@ -179,11 +183,15 @@ class AccountStore(context: Context, firebaseApp: FirebaseApp? = null) {
     private var identityJob: Job? = null
     private var expiryJob: Job? = null
     private var offeringsRequests = 0
+    private var purchaseCheckFailedStamp: Long = -1L
+    private var purchaseCheckError: String? = null
+    private var purchaseCheckConfirmedUID: String? = null
     private val auth: FirebaseAuth?
     private val db: FirebaseFirestore?
     private val listener = FirebaseAuth.AuthStateListener { identityChanged() }
 
     val googleConfigured get() = state.value.configured && BuildConfig.GOOGLE_WEB_CLIENT_ID.isNotBlank()
+    val appleConfigured get() = state.value.configured && BuildConfig.APPLE_SIGN_IN_ENABLED
     val offersEnabled get() = BuildConfig.PRO_OFFER_READY && BuildConfig.PRO_ENTITLEMENT_ID.isNotBlank() &&
         BuildConfig.PRO_OFFERING_ID.isNotBlank() && https(BuildConfig.TERMS_URL) && https(BuildConfig.PRIVACY_URL)
     val hasProAccess: Boolean
@@ -416,13 +424,22 @@ class AccountStore(context: Context, firebaseApp: FirebaseApp? = null) {
                 val uid = user.uid
                 purchaseLock.withLock {
                     if (generation != stamp) return@withLock
+                    purchaseCheckFailedStamp = -1L
+                    purchaseCheckError = null
                     try {
-                        ensurePurchaseIdentityLocked(uid, stamp, fallbackToCache = true)
+                        val checked = ensurePurchaseIdentityLocked(uid, stamp, fallbackToCache = true)
+                        if (checked && same(uid, stamp)) {
+                            purchaseCheckConfirmedUID = uid
+                        }
                     } catch (e: Exception) {
-                        if (generation == stamp && !hasProAccess) report(e)
+                        if (generation == stamp) {
+                            purchaseCheckConfirmedUID = null
+                            purchaseCheckFailedStamp = stamp
+                            purchaseCheckError = message(errorMessageRes(e))
+                        }
                     }
                 }
-                // Load optional Firestore goal best-effort outside purchaseLock and error surface,
+                // Load optional Firestore goal & starter anchor best-effort outside purchaseLock and error surface,
                 // bounded by a short timeout so offline outages never stall login while online reads stay deterministic.
                 val profile = withTimeoutOrNull(4_000L) {
                     runCatching {
@@ -430,9 +447,29 @@ class AccountStore(context: Context, firebaseApp: FirebaseApp? = null) {
                     }.getOrNull()
                 }
                 if (profile != null && same(uid, stamp)) {
-                    mutable.update { it.copy(savedGoal = profile.getString("goal")?.takeIf(AccountIdentity.goals::contains)) }
+                    val remoteGoal = profile.getString("goal")?.takeIf(AccountIdentity.goals::contains)
+                    val remoteStarter = runCatching { profile.getLong("starterStartedAt") }.getOrNull()
+                    val mergedStarter = StarterAccess.mergeRemoteStart(context, remoteStarter)
+                    mutable.update { it.copy(savedGoal = remoteGoal ?: it.savedGoal) }
+                    if (remoteStarter == null || mergedStarter < remoteStarter) {
+                        val goalToWrite = remoteGoal ?: OnboardingProfile.goal(context)
+                        withTimeoutOrNull(4_000L) {
+                            runCatching {
+                                db?.collection("users")?.document(uid)?.set(
+                                    mapOf(
+                                        "goal" to goalToWrite,
+                                        "starterStartedAt" to mergedStarter,
+                                        "updatedAt" to FieldValue.serverTimestamp(),
+                                    ),
+                                )?.await()
+                            }
+                        }
+                    }
                 }
             } else {
+                purchaseCheckConfirmedUID = null
+                purchaseCheckFailedStamp = -1L
+                purchaseCheckError = null
                 purchaseLock.withLock {
                     if (generation != stamp) return@withLock
                     try {
@@ -528,7 +565,14 @@ class AccountStore(context: Context, firebaseApp: FirebaseApp? = null) {
             else -> R.string.account_unavailable
         }
         is NoCredentialException -> R.string.account_google_credential_missing
-        is GetCredentialException,
+        is GetCredentialException -> {
+            val detail = "${e.type} ${e.message.orEmpty()}".lowercase()
+            when {
+                "network" in detail || "timeout" in detail || "connect" in detail -> R.string.account_error_network
+                "no_credential" in detail -> R.string.account_google_credential_missing
+                else -> R.string.account_identity_error
+            }
+        }
         is GoogleIdTokenParsingException -> R.string.account_identity_error
         is IOException -> R.string.account_error_network
         else -> R.string.account_unavailable
@@ -573,12 +617,16 @@ class AccountStore(context: Context, firebaseApp: FirebaseApp? = null) {
                     val user = auth?.currentUser
                     val outcomeEmail = user?.email.orEmpty().ifBlank { user?.displayName.orEmpty() }
                     val errorMsg = if (!succeeded) state.value.error else null
+                    val checkFailed = succeeded && user != null && state.value.verified &&
+                        !hasProAccess && purchaseCheckFailedStamp == generation && purchaseCheckError != null
                     AccountIdentity.classifyAuthOutcome(
                         signedIn = user != null,
                         verified = state.value.verified,
                         hasPro = hasProAccess,
                         email = outcomeEmail,
                         error = errorMsg,
+                        purchaseCheckFailed = checkFailed,
+                        purchaseCheckError = if (checkFailed) purchaseCheckError else null,
                     )
                 } else {
                     state.value.lastAuthOutcome
@@ -588,6 +636,7 @@ class AccountStore(context: Context, firebaseApp: FirebaseApp? = null) {
                     AuthOutcomeKind.SIGNED_IN_NO_PRO -> if (recordSignInOutcome) {
                         context.getString(R.string.account_signed_in_no_pro, outcome.email)
                     } else null
+                    AuthOutcomeKind.CHECK_FAILED -> null
                     else -> null
                 }
                 mutable.update {
@@ -609,6 +658,53 @@ class AccountStore(context: Context, firebaseApp: FirebaseApp? = null) {
 
     fun clearAuthOutcome() {
         mutable.update { it.copy(lastAuthOutcome = null) }
+    }
+
+    /** Retries RevenueCat entitlement verification after a CHECK_FAILED login outcome. */
+    fun retryProCheck() = action {
+        val user = auth?.currentUser ?: return@action
+        if (!state.value.verified) return@action
+        val stamp = generation
+        val emailLabel = user.email.orEmpty().ifBlank { user.displayName.orEmpty() }
+        var failedMsg: String? = null
+        purchaseLock.withLock {
+            if (!same(user.uid, stamp)) return@withLock
+            try {
+                if (currentPurchaseUID() == null) {
+                    ensurePurchaseIdentityLocked(user.uid, stamp, fallbackToCache = false)
+                } else {
+                    applyInfo(Purchases.sharedInstance.awaitCustomerInfo(CacheFetchPolicy.FETCH_CURRENT), user.uid, stamp)
+                }
+                purchaseCheckConfirmedUID = user.uid
+                purchaseCheckFailedStamp = -1L
+                purchaseCheckError = null
+            } catch (e: Exception) {
+                purchaseCheckConfirmedUID = null
+                purchaseCheckFailedStamp = stamp
+                failedMsg = message(errorMessageRes(e))
+                purchaseCheckError = failedMsg
+            }
+        }
+        val outcome = AccountIdentity.classifyAuthOutcome(
+            signedIn = true,
+            verified = state.value.verified,
+            hasPro = hasProAccess,
+            email = emailLabel,
+            error = null,
+            purchaseCheckFailed = failedMsg != null,
+            purchaseCheckError = failedMsg,
+        )
+        mutable.update {
+            it.copy(
+                lastAuthOutcome = outcome,
+                notice = when (outcome?.kind) {
+                    AuthOutcomeKind.PRO_RESTORED -> message(R.string.account_pro_restored)
+                    AuthOutcomeKind.SIGNED_IN_NO_PRO -> context.getString(R.string.account_signed_in_no_pro, emailLabel)
+                    else -> it.notice
+                },
+            )
+        }
+        loadOffersInternal()
     }
 
     /** Completes an in-flight provider redirect after Android recreates the process. */

@@ -32,8 +32,7 @@ final class StoreKitLocalTests: XCTestCase {
         let prices: [String: Decimal] = [
             "com.exchip.roomdns.pro.monthly": Decimal(string: "4.99")!,
             "com.exchip.roomdns.pro.annual": Decimal(string: "29.99")!,
-            "com.exchip.roomdns.pro.lifetime": Decimal(string: "39.99")!,
-            "com.exchip.roomdns.unlock.single": Decimal(string: "0.99")!
+            "com.exchip.roomdns.pro.lifetime": Decimal(string: "89.99")!
         ]
         let products = try await Product.products(for: Array(prices.keys))
         XCTAssertEqual(Set(products.map(\.id)), Set(prices.keys))
@@ -41,10 +40,9 @@ final class StoreKitLocalTests: XCTestCase {
         for product in products.sorted(by: { $0.id < $1.id }) {
             session.clearTransactions()
             XCTAssertEqual(product.price, prices[product.id])
-            let isPass = product.id.hasSuffix("unlock.single")
             let isLifetime = product.id.hasSuffix("pro.lifetime")
-            XCTAssertEqual(product.type, isPass ? .consumable : (isLifetime ? .nonConsumable : .autoRenewable))
-            if !isPass && !isLifetime {
+            XCTAssertEqual(product.type, isLifetime ? .nonConsumable : .autoRenewable)
+            if !isLifetime {
                 let period = try XCTUnwrap(product.subscription?.subscriptionPeriod)
                 XCTAssertEqual(period.value, 1)
                 XCTAssertEqual(period.unit, product.id.hasSuffix("monthly") ? .month : .year)
@@ -78,10 +76,9 @@ final class StoreKitLocalTests: XCTestCase {
             for await case .verified(let entitlement) in Transaction.currentEntitlements {
                 restoredIDs.insert(entitlement.productID)
             }
-            XCTAssertEqual(restoredIDs.contains(product.id), !isPass,
-                           "Finished consumables are not restored; active subscriptions are")
+            XCTAssertTrue(restoredIDs.contains(product.id), "Active subscriptions and lifetime purchases are restored")
 
-            if !isPass && !isLifetime {
+            if !isLifetime {
                 try session.expireSubscription(productIdentifier: product.id)
                 guard let expired = try await latest(product.id, matching: {
                     ($0.expirationDate ?? .distantFuture) <= Date()
@@ -98,11 +95,8 @@ final class StoreKitLocalTests: XCTestCase {
             try session.refundTransaction(identifier: local.identifier)
             let refunded = try XCTUnwrap(session.allTransactions().first { $0.identifier == local.identifier })
             XCTAssertNotNil(refunded.cancelDate)
-            // Finished consumables are absent from StoreKit 2 history by default.
-            if !isPass {
-                let revoked = try await latest(product.id, matching: { $0.revocationDate != nil })
-                XCTAssertNotNil(revoked, "Refund did not propagate within 5 seconds")
-            }
+            let revoked = try await latest(product.id, matching: { $0.revocationDate != nil })
+            XCTAssertNotNil(revoked, "Refund did not propagate within 5 seconds")
         }
     }
 }

@@ -1,5 +1,5 @@
 <resources>
-    <string name="home_your_space">Your space</string>
+    <string name="home_your_space">Focus</string>
     <string name="home_new_rule">+ New rule</string>
     <string name="home_scheduled">Scheduled</string>
     <string name="home_starts_at">Starts at %1$s</string>
