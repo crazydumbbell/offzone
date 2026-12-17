@@ -1,4 +1,4 @@
-# App Store Connect ASO / SEO Listings (10 Locales · Offzone 3.0.1)
+# App Store Connect ASO / SEO Listings (10 Locales · Offzone 3.1.0)
 
 ## `en-US`
 
@@ -6,7 +6,7 @@
 - **Subtitle (28/30)**: `Deep Lock, Limits & Pomodoro`
 - **Keywords (100/100)**: `schedule,timer,social,routine,distraction,study,detox,habit,location,journal,phone,scroll,sleep,work`
 - **Promotional Text (158/170)**: Stop tapping Ignore Limit. 14 days full access with no card, permanent free tier, or Pro Annual $29.99/yr (~$2.50/mo, save 50%). Deep Lock, limits & Pomodoro.
-- **What’s New**: Offzone 3.0.1 hardens sign-in, trial expiry, and shield reliability, introduces the permanent Day 15+ free tier (1 Flexible rule, 25-min timer, free Restore access), sets place triggers off by default, and keeps Deep Lock, VPN-free daily limits, and Pomodoro 25/5, 50/10 & 90/15 ready across iOS and Android.
+- **What’s New**: Offzone 3.1.0 hardens sign-in, trial expiry, and shield reliability, introduces the permanent Day 15+ free tier (1 Flexible rule, 25-min timer, free Restore access), sets place triggers off by default, and keeps Deep Lock, VPN-free daily limits, and Pomodoro 25/5, 50/10 & 90/15 ready across iOS and Android.
 
 ### Description (2961/4000)
 
@@ -41,7 +41,7 @@ Privacy Policy: https://offzone.app/privacy/
 - **Subtitle (20/30)**: `완전 잠금 · 하루 제한 · 뽀모도로`
 - **Keywords (94/100)**: `공부,앱잠금,폰잠금,웹사이트,포모도로,사용시간,시간관리,화면제한,스마트폰중독,디지털디톡스,방해금지,습관,루틴,회고,몰입,수험생,위치,자기관리,SNS,계획,업무,독서,수면`
 - **Promotional Text (99/170)**: 14일 무카드 전체 체험 뒤 영구 무료 기본 기능(규칙 1개·25분 타이머) 또는 Pro 연간 $29.99(월 약 $2.50, 50% 절약). VPN 없는 완전 잠금과 뽀모도로.
-- **What’s New**: Offzone 3.0.1은 로그인·만료 처리와 차단 화면 안정성을 다듬고, 15일 차 이후 영구 무료(자유 해제 규칙 1개·25분 타이머·무료 복구)와 장소 기본 꺼짐을 반영했어요. 완전 잠금, VPN 없는 하루 제한, 뽀모도로 25/5·50/10·90/15를 iOS·Android 한 계정으로 이용해 보세요.
+- **What’s New**: Offzone 3.1.0은 로그인·만료 처리와 차단 화면 안정성을 다듬고, 15일 차 이후 영구 무료(자유 해제 규칙 1개·25분 타이머·무료 복구)와 장소 기본 꺼짐을 반영했어요. 완전 잠금, VPN 없는 하루 제한, 뽀모도로 25/5·50/10·90/15를 iOS·Android 한 계정으로 이용해 보세요.
 
 ### Description (1678/4000)
 
@@ -76,7 +76,7 @@ Privacy Policy: https://offzone.app/privacy/
 - **Subtitle (16/30)**: `完全ロック・1日上限・ポモドーロ`
 - **Keywords (97/100)**: `スマホ依存,勉強,SNS,使いすぎ防止,習慣,受験,作業,時間管理,ふりかえり,記録,位置情報,ウェブサイト,デジタルデトックス,先延ばし,ルーティン,遮断,計画,読書,資格,自習,スケジュール`
 - **Promotional Text (76/170)**: 14日間全機能無料・カード不要。15日目以降も永続無料枠つき、Pro年額$29.99（月約$2.50・50%お得）。VPN不要の完全ロックとポモドーロ。
-- **What’s New**: Offzone 3.0.1ではログイン・体験終了処理とシールドの安定性を改善し、15日目以降の永続無料枠（いつでも解除ルール1件・25分タイマー・無料復元）と場所条件の初期オフに対応しました。完全ロック・VPN不要の1日上限・ポモドーロをiOSとAndroidでご利用いただけます。
+- **What’s New**: Offzone 3.1.0ではログイン・体験終了処理とシールドの安定性を改善し、15日目以降の永続無料枠（いつでも解除ルール1件・25分タイマー・無料復元）と場所条件の初期オフに対応しました。完全ロック・VPN不要の1日上限・ポモドーロをiOSとAndroidでご利用いただけます。
 
 ### Description (1400/4000)
 
@@ -111,7 +111,7 @@ Privacy Policy: https://offzone.app/privacy/
 - **Subtitle (17/30)**: `深度锁定 · 每日限额 · 番茄钟`
 - **Keywords (94/100)**: `App锁,应用锁,网站,自律,戒手机,防沉迷,学习,工作,备考,考研,复盘,习惯,时间管理,手机控,位置,数字排毒,自控,日记,规划,社交,作息,自习,极简,拖延症,分心,学生,办公,睡眠`
 - **Promotional Text (78/170)**: 14天免卡完整体验，之后保留永久免费版，或选 Pro 年付 $29.99/年（约 $2.50/月，省 50%）。深度锁定、免 VPN 每日限额与番茄钟合一。
-- **What’s New**: Offzone 3.0.1 优化了登录、到期提示与屏蔽稳定性，新增第 15 天起永久免费基础版（1 条随时解除规则、25 分钟计时与免费恢复），并将新建规则的地点开关设为默认关闭。
+- **What’s New**: Offzone 3.1.0 优化了登录、到期提示与屏蔽稳定性，新增第 15 天起永久免费基础版（1 条随时解除规则、25 分钟计时与免费恢复），并将新建规则的地点开关设为默认关闭。
 
 ### Description (1234/4000)
 
@@ -146,7 +146,7 @@ Privacy Policy: https://offzone.app/privacy/
 - **Subtitle (17/30)**: `深度鎖定 · 每日上限 · 番茄鐘`
 - **Keywords (94/100)**: `鎖手機,上鎖,網站,戒手機,防沉迷,讀書,學習,自律,習慣,工作,考試,備考,時間管理,回顧,日誌,位置,專心,阻擋,數位排毒,規劃,社群,作息,自習,拖延症,分心,學生,辦公,極簡,睡眠`
 - **Promotional Text (79/170)**: 14 天免卡完整體驗，之後保留永久免費版，或選 Pro 年訂 $29.99/年（約 $2.50/月，省 50%）。深度鎖定、免 VPN 每日上限與番茄鐘合一。
-- **What’s New**: Offzone 3.0.1 強化了登入、到期引導與封鎖穩定性，加入第 15 天起永久免費基礎版（1 條隨時解除規則、25 分鐘計時與免費恢復），並將新規則的地點選項改為預設關閉。
+- **What’s New**: Offzone 3.1.0 強化了登入、到期引導與封鎖穩定性，加入第 15 天起永久免費基礎版（1 條隨時解除規則、25 分鐘計時與免費恢復），並將新規則的地點選項改為預設關閉。
 
 ### Description (1247/4000)
 
@@ -181,7 +181,7 @@ Privacy Policy: https://offzone.app/privacy/
 - **Subtitle (28/30)**: `Bloqueo total, Límites, Foco`
 - **Keywords (97/100)**: `bloquear,web,pantalla,temporizador,pomodoro,estudio,hábito,rutina,detox,lugar,diario,tiempo,sueño`
 - **Promotional Text (157/170)**: Deja de pulsar Ignorar límite. 14 días gratis sin tarjeta, nivel gratis permanente o Pro Anual $29.99/año (~$2.50/mes, ahorra 50%). Bloqueo total y Pomodoro.
-- **What’s New**: Offzone 3.0.1 mejora la estabilidad de inicio de sesión, vencimiento y pantallas de bloqueo, añade el nivel gratis permanente desde el día 15 (1 regla Flexible, temporizador de 25 min y rescate gratis) y deja la ubicación desactivada por defecto.
+- **What’s New**: Offzone 3.1.0 mejora la estabilidad de inicio de sesión, vencimiento y pantallas de bloqueo, añade el nivel gratis permanente desde el día 15 (1 regla Flexible, temporizador de 25 min y rescate gratis) y deja la ubicación desactivada por defecto.
 
 ### Description (2793/4000)
 
@@ -216,7 +216,7 @@ Política de privacidad: https://offzone.app/privacy/
 - **Subtitle (30/30)**: `Verrou strict, Limites & Focus`
 - **Keywords (95/100)**: `bloquer,site,minuteur,pomodoro,étude,habitude,routine,détox,distraction,lieu,journal,temps,nuit`
 - **Promotional Text (159/170)**: Ne contournez plus vos limites. 14 jours complets sans carte, offre gratuite durable ou Pro Annuel 29,99 $/an (~2,50 $/mois, -50 %). Verrou strict et Pomodoro.
-- **What’s New**: Offzone 3.0.1 fiabilise la connexion, la fin d’essai et les écrans de blocage, ajoute l’accès gratuit permanent dès le 15e jour (1 règle Flexible, minuteur 25 min et secours gratuit) et désactive la localisation par défaut.
+- **What’s New**: Offzone 3.1.0 fiabilise la connexion, la fin d’essai et les écrans de blocage, ajoute l’accès gratuit permanent dès le 15e jour (1 règle Flexible, minuteur 25 min et secours gratuit) et désactive la localisation par défaut.
 
 ### Description (2831/4000)
 
@@ -251,7 +251,7 @@ Politique de confidentialité : https://offzone.app/privacy/
 - **Subtitle (29/30)**: `Strikte Sperre, Limit & Timer`
 - **Keywords (93/100)**: `sperren,website,ablenkung,konzentration,pomodoro,lernen,routine,detox,zeitplan,handy,ort,ruhe`
 - **Promotional Text (157/170)**: Schluss mit „Limit ignorieren“. 14 Tage gratis ohne Karte, Gratis-Basis oder Pro Jahresabo $29.99/Jahr (~$2.50/Mon., 50 % sparen). Strikte Sperre & Pomodoro.
-- **What’s New**: Offzone 3.0.1 stabilisiert Anmeldung, Testzeit-Ende und Sperrbildschirme, führt die dauerhafte Gratis-Basis ab Tag 15 ein (1 Flexible Regel, 25-Min-Timer, kostenlose Freigabe) und deaktiviert Ortsregeln standardmäßig.
+- **What’s New**: Offzone 3.1.0 stabilisiert Anmeldung, Testzeit-Ende und Sperrbildschirme, führt die dauerhafte Gratis-Basis ab Tag 15 ein (1 Flexible Regel, 25-Min-Timer, kostenlose Freigabe) und deaktiviert Ortsregeln standardmäßig.
 
 ### Description (2768/4000)
 
@@ -286,7 +286,7 @@ Datenschutzerklärung: https://offzone.app/privacy/
 - **Subtitle (29/30)**: `Bloqueio Total, Limite & Foco`
 - **Keywords (95/100)**: `bloquear,site,tela,aplicativos,distração,pomodoro,estudo,hábito,rotina,detox,timer,local,diário`
 - **Promotional Text (154/170)**: Pare de ignorar limites. 14 dias grátis sem cartão, base grátis permanente ou Pro Anual US$ 29,99/ano (~US$ 2,50/mês, 50% off). Bloqueio total e Pomodoro.
-- **What’s New**: O Offzone 3.0.1 reforça login, fim do teste e estabilidade dos bloqueios, traz a base gratuita permanente a partir do dia 15 (1 regra Flexível, timer de 25 min e resgate grátis) e deixa o local desligado por padrão.
+- **What’s New**: O Offzone 3.1.0 reforça login, fim do teste e estabilidade dos bloqueios, traz a base gratuita permanente a partir do dia 15 (1 regra Flexível, timer de 25 min e resgate grátis) e deixa o local desligado por padrão.
 
 ### Description (2731/4000)
 
@@ -321,7 +321,7 @@ Política de Privacidade: https://offzone.app/privacy/
 - **Subtitle (28/30)**: `Blocco Totale, Limiti, Timer`
 - **Keywords (100/100)**: `orari,siti,schermo,concentrazione,pomodoro,studio,abitudine,routine,detox,luogo,diario,lavoro,social`
 - **Promotional Text (155/170)**: Basta toccare Ignora limite. 14 giorni gratis senza carta, piano gratis permanente o Pro Annuale $29.99/anno (~$2.50/mese, -50%). Blocco totale e Pomodoro.
-- **What’s New**: Offzone 3.0.1 migliora stabilità di accesso, fine prova e schermate di blocco, introduce il piano gratis permanente dal giorno 15 (1 regola Flessibile, timer 25 min e ripristino gratis) e imposta il luogo su disattivato di default.
+- **What’s New**: Offzone 3.1.0 migliora stabilità di accesso, fine prova e schermate di blocco, introduce il piano gratis permanente dal giorno 15 (1 regola Flessibile, timer 25 min e ripristino gratis) e imposta il luogo su disattivato di default.
 
 ### Description (2756/4000)
 

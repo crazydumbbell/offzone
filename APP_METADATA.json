@@ -1,5 +1,5 @@
 {
-  "metadata_version": "3.0.1",
+  "metadata_version": "3.1.0",
   "updated_at": "2026-12-18",
   "languages": [
     "en-US",
@@ -25,8 +25,8 @@
   },
   "product": {
     "working_name": "Offzone",
-    "version": "3.0.1",
-    "build": "16",
+    "version": "3.1.0",
+    "build": "17",
     "stage": "v3_0_1_unified_release",
     "app_store_release_verified": false,
     "category_proposed": "Productivity",
@@ -662,7 +662,7 @@
       "세계 최초·유일한 공간 차단 앱"
     ],
     "primary_locale": "en-US",
-    "alignment_note": "Synced to Offzone 3.0.1 (16) P5: Annual-first Pro ($29.99/yr, save 50%) with $89.99 Lifetime (3x annual), 14-day no-card starter + Day 15+ Free Forever floor (1 Flexible rule, 25-min timer, free Restore access), GPS off by default (Android 1 active 150 m place zone, iOS-only app-removal protection), multi-weight typography + Night Sanctuary dark mode, 6 spring motion tokens (120fps), and com.exchip.roomdns.pro.lifetime.",
+    "alignment_note": "Synced to Offzone 3.1.0 (17) P5: Annual-first Pro ($29.99/yr, save 50%) with $89.99 Lifetime (3x annual), 14-day no-card starter + Day 15+ Free Forever floor (1 Flexible rule, 25-min timer, free Restore access), GPS off by default (Android 1 active 150 m place zone, iOS-only app-removal protection), multi-weight typography + Night Sanctuary dark mode, 6 spring motion tokens (120fps), and com.exchip.roomdns.pro.lifetime.",
     "ja-JP": {
       "name": "Offzone: アプリ制限・集中タイマー",
       "subtitle": "完全ロック・1日上限・ポモドーロ",

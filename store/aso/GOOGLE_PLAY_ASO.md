@@ -1,10 +1,10 @@
-# Google Play Store ASO / SEO Listings (10 Locales · Offzone 3.0.1)
+# Google Play Store ASO / SEO Listings (10 Locales · Offzone 3.1.0)
 
 ## `en-US`
 
 - **App Name (28/30)**: `Offzone: App Blocker & Focus`
 - **Short Description (75/80)**: Deep Lock & Pomodoro. 14d free no card, free tier, or $29.99/yr (save 50%).
-- **Release Notes (212/500)**: Offzone 3.0.1 fixes Android startup initialization, hardens sign-in and trial expiry, adds the permanent Day 15+ free tier (1 Flexible rule, 25-min timer, free Restore access), and defaults place triggers to OFF.
+- **Release Notes (212/500)**: Offzone 3.1.0 fixes Android startup initialization, hardens sign-in and trial expiry, adds the permanent Day 15+ free tier (1 Flexible rule, 25-min timer, free Restore access), and defaults place triggers to OFF.
 
 ### Full Description (3229/4000)
 
@@ -37,7 +37,7 @@ Privacy Policy: https://offzone.app/privacy/
 
 - **App Name (22/30)**: `Offzone: 앱 차단 · 집중 타이머`
 - **Short Description (61/80)**: VPN 없는 완전 잠금·뽀모도로. 14일 무카드 무료, 영구 무료 기본 기능, 연 $29.99(50% 절약).
-- **Release Notes (105/500)**: Offzone 3.0.1은 실행 초기화·로그인·만료 처리를 안정화하고, 15일 차 이후 영구 무료 기본 기능(자유 해제 규칙 1개·25분 타이머·무료 복구)과 장소 기본 꺼짐을 반영했어요.
+- **Release Notes (105/500)**: Offzone 3.1.0은 실행 초기화·로그인·만료 처리를 안정화하고, 15일 차 이후 영구 무료 기본 기능(자유 해제 규칙 1개·25분 타이머·무료 복구)과 장소 기본 꺼짐을 반영했어요.
 
 ### Full Description (1736/4000)
 
@@ -70,7 +70,7 @@ Privacy Policy: https://offzone.app/privacy/
 
 - **App Name (21/30)**: `Offzone: アプリ制限・集中タイマー`
 - **Short Description (46/80)**: VPN不要の完全ロック＆ポモドーロ。14日無料・永続無料枠・年額$29.99(50%お得)。
-- **Release Notes (101/500)**: Offzone 3.0.1ではAndroid起動時の初期化エラーとログイン・期限切れ処理を修正し、15日目以降の永続無料枠（通常ルール1件・25分タイマー・無料復元）と場所条件の初期オフに対応しました。
+- **Release Notes (101/500)**: Offzone 3.1.0ではAndroid起動時の初期化エラーとログイン・期限切れ処理を修正し、15日目以降の永続無料枠（通常ルール1件・25分タイマー・無料復元）と場所条件の初期オフに対応しました。
 
 ### Full Description (1496/4000)
 
@@ -103,7 +103,7 @@ Androidの権限と開示事項
 
 - **App Name (18/30)**: `Offzone: 应用屏蔽与专注计时`
 - **Short Description (43/80)**: 免VPN深度锁定与番茄钟。14天免卡免费，永久免费版，或年付$29.99(省50%)。
-- **Release Notes (99/500)**: Offzone 3.0.1 修复了 Android 启动初始化问题并加固登录与到期流程，新增第 15 天起永久免费基础版（1 条随时解除规则、25 分钟计时、免费恢复），且新建规则默认关闭地点开关。
+- **Release Notes (99/500)**: Offzone 3.1.0 修复了 Android 启动初始化问题并加固登录与到期流程，新增第 15 天起永久免费基础版（1 条随时解除规则、25 分钟计时、免费恢复），且新建规则默认关闭地点开关。
 
 ### Full Description (1298/4000)
 
@@ -136,7 +136,7 @@ Android 权限与服务说明
 
 - **App Name (19/30)**: `Offzone: App封鎖與專注計時`
 - **Short Description (43/80)**: 免VPN深度鎖定與番茄鐘。14天免卡免費，永久免費版，或年訂$29.99(省50%)。
-- **Release Notes (96/500)**: Offzone 3.0.1 修正 Android 啟動初始化問題並強化登入與到期流程，新增第 15 天起永久免費基礎版（1 條隨時解除規則、25 分鐘計時、免費恢復），新規則預設關閉地點開關。
+- **Release Notes (96/500)**: Offzone 3.1.0 修正 Android 啟動初始化問題並強化登入與到期流程，新增第 15 天起永久免費基礎版（1 條隨時解除規則、25 分鐘計時、免費恢復），新規則預設關閉地點開關。
 
 ### Full Description (1336/4000)
 
@@ -169,7 +169,7 @@ Android 權限與服務揭露
 
 - **App Name (27/30)**: `Offzone: Bloqueador de Apps`
 - **Short Description (77/80)**: Bloqueo total y Pomodoro sin VPN. 14d gratis, nivel fijo o $29.99/año (-50%).
-- **Release Notes (216/500)**: Offzone 3.0.1 corrige el inicio en Android, refuerza el inicio de sesión y vencimiento, añade el nivel gratis permanente desde el día 15 (1 regla Flexible, timer 25 min y rescate gratis) y apaga el lugar por defecto.
+- **Release Notes (216/500)**: Offzone 3.1.0 corrige el inicio en Android, refuerza el inicio de sesión y vencimiento, añade el nivel gratis permanente desde el día 15 (1 regla Flexible, timer 25 min y rescate gratis) y apaga el lugar por defecto.
 
 ### Full Description (2845/4000)
 
@@ -202,7 +202,7 @@ Política de privacidad: https://offzone.app/privacy/
 
 - **App Name (25/30)**: `Offzone : Bloqueur d’apps`
 - **Short Description (79/80)**: Verrou strict & Pomodoro sans VPN. 14j gratuits, base fixe ou 29,99$/an (-50%).
-- **Release Notes (214/500)**: Offzone 3.0.1 corrige le démarrage Android, fiabilise connexion et fin d’essai, ajoute l’accès gratuit permanent dès le 15e jour (1 règle Flexible, minuteur 25 min, secours gratuit) et désactive le lieu par défaut.
+- **Release Notes (214/500)**: Offzone 3.1.0 corrige le démarrage Android, fiabilise connexion et fin d’essai, ajoute l’accès gratuit permanent dès le 15e jour (1 règle Flexible, minuteur 25 min, secours gratuit) et désactive le lieu par défaut.
 
 ### Full Description (3028/4000)
 
@@ -235,7 +235,7 @@ Politique de confidentialité : https://offzone.app/privacy/
 
 - **App Name (28/30)**: `Offzone: App-Blocker & Fokus`
 - **Short Description (78/80)**: Strikte Sperre & Pomodoro ohne VPN. 14T gratis, Gratis-Basis, $29.99/J (-50%).
-- **Release Notes (224/500)**: Offzone 3.0.1 behebt den Android-Startabsturz, stärkt Anmeldung und Testzeit-Ende, ergänzt die dauerhafte Gratis-Basis ab Tag 15 (1 Flexible Regel, 25-Min-Timer, kostenlose Freigabe) und deaktiviert Ortsregeln standardmäßig.
+- **Release Notes (224/500)**: Offzone 3.1.0 behebt den Android-Startabsturz, stärkt Anmeldung und Testzeit-Ende, ergänzt die dauerhafte Gratis-Basis ab Tag 15 (1 Flexible Regel, 25-Min-Timer, kostenlose Freigabe) und deaktiviert Ortsregeln standardmäßig.
 
 ### Full Description (2881/4000)
 
@@ -268,7 +268,7 @@ Datenschutzerklärung: https://offzone.app/privacy/
 
 - **App Name (27/30)**: `Offzone: Bloqueador de Apps`
 - **Short Description (78/80)**: Bloqueio total e Pomodoro sem VPN. 14d grátis, base fixa ou $29,99/ano (-50%).
-- **Release Notes (217/500)**: Offzone 3.0.1 corrige a inicialização no Android, reforça login e fim do teste, adiciona a base gratuita permanente a partir do dia 15 (1 regra Flexível, timer de 25 min e resgate grátis) e desliga o local por padrão.
+- **Release Notes (217/500)**: Offzone 3.1.0 corrige a inicialização no Android, reforça login e fim do teste, adiciona a base gratuita permanente a partir do dia 15 (1 regra Flexível, timer de 25 min e resgate grátis) e desliga o local por padrão.
 
 ### Full Description (2782/4000)
 
@@ -301,7 +301,7 @@ Política de Privacidade: https://offzone.app/privacy/
 
 - **App Name (27/30)**: `Offzone: Blocca App e Focus`
 - **Short Description (79/80)**: Blocco totale e Pomodoro senza VPN. 14g gratis, piano fisso, $29.99/anno (-50%)
-- **Release Notes (211/500)**: Offzone 3.0.1 risolve l’avvio su Android, migliora accesso e fine prova, introduce il piano gratis permanente dal giorno 15 (1 regola Flessibile, timer 25 min, ripristino gratis) e disattiva il luogo di default.
+- **Release Notes (211/500)**: Offzone 3.1.0 risolve l’avvio su Android, migliora accesso e fine prova, introduce il piano gratis permanente dal giorno 15 (1 regola Flessibile, timer 25 min, ripristino gratis) e disattiva il luogo di default.
 
 ### Full Description (2868/4000)
 

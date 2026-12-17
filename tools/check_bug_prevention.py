@@ -383,7 +383,7 @@ def check_invariants() -> List[InvariantResult]:
         m = re.search(r'"softwareVersion"\s*:\s*"([^"]+)"', txt)
         if m:
             docs_versions[str(p.relative_to(ROOT))] = m.group(1)
-    stale_versions = {k: v for k, v in docs_versions.items() if v != "3.0.1"}
+    stale_versions = {k: v for k, v in docs_versions.items() if v != "3.1.0"}
     broken_links = check_docs_local_links()
     stale_offzone_price_hits: List[str] = []
     for rel in ("docs/index.html", "docs/pricing/index.html", "docs/about/index.html", "docs/support/index.html", "docs/llms.txt", "docs/llms-full.txt", "APP_GRAPH.json"):
@@ -391,7 +391,7 @@ def check_invariants() -> List[InvariantResult]:
             stale_offzone_price_hits.append(rel)
     results.append(InvariantResult(
         "BPR-10",
-        "All docs/ SoftwareApplication schemas must report 3.0.1 with zero broken local links and synced $89.99 Lifetime pricing",
+        "All docs/ SoftwareApplication schemas must report 3.1.0 with zero broken local links and synced $89.99 Lifetime pricing",
         "Web",
         len(docs_versions) == 22 and not stale_versions and not broken_links and not stale_offzone_price_hits,
         f"checked={len(docs_versions)} schema pages, stale={stale_versions}, broken_local_links={len(broken_links)}, stale_39_99={stale_offzone_price_hits}",
@@ -1155,7 +1155,7 @@ def main() -> int:
         args.json_out.parent.mkdir(parents=True, exist_ok=True)
         args.json_out.write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
-    print("=== OFFZONE BUG PREVENTION & PERSONA CI CHECKER (v3.0.1 b16) ===")
+    print("=== OFFZONE BUG PREVENTION & PERSONA CI CHECKER (v3.1.0 b17) ===")
     print(f"Invariants: {passed_count}/{len(invariants)} PASS ({failed_count} FAIL)")
     for inv in invariants:
         mark = "PASS" if inv.passed else "FAIL"

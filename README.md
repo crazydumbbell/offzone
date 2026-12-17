@@ -1,6 +1,6 @@
 # Offzone
 
-Offzone 3.0.1 (`Offzone: App Blocker & Focus`, `3.0.1 (16)`) is a Deep Lock and Pomodoro app blocker for iOS 18+ (SwiftUI, Apple Screen Time) and Android 8.0+ (Kotlin, Jetpack Compose, AccessibilityService, optional Usage Access), backed by Firebase Functions and RevenueCat — with no local VPN and no $99/yr subscription trap.
+Offzone 3.0.1 (`Offzone: App Blocker & Focus`, `3.1.0 (17)`) is a Deep Lock and Pomodoro app blocker for iOS 18+ (SwiftUI, Apple Screen Time) and Android 8.0+ (Kotlin, Jetpack Compose, AccessibilityService, optional Usage Access), backed by Firebase Functions and RevenueCat — with no local VPN and no $99/yr subscription trap.
 
 ## What Offzone 3.0.1 Includes
 

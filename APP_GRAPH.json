@@ -21,8 +21,8 @@
     "manual_test_implemented": false,
     "essential_exclusions_implemented": false,
     "visual_direction": "butter_ink_nook_cat_suit_native",
-    "presentation_revision": "v3.0.1-2026-12-11",
-    "presentation_change_scope": "Offzone 3.0.0 (15) across iOS 18+ and Android 8.0+: 3-tab UI (Focus, Rules, Insights), concurrent 10-slot multi-rule engine with strictest lock precedence (Deep Lock > 45s delay > Flexible), daily app limits without local VPN (DeviceActivityEvent / optional UsageStatsManager), Pomodoro 25/5, 50/10, 90/15 cycles + 15/25/50/90 min blocks, 4 1-tap smart templates, local 7-day insights + embedded weekly plan and daily journal, 14-day free starter access, and Nook Cat mascot.",
+    "presentation_revision": "v3.1.0-2026-12-11",
+    "presentation_change_scope": "Offzone 3.1.0 (17) across iOS 18+ and Android 8.0+: 3-tab UI (Focus, Rules, Insights), concurrent 10-slot multi-rule engine with strictest lock precedence (Deep Lock > 45s delay > Flexible), daily app limits without local VPN (DeviceActivityEvent / optional UsageStatsManager), Pomodoro 25/5, 50/10, 90/15 cycles + 15/25/50/90 min blocks, 4 1-tap smart templates, local 7-day insights + embedded weekly plan and daily journal, 14-day free starter access, and Nook Cat mascot.",
     "onboarding_offer_sequence": "iOS and Android: 14-day free starter access from first launch with no upfront sign-in or card; from day 15 onward, users keep permanent Free basics (1 active Flexible rule, 25 min timer, always-free emergency Restore, saved journal read/export/delete) or unlock Offzone Pro (Monthly $4.99, Annual $29.99, one-time Lifetime $89.99) for Deep Lock, 45s delay, up to 10 concurrent rules, Pomodoro cycles, optional 150 m place zones, and journal writing.",
     "account_purchase_configuration": "Firebase Apple auth/Firestore/Functions configured; Blaze and both purchase functions deployed ACTIVE; RC catalog configured; client product/balance/spend/retry and locked same-session release implemented behind a false readiness gate; device validation and stale-session compensation pending",
     "place_activation": "MapKit place selection; uncertainty-aware location confirmation; explicit Start focus per schedule occurrence; NFC removed with decode-only compatibility"
@@ -31,7 +31,7 @@
     "Extensions/DeviceActivityMonitor/DeviceActivityMonitorExtension.swift": "f442ae1e4fceaf388bedb22cb426d2a7f07220af863c4bb848aeb6878d58d082",
     "Extensions/ShieldAction/ShieldActionExtension.swift": "2fa66bb0440776bc7100b2be6bdab855697834514e008794bf66cc9a8b9326df",
     "Extensions/ShieldConfiguration/ShieldConfigurationExtension.swift": "2be005830f03ccb479108f6e38e3085b2e73095405785524fe706583019770f7",
-    "RoomDNS.xcodeproj/project.pbxproj": "e28621e07fdf82145ad1c6feba16a15b195e40e9c8488491cf2163e469c6cbae",
+    "RoomDNS.xcodeproj/project.pbxproj": "a26f8b235ca899244404bd006832df1b5e71ea65862c9fbd637de71654d27efc",
     "RoomDNS/App/AppModel.swift": "ddc94ee60510f0860fdebe6e7977f41efdef0349383645fb376be5b2cf543cc8",
     "RoomDNS/App/ContentView.swift": "8fa9c19e5ea4a6a9adf88b6ef62b7a1cf2b9614b1e8c45f72ca9f209a86db6e8",
     "RoomDNS/App/RoomDNSApp.swift": "671045ebd68a492914a00ae69a98437967b635806697f1b697189cb927bc7b65",
@@ -88,7 +88,7 @@
     "android/app/src/main/res/values-ko/pro_paywall.xml": "8b6f5fe74675017b5facbad6731aa669a6e069423ce1749a38a07b4d5e941d43",
     "android/app/src/main/res/values/journal_parity.xml": "6f2ce74c1802ca8365e51ba7c1c114b6a1372a0c90135737902c33f92aac31ad",
     "android/app/src/main/res/values-ko/journal_parity.xml": "d3ff71f5730c0c611cd9bdb996bbb7944b6f717a99ee4c3abbc9e1e44611d094",
-    "store/aso/listings.json": "cf6f16db28bddddf7af175b04fa52c614ad0371aef39206ab6482708cb7de939",
+    "store/aso/listings.json": "957492a8dc2655c09e2c98910b434454ad0374714928252db3f3fe8c255c2b3d",
     "android/app/src/main/java/com/exchip/offzone/ProAccessGate.kt": "bcf602eebd8961687cc650c140307d3ed0610d0a4799092dff908d30b1b8cc22",
     "android/app/src/main/java/com/exchip/offzone/UsageLimitTracker.kt": "e526441398038cc06b5305425050cb7fe5604378173235178fac9eccacbeea7c"
   },
