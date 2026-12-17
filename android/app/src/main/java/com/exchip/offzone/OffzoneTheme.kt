@@ -89,7 +89,7 @@ internal val DarkOffzonePalette = OffzonePalette(
     inkMuted = Color(0xFFA3AFA5),
     surface = Color(0xFF1A231D),         // Pine Charcoal
     surfaceElevated = Color(0xFF233227), // Muted Pine
-    surfaceAttention = Color(0xFF2E2718),// Warm Amber Dark
+    surfaceAttention = Color(0xFF252B1E),// Muted Moss Amber (harmonizes with Night Sanctuary)
     warning = Color(0xFFE2B56D),         // 8.0:1+ on Deep Moss
     pineLine = Color(0xFF9BC29E).copy(alpha = 0.34f),
     pineHairline = Color(0xFF9BC29E).copy(alpha = 0.18f),

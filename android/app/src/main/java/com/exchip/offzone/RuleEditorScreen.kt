@@ -216,7 +216,7 @@ internal fun LockModeCompactPill(
                 maxLines = 1,
                 softWrap = false,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = false),
+                modifier = Modifier.weight(1f),
             )
             Text("▾", style = MaterialTheme.typography.bodySmall, color = InkMuted)
         }

@@ -51,6 +51,7 @@
 		9B32582F9D0EB0FF40627420 /* ProPaywallView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5B28352F05B57F58AD5B2BA1 /* ProPaywallView.swift */; };
 		F913FBA478A584BB0C78409B /* ProPaywallMotion.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5B05868AD2013BD8ADC5CE23 /* ProPaywallMotion.swift */; };
 		69697D3FBDD1BD0448B273C9 /* ProPlansTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 82B1FF037A5148E91694F72E /* ProPlansTests.swift */; };
+		A20000000000000000000001 /* OffzonePersonaUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000002 /* OffzonePersonaUITests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -81,6 +82,13 @@
 			proxyType = 1;
 			remoteGlobalIDString = F353EBB634E2FC5A45F8D48D;
 			remoteInfo = RoomDNSMonitor;
+		};
+		A20000000000000000000003 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A855A7AD3E1571D5A5AC9978 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 8518AE2F2E7485F183A35CE7;
+			remoteInfo = RoomDNS;
 		};
 /* End PBXContainerItemProxy section */
 
@@ -161,6 +169,8 @@
 		5B28352F05B57F58AD5B2BA1 /* ProPaywallView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProPaywallView.swift; sourceTree = "<group>"; };
 		5B05868AD2013BD8ADC5CE23 /* ProPaywallMotion.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProPaywallMotion.swift; sourceTree = "<group>"; };
 		82B1FF037A5148E91694F72E /* ProPlansTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProPlansTests.swift; sourceTree = "<group>"; };
+		A20000000000000000000002 /* OffzonePersonaUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OffzonePersonaUITests.swift; sourceTree = "<group>"; };
+		A20000000000000000000004 /* RoomDNSUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = RoomDNSUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -201,6 +211,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		FB8B072A323F7A8C540365D7 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A20000000000000000000005 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -293,6 +310,7 @@
 				70F1782D5A400B36F01EE36B /* RoomDNSShieldConfiguration.appex */,
 				4718132686598AA57D677726 /* RoomDNSShieldAction.appex */,
 				9535EDA7130F73F49D05B339 /* RoomDNSTests.xctest */,
+				A20000000000000000000004 /* RoomDNSUITests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -311,6 +329,15 @@
 			path = RoomDNSTests;
 			sourceTree = "<group>";
 		};
+		A20000000000000000000006 /* RoomDNSUITests */ = {
+			isa = PBXGroup;
+			children = (
+				A20000000000000000000002 /* OffzonePersonaUITests.swift */,
+			);
+			name = RoomDNSUITests;
+			path = RoomDNSUITests;
+			sourceTree = "<group>";
+		};
 		CF143FA16E1E804E95C2E78E = {
 			isa = PBXGroup;
 			children = (
@@ -319,6 +346,7 @@
 				1FB2909B6820C10081D49020 /* RoomDNS */,
 				098D48D782E8C91DA2FBD72A /* Extensions */,
 				829979BA93D7C3325CA10E38 /* RoomDNSTests */,
+				A20000000000000000000006 /* RoomDNSUITests */,
 			);
 			sourceTree = "<group>";
 		};
@@ -448,6 +476,24 @@
 			productReference = 9535EDA7130F73F49D05B339 /* RoomDNSTests.xctest */;
 			productType = "com.apple.product-type.bundle.unit-test";
 		};
+		A2000000000000000000000A /* RoomDNSUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A2000000000000000000000D /* Build configuration list for PBXNativeTarget "RoomDNSUITests" */;
+			buildPhases = (
+				A20000000000000000000008 /* Sources */,
+				A20000000000000000000005 /* Frameworks */,
+				A20000000000000000000007 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				A20000000000000000000009 /* PBXTargetDependency */,
+			);
+			name = RoomDNSUITests;
+			productName = RoomDNSUITests;
+			productReference = A20000000000000000000004 /* RoomDNSUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -456,6 +502,11 @@
 			attributes = {
 				LastSwiftUpdateCheck = 2660;
 				LastUpgradeCheck = 2660;
+				TargetAttributes = {
+					A2000000000000000000000A = {
+						TestTargetID = 8518AE2F2E7485F183A35CE7;
+					};
+				};
 			};
 			buildConfigurationList = 8CFB312B47E66D4FBE1FC942 /* Build configuration list for PBXProject "RoomDNS" */;
 			compatibilityVersion = "Xcode 3.2";
@@ -487,6 +538,7 @@
 				7295A99C78CAD24D461F657A /* RoomDNSShieldConfiguration */,
 				B1C57425735C00BE1528E298 /* RoomDNSShieldAction */,
 				F6B1837D0EFFB74AF1386C12 /* RoomDNSTests */,
+				A2000000000000000000000A /* RoomDNSUITests */,
 			);
 		};
 /* End PBXProject section */
@@ -535,6 +587,13 @@
 			files = (
 				A15000000000000000000011 /* PrivacyInfo.xcprivacy in Resources */,
 				A10C00000000000000000002 /* Localizable.strings in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A20000000000000000000007 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -598,6 +657,14 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A20000000000000000000008 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A20000000000000000000001 /* OffzonePersonaUITests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -624,6 +691,12 @@
 			name = RoomDNSMonitor;
 			target = F353EBB634E2FC5A45F8D48D /* RoomDNSMonitor */;
 			targetProxy = C60331CA311308CE6BDABACE /* PBXContainerItemProxy */;
+		};
+		A20000000000000000000009 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = RoomDNS;
+			target = 8518AE2F2E7485F183A35CE7 /* RoomDNS */;
+			targetProxy = A20000000000000000000003 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -1025,6 +1098,45 @@
 			};
 			name = Release;
 		};
+		A2000000000000000000000B /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 16;
+				DEVELOPMENT_TEAM = GS2FF7X539;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				MARKETING_VERSION = 3.0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.exchip.roomdns.uitests;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_TARGET_NAME = RoomDNS;
+			};
+			name = Debug;
+		};
+		A2000000000000000000000C /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 16;
+				DEVELOPMENT_TEAM = GS2FF7X539;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				MARKETING_VERSION = 3.0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.exchip.roomdns.uitests;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_TARGET_NAME = RoomDNS;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -1078,6 +1190,15 @@
 			buildConfigurations = (
 				5CC61FC7FCABA0C8CEC2ABFC /* Release */,
 				1A86FA5A8AFEAB8F8FED5A2E /* Debug */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A2000000000000000000000D /* Build configuration list for PBXNativeTarget "RoomDNSUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A2000000000000000000000C /* Release */,
+				A2000000000000000000000B /* Debug */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

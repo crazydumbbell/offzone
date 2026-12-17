@@ -115,7 +115,7 @@ struct RoomPaywallView: View {
                 }
             }
             .safeAreaInset(edge: .top, spacing: 0) {
-                let showExpiredBanner = preview == nil && account.isStarterExpired
+                let showExpiredBanner = account.isStarterExpired
                 let showOutcome = preview == nil && AccountViewPolicy.showsSignInOutcomeBanner(account.signInOutcome)
                 let showAnonymousRestore = preview == nil && account.pendingAnonymousRestoreFound && !account.isSignedIn
                 if activeSessionRestore != nil || preview != nil || showExpiredBanner || showOutcome || showAnonymousRestore {
@@ -317,7 +317,7 @@ private struct PaywallExpiredStarterBanner: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 2) {
             Text(roomString("starter_expired_title"))
                 .font(.suit(.subheadline, weight: .bold))
                 .foregroundStyle(Color.roomInk)
@@ -337,7 +337,8 @@ private struct PaywallExpiredStarterBanner: View {
             }
         }
         .padding(.horizontal, 16)
-        .padding(.vertical, 12)
+        .padding(.top, 10)
+        .padding(.bottom, 2)
         .frame(maxWidth: 560, alignment: .leading)
         .editorialPanel(Color.roomButter, cornerRadius: 16, outlined: false)
         .padding(.horizontal, 24)
@@ -462,8 +463,12 @@ private struct ProFunnelView: View {
     @ViewBuilder private var page: some View {
         switch step {
         case .invite:
-            ProPage(centered: true) {
-                ProInviteHero()
+            ProPage(
+                centered: showsIntroTrialFunnel,
+                spacing: showsIntroTrialFunnel ? 16 : 12,
+                verticalPadding: showsIntroTrialFunnel ? 16 : 8
+            ) {
+                ProInviteHero(compact: !showsIntroTrialFunnel)
                 Text(showsIntroTrialFunnel
                      ? (defaultPlan.trialDays.map { roomString("pro_try_title", ProPlanMath.dayLabel($0)) } ?? roomString(goal.proHeadlineKey))
                      : roomString(goal.proHeadlineKey))
@@ -908,13 +913,15 @@ private struct ProBenefits: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             ForEach(Array(benefits.enumerated()), id: \.offset) { i, benefit in
-                HStack(alignment: .firstTextBaseline, spacing: 14) {
+                HStack(alignment: .firstTextBaseline, spacing: 12) {
                     Image(systemName: "checkmark").foregroundStyle(Color.roomAccent).accessibilityHidden(true)
-                    Text(roomString(benefit)).fixedSize(horizontal: false, vertical: true)
-                }.frame(maxWidth: .infinity, minHeight: 58, alignment: .leading).padding(.vertical, 8)
+                    Text(roomString(benefit))
+                        .font(.suit(.subheadline, weight: .medium))
+                        .fixedSize(horizontal: false, vertical: true)
+                }.frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).padding(.vertical, 8)
                 if i < benefits.count - 1 { Divider().overlay(Color.roomLine) }
             }
-        }.padding(.horizontal, 20).editorialPanel()
+        }.padding(.horizontal, 18).editorialPanel()
     }
 }
 

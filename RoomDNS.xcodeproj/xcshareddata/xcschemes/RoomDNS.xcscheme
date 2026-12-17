@@ -47,6 +47,16 @@
                ReferencedContainer = "container:RoomDNS.xcodeproj">
             </BuildableReference>
          </TestableReference>
+         <TestableReference
+            skipped = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "A2000000000000000000000A"
+               BuildableName = "RoomDNSUITests.xctest"
+               BlueprintName = "RoomDNSUITests"
+               ReferencedContainer = "container:RoomDNS.xcodeproj">
+            </BuildableReference>
+         </TestableReference>
       </Testables>
    </TestAction>
    <LaunchAction

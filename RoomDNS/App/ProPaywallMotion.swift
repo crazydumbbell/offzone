@@ -33,6 +33,7 @@ extension View {
 }
 
 struct ProInviteHero: View {
+    var compact = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
     @State private var entered = false
@@ -50,7 +51,9 @@ struct ProInviteHero: View {
     ]
     var body: some View {
         GeometryReader { geo in
-            let k: CGFloat = min(1.1, max(0.75, geo.size.width / 350))
+            let k: CGFloat = compact
+                ? min(0.58, max(0.44, geo.size.width / 600))
+                : min(1.1, max(0.75, geo.size.width / 350))
             let animating = !reduceMotion && scenePhase == .active
             ZStack {
                 Circle().fill(Color.roomMint).frame(width: 224 * k, height: 224 * k)
@@ -81,7 +84,7 @@ struct ProInviteHero: View {
                         .opacity(entered ? 1 : 0)
                 }
             }.frame(maxWidth: .infinity, maxHeight: .infinity)
-        }.frame(height: 270).accessibilityHidden(true)
+        }.frame(height: compact ? 144 : 270).accessibilityHidden(true)
             .task(id: reduceMotion) {
                 entered = false
                 withAnimation(reduceMotion ? OffzoneMotion.reduced : OffzoneMotion.focalBeat) { entered = true }

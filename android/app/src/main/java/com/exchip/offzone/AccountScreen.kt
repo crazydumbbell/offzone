@@ -471,6 +471,7 @@ private fun AuthOutcomeBanner(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AccountSignInCard(
     store: AccountStore,
@@ -506,10 +507,24 @@ private fun AccountSignInCard(
             }, enabled = !state.busy, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(if (mode == "create") R.string.account_create else R.string.account_signin))
             }
-            TextButton(onClick = { onMode(if (mode == "create") "signin" else "create"); onPassword(""); onConfirmation(""); onMismatch(false) }, enabled = !state.busy) {
-                Text(stringResource(if (mode == "create") R.string.account_signin else R.string.account_create))
+            FlowRow(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                TextButton(
+                    onClick = { onMode(if (mode == "create") "signin" else "create"); onPassword(""); onConfirmation(""); onMismatch(false) },
+                    enabled = !state.busy,
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) {
+                    Text(stringResource(if (mode == "create") R.string.account_signin else R.string.account_create))
+                }
+                TextButton(
+                    onClick = onOpenResetPassword,
+                    enabled = !state.busy,
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) { Text(stringResource(R.string.account_reset)) }
             }
-            TextButton(onClick = onOpenResetPassword, enabled = !state.busy, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.account_reset)) }
         }
     }
 }

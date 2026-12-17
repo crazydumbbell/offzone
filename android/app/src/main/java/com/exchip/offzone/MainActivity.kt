@@ -32,12 +32,14 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -1335,20 +1337,68 @@ private fun FocusTab(
                             }
 
                             if (effectiveLauncherMode == LauncherMode.SINGLE) {
-                                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    FocusSession.durations.forEach { value ->
-                                        val lockedByPro = !ProAccessGate.canUseDuration(value, hasAppAccess)
-                                        OffzoneChip(
-                                            selected = effectiveQuickMinutes == value,
-                                            onClick = {
-                                                if (lockedByPro) onOpenPaywall()
-                                                else quickMinutes = value
-                                            },
-                                        ) {
-                                            Text(
-                                                if (lockedByPro) "${stringResource(R.string.minutes, value)} · Pro"
-                                                else stringResource(R.string.minutes, value),
-                                            )
+                                if (compactLayout && hasAppAccess) {
+                                    Row(
+                                        Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        FocusSession.durations.forEach { value ->
+                                            val selected = effectiveQuickMinutes == value
+                                            val pillInteraction = remember { MutableInteractionSource() }
+                                            val pillScale = rememberTactileScale(pillInteraction, enabled = true)
+                                            Surface(
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .heightIn(min = 48.dp)
+                                                    .tactilePress(pillScale)
+                                                    .clip(RoundedCornerShape(16.dp))
+                                                    .selectable(
+                                                        selected = selected,
+                                                        interactionSource = pillInteraction,
+                                                        indication = null,
+                                                        role = Role.RadioButton,
+                                                        onClick = {
+                                                            haptic.segmentTick()
+                                                            quickMinutes = value
+                                                        },
+                                                    ),
+                                                color = if (selected) Mint else WarmIvory,
+                                                shape = RoundedCornerShape(16.dp),
+                                                border = BorderStroke(if (selected) 1.5.dp else 1.dp, if (selected) Pine else PineLine),
+                                            ) {
+                                                Box(
+                                                    Modifier.padding(horizontal = 4.dp, vertical = 12.dp),
+                                                    contentAlignment = Alignment.Center,
+                                                ) {
+                                                    Text(
+                                                        stringResource(R.string.minutes, value),
+                                                        style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
+                                                        color = Ink,
+                                                        maxLines = 1,
+                                                        softWrap = false,
+                                                        overflow = TextOverflow.Ellipsis,
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                } else {
+                                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        FocusSession.durations.forEach { value ->
+                                            val lockedByPro = !ProAccessGate.canUseDuration(value, hasAppAccess)
+                                            OffzoneChip(
+                                                selected = effectiveQuickMinutes == value,
+                                                onClick = {
+                                                    if (lockedByPro) onOpenPaywall()
+                                                    else quickMinutes = value
+                                                },
+                                            ) {
+                                                Text(
+                                                    if (lockedByPro) "${stringResource(R.string.minutes, value)} · Pro"
+                                                    else stringResource(R.string.minutes, value),
+                                                )
+                                            }
                                         }
                                     }
                                 }
@@ -1434,7 +1484,7 @@ private fun FocusTab(
                                             color = Ink,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
-                                            modifier = Modifier.weight(1f, fill = false),
+                                            modifier = Modifier.weight(1f),
                                         )
                                         Text(
                                             "· ${quickSelected.size}",

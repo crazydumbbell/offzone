@@ -157,7 +157,8 @@ final class AppModel: NSObject, ObservableObject {
         lockMode = active?.effectiveLockMode ?? .flexible
         preventAppRemoval = active?.preventAppRemoval == true
 #if targetEnvironment(simulator)
-        simulatorScreenTimeAuthorized = !state.effectiveRules.isEmpty || state.enabled || !savedRules.isEmpty
+        let previewAuthorized = ProcessInfo.processInfo.arguments.contains("-offzonePreviewAuthorized")
+        simulatorScreenTimeAuthorized = previewAuthorized || !state.effectiveRules.isEmpty || state.enabled || !savedRules.isEmpty
         simulatorSelectionCount = active?.targetCount ?? 0
 #endif
         super.init()

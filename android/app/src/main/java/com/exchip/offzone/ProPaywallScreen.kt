@@ -184,7 +184,7 @@ private fun ExpiredStarterSummaryCard(
         border = BorderStroke(1.dp, PineLine),
         modifier = modifier.fillMaxWidth(),
     ) {
-        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.fillMaxWidth().padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
                 stringResource(R.string.starter_expired_title),
                 style = MaterialTheme.typography.titleMedium,
@@ -1033,6 +1033,11 @@ private fun PaywallUnavailable(
 ) {
     val context = LocalContext.current
     val heading = goalHeadline(OnboardingProfile.goal(context))
+    var retrying by remember { mutableStateOf(false) }
+    LaunchedEffect(account.loadingOfferings) {
+        if (!account.loadingOfferings) retrying = false
+    }
+    val retryInFlight = retrying && account.loadingOfferings
     fun restorePurchases() {
         if (account.verified) store.restorePurchases()
         else onOpenAccount("", false, true)
@@ -1052,15 +1057,18 @@ private fun PaywallUnavailable(
             bottom = {
                 if (store.offersEnabled) {
                     PrimaryButton(
-                        onClick = { store.loadOfferings() },
-                        enabled = !account.busy && !account.loadingOfferings,
+                        onClick = {
+                            retrying = true
+                            store.loadOfferings()
+                        },
+                        enabled = !account.busy && !retryInFlight,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
-                            if (account.loadingOfferings) {
+                            if (retryInFlight) {
                                 CircularProgressIndicator(
                                     modifier = Modifier.size(18.dp),
                                     color = OnPine,
@@ -1106,14 +1114,17 @@ private fun PaywallUnavailable(
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth(),
             )
+            BenefitList()
             Text(
                 stringResource(R.string.account_plans_unavailable),
-                style = MaterialTheme.typography.bodyLarge,
+                style = MaterialTheme.typography.bodyMedium,
                 color = InkMuted,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth(),
             )
-            account.error?.let { Text(it, color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()) }
+            (account.error ?: account.offeringsError)?.let {
+                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+            }
             account.notice?.let { Text(it, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()) }
         }
     }

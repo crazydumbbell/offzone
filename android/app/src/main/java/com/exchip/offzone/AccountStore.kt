@@ -53,6 +53,7 @@ data class AccountState(
     val verified: Boolean = false,
     val busy: Boolean = false,
     val loadingOfferings: Boolean = false,
+    val offeringsError: String? = null,
     val error: String? = null,
     val notice: String? = null,
     val lastAuthOutcome: AuthOutcome? = null,
@@ -177,6 +178,7 @@ class AccountStore(context: Context, firebaseApp: FirebaseApp? = null) {
     private var cachedEntitlementUID: String? = null
     private var identityJob: Job? = null
     private var expiryJob: Job? = null
+    private var offeringsRequests = 0
     private val auth: FirebaseAuth?
     private val db: FirebaseFirestore?
     private val listener = FirebaseAuth.AuthStateListener { identityChanged() }
@@ -387,6 +389,7 @@ class AccountStore(context: Context, firebaseApp: FirebaseApp? = null) {
                     verified = verified,
                     busy = it.busy,
                     loadingOfferings = it.loadingOfferings,
+                    offeringsError = it.offeringsError,
                     error = it.error,
                     notice = it.notice,
                     lastAuthOutcome = if (it.uid == user?.uid) it.lastAuthOutcome else null,
@@ -818,7 +821,14 @@ class AccountStore(context: Context, firebaseApp: FirebaseApp? = null) {
     /** Prices are public, so this skips the busy flag: the first-run funnel must not wait on, or be dropped by, another action (D-50). */
     fun loadOfferings(silent: Boolean = false): Job = scope.launch {
         identityJob?.join()
-        try { loadOffersInternal() } catch (e: Exception) { if (!silent) report(e) }
+        mutable.update { it.copy(offeringsError = null) }
+        try {
+            loadOffersInternal()
+        } catch (e: Exception) {
+            if (!silent && e !is CancellationException) {
+                mutable.update { it.copy(offeringsError = message(errorMessageRes(e))) }
+            }
+        }
     }
 
     /** Purchases is configured without an identity until someone signs in; `logIn` later moves it onto the account (D-50). */
@@ -839,6 +849,7 @@ class AccountStore(context: Context, firebaseApp: FirebaseApp? = null) {
     /** Signed out: prices for display only (no purchase identity). Signed in: the same list, tied to the verified account. */
     private suspend fun loadOffersInternal() {
         if (!offersEnabled || !ensurePurchasesLocked()) return
+        offeringsRequests++
         mutable.update { it.copy(loadingOfferings = true) }
         try {
             val uid = currentPurchaseUID(); val stamp = generation
@@ -848,9 +859,10 @@ class AccountStore(context: Context, firebaseApp: FirebaseApp? = null) {
                     (it.packageType == PackageType.LIFETIME && it.product.type == ProductType.INAPP)
             }
             val current = if (uid != null) same(uid, stamp) else generation == stamp && currentPurchaseUID() == null
-            if (current) mutable.update { it.copy(packages = plans) }
+            if (current) mutable.update { it.copy(packages = plans, offeringsError = null) }
         } finally {
-            mutable.update { it.copy(loadingOfferings = false) }
+            offeringsRequests = (offeringsRequests - 1).coerceAtLeast(0)
+            mutable.update { it.copy(loadingOfferings = offeringsRequests > 0) }
         }
     }
 

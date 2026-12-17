@@ -2235,10 +2235,12 @@ struct ContentView: View {
                 if model.ruleKind == .schedule {
                     VStack(spacing: 0) {
                         DatePicker("Start", selection: $model.startTime, displayedComponents: .hourAndMinute)
-                            .padding(18)
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 12)
                         Divider().overlay(Color.roomLine)
                         DatePicker("End", selection: $model.endTime, displayedComponents: .hourAndMinute)
-                            .padding(18)
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 12)
                     }
                     .font(.suit(.body, weight: .semibold))
                     .foregroundStyle(Color.roomInk)
@@ -2279,7 +2281,8 @@ struct ContentView: View {
                             }
                         ))
                         .font(.suit(.body, weight: .semibold))
-                        .padding(18)
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 12)
                         .editorialPanel(placeMode == .gps ? .roomMint : .roomCard, cornerRadius: 16)
                         .id("schedule.placeSection")
 
@@ -2312,7 +2315,8 @@ struct ContentView: View {
                         } else {
                             Toggle(roomString("rule_auto_start_toggle"), isOn: $model.autoStart)
                                 .font(.suit(.body, weight: .semibold))
-                                .padding(18)
+                                .padding(.horizontal, 16)
+                                .padding(.vertical, 12)
                                 .editorialPanel(model.autoStart ? .roomMint : .roomCard, cornerRadius: 16)
                                 .onChange(of: model.autoStart) { _, _ in
                                     RoomHaptics.selection()
@@ -2710,8 +2714,8 @@ struct ContentView: View {
             setupHeader
 
             ScrollView {
-                VStack(alignment: .leading, spacing: 28) {
-                    VStack(alignment: .leading, spacing: 18) {
+                VStack(alignment: .leading, spacing: 20) {
+                    VStack(alignment: .leading, spacing: 14) {
                         if screen == .permission {
                             RoomSpirit(state: setupSpiritState)
                                 .frame(width: 64, height: 58)
@@ -2733,16 +2737,20 @@ struct ContentView: View {
                 }
                 .frame(maxWidth: 560, alignment: .leading)
                 .padding(.horizontal, 20)
-                .padding(.top, 18)
-                .padding(.bottom, 32)
+                .padding(.top, 12)
+                .padding(.bottom, 28)
                 .frame(maxWidth: .infinity)
             }
             .scrollBounceBehavior(.basedOnSize)
             .scrollDismissesKeyboard(.interactively)
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            primaryButton(actionTitle, enabled: actionEnabled, action: action)
-                .bottomBarStyle()
+            VStack(spacing: 0) {
+                Divider().overlay(Color.roomLine)
+                primaryButton(actionTitle, enabled: actionEnabled, action: action)
+                    .bottomBarStyle()
+            }
+            .background(Color.roomCanvas)
         }
     }
 
@@ -3009,6 +3017,54 @@ struct ContentView: View {
     }
 }
 
+private struct FlowChipLayout: Layout {
+    var spacing: CGFloat = 8
+    var lineSpacing: CGFloat = 8
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let maxWidth = proposal.width ?? .greatestFiniteMagnitude
+        var currentX: CGFloat = 0
+        var currentY: CGFloat = 0
+        var rowHeight: CGFloat = 0
+        var totalWidth: CGFloat = 0
+
+        for subview in subviews {
+            let size = subview.sizeThatFits(.unspecified)
+            if currentX > 0 && currentX + size.width > maxWidth {
+                currentY += rowHeight + lineSpacing
+                currentX = 0
+                rowHeight = 0
+            }
+            totalWidth = max(totalWidth, currentX + size.width)
+            currentX += size.width + spacing
+            rowHeight = max(rowHeight, size.height)
+        }
+        return CGSize(width: min(totalWidth, maxWidth), height: currentY + rowHeight)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var currentX = bounds.minX
+        var currentY = bounds.minY
+        var rowHeight: CGFloat = 0
+
+        for subview in subviews {
+            let size = subview.sizeThatFits(.unspecified)
+            if currentX > bounds.minX && currentX + size.width > bounds.maxX {
+                currentY += rowHeight + lineSpacing
+                currentX = bounds.minX
+                rowHeight = 0
+            }
+            subview.place(
+                at: CGPoint(x: currentX, y: currentY),
+                anchor: .topLeading,
+                proposal: ProposedViewSize(size)
+            )
+            currentX += size.width + spacing
+            rowHeight = max(rowHeight, size.height)
+        }
+    }
+}
+
 private struct WelcomeProofChips: View {
     private let chipKeys = [
         "welcome_chip_deep_lock",
@@ -3017,18 +3073,16 @@ private struct WelcomeProofChips: View {
     ]
 
     var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                ForEach(chipKeys, id: \.self) { key in
-                    Text(roomString(key))
-                        .font(.suit(.caption, weight: .semibold))
-                        .foregroundStyle(Color.roomAccent)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 7)
-                        .background(Color.roomMint, in: Capsule())
-                        .overlay { Capsule().strokeBorder(Color.roomOutline, lineWidth: 1) }
-                        .lineLimit(1)
-                }
+        FlowChipLayout(spacing: 8, lineSpacing: 8) {
+            ForEach(chipKeys, id: \.self) { key in
+                Text(roomString(key))
+                    .font(.suit(.caption, weight: .semibold))
+                    .foregroundStyle(Color.roomAccent)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 7)
+                    .background(Color.roomMint, in: Capsule())
+                    .overlay { Capsule().strokeBorder(Color.roomOutline, lineWidth: 1) }
+                    .lineLimit(1)
             }
         }
     }

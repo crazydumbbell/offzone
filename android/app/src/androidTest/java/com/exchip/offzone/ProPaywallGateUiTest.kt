@@ -30,8 +30,10 @@ class ProPaywallGateUiTest {
         val originalConnected = FocusController.state.value.connected
         val onboarding = context.getSharedPreferences("onboarding", Context.MODE_PRIVATE)
         val rules = context.getSharedPreferences("rules", Context.MODE_PRIVATE)
+        val starter = context.getSharedPreferences("starter_access", Context.MODE_PRIVATE)
         val originalOnboarding = onboarding.all.toMap()
         val originalRules = rules.all.toMap()
+        val originalStarter = starter.all.toMap()
         val originalStarterOverride = StarterAccess.debugExpiredOverride
         fun visible(selector: BySelector): Boolean {
             if (Build.VERSION.SDK_INT >= 33) {
@@ -76,6 +78,7 @@ class ProPaywallGateUiTest {
                 StarterAccess.debugExpiredOverride = true
                 FocusController.pauseRule()
                 assertTrue(rules.edit().clear().commit())
+                assertTrue(starter.edit().putBoolean("free_basics_accepted", false).commit())
                 assertTrue(OnboardingProfile.complete(context))
                 assertTrue(FocusController.ruleStore.save(sampleRule))
             }
@@ -112,6 +115,75 @@ class ProPaywallGateUiTest {
                 if (!originalConnected) FocusController.disconnect()
                 restore(onboarding, originalOnboarding)
                 restore(rules, originalRules)
+                restore(starter, originalStarter)
+            }
+        }
+    }
+
+    @Test fun expiredStarterFreeForeverFloorAllowsHomeWhileGatingPro() {
+        assumeTrue("Isolated emulator only", Build.MODEL.contains("sdk") || Build.FINGERPRINT.contains("generic"))
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val device = UiDevice.getInstance(instrumentation)
+        instrumentation.runOnMainSync { FocusController.initialize(context) }
+        assumeTrue("Do not interrupt active focus", FocusController.state.value.session == null)
+        val onboarding = context.getSharedPreferences("onboarding", Context.MODE_PRIVATE)
+        val rules = context.getSharedPreferences("rules", Context.MODE_PRIVATE)
+        val starter = context.getSharedPreferences("starter_access", Context.MODE_PRIVATE)
+        val originalOnboarding = onboarding.all.toMap()
+        val originalRules = rules.all.toMap()
+        val originalStarter = starter.all.toMap()
+        val originalStarterOverride = StarterAccess.debugExpiredOverride
+        fun visible(selector: BySelector): Boolean {
+            if (Build.VERSION.SDK_INT >= 33) {
+                instrumentation.getUiAutomation(androidx.test.uiautomator.Configurator.getInstance().uiAutomationFlags).clearCache()
+            }
+            return device.hasObject(selector)
+        }
+        fun awaitSelector(selector: BySelector, label: String, timeout: Long = 10_000) {
+            val deadline = SystemClock.elapsedRealtime() + timeout
+            while (SystemClock.elapsedRealtime() < deadline) {
+                if (visible(selector)) return
+                SystemClock.sleep(150)
+            }
+            assertTrue("Missing $label", visible(selector))
+        }
+        try {
+            instrumentation.runOnMainSync {
+                StarterAccess.debugExpiredOverride = true
+                FocusController.pauseRule()
+                assertTrue(rules.edit().clear().commit())
+                assertTrue(starter.edit().putBoolean("free_basics_accepted", false).commit())
+                assertTrue(OnboardingProfile.complete(context))
+            }
+            context.startActivity(
+                Intent(context, MainActivity::class.java)
+                    .putExtra(ProAccessGate.EXTRA_DEBUG_PRO, false)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
+            )
+            awaitSelector(By.text(context.getString(R.string.starter_expired_title)), "expired starter title", 12_000)
+            awaitSelector(By.text(context.getString(R.string.pro_benefit_plan)), "3.0.1 benefit row")
+            awaitSelector(By.text(context.getString(R.string.free_basics_continue)), "keep free basics")
+            device.findObject(By.text(context.getString(R.string.free_basics_continue)))!!.click()
+            device.waitForIdle(1_000)
+            awaitSelector(By.text(context.getString(R.string.home_your_space)), "home after free basics")
+            awaitSelector(By.text(context.getString(R.string.free_basics_badge)), "free basics badge")
+            assertTrue(StarterAccess.freeBasicsAccepted(context))
+            val proChip = "${context.getString(R.string.minutes, 15)} · Pro"
+            awaitSelector(By.text(proChip), "pro duration gate chip")
+            device.findObject(By.text(proChip))!!.click()
+            device.waitForIdle(1_000)
+            awaitSelector(By.text(context.getString(R.string.pro_benefit_plan)), "paywall opened from gated duration")
+        } finally {
+            ProAccessGate.debugProOverride = null
+            StarterAccess.debugExpiredOverride = originalStarterOverride
+            instrumentation.runOnMainSync {
+                ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED)
+                    .toList().forEach { it.finish() }
+                FocusController.pauseRule()
+                restore(onboarding, originalOnboarding)
+                restore(rules, originalRules)
+                restore(starter, originalStarter)
             }
         }
     }
