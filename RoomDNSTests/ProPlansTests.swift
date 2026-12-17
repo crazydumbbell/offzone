@@ -18,9 +18,11 @@ final class ProPlansTests: XCTestCase {
         XCTAssertFalse(ProPlanMath.canUseFreeTrial(eligibility: .eligible, mode: nil))
     }
 
-    func testSavingsRoundDownAndOnlyCompareMatchingCurrencies() {
-        XCTAssertEqual(ProPlanMath.savingsPercent(annual: plan("29.99", annual: true), monthly: plan("4.99")), 49)
+    func testSavingsRoundToNearestAndOnlyCompareMatchingCurrencies() {
+        XCTAssertEqual(ProPlanMath.savingsPercent(annual: plan("29.99", annual: true), monthly: plan("4.99")), 50)
         XCTAssertEqual(ProPlanMath.savingsPercent(annual: plan("50.001", annual: true), monthly: plan("10")), 58)
+        XCTAssertEqual(ProPlanMath.savingsPercent(annual: plan("60.6", annual: true), monthly: plan("10")), 50)
+        XCTAssertEqual(ProPlanMath.savingsPercent(annual: plan("60.7", annual: true), monthly: plan("10")), 49)
         XCTAssertNil(ProPlanMath.savingsPercent(annual: plan("60", annual: true), monthly: plan("4.99")))
         XCTAssertNil(ProPlanMath.savingsPercent(annual: plan("59.88", annual: true), monthly: plan("4.99")))
         XCTAssertNil(ProPlanMath.savingsPercent(annual: plan("29.99", annual: true, currency: "EUR"), monthly: plan("4.99")))

@@ -380,7 +380,7 @@ def check_invariants() -> List[InvariantResult]:
     stale_versions = {k: v for k, v in docs_versions.items() if v != "3.0.1"}
     broken_links = check_docs_local_links()
     stale_offzone_price_hits: List[str] = []
-    for rel in ("docs/index.html", "docs/pricing/index.html", "docs/about/index.html", "docs/support/index.html", "docs/llms.txt", "docs/llms-full.txt"):
+    for rel in ("docs/index.html", "docs/pricing/index.html", "docs/about/index.html", "docs/support/index.html", "docs/llms.txt", "docs/llms-full.txt", "APP_GRAPH.json"):
         if "39.99" in read(rel):
             stale_offzone_price_hits.append(rel)
     results.append(InvariantResult(
@@ -577,13 +577,16 @@ def check_invariants() -> List[InvariantResult]:
     )
     stop_place_body = extract_brace_block(fc_txt, r"fun stopPlaceMonitoring\s*\(") or ""
     stop_place_calls_stop_internal = "stopInternal(" in stop_place_body
+    pause_rule_body = extract_brace_block(fc_txt, r"fun pauseRule\s*\(") or ""
+    pause_rule_guards_deep = (not pause_rule_body) or ("isActiveDeepLock()" in pause_rule_body)
+    stale_fix_guards_deep = "shouldStopPlaceOnLocationLoss" in fc_txt and "shouldDropPersistedPlaceSession" in fc_txt
     results.append(InvariantResult(
         "BPR-DEEP-ESCAPE",
-        "Android restoreByUser() Deep Lock guard must not depend on connected, and stopPlaceMonitoring() must not call stopInternal()",
+        "Android restoreByUser() Deep Lock guard must not depend on connected, stopPlaceMonitoring() must not call stopInternal(), and pauseRule/staleFix must protect Deep Lock",
         "Android",
-        bool(and_restore_body) and bool(stop_place_body) and (not restore_depends_on_connected) and (not stop_place_calls_stop_internal),
+        bool(and_restore_body) and bool(stop_place_body) and (not restore_depends_on_connected) and (not stop_place_calls_stop_internal) and pause_rule_guards_deep and stale_fix_guards_deep,
         f"restoreByUser.connected_guard={restore_depends_on_connected} ({and_fc}:{line_of(and_fc, r'fun restoreByUser\s*\(')}); "
-        f"stopPlaceMonitoring calls stopInternal={stop_place_calls_stop_internal} ({and_fc}:{line_of(and_fc, r'fun stopPlaceMonitoring\s*\(')})",
+        f"stopPlaceMonitoring calls stopInternal={stop_place_calls_stop_internal}; pauseRule_deep_guard={pause_rule_guards_deep}; staleFix_deep_guard={stale_fix_guards_deep}",
         ["P3", "P4"],
     ))
 

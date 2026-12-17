@@ -1,5 +1,7 @@
 package com.exchip.offzone
 
+import com.google.firebase.firestore.FieldValue
+import com.google.firebase.firestore.SetOptions
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -146,5 +148,16 @@ class AccountIdentityTest {
         assertFalse(AccountIdentity.isValidEmail("   "))
         assertFalse(AccountIdentity.isValidEmail("not-an-email"))
         assertEquals(12_000L, AccountStore.FEEDBACK_TIMEOUT_MS)
+    }
+
+    @Test fun saveGoalUsesMergeWriteToPreserveStarterAnchor() {
+        // R2: saveGoal must merge so server-anchored starterStartedAt is never stripped (avoiding PERMISSION_DENIED).
+        assertEquals(SetOptions.merge(), AccountStore.GOAL_WRITE_OPTIONS)
+        val payload = AccountStore.goalWritePayload("presence")
+        assertEquals(setOf("goal", "updatedAt"), payload.keys)
+        assertEquals("presence", payload["goal"])
+        assertEquals(FieldValue.serverTimestamp(), payload["updatedAt"])
+        assertFalse("starterStartedAt" in payload)
+        assertTrue(runCatching { AccountStore.goalWritePayload("invalid_goal") }.isFailure)
     }
 }

@@ -461,6 +461,7 @@ class AccountStore(context: Context, firebaseApp: FirebaseApp? = null) {
                                         "starterStartedAt" to mergedStarter,
                                         "updatedAt" to FieldValue.serverTimestamp(),
                                     ),
+                                    SetOptions.merge(),
                                 )?.await()
                             }
                         }
@@ -817,8 +818,8 @@ class AccountStore(context: Context, firebaseApp: FirebaseApp? = null) {
     }
 
     fun saveGoal(goal: String) = action {
-        require(goal in AccountIdentity.goals); val uid = verifiedUser().uid; val stamp = generation
-        db!!.collection("users").document(uid).set(mapOf("goal" to goal, "updatedAt" to FieldValue.serverTimestamp())).await()
+        val payload = goalWritePayload(goal); val uid = verifiedUser().uid; val stamp = generation
+        db!!.collection("users").document(uid).set(payload, GOAL_WRITE_OPTIONS).await()
         if (same(uid, stamp)) mutable.update { it.copy(savedGoal = goal) }
     }
 
@@ -1045,6 +1046,7 @@ class AccountStore(context: Context, firebaseApp: FirebaseApp? = null) {
 
     companion object {
         const val FEEDBACK_TIMEOUT_MS = 12_000L
+        internal val GOAL_WRITE_OPTIONS: SetOptions = SetOptions.merge()
         private const val ENTITLEMENT_CACHE_PREFS = "account_entitlement_cache"
         private const val KEY_CACHE_UID = "uid"
         private const val KEY_CACHE_PRO = "pro"
@@ -1052,6 +1054,11 @@ class AccountStore(context: Context, firebaseApp: FirebaseApp? = null) {
         private const val KEY_CACHE_LIFETIME = "is_lifetime_pro"
         private const val KEY_CACHE_MANAGEMENT_URL = "management_url"
         private const val NO_EXPIRY_SENTINEL = -1L
+
+        internal fun goalWritePayload(goal: String): Map<String, Any> {
+            require(goal in AccountIdentity.goals)
+            return mapOf("goal" to goal, "updatedAt" to FieldValue.serverTimestamp())
+        }
 
         fun https(value: String) = runCatching { value.toUri().let { it.scheme == "https" && !it.host.isNullOrBlank() } }.getOrDefault(false)
     }

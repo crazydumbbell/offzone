@@ -507,11 +507,166 @@ class MultiRuleEngineTest {
         assertEquals(setOf("d1", "p1", "f2", "c1"), pause.map { it.id }.toSet())
 
         // Settings tamper shield targets Offzone Accessibility/App Info only during active Deep Lock.
-        assertTrue(SettingsTamperDetector.shouldShield("com.android.settings", "SubSettings", listOf("Accessibility", "Offzone"), true))
+        assertTrue(SettingsTamperDetector.shouldShield("com.android.settings", "com.android.settings.SubSettings", listOf("Accessibility", "Offzone"), true))
         assertTrue(SettingsTamperDetector.shouldShield("com.android.settings", "InstalledAppDetails", listOf("Offzone", "Force stop", "Uninstall"), true))
-        assertTrue(SettingsTamperDetector.shouldShield("com.android.settings", "SubSettings", listOf("접근성", "Offzone"), true))
-        assertFalse(SettingsTamperDetector.shouldShield("com.android.settings", "SubSettings", listOf("Wi-Fi", "Sound", "Display"), true))
+        assertTrue(SettingsTamperDetector.shouldShield("com.android.settings", "com.android.settings.SubSettings", listOf("접근성", "Offzone"), true))
+        assertFalse(SettingsTamperDetector.shouldShield("com.android.settings", "com.android.settings.SubSettings", listOf("Wi-Fi", "Sound", "Display"), true))
+        assertFalse(SettingsTamperDetector.shouldShield("com.android.settings", "com.android.settings.SubSettings", listOf("Offzone", "Notifications"), true))
         assertFalse(SettingsTamperDetector.shouldShield("com.android.settings", "InstalledAppDetails", listOf("Offzone", "Force stop"), false))
-        assertFalse(SettingsTamperDetector.shouldShield("com.example.other", "SubSettings", listOf("Offzone", "Uninstall"), true))
+        assertFalse(SettingsTamperDetector.shouldShield("com.example.other", "com.android.settings.SubSettings", listOf("Offzone", "Uninstall"), true))
+
+        // R7-a: AppDashboard must NOT false-positive when Offzone merely appears in recently opened apps;
+        // it shields only when an actual danger keyword is also visible.
+        assertFalse(
+            SettingsTamperDetector.shouldShield(
+                "com.android.settings",
+                "com.android.settings.applications.AppDashboard",
+                listOf("Apps", "Recently opened apps", "Offzone", "Default apps"),
+                true,
+            ),
+        )
+        assertTrue(
+            SettingsTamperDetector.shouldShield(
+                "com.android.settings",
+                "com.android.settings.applications.AppDashboard",
+                listOf("Offzone", "Force stop"),
+                true,
+            ),
+        )
+
+        // R7-a: OEM security packages + 6-language disable / force-stop keywords.
+        for (oemPkg in listOf(
+            "com.oplus.securitycenter",
+            "com.coloros.safecenter",
+            "com.iqoo.secure",
+            "com.huawei.systemmanager",
+        )) {
+            assertTrue("Expected OEM package $oemPkg to be monitored", SettingsTamperDetector.isSettingsPackage(oemPkg))
+            assertTrue(
+                "Expected shield for $oemPkg during Deep Lock",
+                SettingsTamperDetector.shouldShield(oemPkg, "SubSettings", listOf("Offzone", "Disable"), true),
+            )
+            assertFalse(
+                "No shield for $oemPkg without Deep Lock",
+                SettingsTamperDetector.shouldShield(oemPkg, "SubSettings", listOf("Offzone", "Disable"), false),
+            )
+        }
+        for (keyword in listOf(
+            "無効", "停用", "désactiver", "desactivar", "disattiva", "deaktivieren", "desativar", "사용 중지", "강제 중지",
+        )) {
+            assertTrue(
+                "Expected SubSettings shield for keyword '$keyword'",
+                SettingsTamperDetector.shouldShield("com.android.settings", "com.android.settings.SubSettings", listOf("Offzone", keyword), true),
+            )
+        }
+    }
+
+    @Test fun deepLockPlaceSessionSurvivesStaleGpsAndMissingPermissionWhileFlexibleReleases() {
+        val now = 200_000L
+        val staleObservedAt = now - 60_000L // > 45s staleFix threshold
+        val freshObservedAt = now - 10_000L
+
+        val deepPlace = FocusSession(setOf("example.social"), now - 60_000L, now + 600_000L, FocusLockMode.DEEP_LOCK)
+        val flexPlace = FocusSession(setOf("example.social"), now - 60_000L, now + 600_000L, FocusLockMode.FLEXIBLE)
+        val cooldownPlace = FocusSession(setOf("example.social"), now - 60_000L, now + 600_000L, FocusLockMode.COOLDOWN)
+        val expiredDeepPlace = FocusSession(setOf("example.social"), now - 600_000L, now - 1_000L, FocusLockMode.DEEP_LOCK)
+
+        // R1: Deep Lock place session is NEVER stopped by 45s staleFix or revoked location permission.
+        val deepState = FocusState(
+            connected = true,
+            placeSession = true,
+            monitoringPlace = true,
+            checkingPlace = false,
+            observedAt = staleObservedAt,
+            activeRuleSessions = mapOf("place-deep" to deepPlace),
+        )
+        assertFalse(
+            FocusController.shouldStopPlaceOnLocationLoss(
+                state = deepState,
+                activePlaceRuleId = "place-deep",
+                storageError = false,
+                nowElapsed = now,
+                missingPermission = false,
+            ),
+        )
+        assertFalse(
+            FocusController.shouldStopPlaceOnLocationLoss(
+                state = deepState,
+                activePlaceRuleId = "place-deep",
+                storageError = false,
+                nowElapsed = now,
+                missingPermission = true,
+            ),
+        )
+
+        // Once scheduled end arrives (remaining == 0) or storage fails, Deep Lock releases normally.
+        assertTrue(
+            FocusController.shouldStopPlaceOnLocationLoss(
+                state = deepState.copy(activeRuleSessions = mapOf("place-deep" to expiredDeepPlace)),
+                activePlaceRuleId = "place-deep",
+                storageError = false,
+                nowElapsed = now,
+                missingPermission = false,
+            ),
+        )
+        assertTrue(
+            FocusController.shouldStopPlaceOnLocationLoss(
+                state = deepState,
+                activePlaceRuleId = "place-deep",
+                storageError = true,
+                nowElapsed = now,
+                missingPermission = false,
+            ),
+        )
+
+        // Flexible and Cooldown place sessions release cleanly on 45s staleFix or missing permission.
+        val flexState = deepState.copy(activeRuleSessions = mapOf("place-flex" to flexPlace))
+        assertTrue(
+            FocusController.shouldStopPlaceOnLocationLoss(
+                state = flexState,
+                activePlaceRuleId = "place-flex",
+                storageError = false,
+                nowElapsed = now,
+                missingPermission = false,
+            ),
+        )
+        assertTrue(
+            FocusController.shouldStopPlaceOnLocationLoss(
+                state = flexState.copy(observedAt = freshObservedAt),
+                activePlaceRuleId = "place-flex",
+                storageError = false,
+                nowElapsed = now,
+                missingPermission = true,
+            ),
+        )
+        assertFalse(
+            FocusController.shouldStopPlaceOnLocationLoss(
+                state = flexState.copy(observedAt = freshObservedAt),
+                activePlaceRuleId = "place-flex",
+                storageError = false,
+                nowElapsed = now,
+                missingPermission = false,
+            ),
+        )
+
+        val cooldownState = deepState.copy(activeRuleSessions = mapOf("place-cd" to cooldownPlace))
+        assertTrue(
+            FocusController.shouldStopPlaceOnLocationLoss(
+                state = cooldownState,
+                activePlaceRuleId = "place-cd",
+                storageError = false,
+                nowElapsed = now,
+                missingPermission = false,
+            ),
+        )
+
+        // Boot/process recovery drops Flexible/Cooldown place sessions when permission/coords are missing,
+        // but retains Deep Lock place sessions fail-closed until their scheduled end.
+        assertFalse(FocusController.shouldDropPersistedPlaceSession(FocusLockMode.DEEP_LOCK, permissionReady = false, validCoords = true))
+        assertFalse(FocusController.shouldDropPersistedPlaceSession(FocusLockMode.DEEP_LOCK, permissionReady = true, validCoords = false))
+        assertTrue(FocusController.shouldDropPersistedPlaceSession(FocusLockMode.FLEXIBLE, permissionReady = false, validCoords = true))
+        assertTrue(FocusController.shouldDropPersistedPlaceSession(FocusLockMode.COOLDOWN, permissionReady = false, validCoords = true))
+        assertTrue(FocusController.shouldDropPersistedPlaceSession(FocusLockMode.FLEXIBLE, permissionReady = true, validCoords = false))
+        assertFalse(FocusController.shouldDropPersistedPlaceSession(FocusLockMode.FLEXIBLE, permissionReady = true, validCoords = true))
     }
 }

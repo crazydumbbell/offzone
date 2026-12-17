@@ -330,7 +330,7 @@ object FocusController {
                 val lat = if (!rule.anywhere) rule.latitude else rs.placeLatitude
                 val lon = if (!rule.anywhere) rule.longitude else rs.placeLongitude
                 val validCoords = lat.isFinite() && lon.isFinite() && lat in -90.0..90.0 && lon in -180.0..180.0 && !(lat == 0.0 && lon == 0.0)
-                if (!PlaceMonitor.permissionReady(appContext) || !validCoords) {
+                if (shouldDropPersistedPlaceSession(rs.lockMode, PlaceMonitor.permissionReady(appContext), validCoords)) {
                     placeDroppedForPermission = true
                     continue
                 }
@@ -390,13 +390,42 @@ object FocusController {
 
     private fun reconnectPlaceMonitor(appContext: Context) {
         val ruleId = activePlaceRuleId ?: return
-        if (ruleId !in state.value.activeRuleSessions) {
+        val placeSession = state.value.activeRuleSessions[ruleId]
+        if (placeSession == null) {
             restoredPlaceNeedsReconnect = false
             return
         }
-        if (!PlaceMonitor.permissionReady(appContext)) {
+        val nowElapsed = SystemClock.elapsedRealtime()
+        val storageOk = !::ruleStore.isInitialized || !ruleStore.error.value
+        val placeDeepLocked = isPlaceSessionDeepLocked(placeSession, storageOk, nowElapsed)
+        val rule = state.value.enabledRules.firstOrNull { it.id == ruleId }
+        val lat = when {
+            rule != null && !rule.anywhere -> rule.latitude
+            activePlaceSnapshot != null -> activePlaceSnapshot!!.placeLatitude
+            else -> Double.NaN
+        }
+        val lon = when {
+            rule != null && !rule.anywhere -> rule.longitude
+            activePlaceSnapshot != null -> activePlaceSnapshot!!.placeLongitude
+            else -> Double.NaN
+        }
+        val validCoords = lat.isFinite() && lon.isFinite() && lat in -90.0..90.0 && lon in -180.0..180.0 && !(lat == 0.0 && lon == 0.0)
+        if (!PlaceMonitor.permissionReady(appContext) || !validCoords) {
             restoredPlaceNeedsReconnect = false
-            finishPlaceFocus(R.string.engine_location_needed)
+            if (placeDeepLocked) {
+                // Fail-closed: keep Deep Lock place session running until scheduled end even without location permission.
+                mutableState.value = projectSessionState(
+                    state.value.copy(
+                        placeSession = true,
+                        monitoringPlace = false,
+                        checkingPlace = false,
+                        message = R.string.engine_location_needed,
+                    ),
+                    nowElapsed,
+                )
+            } else {
+                finishPlaceFocus(R.string.engine_location_needed)
+            }
             return
         }
         invalidateChecks()
@@ -417,6 +446,35 @@ object FocusController {
             ),
             SystemClock.elapsedRealtime(),
         )
+    }
+
+    internal fun isPlaceSessionDeepLocked(
+        placeSession: FocusSession?,
+        storageOk: Boolean,
+        nowElapsed: Long,
+    ): Boolean = storageOk &&
+        placeSession != null &&
+        placeSession.lockMode == FocusLockMode.DEEP_LOCK &&
+        placeSession.remaining(nowElapsed) > 0L
+
+    internal fun shouldDropPersistedPlaceSession(
+        lockMode: FocusLockMode,
+        permissionReady: Boolean,
+        validCoords: Boolean,
+    ): Boolean = (!permissionReady || !validCoords) && lockMode != FocusLockMode.DEEP_LOCK
+
+    internal fun shouldStopPlaceOnLocationLoss(
+        state: FocusState,
+        activePlaceRuleId: String?,
+        storageError: Boolean,
+        nowElapsed: Long,
+        missingPermission: Boolean,
+    ): Boolean {
+        if (!state.placeSession && !state.monitoringPlace) return false
+        val staleFix = !state.checkingPlace && state.observedAt?.let { nowElapsed - it in 0..45_000 } != true
+        if (!missingPermission && !(state.monitoringPlace && staleFix)) return false
+        val placeSession = activePlaceRuleId?.let { state.activeRuleSessions[it] }
+        return !isPlaceSessionDeepLocked(placeSession, !storageError, nowElapsed)
     }
 
     fun isActiveDeepLock(): Boolean {
@@ -777,6 +835,7 @@ object FocusController {
     }
 
     fun pauseRule() {
+        if (isActiveDeepLock()) return
         stopInternal(R.string.engine_paused)
         val saved = !::ruleStore.isInitialized || ruleStore.applyList(emptyList())
         suppressedAutoStartOccurrences.clear()
@@ -1551,7 +1610,17 @@ object FocusController {
 
     internal fun locationFailure(token: Long) {
         if (generation == token) {
-            if (quickFocusSession == null && state.value.intervalState == null && state.value.activeRuleSessions.keys.all { it == activePlaceRuleId }) {
+            val now = SystemClock.elapsedRealtime()
+            val current = state.value
+            val storageError = ::ruleStore.isInitialized && ruleStore.error.value
+            val placeSession = activePlaceRuleId?.let { current.activeRuleSessions[it] }
+            if (isPlaceSessionDeepLocked(placeSession, !storageError, now)) {
+                if (current.message != R.string.engine_location_lost) {
+                    mutableState.value = current.copy(message = R.string.engine_location_lost)
+                }
+                return
+            }
+            if (quickFocusSession == null && current.intervalState == null && current.activeRuleSessions.keys.all { it == activePlaceRuleId }) {
                 stop(R.string.engine_location_lost)
             } else {
                 finishPlaceFocus(R.string.engine_location_lost)
@@ -1584,7 +1653,21 @@ object FocusController {
             val missingPerm = context?.let { !PlaceMonitor.permissionReady(it) } == true
             val staleFix = !current.checkingPlace && current.observedAt?.let { now - it in 0..45_000 } != true
             if (missingPerm || (current.monitoringPlace && staleFix)) {
-                if (quickFocusSession == null && current.intervalState == null &&
+                val storageError = ::ruleStore.isInitialized && ruleStore.error.value
+                if (!shouldStopPlaceOnLocationLoss(current, activePlaceRuleId, storageError, now, missingPerm)) {
+                    // Fail-closed: Deep Lock place session stays armed until scheduled end even when GPS/permission drops.
+                    val expectedMsg = if (missingPerm) R.string.engine_location_needed else R.string.engine_location_lost
+                    if (missingPerm && current.monitoringPlace) {
+                        context?.stopService(Intent(context, PlaceMonitor::class.java))
+                        mutableState.value = current.copy(
+                            monitoringPlace = false,
+                            checkingPlace = false,
+                            message = expectedMsg,
+                        )
+                    } else if (current.message != expectedMsg) {
+                        mutableState.value = current.copy(message = expectedMsg)
+                    }
+                } else if (quickFocusSession == null && current.intervalState == null &&
                     current.activeRuleSessions.keys.all { it == activePlaceRuleId }
                 ) {
                     stop(if (missingPerm) R.string.engine_location_needed else R.string.engine_location_lost)

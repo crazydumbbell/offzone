@@ -10,7 +10,7 @@ Deployment configuration:
 
 - Firebase project `roomdns-exchip` uses Blaze on the user-authorized billing account (billing account ID kept outside Git). A monthly KRW 10,000 alert-only budget is active; it is not a spending cap.
 - The scoped RevenueCat v2 key (Customers and Purchases read/write) is secured outside the repo and registered as Secret Manager `REVENUECAT_SECRET_KEY` version 1. Never ship it in the app.
-- Currency `PASS` and consumable `com.exchip.roomdns.unlock.single` are configured to grant 1 unit without expiry. Prices/store validation and restricted sandbox tester access still need completion.
+- Legacy consumable `PASS` backend handlers remain deployed only for existing reconciliation compatibility and are disabled in v3.0.1 clients (Active Pro products: Monthly `$4.99`, Annual `$29.99`, Lifetime `$89.99`).
 - Confirm RC customer-deletion retention policy, signed-device session race/recovery behavior and actual sandbox purchase/restore behavior.
 
 Review/deploy only these functions:

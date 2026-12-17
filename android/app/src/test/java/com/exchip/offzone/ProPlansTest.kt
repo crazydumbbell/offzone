@@ -11,7 +11,9 @@ class ProPlansTest {
     @Test fun trialLengthAndSavingsComeFromStoreAmounts() {
         assertEquals(3, ProPlans.days(Period(3, Period.Unit.DAY, "P3D")))
         assertEquals(7, ProPlans.days(Period(1, Period.Unit.WEEK, "P1W")))
-        assertEquals(49, ProPlans.savingsPercent(plan(29_990_000, true), plan(4_990_000)))   // 29.99 against 12 x 4.99
+        assertEquals(50, ProPlans.savingsPercent(plan(29_990_000, true), plan(4_990_000)))   // 29.99 against 12 x 4.99 (49.92% -> 50%)
+        assertEquals(50, ProPlans.savingsPercent(plan(30_000_000, true), plan(5_000_000)))   // exact 50%
+        assertEquals(17, ProPlans.savingsPercent(plan(49_990_000, true), plan(5_000_000)))   // 16.68% -> 17%
         assertNull(ProPlans.savingsPercent(plan(60_000_000, true), plan(4_990_000)))          // yearly is not cheaper
         assertNull(ProPlans.savingsPercent(plan(29_990_000, true, "EUR"), plan(4_990_000)))   // never compare two currencies
         assertEquals("\$2.50", ProPlans.perMonth(plan(29_990_000, true), Locale.US))

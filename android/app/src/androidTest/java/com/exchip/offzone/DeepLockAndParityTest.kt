@@ -55,6 +55,13 @@ class DeepLockAndParityTest {
                 assertEquals(FocusLockMode.DEEP_LOCK, FocusController.state.value.session?.lockMode)
                 assertTrue(FocusPersistence.load(context).hasDeepLock())
 
+                // R7-c: pauseRule must also refuse to terminate an active Deep Lock session.
+                FocusController.pauseRule()
+                assertTrue(FocusController.isActiveDeepLock())
+                assertNotNull(FocusController.state.value.session)
+                assertEquals(FocusLockMode.DEEP_LOCK, FocusController.state.value.session?.lockMode)
+                assertTrue(FocusPersistence.load(context).hasDeepLock())
+
                 // BootReceiver handles BOOT_COMPLETED safely without crashing or clearing persisted Deep Lock.
                 BootCompletedReceiver().onReceive(context, Intent(Intent.ACTION_BOOT_COMPLETED))
                 assertTrue(FocusPersistence.load(context).hasDeepLock())

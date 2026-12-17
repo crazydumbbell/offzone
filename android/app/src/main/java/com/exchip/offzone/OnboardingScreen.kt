@@ -114,7 +114,7 @@ fun OnboardingScreen(
         containerColor = Butter,
         bottomBar = {
             Column(
-                Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 14.dp).navigationBarsPadding(),
+                Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 14.dp).navigationBarsPadding(),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 PrimaryButton(onClick = onGetStarted, modifier = Modifier.fillMaxWidth()) {
@@ -131,8 +131,8 @@ fun OnboardingScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 24.dp, vertical = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(22.dp, Alignment.CenterVertically),
+                .padding(horizontal = 24.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterVertically),
             horizontalAlignment = Alignment.Start,
         ) {
             val previewInteraction = remember { MutableInteractionSource() }
@@ -153,14 +153,14 @@ fun OnboardingScreen(
                     ),
             ) {
                 BoxWithConstraints(
-                    Modifier.fillMaxWidth().padding(vertical = 26.dp),
+                    Modifier.fillMaxWidth().padding(vertical = 34.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    val scale = (maxWidth.value / 300f).coerceIn(0.76f, 1.0f)
-                    Box(Modifier.fillMaxWidth().height((216 * scale).dp), contentAlignment = Alignment.Center) {
+                    val scale = (maxWidth.value / 290f).coerceIn(0.78f, 1.18f)
+                    Box(Modifier.fillMaxWidth().height((246 * scale).dp), contentAlignment = Alignment.Center) {
                         Box(
                             Modifier
-                                .size((182 * scale).dp)
+                                .size((204 * scale).dp)
                                 .graphicsLayer {
                                     val p = 0.7f + 0.3f * spread.value
                                     scaleX = p
@@ -174,11 +174,11 @@ fun OnboardingScreen(
                                 painter = painterResource(tile.res),
                                 contentDescription = null,
                                 modifier = Modifier
-                                    .size((tile.sizeDp * scale * 0.92f).dp)
+                                    .size((tile.sizeDp * scale * 0.96f).dp)
                                     .graphicsLayer {
                                         val p = spread.value
-                                        translationX = (tile.dx * scale * 0.95f).dp.toPx() * p
-                                        translationY = (tile.dy * scale * 0.9f).dp.toPx() * p
+                                        translationX = (tile.dx * scale * 0.98f).dp.toPx() * p
+                                        translationY = (tile.dy * scale * 0.94f).dp.toPx() * p
                                         rotationZ = tile.rotation * p
                                         val s = 0.58f + 0.42f * p
                                         scaleX = s
@@ -190,7 +190,7 @@ fun OnboardingScreen(
                         }
                         NookCatView(
                             expression = NookExpression.WELCOME_FULL,
-                            modifier = Modifier.height((168 * scale).dp),
+                            modifier = Modifier.height((192 * scale).dp),
                             interactive = true,
                             onTap = { replayToken++ },
                         )

@@ -48,6 +48,7 @@ final class OffzonePersonaUITests: XCTestCase {
         XCTAssertTrue(app.buttons["pro.monthly"].exists, "Monthly plan card should appear on page 1")
         XCTAssertTrue(app.buttons["pro.annual"].isSelected, "Annual should be selected by default")
         XCTAssertTrue(app.buttons["pro.annual"].label.contains("$29.99"), "Annual price should be visible")
+        XCTAssertTrue(app.buttons["pro.annual"].label.contains("50%"), "Annual savings badge should round to 50%")
         XCTAssertTrue(app.buttons["pro.monthly"].label.contains("$4.99"), "Monthly price should be visible")
         XCTAssertTrue(app.buttons["pro.lifetime"].label.contains("$89.99"), "Lifetime price should be $89.99")
         XCTAssertTrue(app.buttons["pro.lifetime"].label.contains("3× annual"), "Lifetime comparison copy should be visible")
@@ -158,9 +159,15 @@ final class OffzonePersonaUITests: XCTestCase {
             "-offzonePreviewSchedule"
         ])
 
+        let step1Title = app.staticTexts["ruleEditor.title"]
+        XCTAssertTrue(step1Title.waitForExistence(timeout: 8), "Rule editor step 1 title should exist")
+        XCTAssertEqual(step1Title.label, "Choose your schedule", "Step 1 should show Choose your schedule")
+
         let nextButton = app.buttons["ruleEditor.nextStep"]
         XCTAssertTrue(nextButton.waitForExistence(timeout: 8), "Rule editor step 1 should show Next: Lock & place")
         nextButton.tap()
+
+        XCTAssertEqual(step1Title.label, "Lock & place", "Step 2 should update header title to Lock & place")
 
         let gpsToggle = app.switches["Trigger at a place (optional)"]
         if !gpsToggle.waitForExistence(timeout: 5) {

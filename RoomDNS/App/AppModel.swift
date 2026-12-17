@@ -84,6 +84,9 @@ final class AppModel: NSObject, ObservableObject {
     @Published var isQuickPickerPresented = false
     @Published private(set) var quickStartedAt = QuickFocus.startedAt
     @Published private(set) var quickEndsAt = QuickFocus.endsAt
+#if DEBUG && targetEnvironment(simulator)
+    @Published private(set) var debugPreviewDisplayEndTime: Date?
+#endif
     @Published private(set) var intervalState: QuickFocus.IntervalState? = QuickFocus.intervalState
     @Published private(set) var focusStats = FocusStatsStore.snapshot()
     @Published private(set) var insightsSnapshot = FocusStatsStore.insightsSnapshot()
@@ -1690,6 +1693,7 @@ final class AppModel: NSObject, ObservableObject {
         simulatorQuickCount = 4
         let now = Date.now
         let end = now.addingTimeInterval(24 * 60 + 18)
+        debugPreviewDisplayEndTime = Calendar.current.date(bySettingHour: 10, minute: 5, second: 0, of: now) ?? end
         QuickFocus.begin(FamilyActivitySelection(), until: end, lockMode: .deepLock, startedAt: now.addingTimeInterval(-42))
         quickLockMode = .deepLock
         refresh()

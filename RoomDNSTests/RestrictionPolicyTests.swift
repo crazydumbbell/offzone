@@ -1225,9 +1225,10 @@ final class RestrictionPolicyTests: XCTestCase {
         _ = await model.requestScreenTimeAuthorization()
 
         // Apply studyZone template without triggering Location permission.
+        let initialLocationStatus = model.locationStatus
         let templatePlace = model.applyTemplate(SmartRuleTemplate.template(for: .studyZone))
         XCTAssertEqual(templatePlace, .gps)
-        XCTAssertEqual(model.locationStatus, .notDetermined)
+        XCTAssertEqual(model.locationStatus, initialLocationStatus)
         XCTAssertEqual(model.lockMode, .deepLock)
 
         // Save two concurrent .anywhere rules (one deepLock, one flexible).

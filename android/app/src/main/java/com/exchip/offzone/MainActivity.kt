@@ -1532,9 +1532,9 @@ private fun FocusTab(
                                     border = BorderStroke(1.dp, PineLine),
                                 ) {
                                     Row(
-                                        Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                                        Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
                                         verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
                                     ) {
                                         Text(
                                             stringResource(R.string.choose_apps),
@@ -1542,12 +1542,14 @@ private fun FocusTab(
                                             color = Ink,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
-                                            modifier = Modifier.weight(1f),
+                                            modifier = Modifier.weight(1f, fill = false),
                                         )
                                         Text(
                                             "· ${quickSelected.size}",
                                             style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
                                             color = Pine,
+                                            maxLines = 1,
+                                            softWrap = false,
                                         )
                                     }
                                 }

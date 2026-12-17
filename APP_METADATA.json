@@ -199,8 +199,7 @@
       "product_ids": [
         "com.exchip.roomdns.pro.monthly",
         "com.exchip.roomdns.pro.annual",
-        "com.exchip.roomdns.pro.lifetime",
-        "com.exchip.roomdns.unlock.single"
+        "com.exchip.roomdns.pro.lifetime"
       ],
       "firebase_billing_plan": "Blaze",
       "blaze_upgrade_authorized": true,

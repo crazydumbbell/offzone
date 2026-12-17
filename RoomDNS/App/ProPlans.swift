@@ -86,9 +86,9 @@ enum ProPlanMath {
         guard sameCurrency(annual, monthly), let annual, let monthly,
               annual.price >= 0, monthly.price > 0, annual.price < monthly.price * 12 else { return nil }
         var value = (monthly.price * 12 - annual.price) * 100 / (monthly.price * 12)
-        var floor = Decimal()
-        NSDecimalRound(&floor, &value, 0, .down)
-        return NSDecimalNumber(decimal: floor).intValue
+        var rounded = Decimal()
+        NSDecimalRound(&rounded, &value, 0, .plain)
+        return NSDecimalNumber(decimal: rounded).intValue
     }
 
     static func monthlyEquivalent(annual: ProPlanDisplay?, monthly: ProPlanDisplay?) -> Decimal? {

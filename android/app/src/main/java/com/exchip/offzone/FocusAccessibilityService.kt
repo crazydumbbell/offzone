@@ -37,18 +37,22 @@ internal object SettingsTamperDetector {
         "com.android.settings",
         "com.samsung.android.settings",
         "com.miui.securitycenter",
+        "com.oplus.securitycenter",
+        "com.coloros.safecenter",
+        "com.iqoo.secure",
+        "com.huawei.systemmanager",
     )
 
     private val DANGER_KEYWORDS = listOf(
         "accessibility", "force stop", "uninstall", "disable", "app info",
         "접근성", "강제 중지", "제거", "사용 중지", "앱 정보",
-        "ユーザー補助", "強制停止", "アンインストール", "アプリ情報",
-        "無障礙", "无障碍", "強行停止", "强行停止", "解除安裝", "卸载", "卸載", "應用程式資訊", "应用信息",
-        "bedienungshilfen", "stopp erzwingen", "deinstallieren", "app-info",
-        "accesibilidad", "forzar detención", "desinstalar", "información de la aplicación",
-        "accessibilité", "forcer l'arrêt", "désinstaller", "informations sur l'application",
-        "accessibilità", "termina", "disinstalla", "informazioni app",
-        "acessibilidade", "forçar parada", "desinstalar", "informações do app",
+        "ユーザー補助", "強制停止", "アンインストール", "無効", "アプリ情報",
+        "無障礙", "无障碍", "強行停止", "强行停止", "解除安裝", "卸载", "卸載", "停用", "應用程式資訊", "应用信息",
+        "bedienungshilfen", "stopp erzwingen", "deinstallieren", "deaktivieren", "app-info",
+        "accesibilidad", "forzar detención", "desinstalar", "desactivar", "información de la aplicación",
+        "accessibilité", "forcer l'arrêt", "désinstaller", "désactiver", "informations sur l'application",
+        "accessibilità", "termina", "disinstalla", "disattiva", "informazioni app",
+        "acessibilidade", "forçar parada", "desinstalar", "desativar", "informações do app",
     )
 
     private val TARGET_CLASS_HINTS = listOf(
@@ -56,7 +60,6 @@ internal object SettingsTamperDetector {
         "accessibilitysettings",
         "accessibilitydetails",
         "toggleaccessibility",
-        "appdashboard",
     )
 
     fun isSettingsPackage(packageName: String): Boolean = packageName in SETTINGS_PACKAGES
@@ -74,7 +77,7 @@ internal object SettingsTamperDetector {
         val normalizedClass = className.orEmpty().lowercase()
         val isTargetClass = TARGET_CLASS_HINTS.any { it in normalizedClass }
         val hasDangerKeyword = normalizedTexts.any { text -> DANGER_KEYWORDS.any { it in text } }
-        return hasDangerKeyword || (isTargetClass && mentionsOffzone)
+        return hasDangerKeyword || isTargetClass
     }
 }
 

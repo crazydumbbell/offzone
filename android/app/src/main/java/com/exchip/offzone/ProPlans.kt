@@ -39,11 +39,11 @@ internal object ProPlans {
 
     fun perMonth(plan: ProPlan, locale: Locale = Locale.getDefault()) = money(plan.micros / 12, plan.currency, locale)
 
-    /** Percent saved by paying yearly instead of twelve months, rounded down. Null unless both plans share a currency and yearly is cheaper. */
+    /** Percent saved by paying yearly instead of twelve months, rounded to the nearest integer. Null unless both plans share a currency and yearly is cheaper. */
     fun savingsPercent(yearly: ProPlan?, monthly: ProPlan?): Int? {
         if (yearly == null || !yearly.annual || monthly == null || monthly.annual || monthly.lifetime || yearly.currency != monthly.currency || monthly.micros <= 0) return null
         val full = monthly.micros * 12
-        return if (yearly.micros < full) ((full - yearly.micros) * 100 / full).toInt() else null
+        return if (yearly.micros < full) kotlin.math.round((full - yearly.micros) * 100.0 / full).toInt().takeIf { it > 0 } else null
     }
 
     /** Explicitly defaults to annual so yearly stays primary regardless of store intro trials. */

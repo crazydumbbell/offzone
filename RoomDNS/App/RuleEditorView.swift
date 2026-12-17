@@ -72,11 +72,12 @@ struct RuleEditorView: View {
 
                 ScrollView {
                     VStack(alignment: .leading, spacing: 14) {
-                        Text(roomString("Choose your schedule"))
+                        Text(roomString(step == .basics ? "Choose your schedule" : "rule_editor_step_lock_place"))
                             .font(.suit(dynamicTypeSize.isAccessibilitySize ? .title2 : .title, weight: .bold))
                             .foregroundStyle(Color.roomInk)
                             .fixedSize(horizontal: false, vertical: true)
                             .accessibilityAddTraits(.isHeader)
+                            .accessibilityIdentifier("ruleEditor.title")
 
                         SlidingSegmentPicker(
                             options: RuleEditorStep.allCases,
@@ -104,7 +105,7 @@ struct RuleEditorView: View {
                     .frame(maxWidth: 560, alignment: .leading)
                     .padding(.horizontal, 20)
                     .padding(.top, 10)
-                    .padding(.bottom, 120)
+                    .padding(.bottom, 24)
                     .frame(maxWidth: .infinity)
                 }
                 .scrollBounceBehavior(.basedOnSize)
@@ -279,6 +280,7 @@ struct RuleEditorView: View {
             VStack(alignment: .leading, spacing: 8) {
                 Toggle("Prevent app deletion during blocking", isOn: $model.preventAppRemoval)
                     .font(.suit(.subheadline, weight: .semibold))
+                    .tint(Color.roomAccent)
                 if model.preventAppRemoval {
                     Text("Restricts deleting any app while this rule is blocking. This does not lock your iPhone. You can revoke Screen Time access in Settings. Emergency recovery is free.")
                         .font(.suit(.footnote))
@@ -316,6 +318,7 @@ struct RuleEditorView: View {
                     }
                 ))
                 .font(.suit(.subheadline, weight: .semibold))
+                .tint(Color.roomAccent)
                 .padding(.horizontal, 14)
                 .padding(.vertical, 10)
                 .editorialPanel(placeMode == .gps ? .roomMint : .roomCard, cornerRadius: 16)
@@ -350,6 +353,7 @@ struct RuleEditorView: View {
                 } else {
                     Toggle(roomString("rule_auto_start_toggle"), isOn: $model.autoStart)
                         .font(.suit(.body, weight: .semibold))
+                        .tint(Color.roomAccent)
                         .padding(.horizontal, 16)
                         .padding(.vertical, 12)
                         .editorialPanel(model.autoStart ? .roomMint : .roomCard, cornerRadius: 16)
@@ -537,7 +541,7 @@ struct RuleEditorView: View {
                 .accessibilityLabel(roomString("Focus place map"))
                 .accessibilityHint(roomString("Tap the map or use your current location."))
             }
-            .frame(height: 220)
+            .frame(height: 196)
 
             VStack(alignment: .leading, spacing: 14) {
                 Label(model.placeConfigured ? roomString("150 m place selected") : roomString("Tap the map to choose"),

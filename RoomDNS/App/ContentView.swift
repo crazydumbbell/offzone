@@ -645,16 +645,26 @@ struct ContentView: View {
 
     private var mainTabView: some View {
         TabView(selection: $selectedTab) {
-            Tab(roomString("tab_focus"), systemImage: "scope", value: .focus) {
+            Tab(value: AppTab.focus) {
                 focusTab
+            } label: {
+                Label(roomString("tab_focus"), systemImage: "timer")
+                    .environment(\.symbolVariants, .none)
             }
-            Tab(roomString("tab_rules"), systemImage: "slider.horizontal.3", value: .rules) {
+            Tab(value: AppTab.rules) {
                 rulesTab
+            } label: {
+                Label(roomString("tab_rules"), systemImage: "slider.horizontal.3")
+                    .environment(\.symbolVariants, .none)
             }
-            Tab(roomString("tab_insights"), systemImage: "chart.bar.xaxis", value: .insights) {
+            Tab(value: AppTab.insights) {
                 insightsTab
+            } label: {
+                Label(roomString("tab_insights"), systemImage: "chart.bar")
+                    .environment(\.symbolVariants, .none)
             }
         }
+        .environment(\.symbolVariants, .none)
         .tint(Color.roomAccent)
     }
 
@@ -732,8 +742,12 @@ struct ContentView: View {
 
                     if !model.activeRuntimes.isEmpty {
                         armedRulesStrip
-                    } else if model.screenTimeAuthorized && !isActiveSession {
-                        focusQuickFooter
+                    } else if model.screenTimeAuthorized {
+                        if isActiveSession {
+                            activeSessionSummaryFooter
+                        } else {
+                            focusQuickFooter
+                        }
                     }
                 }
                 .frame(maxWidth: 560, alignment: .leading)
@@ -783,6 +797,76 @@ struct ContentView: View {
             .animation(reduceMotion ? OffzoneMotion.reduced : OffzoneMotion.stateMorph, value: model.quickEndsAt != nil)
             .animation(reduceMotion ? OffzoneMotion.reduced : OffzoneMotion.stateMorph, value: model.intervalState?.phase)
         }
+    }
+
+    private var activeSessionSummaryFooter: some View {
+        let stats = model.insightsSnapshot
+        return VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(roomString("insights_week_label"))
+                        .font(.suit(.caption, weight: .semibold))
+                        .foregroundStyle(Color.roomInkSecondary)
+                    Text(formatFocusMinutes(stats.weekMinutes))
+                        .font(.suit(.title3, weight: .bold))
+                        .monospacedDigit()
+                        .foregroundStyle(Color.roomInk)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+
+                Divider().frame(height: 32).overlay(Color.roomLine)
+
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(roomString("stats_today_label"))
+                        .font(.suit(.caption, weight: .semibold))
+                        .foregroundStyle(Color.roomInkSecondary)
+                    Text(formatFocusMinutes(stats.todayMinutes))
+                        .font(.suit(.title3, weight: .bold))
+                        .monospacedDigit()
+                        .foregroundStyle(Color.roomInk)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+
+                Divider().frame(height: 32).overlay(Color.roomLine)
+
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(roomString("tab_rules"))
+                        .font(.suit(.caption, weight: .semibold))
+                        .foregroundStyle(Color.roomInkSecondary)
+                    Text(roomString("%d saved", model.rules.count))
+                        .font(.suit(.title3, weight: .bold))
+                        .monospacedDigit()
+                        .foregroundStyle(Color.roomInk)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .padding(.horizontal, 18)
+            .padding(.vertical, 14)
+            .editorialPanel(.roomCard, cornerRadius: 20)
+
+            HStack(alignment: .top, spacing: 12) {
+                Image(systemName: "checkmark.shield")
+                    .font(.suit(.headline))
+                    .foregroundStyle(Color.roomAccent)
+                    .padding(.top, 2)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(roomString(model.isActiveDeepLock ? "shield_deep_lock_title" : "In focus"))
+                        .font(.suit(.subheadline, weight: .semibold))
+                        .foregroundStyle(Color.roomInk)
+                    Text(roomString("account_benefit_privacy"))
+                        .font(.suit(.footnote))
+                        .foregroundStyle(Color.roomInkSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 18)
+            .padding(.vertical, 14)
+            .editorialPanel(.roomMint, cornerRadius: 20, outlined: false)
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("focus.activeSummaryFooter")
     }
 
     private var focusQuickFooter: some View {
@@ -950,14 +1034,24 @@ struct ContentView: View {
                         .accessibilityAddTraits(.isHeader)
 
                     if let activeInterval, activeInterval.end > .now {
-                        HStack(alignment: .firstTextBaseline, spacing: 10) {
+                        let displayEnd: Date = {
+                            #if DEBUG && targetEnvironment(simulator)
+                            if let fixed = model.debugPreviewDisplayEndTime { return fixed }
+                            #endif
+                            return activeInterval.end
+                        }()
+                        VStack(alignment: .leading, spacing: 2) {
                             Text(timerInterval: Date.now...activeInterval.end, countsDown: true)
                                 .font(.system(size: 40, weight: .bold, design: .rounded))
                                 .monospacedDigit()
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.8)
+                                .fixedSize(horizontal: true, vertical: false)
                                 .contentTransition(.numericText(countsDown: true))
-                            Text(roomString("Until %@", activeInterval.end.formatted(date: .omitted, time: .shortened)))
+                            Text(roomString("Until %@", displayEnd.formatted(date: .omitted, time: .shortened)))
                                 .font(.suit(.subheadline, weight: .medium))
                                 .monospacedDigit()
+                                .lineLimit(1)
                                 .opacity(isBlockingSurface ? 0.84 : 0.78)
                         }
                     } else if let detail = model.currentStatusDetail {
@@ -1252,7 +1346,7 @@ struct ContentView: View {
                     }
                 }
             } else if interval.lockMode == .deepLock && !needsRecovery {
-                Label(roomString("lock_quick_active_footer", interval.phaseEndsAt.formatted(date: .omitted, time: .shortened)), systemImage: "lock.fill")
+                Label(roomString("lock_mode_deep_desc_quick"), systemImage: "lock.fill")
                     .font(.suit(.subheadline, weight: .medium))
                     .opacity(0.88)
                     .fixedSize(horizontal: false, vertical: true)
@@ -1271,7 +1365,7 @@ struct ContentView: View {
         } else if let end = model.quickEndsAt {
             let lockMode = QuickFocus.lockMode
             if lockMode == .deepLock && !needsRecovery {
-                Label(roomString("lock_quick_active_footer", end.formatted(date: .omitted, time: .shortened)), systemImage: "lock.fill")
+                Label(roomString("lock_mode_deep_desc_quick"), systemImage: "lock.fill")
                     .font(.suit(.subheadline, weight: .medium))
                     .opacity(0.88)
                     .fixedSize(horizontal: false, vertical: true)

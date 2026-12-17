@@ -453,7 +453,7 @@
 "action_pause" = "Pause";
 "rule_daily_limit_range_error" = "Choose a daily limit between 5 and 720 minutes.";
 "welcome_headline" = "Stop tapping “Ignore Limit”.";
-"welcome_subtitle" = "Lock distractions with shields you can’t dismiss mid-session — plus iOS app-removal protection.";
+"welcome_subtitle" = "Lock distractions you can’t dismiss mid-session — 14 days free, no card.";
 "welcome_preview_hint" = "Double-tap to replay the shield preview.";
 "starter_expired_title" = "Your 14-day free access has ended.";
 "starter_expired_summary" = "Past 14 days: %1$@ focused · %2$d sessions.";

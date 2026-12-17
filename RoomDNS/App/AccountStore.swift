@@ -609,25 +609,48 @@ final class AccountStore: ObservableObject {
         return "work"
     }
 
+    struct GoalWritePlan {
+        let data: [String: Any]
+        let merge: Bool
+    }
+
+    static func primaryGoalWritePlan(goal: String, starterStartedAtMs: Int64) -> GoalWritePlan {
+        GoalWritePlan(
+            data: [
+                "goal": goal,
+                "starterStartedAt": starterStartedAtMs,
+                "updatedAt": FieldValue.serverTimestamp()
+            ],
+            merge: true
+        )
+    }
+
+    static func fallbackGoalWritePlan(goal: String) -> GoalWritePlan {
+        GoalWritePlan(
+            data: [
+                "goal": goal,
+                "updatedAt": FieldValue.serverTimestamp()
+            ],
+            merge: true
+        )
+    }
+
     func saveGoal(_ goal: String) async {
         guard ["work", "rest", "presence", "personal"].contains(goal), isConfigured,
               let user = Auth.auth().currentUser else { return }
         guard verifiedIdentity(user) else { errorMessage = AccountError.verifyEmail.localizedDescription; return }
         let uid = user.uid
         let anchorMs = Int64(StarterAccessPolicy.ensureStarted(defaults: starterDefaults).timeIntervalSince1970 * 1000)
+        let primary = Self.primaryGoalWritePlan(goal: goal, starterStartedAtMs: anchorMs)
         do {
-            try await Firestore.firestore().collection("users").document(uid).setData([
-                "goal": goal,
-                "starterStartedAt": anchorMs,
-                "updatedAt": FieldValue.serverTimestamp()
-            ])
+            try await Firestore.firestore().collection("users").document(uid)
+                .setData(primary.data, merge: primary.merge)
             if Auth.auth().currentUser?.uid == uid { savedGoal = goal }
         } catch let error as NSError where error.domain == FirestoreErrorDomain && error.code == FirestoreErrorCode.permissionDenied.rawValue {
+            let fallback = Self.fallbackGoalWritePlan(goal: goal)
             do {
-                try await Firestore.firestore().collection("users").document(uid).setData([
-                    "goal": goal,
-                    "updatedAt": FieldValue.serverTimestamp()
-                ])
+                try await Firestore.firestore().collection("users").document(uid)
+                    .setData(fallback.data, merge: fallback.merge)
                 if Auth.auth().currentUser?.uid == uid { savedGoal = goal }
             } catch {
                 if Auth.auth().currentUser?.uid == uid { errorMessage = Self.localizedAuthError(error) }
@@ -1079,7 +1102,7 @@ final class AccountStore: ObservableObject {
                             "goal": resolvedGoal,
                             "starterStartedAt": anchorMs,
                             "updatedAt": FieldValue.serverTimestamp()
-                        ])
+                        ], merge: true)
                     }
                 }
             } else if self.purchasesConfigured, !Purchases.shared.isAnonymous {

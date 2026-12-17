@@ -301,6 +301,29 @@ final class AccountStoreTests: XCTestCase {
         XCTAssertFalse(AccountStore.canRetryStoreAction(canMakeStorePurchase: false, hasVerifiedAccount: false))
     }
 
+    @MainActor
+    func testSaveGoalWritePlansPreserveStarterAnchorWithMerge() {
+        let suiteName = "com.exchip.roomdns.save-goal.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let started = Date(timeIntervalSince1970: 1_735_000_000)
+        let anchor = StarterAccessPolicy.ensureStarted(defaults: defaults, now: started)
+        let anchorMs = Int64(anchor.timeIntervalSince1970 * 1000)
+
+        let primary = AccountStore.primaryGoalWritePlan(goal: "work", starterStartedAtMs: anchorMs)
+        XCTAssertTrue(primary.merge, "Primary saveGoal write must merge so existing fields are not stripped")
+        XCTAssertEqual(primary.data["goal"] as? String, "work")
+        XCTAssertEqual(primary.data["starterStartedAt"] as? Int64, anchorMs)
+        XCTAssertNotNil(primary.data["updatedAt"])
+
+        let fallback = AccountStore.fallbackGoalWritePlan(goal: "rest")
+        XCTAssertTrue(fallback.merge, "Fallback saveGoal write must merge to preserve existing server starterStartedAt")
+        XCTAssertEqual(fallback.data["goal"] as? String, "rest")
+        XCTAssertNil(fallback.data["starterStartedAt"], "Fallback updates goal/updatedAt via merge without pushing starterStartedAt forward")
+        XCTAssertNotNil(fallback.data["updatedAt"])
+    }
+
     func testJournalSummaryPolicyHidesZeroTilesWhenEmpty() {
         XCTAssertFalse(JournalSummaryPolicy.shouldShowSummary(planned: 0, reflected: 0, kept: 0))
         XCTAssertTrue(JournalSummaryPolicy.shouldShowSummary(planned: 3, reflected: 0, kept: 0))
