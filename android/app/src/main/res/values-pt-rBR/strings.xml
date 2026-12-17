@@ -107,4 +107,8 @@
     <string name="android_usage_fallback_hint">Rastreamento ativo em uso. Permita o acesso de uso para ver todo o histórico do dia.</string>
     <string name="android_usage_allow_cta">Permitir acesso de uso</string>
     <string name="android_usage_granted">Acesso de uso ativo</string>
+    <string name="access_partially_restored">Sessões flexíveis encerradas. Deep Lock continua ativo.</string>
+    <string name="lock_mode_sheet_title">Escolha o modo de bloqueio</string>
+    <string name="place_pro_hint">A área de 150 m requer Pro.</string>
+    <string name="free_basics_rule_limit">O básico grátis permite 1 regra flexível ativa.</string>
 </resources>

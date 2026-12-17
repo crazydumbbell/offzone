@@ -73,4 +73,14 @@
     <string name="feedback_message_too_short">Bitte schreibe vor dem Senden mindestens 3 Zeichen.</string>
     <string name="feedback_send_failed">Feedback konnte gerade nicht gesendet werden. Prüfe deine Verbindung und versuche es erneut.</string>
     <string name="feedback_open_github">GitHub Issues öffnen</string>
+    <string name="account_pro_restored">Pro wiederhergestellt. Alle Funktionen sind frei.</string>
+    <string name="account_signed_in_no_pro">Angemeldet als %1$s. Kein aktives Offzone Pro für dieses Konto. Wähle einen Tarif oder nutze weiter die kostenlose Basisversion.</string>
+    <string name="account_reset_dialog_body">Gib deine E-Mail-Adresse ein, um einen Link zum Zurücksetzen zu erhalten.</string>
+    <string name="starter_expired_title">Deine 14 Tage gratis sind abgelaufen</string>
+    <string name="starter_expired_summary">%1$s fokussiert · %2$d Einheiten auf diesem Gerät abgeschlossen.</string>
+    <string name="starter_expired_empty_summary">Deine Regeln und dein lokales Journal bleiben auf diesem Gerät.</string>
+    <string name="free_basics_continue">Basisversion weiter nutzen</string>
+    <string name="free_basics_badge">Basis gratis</string>
+    <string name="free_basics_journal_upgrade">Upgrade auf Pro für neue Wochenpläne und Reflexionen.</string>
+    <string name="lock_mode_pro_tag">Pro</string>
 </resources>

@@ -292,7 +292,7 @@ class ProAccessGateTest {
             ),
         )
         assertEquals(
-            HardPaywallFlow.ROUTE_QUICK,
+            HardPaywallFlow.ROUTE_HOME,
             HardPaywallFlow.resolveRoute(
                 requestedRoute = HardPaywallFlow.ROUTE_QUICK,
                 hasProAccess = false,
@@ -336,5 +336,93 @@ class ProAccessGateTest {
 
         val withContact = FeedbackValidation.sanitize("bug", "Crash on pause", " user@example.com ")
         assertEquals("user@example.com", withContact?.contact)
+    }
+
+    @Test
+    fun freeForeverFloorAllowsBasicsAndGatesProFeatures() {
+        val flexTimeOnly = FocusRule(
+            id = "flex-1",
+            name = "Basic",
+            packages = setOf("example.social"),
+            startMinutes = 9 * 60,
+            endMinutes = 17 * 60,
+            latitude = 0.0,
+            longitude = 0.0,
+            anywhere = true,
+            lockMode = FocusLockMode.FLEXIBLE,
+        )
+        val deepRule = flexTimeOnly.copy(id = "deep-1", lockMode = FocusLockMode.DEEP_LOCK)
+        val cooldownRule = flexTimeOnly.copy(id = "cd-1", lockMode = FocusLockMode.COOLDOWN)
+        val placeRule = flexTimeOnly.copy(id = "place-1", anywhere = false, latitude = 37.5, longitude = 127.0)
+
+        // Day 15+ Free Forever floor: 1 FLEXIBLE time-only/daily-limit rule, 25m single FLEXIBLE quick focus.
+        assertTrue(ProAccessGate.canActivateRule(false, flexTimeOnly, currentEnabledCount = 0))
+        assertTrue(ProAccessGate.canActivateRule(false, flexTimeOnly, currentEnabledCount = 1, alreadyEnabled = true))
+        assertFalse(ProAccessGate.canActivateRule(false, flexTimeOnly, currentEnabledCount = 1))
+        assertFalse(ProAccessGate.canActivateRule(false, deepRule, currentEnabledCount = 0))
+        assertFalse(ProAccessGate.canActivateRule(false, cooldownRule, currentEnabledCount = 0))
+        assertFalse(ProAccessGate.canActivateRule(false, placeRule, currentEnabledCount = 0))
+        assertTrue(ProAccessGate.canActivateRule(true, deepRule, currentEnabledCount = 9))
+
+        assertTrue(ProAccessGate.canStartRule(false, flexTimeOnly))
+        assertFalse(ProAccessGate.canStartRule(false, deepRule))
+        assertFalse(ProAccessGate.canStartRule(false, placeRule))
+
+        assertTrue(ProAccessGate.canQuickFocus(false, 25, FocusLockMode.FLEXIBLE, isInterval = false))
+        assertFalse(ProAccessGate.canQuickFocus(false, 15, FocusLockMode.FLEXIBLE, isInterval = false))
+        assertFalse(ProAccessGate.canQuickFocus(false, 50, FocusLockMode.FLEXIBLE, isInterval = false))
+        assertFalse(ProAccessGate.canQuickFocus(false, 90, FocusLockMode.FLEXIBLE, isInterval = false))
+        assertFalse(ProAccessGate.canQuickFocus(false, 25, FocusLockMode.FLEXIBLE, isInterval = true))
+        assertFalse(ProAccessGate.canQuickFocus(false, 25, FocusLockMode.COOLDOWN, isInterval = false))
+        assertFalse(ProAccessGate.canQuickFocus(false, 25, FocusLockMode.DEEP_LOCK, isInterval = false))
+        assertTrue(ProAccessGate.canQuickFocus(true, 90, FocusLockMode.DEEP_LOCK, isInterval = true))
+
+        assertFalse(ProAccessGate.canUseIntervals(false))
+        assertFalse(ProAccessGate.canUsePlaceCondition(false))
+        assertFalse(ProAccessGate.canWriteJournal(false))
+        assertTrue(ProAccessGate.canWriteJournal(true))
+
+        // After tapping "Keep free basics", expired users can enter Home/Edit/Settings/Journal while ROUTE_QUICK redirects to Home.
+        assertEquals(
+            HardPaywallFlow.ROUTE_HOME,
+            HardPaywallFlow.initialRoute(
+                hasProAccess = false,
+                hasActiveSession = false,
+                onboardingCompleted = true,
+                hasRules = true,
+                storageError = false,
+                hasPreviewPaywall = false,
+                starterAccessActive = false,
+                freeBasicsAccepted = true,
+            ),
+        )
+        assertEquals(
+            HardPaywallFlow.ROUTE_JOURNAL,
+            HardPaywallFlow.resolveRoute(
+                requestedRoute = HardPaywallFlow.ROUTE_JOURNAL,
+                hasProAccess = false,
+                hasActiveSession = false,
+                onboardingCompleted = true,
+                hasRules = true,
+                storageError = false,
+                hasPreviewPaywall = false,
+                starterAccessActive = false,
+                freeBasicsAccepted = true,
+            ),
+        )
+        assertEquals(
+            HardPaywallFlow.ROUTE_HOME,
+            HardPaywallFlow.resolveRoute(
+                requestedRoute = HardPaywallFlow.ROUTE_QUICK,
+                hasProAccess = false,
+                hasActiveSession = false,
+                onboardingCompleted = true,
+                hasRules = true,
+                storageError = false,
+                hasPreviewPaywall = false,
+                starterAccessActive = false,
+                freeBasicsAccepted = true,
+            ),
+        )
     }
 }

@@ -8,11 +8,31 @@ final class RoomDNSShieldConfiguration: ShieldConfigurationDataSource {
     }
 
     private var configuration: ShieldConfiguration {
-        // Same palette as the app (DESIGN.md D-47): Butter canvas, Ink text, Pine action.
-        let background = UIColor(red: 247 / 255, green: 240 / 255, blue: 199 / 255, alpha: 1)
-        let ink = UIColor(red: 31 / 255, green: 42 / 255, blue: 34 / 255, alpha: 1)
-        let secondary = UIColor(red: 94 / 255, green: 102 / 255, blue: 96 / 255, alpha: 1)
-        let pine = UIColor(red: 61 / 255, green: 91 / 255, blue: 63 / 255, alpha: 1)
+        let background = UIColor { traits in
+            traits.userInterfaceStyle == .dark
+                ? UIColor(red: 0x11 / 255, green: 0x17 / 255, blue: 0x13 / 255, alpha: 1)
+                : UIColor(red: 0xF7 / 255, green: 0xF0 / 255, blue: 0xC7 / 255, alpha: 1)
+        }
+        let ink = UIColor { traits in
+            traits.userInterfaceStyle == .dark
+                ? UIColor(red: 0xF2 / 255, green: 0xEF / 255, blue: 0xE4 / 255, alpha: 1)
+                : UIColor(red: 0x1F / 255, green: 0x2A / 255, blue: 0x22 / 255, alpha: 1)
+        }
+        let secondary = UIColor { traits in
+            traits.userInterfaceStyle == .dark
+                ? UIColor(red: 0xA3 / 255, green: 0xAF / 255, blue: 0xA5 / 255, alpha: 1)
+                : UIColor(red: 0x52 / 255, green: 0x5B / 255, blue: 0x54 / 255, alpha: 1)
+        }
+        let pine = UIColor { traits in
+            traits.userInterfaceStyle == .dark
+                ? UIColor(red: 0x9B / 255, green: 0xC2 / 255, blue: 0x9E / 255, alpha: 1)
+                : UIColor(red: 0x3D / 255, green: 0x5B / 255, blue: 0x3F / 255, alpha: 1)
+        }
+        let onPine = UIColor { traits in
+            traits.userInterfaceStyle == .dark
+                ? UIColor(red: 0x10 / 255, green: 0x1A / 255, blue: 0x12 / 255, alpha: 1)
+                : UIColor(red: 0xFA / 255, green: 0xF7 / 255, blue: 0xE8 / 255, alpha: 1)
+        }
         let defaults = UserDefaults(suiteName: "group.com.exchip.roomdns")
         let lockMode = defaults?.string(forKey: "shield.activeLockMode")
         let activeKind = defaults?.string(forKey: "shield.activeKind")
@@ -43,12 +63,12 @@ final class RoomDNSShieldConfiguration: ShieldConfigurationDataSource {
         }
 
         return ShieldConfiguration(
-            backgroundBlurStyle: .systemUltraThinMaterialLight,
+            backgroundBlurStyle: .systemUltraThinMaterial,
             backgroundColor: background,
             icon: UIImage(systemName: iconName)?.withTintColor(ink, renderingMode: .alwaysOriginal),
             title: .init(text: localized(titleKey), color: ink),
             subtitle: .init(text: localized(subtitleKey), color: secondary),
-            primaryButtonLabel: .init(text: buttonTitle, color: background),
+            primaryButtonLabel: .init(text: buttonTitle, color: onPine),
             primaryButtonBackgroundColor: pine
         )
     }

@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.res.ColorStateList
+import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.Typeface
@@ -66,7 +67,7 @@ class FocusAccessibilityService : AccessibilityService() {
             reconcile()
             if (FocusController.needsBackgroundTicker()) {
                 val state = FocusController.state.value
-                val intervalMs = if (state.session != null || state.intervalState != null) 500L else 2_000L
+                val intervalMs = if (state.session != null || state.intervalState != null) 500L else 5_000L
                 handler.postDelayed(this, intervalMs)
             }
         }
@@ -144,24 +145,32 @@ class FocusAccessibilityService : AccessibilityService() {
 
     private fun showOverlay(match: BlockingMatch) {
         val lockMode = match.lockMode
+        val isDark = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+        val bgColor = if (isDark) DARK_BG else BUTTER
+        val surfaceColor = if (isDark) DARK_SURFACE else IVORY
+        val primaryColor = if (isDark) DARK_SAGE else PINE
+        val onPrimaryColor = if (isDark) DARK_ON_SAGE else BUTTER
+        val lineColor = if (isDark) DARK_LINE else PINE_LINE
+        val inkColor = if (isDark) DARK_INK else INK
         val pad = (24 * resources.displayMetrics.density).toInt()
         val layout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             setPadding(pad, pad, pad, pad)
-            setBackgroundColor(BUTTER)
+            setBackgroundColor(bgColor)
         }
-        val overlayFont = resources.getFont(appFontRes(this))
-        fun label(text: String, size: Float) = TextView(this).apply {
+        val overlayFont = Typeface.SANS_SERIF
+        fun label(text: String, size: Float, bold: Boolean = false) = TextView(this).apply {
             this.text = text
             textSize = size
             gravity = Gravity.CENTER
-            setTextColor(INK)
-            setTypeface(overlayFont, Typeface.NORMAL)
+            setTextColor(inkColor)
+            setTypeface(overlayFont, if (bold) Typeface.BOLD else Typeface.NORMAL)
+            if (bold) fontFeatureSettings = "tnum"
             setPadding(0, pad / 2, 0, pad / 2)
             layout.addView(this, LinearLayout.LayoutParams(-1, -2))
         }
-        label(getString(R.string.app_name), 18f)
+        label(getString(R.string.app_name), 16f, bold = false)
         val titleRes = when {
             match.reason == BlockReason.DAILY_LIMIT -> R.string.shield_daily_limit_title
             lockMode == FocusLockMode.DEEP_LOCK -> R.string.shield_deep_lock_title
@@ -173,22 +182,22 @@ class FocusAccessibilityService : AccessibilityService() {
             lockMode == FocusLockMode.COOLDOWN -> R.string.shield_cooldown_subtitle
             else -> R.string.blocked_body
         }
-        label(getString(titleRes), 30f)
-        label(getString(bodyRes), 17f)
-        timeLabel = label("", 22f)
+        label(getString(titleRes), 28f, bold = true)
+        label(getString(bodyRes), 16f)
+        timeLabel = label("", 22f, bold = true)
         fun button(text: Int, primary: Boolean, action: () -> Unit) {
             val density = resources.displayMetrics.density
             val shape = GradientDrawable().apply {
                 cornerRadius = 28 * density
-                setColor(if (primary) PINE else IVORY)
-                if (!primary) setStroke((1 * density).toInt(), PINE_LINE)
+                setColor(if (primary) primaryColor else surfaceColor)
+                if (!primary) setStroke((1 * density).toInt(), lineColor)
             }
             layout.addView(Button(this).apply {
                 setText(text)
                 isAllCaps = false
-                textSize = 17f
-                setTypeface(overlayFont, Typeface.NORMAL)
-                setTextColor(if (primary) BUTTER else INK)
+                textSize = 16f
+                setTypeface(overlayFont, Typeface.BOLD)
+                setTextColor(if (primary) onPrimaryColor else inkColor)
                 stateListAnimator = null
                 background = RippleDrawable(
                     ColorStateList.valueOf(if (primary) Color.argb(60, 247, 240, 199) else Color.argb(40, 61, 91, 63)),
@@ -219,7 +228,7 @@ class FocusAccessibilityService : AccessibilityService() {
         }
         val scroll = ScrollView(this).apply {
             isFillViewport = true
-            setBackgroundColor(BUTTER)
+            setBackgroundColor(bgColor)
             addView(layout, android.widget.FrameLayout.LayoutParams(-1, -2))
             setOnApplyWindowInsetsListener { _, insets ->
                 if (Build.VERSION.SDK_INT >= 30) {
@@ -269,16 +278,22 @@ class FocusAccessibilityService : AccessibilityService() {
     }
 
     private companion object {
-        // Same palette as OffzoneTheme.kt; this overlay is plain Views, outside Compose.
+        // Same Light/Night Sanctuary palette as OffzoneTheme.kt; this overlay is plain Views, outside Compose.
         val BUTTER = Color.rgb(247, 240, 199)
         val IVORY = Color.rgb(250, 247, 232)
         val PINE = Color.rgb(61, 91, 63)
         val PINE_LINE = Color.argb(71, 61, 91, 63)
         val INK = Color.rgb(31, 42, 34)
+        val DARK_BG = Color.rgb(17, 23, 19)
+        val DARK_SURFACE = Color.rgb(26, 35, 29)
+        val DARK_SAGE = Color.rgb(155, 194, 158)
+        val DARK_ON_SAGE = Color.rgb(16, 26, 18)
+        val DARK_LINE = Color.argb(90, 155, 194, 158)
+        val DARK_INK = Color.rgb(242, 239, 228)
     }
 
     override fun onInterrupt() {
-        FocusController.stop(R.string.service_stopped)
+        // Accessibility interruptions are transient; never stop active focus or Deep Lock sessions.
     }
 
     override fun onUnbind(intent: Intent?): Boolean {

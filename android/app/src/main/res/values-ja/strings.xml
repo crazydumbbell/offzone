@@ -108,4 +108,8 @@
     <string name="android_usage_fallback_hint">リアルタイム計測中です。今日全体の履歴を使うには利用状況へのアクセスを許可してください。</string>
     <string name="android_usage_allow_cta">利用状況アクセスを許可</string>
     <string name="android_usage_granted">利用状況アクセス有効</string>
+    <string name="access_partially_restored">他のセッションを解除しました。ディープロックは継続中です。</string>
+    <string name="lock_mode_sheet_title">ロック強度を選択</string>
+    <string name="place_pro_hint">150m の場所条件は Pro 機能です。</string>
+    <string name="free_basics_rule_limit">無料基本モードでは有効にできるフレックスルールは1件です。</string>
 </resources>

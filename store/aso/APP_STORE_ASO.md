@@ -1,31 +1,34 @@
-# App Store Connect ASO / SEO Listings (10 Locales)
+# App Store Connect ASO / SEO Listings (10 Locales · Offzone 3.0.1)
 
 ## `en-US`
 
 - **Name (28/30)**: `Offzone: App Blocker & Focus`
-- **Subtitle (29/30)**: `Screen Time, Schedule & Timer`
-- **Keywords (100/100)**: `website,social,lock,limit,distraction,pomodoro,study,detox,habit,location,journal,phone,scroll,sleep`
-- **Promotional Text (163/170)**: 14 days free from first launch — no sign-in upfront. Pick apps, set a schedule or optional 150 m zone, and tap Start focus. Continue with Offzone Pro after day 14.
-- **What’s New**: Added three Focus Lock modes (Deep Lock, 45s delay, and Flexible) for rules and Quick focus, plus a 90-minute Quick focus option, live session progress bars, local focus streak stats, and place trigger enabled by default when creating new rules.
+- **Subtitle (28/30)**: `Deep Lock, Limits & Pomodoro`
+- **Keywords (100/100)**: `schedule,timer,social,routine,distraction,study,detox,habit,location,journal,phone,scroll,sleep,work`
+- **Promotional Text (146/170)**: Stop tapping Ignore Limit. Deep Lock, VPN-free daily limits & Pomodoro. 14 days full access with no card, permanent free tier, or $39.99 Lifetime.
+- **What’s New**: Offzone 3.0.1 hardens sign-in, trial expiry, and shield reliability, introduces the permanent Day 15+ free tier (1 Flexible rule, 25-min timer, free Restore access), sets place triggers off by default, and keeps Deep Lock, VPN-free daily limits, and Pomodoro 25/5, 50/10 & 90/15 ready across iOS and Android.
 
-### Description (2187/4000)
+### Description (2961/4000)
 
-Start with 14 days free from first launch — no sign-in or card upfront. Offzone blocks distracting apps and websites on your schedule with Deep Lock, a 45-second breathing delay, optional 150 m place zones, and Quick focus timers.
+Stop tapping "Ignore Limit" when focus matters. Offzone blocks distracting apps and websites with Deep Lock, VPN-free daily limits, and Pomodoro cycles — without a local VPN or a $99/year subscription trap.
+
+Start with 14 days of full access from first launch with no sign-in or card. From day 15 onward, keep 1 active Flexible rule, a 25-minute timer, and emergency Restore access free forever, or upgrade to Offzone Pro (Monthly, Annual, or one-time Lifetime across iOS and Android).
 
 What you can do
-• Choose your Focus Lock strength: Deep Lock (hides early unlock and edits until the session ends, with app-removal protection), 45s delay (breathing countdown before unlocking), or Flexible.
-• Pick apps, categories, and websites with Apple's Screen Time selector.
-• Build rules in two steps: choose apps first, then set your time window, weekdays, and an optional 150 m map zone.
-• Tap Start focus during your scheduled window (and inside your saved 150 m zone when added), or launch 15, 25, 50, or 90 minute Quick focus anywhere without a place.
-• Track local focus minutes, streaks, weekly plans, and daily reflections stored privately on your device.
-• Emergency recovery stays free if permissions break or a subscription ends.
+• Deep Lock & 45s breathing delay: hide early unlock and rule edits until the session ends (with iOS app-removal protection), add a calm 45-second pause before unlocking, or choose Flexible.
+• Stack up to 10 concurrent rules: combine weekday schedules, daily app limits, and optional 150 m place zones. Overlapping rules merge blocked targets and enforce the strictest active lock.
+• Daily app limits without a local VPN: cap daily minutes across apps, categories, and websites natively through Apple's built-in controls so work VPNs and private DNS stay connected.
+• Pomodoro cycles & single timers: run 25/5, 50/10, or 90/15 Focus/Break cycles or 15, 25, 50, and 90 minute single blocks on the Focus tab.
+• One-tap smart templates: start from Deep Work, Sleep Shield, Social 30m Limit, or Study Zone. Place triggers stay off by default so setup takes seconds.
+• Private 7-day insights & journal: review focused minutes, completion rate, streak, weekly plans, and daily reflections stored strictly on your device.
+• Always-free emergency recovery: Restore access stays free if permissions break or a plan ends.
 
 Permissions and privacy
-• Screen Time (Family Controls) shields your chosen apps and websites on-device. Your app list stays on your device and is never uploaded.
-• Location access is optional and used only for rules with a saved 150 m zone. Those rules require Always and Precise Location in Settings. Radius detection is approximate, varies with system conditions, and does not identify specific rooms. Arrival never starts blocking on its own.
+• Screen Time (Family Controls) shields selected apps, categories, and websites on-device and checks daily limits locally without uploading your app list.
+• Location access is optional and off by default. It is used only when you add a 150 m zone to a rule (requires Always and Precise Location in Settings). Radius checks are approximate, do not separate indoor rooms, and arrival never starts blocking on its own.
 
-Subscriptions & Lifetime
-Every new install includes 14 days of full free access from first launch. After 14 days, an Offzone account sign-in and Offzone Pro (monthly, annual, or one-time Lifetime) are required to continue activating blocking rules, starting scheduled focus, launching Quick focus, and writing weekly plans or daily reflections. Subscriptions are charged to your Apple ID account at confirmation of purchase and renew automatically unless cancelled at least 24 hours before the end of the current period. Manage or cancel anytime in App Store account settings; Lifetime is a one-time purchase with no renewal.
+Free tier, Subscriptions & Lifetime
+Every install includes 14 days of full access with no sign-in or card. From day 15 onward without Pro, you keep 1 active Flexible rule (schedule or daily limit), a 25-minute single timer, 7-day summary view, saved journal read/export/delete, and emergency Restore access free forever. Offzone Pro ($4.99/mo, $29.99/yr, or $39.99 one-time Lifetime; local currency shown at checkout) requires an Offzone account and unlocks Deep Lock, 45s delay, up to 10 concurrent rules, Pomodoro cycles, optional 150 m places, and journal writing across iOS and Android. Subscriptions charge your Apple ID and renew automatically unless cancelled at least 24 hours before the end of the current period; Lifetime is a one-time purchase with no renewal.
 
 Terms of Use (EULA): https://www.apple.com/legal/internet-services/itunes/dev/stdeula/
 Privacy Policy: https://offzone.app/privacy/
@@ -35,28 +38,32 @@ Privacy Policy: https://offzone.app/privacy/
 ## `ko`
 
 - **Name (22/30)**: `Offzone: 앱 차단 · 집중 타이머`
-- **Subtitle (19/30)**: `스크린타임 · 일정 · 장소별 차단`
-- **Keywords (99/100)**: `공부,앱잠금,폰잠금,웹사이트,뽀모도로,포모도로,사용시간,시간관리,화면제한,스마트폰중독,디지털디톡스,방해금지,습관,루틴,회고,몰입,수험생,위치,자기관리,SNS,계획,업무,독서,수면`
-- **Promotional Text (99/170)**: 첫 실행 14일 무료, 사전 로그인 없이 바로 시작해요. 2단계로 차단 앱과 일정·선택형 150m 장소를 정해 집중을 켜고 14일 뒤 Offzone Pro로 이어 갈 수 있어요.
-- **What’s New**: 규칙과 바로 집중에 잠금 강도 3단계(완전 잠금·45초 대기·자유 해제)를 추가하고, 바로 집중 90분 옵션, 실시간 진행률 바, 오늘의 집중 시간과 연속 기록 표시, 새 규칙 생성 시 장소 옵션 기본 켜짐을 반영했어요.
+- **Subtitle (20/30)**: `완전 잠금 · 하루 제한 · 뽀모도로`
+- **Keywords (94/100)**: `공부,앱잠금,폰잠금,웹사이트,포모도로,사용시간,시간관리,화면제한,스마트폰중독,디지털디톡스,방해금지,습관,루틴,회고,몰입,수험생,위치,자기관리,SNS,계획,업무,독서,수면`
+- **Promotional Text (88/170)**: 연 10만 원 구독 없이 완전 잠금과 뽀모도로를 한 번에. 카드 없는 14일 전체 체험 뒤 영구 무료(규칙 1개·25분 타이머) 또는 평생권으로 이어 가세요.
+- **What’s New**: Offzone 3.0.1은 로그인·만료 처리와 차단 화면 안정성을 다듬고, 15일 차 이후 영구 무료(자유 해제 규칙 1개·25분 타이머·무료 복구)와 장소 기본 꺼짐을 반영했어요. 완전 잠금, VPN 없는 하루 제한, 뽀모도로 25/5·50/10·90/15를 iOS·Android 한 계정으로 이용해 보세요.
 
-### Description (970/4000)
+### Description (1678/4000)
 
-첫 실행부터 14일 무료, 로그인 없이 바로 써 보세요. 정한 일정에 맞춰 산만한 앱과 웹사이트를 내려놓고 사용자가 직접 집중을 시작하는 스크린타임 관리 앱이에요.
+앱 제한 '무시하기'를 습관처럼 누르게 된다면, 연 10만 원 구독 함정과 VPN 충돌 없이 완전 잠금과 뽀모도로를 한 번에 끝내 보세요.
+
+첫 실행부터 14일간 로그인·카드 없이 모든 기능을 쓸 수 있어요. 15일 차부터도 규칙 1개(자유 해제)·25분 타이머·무료 복구는 영구 무료로 남고, 완전 잠금·45초 호흡 대기·최대 10개 동시 규칙·뽀모도로·150m 장소·회고 작성은 Offzone Pro(월간·연간 또는 1회 결제 평생권)로 iOS·Android에서 함께 이용할 수 있어요.
 
 주요 기능
-• Apple Screen Time 선택기로 가릴 앱, 카테고리, 웹사이트를 직접 골라요.
-• 1단계에서 차단할 앱을 고르고 2단계에서 요일·시간표와 선택형 150m 지도 장소를 설정해요.
-• 정한 일정 안에서(장소를 넣었다면 150m 구역 안에서) 직접 집중 시작을 눌러 차단을 켜요. 장소 없이 어디서나 15·25·50분 바로 집중 타이머도 쓸 수 있어요.
-• 기기에만 저장되는 주간 계획과 일간 회고를 기록해요.
-• 집중 세션이나 차단이 켜진 동안에는 언제든 추가 비용 없이 접근을 복구할 수 있어요.
+• 완전 잠금과 45초 호흡 대기: 세션 종료 전 중도 해제·편집을 숨기고 앱 삭제까지 막는 완전 잠금, 충동을 식히는 45초 호흡 대기, 자유 해제 중 고를 수 있어요.
+• 최대 10개 동시 규칙 병합: 시간표, 하루 앱 제한, 선택형 150m 장소 규칙을 함께 켤 수 있어요. 겹치는 시간에는 대상 앱을 합치고 가장 강한 잠금(완전 잠금 > 45초 대기 > 자유 해제)이 우선 적용돼요.
+• VPN 없는 하루 앱 사용 제한: 로컬 VPN을 만들지 않고 iOS 기본 제어로 앱·카테고리·웹사이트 하루 한도를 기기 안에서 확인해요. 회사 VPN이나 사설 DNS가 끊기지 않아요.
+• 뽀모도로 인터벌과 단일 집중: 집중 탭에서 25/5, 50/10, 90/15분 집중·휴식 반복 사이클이나 15·25·50·90분 단일 타이머를 바로 켜요.
+• 1탭 추천 템플릿: 규칙 탭에서 딥 워크, 수면 보호, SNS 하루 30분, 스터디 존 템플릿으로 바로 시작해요. 장소 옵션은 기본 꺼짐이라 첫 설정이 빨라요.
+• 기기 내 7일 기록과 회고: 최근 7일 집중 시간, 완료율, 연속 기록, 하루 한도 진행률, 주간 계획과 일간 회고를 기기에만 보관해요.
+• 상시 무료 비상 복구: 권한 오류나 플랜 만료 시에도 접근 복구는 항상 무료예요.
 
 권한 안내
-• Screen Time(Family Controls) 권한은 기기 안에서 고른 앱과 웹사이트를 가리는 데만 쓰여요. 선택한 앱 목록은 기기 밖으로 보내지 않아요.
-• 위치 권한은 150m 장소를 넣은 규칙에서만 선택적으로 쓰며 설정에서 항상 허용과 정확한 위치가 필요해요. 반경 150m 감지는 시스템 환경에 따라 달라지고 방 단위로는 구분하지 않아요. 장소에 도착해도 차단이 자동으로 켜지지는 않아요.
+• Screen Time(Family Controls) 권한은 기기 안에서 고른 앱과 웹사이트를 가리고 하루 한도를 확인하는 데만 쓰이며 앱 목록을 외부로 보내지 않아요.
+• 위치 권한은 기본 꺼짐이며 150m 장소를 직접 추가한 규칙에서만 선택적으로 쓰여요(설정에서 항상 허용과 정확한 위치 필요). 반경 감지는 대략적이며 방 단위로 구분하지 않고, 도착만으로 차단이 자동 켜지지 않아요.
 
-구독 안내
-첫 실행부터 14일 동안 무료로 모든 기능을 이용할 수 있어요. 14일 뒤 계속 규칙을 활성화하고 예정 집중·바로 집중·주간 계획·일간 회고를 쓰려면 Offzone 계정 로그인과 Offzone Pro 구독이 필요해요. 결제는 구매 확인 시 Apple ID로 청구되고 현재 기간이 끝나기 최소 24시간 전에 해지하지 않으면 자동 갱신돼요. App Store 계정 설정에서 언제든 관리하거나 해지할 수 있어요.
+영구 무료, 구독 및 평생 이용권 안내
+신규 설치 시 14일 동안 카드 없이 모든 기능을 이용할 수 있어요. 15일 차 이후 구독하지 않아도 활성 규칙 1개(시간표 또는 하루 제한, 자유 해제), 25분 단일 타이머, 7일 요약 조회, 기존 회고 열람·내보내기·삭제, 비상 복구는 영구 무료로 유지돼요. 완전 잠금, 45초 대기, 최대 10개 동시 규칙, 뽀모도로 인터벌, 150m 장소 조건, 새 회고 작성은 Offzone 계정 로그인과 Offzone Pro(월 $4.99·연 $29.99·평생 $39.99 기준, 실제 결제액은 스토어 표시 금액)로 열려요. 구독은 현재 기간 종료 24시간 전까지 해지하지 않으면 Apple ID로 자동 갱신되며 App Store 설정에서 언제든 관리할 수 있어요. 평생 이용권은 자동 갱신 없는 1회 결제예요.
 
 이용약관(EULA): https://www.apple.com/legal/internet-services/itunes/dev/stdeula/
 개인정보 처리방침: https://offzone.app/privacy/
@@ -66,28 +73,32 @@ Privacy Policy: https://offzone.app/privacy/
 ## `ja`
 
 - **Name (21/30)**: `Offzone: アプリ制限・集中タイマー`
-- **Subtitle (19/30)**: `スクリーンタイム・予定と場所でブロック`
-- **Keywords (100/100)**: `ロック,スマホ依存,勉強,ポモドーロ,SNS,使いすぎ防止,習慣,受験,作業,時間管理,ふりかえり,記録,位置情報,ウェブサイト,デジタルデトックス,先延ばし,ルーティン,遮断,計画,読書,資格,自習`
-- **Promotional Text (86/170)**: 初回14日間無料・事前登録なしですぐ開始。2ステップでアプリと予定、任意の150mエリアを設定して手動で集中を始められます。14日後はOffzone Proで継続できます。
-- **What’s New**: ルールとクイック集中に3段階のロック強度（完全ロック・45秒待機・いつでも解除）を追加しました。90分のクイック集中、進捗バー、ローカル集中記録と連続日数、新規ルール作成時の場所トリガー初期オンに対応しました。
+- **Subtitle (16/30)**: `完全ロック・1日上限・ポモドーロ`
+- **Keywords (97/100)**: `スマホ依存,勉強,SNS,使いすぎ防止,習慣,受験,作業,時間管理,ふりかえり,記録,位置情報,ウェブサイト,デジタルデトックス,先延ばし,ルーティン,遮断,計画,読書,資格,自習,スケジュール`
+- **Promotional Text (70/170)**: 高額な年額課金やVPNなしで完全ロックとポモドーロを両立。14日間全機能無料・カード不要、15日目以降も永続無料枠つき。買い切りプラン対応。
+- **What’s New**: Offzone 3.0.1ではログイン・体験終了処理とシールドの安定性を改善し、15日目以降の永続無料枠（いつでも解除ルール1件・25分タイマー・無料復元）と場所条件の初期オフに対応しました。完全ロック・VPN不要の1日上限・ポモドーロをiOSとAndroidでご利用いただけます。
 
-### Description (971/4000)
+### Description (1400/4000)
 
-初回起動から14日間は無料・事前登録なしですぐ試せます。決めたスケジュールに合わせて気になるアプリやWebサイトを一時停止し、自分の操作で集中を始められるアプリです。
+「制限を無視」をつい押してしまう習慣を断つために。OffzoneはローカルVPNや高額な年額サブスクなしで、完全ロック・1日のアプリ上限・ポモドーロを一つにまとめた集中ブロッカーです。
+
+初回起動から14日間は登録やカードなしで全機能を利用できます。15日目以降も1つの通常ルール・25分タイマー・緊急復元は永続無料で使え、完全ロック・45秒待機・最大10ルール同時実行・ポモドーロ・150m場所・日誌作成はOffzone Pro（月額・年額・買い切り、iOS/Android共通）で継続できます。
 
 主な機能
-• Appleのスクリーンタイム選択画面から、制限したいアプリ、カテゴリ、Webサイトを選びます。
-• 2ステップでルールを作成します。ステップ1でアプリを選び、ステップ2で時間帯・曜日と任意の半径150 mの地図エリアを設定します。
-• スケジュール時間内（150 mエリアを設定した場合はそのエリア内）で手動で「集中を開始」します。場所を設定せず、どこでも15分・25分・50分の「クイック集中」を起動することもできます。
-• 週間計画と毎日のふりかえりを端末内のみに保存します。
-• セッションや制限が有効な間は、追加料金なしでいつでも「アクセスを復元」できます。
+• 完全ロックと45秒待機：終了まで途中解除や編集を隠しアプリ削除も制限する完全ロック、深呼吸カウントダウンの45秒待機、いつでも解除の3段階から選べます。
+• 最大10ルールの同時実行：スケジュール、1日の上限、任意の150mエリアを重ねて実行。重複時は対象を統合し、最も強いロック（完全ロック > 45秒待機 > いつでも解除）が優先されます。
+• VPN不要の1日の利用上限：ローカルVPNを作らずOS標準機能だけでアプリ・カテゴリ・Webサイトの1日の上限を端末内で判定。仕事用VPNや独自DNSに影響しません。
+• ポモドーロと単発タイマー：集中タブで25/5・50/10・90/15分の集中・休憩サイクル、または15・25・50・90分の単発タイマーを起動できます。
+• 1タップテンプレート：ディープワーク、睡眠シールド、SNS 1日30分、スタディゾーンを用意。場所条件は初期オフなので素早く設定できます。
+• 端末内保存の7日間記録と日誌：過去7日間の集中時間、達成率、連続日数、週間計画と毎日のふりかえりを端末内のみで管理します。
+• いつでも無料の緊急復元：権限エラーやプラン終了時も「アクセスを復元」は常に無料です。
 
 権限とプライバシーについて
-• スクリーンタイム（Family Controls）：選択したアプリやWebサイトの制限は端末内で行われ、選択したアプリ一覧が外部へ送信されることはありません。
-• 位置情報（任意）：半径150 mのエリアを設定したルールでのみ使用します。利用には設定で位置情報の「常に」と「正確な位置情報」が必要です。おおよその半径検知はシステム状況により変動し、部屋単位の特定は行いません。場所に到着しただけで自動的に制限が始まることはありません。
+• スクリーンタイム（Family Controls）：選択したアプリやWebサイトの制限と1日の上限判定は端末内で行われ、選択一覧は外部へ送信されません。
+• 位置情報（任意・初期オフ）：半径150mエリアを追加したルールでのみ使用し、設定で「常に」と「正確な位置情報」が必要です。検知はおおよその範囲で部屋単位の特定は行わず、到着のみで自動開始されません。
 
-サブスクリプションについて
-初回起動から14日間は全機能を無料で利用できます。14日後に制限ルールの有効化、スケジュール集中、クイック集中、週間計画・毎日のふりかえりを継続するには、OffzoneアカウントでのログインとOffzone Proのサブスクリプションが必要です。お支払いは購入確定時にApple IDアカウントに請求され、現在の期間が終了する少なくとも24時間前までに解約しない限り自動更新されます。App Storeのアカウント設定からいつでも管理・解約できます。
+無料枠・サブスクリプション・買い切りプラン
+初回14日間は全機能を無料で試せます。15日目以降に課金しない場合も、有効ルール1件（いつでも解除）、25分単発タイマー、7日間サマリー閲覧、保存済み日誌の閲覧・書き出し・削除、緊急復元は永続無料です。完全ロック、45秒待機、最大10ルール同時実行、ポモドーロ、150m場所条件、日誌の新規作成はOffzoneアカウントとOffzone Pro（月額・年額・買い切り、iOS/Android共通）が必要です。サブスクリプションは購入確定時にApple IDへ請求され、期間終了24時間前までに解約しない限り自動更新されます。買い切りプランは自動更新のない1回払いです。
 
 利用規約（EULA）: https://www.apple.com/legal/internet-services/itunes/dev/stdeula/
 プライバシーポリシー: https://offzone.app/privacy/
@@ -97,28 +108,32 @@ Privacy Policy: https://offzone.app/privacy/
 ## `zh-Hans`
 
 - **Name (18/30)**: `Offzone: 应用屏蔽与专注计时`
-- **Subtitle (14/30)**: `屏幕使用时间·日程与地点拦截`
-- **Keywords (98/100)**: `App锁,应用锁,网站,自律,番茄钟,戒手机,防沉迷,学习,工作,备考,考研,复盘,习惯,时间管理,手机控,位置,数字排毒,自控,日记,规划,社交,作息,自习,极简,拖延症,分心,学生,办公,睡眠`
-- **Promotional Text (77/170)**: 首次启动免费体验 14 天，无需提前登录。两步选定分心应用、日程与可选 150 米地点后手动开启专注，14 天后可订阅 Offzone Pro 继续使用。
-- **What’s New**: 为规则和快速专注新增 3 档锁定强度（深度锁定、45 秒缓冲、随时解除），加入 90 分钟快速专注、实时进度条与本地专注统计和连续天数，新建规则默认开启地点选项。
+- **Subtitle (17/30)**: `深度锁定 · 每日限额 · 番茄钟`
+- **Keywords (94/100)**: `App锁,应用锁,网站,自律,戒手机,防沉迷,学习,工作,备考,考研,复盘,习惯,时间管理,手机控,位置,数字排毒,自控,日记,规划,社交,作息,自习,极简,拖延症,分心,学生,办公,睡眠`
+- **Promotional Text (63/170)**: 告别高价年费与本地VPN冲突。深度锁定、免VPN每日限额与番茄钟合一。14天免卡完整体验，之后保留永久免费版或一次性终身买断。
+- **What’s New**: Offzone 3.0.1 优化了登录、到期提示与屏蔽稳定性，新增第 15 天起永久免费基础版（1 条随时解除规则、25 分钟计时与免费恢复），并将新建规则的地点开关设为默认关闭。
 
-### Description (732/4000)
+### Description (1234/4000)
 
-首次启动即享 14 天完整免费体验，无需提前登录。按你的日程暂搁分心应用与网站，两步设好规则，每次专注都由你手动开启。
+不想再顺手点掉“忽略限额”？Offzone 将深度锁定、免 VPN 每日应用限额与番茄钟循环集于一身，不装本地 VPN，也没有动辄近百美元的年费陷阱。
+
+首启即享 14 天完整免费体验，免登录、免绑卡。第 15 天起仍永久免费保留 1 条随时解除规则、25 分钟单次计时与紧急恢复访问；升级 Offzone Pro（月订、年订或 iOS/Android 通用的一次性终身买断）可解锁深度锁定、45 秒呼吸缓冲、最多 10 条规则并行、番茄钟循环、可选 150 米地点与日记撰写。
 
 主要功能
-• 通过 Apple“屏幕使用时间”选择器，挑选要屏蔽的应用、类别与网站。
-• 两步创建规则：第一步选应用；第二步设时间段、星期几与可选的 150 米地图范围。
-• 在计划时段内（添加了 150 米地点范围时，需位于该范围内）手动点击“开始专注”。无需地点设置，随时随地也能开启 15、25 或 50 分钟“快速专注”。
-• 记录每周目标与每日回顾，数据仅保存在本机设备上。
-• 专注会话或屏蔽生效期间，无需额外付费即可随时“恢复访问”。
+• 深度锁定与 45 秒呼吸缓冲：深度锁定在结束前隐藏提前解锁与编辑并限制删除应用；45 秒缓冲帮你在冲动打开前冷静片刻；也可选择随时解除。
+• 最多 10 条规则并行：叠加定时、每日限额与可选 150 米地点范围。时段重叠时自动合并屏蔽对象，并按最严强度执行（深度锁定 > 45 秒缓冲 > 随时解除）。
+• 免本地 VPN 每日应用限额：通过系统原生能力在本机统计应用、类别与网站每日限额，不建 VPN 描述文件，不影响公司 VPN 或自定义 DNS。
+• 番茄钟循环与单次计时：在“专注”页运行 25/5、50/10、90/15 分钟专注/休息循环，或 15、25、50、90 分钟单次专注。
+• 一键快捷模板：套用“深度工作”“睡眠保护”“社交每日 30 分钟”或“学习区”。地点条件默认关闭，几秒即可开跑。
+• 近 7 天本地统计与日记：专注时长、完成率、连续天数、每周目标与每日回顾全部仅保存在本机。
+• 永久免费紧急恢复：权限异常或方案到期时，“恢复访问”始终免费。
 
 权限说明
-• 屏幕使用时间（Family Controls）：屏蔽在设备本地完成，所选应用列表不会上传。
-• 位置权限（可选）：仅用于添加了 150 米地点范围的规则，需在系统设置中开启“始终”和“精确位置”。约 150 米半径检测会受系统环境影响，无法区分室内具体房间。到达地点不会自动开启屏蔽。
+• 屏幕使用时间（Family Controls）：屏蔽与每日限额判断均在本机完成，不会上传你的应用列表。
+• 位置权限（可选，默认关闭）：仅用于手动添加了 150 米地点范围的规则，需在系统设置中开启“始终”和“精确位置”。半径检测为大致范围，不区分室内房间，到达地点也不会自动开启屏蔽。
 
-订阅说明
-首次启动包含 14 天完整免费体验。14 天后继续启用屏蔽规则、开始定时专注、使用快速专注以及编写每周目标与每日回顾，需登录 Offzone 账户并订阅 Offzone Pro。费用在确认购买时向你的 Apple ID 账户收取；除非在当前订阅期结束前至少 24 小时取消，否则将自动续期。你随时可在 App Store 账户设置中管理或取消订阅。
+免费版、订阅与终身买断说明
+新安装即含 14 天免卡完整体验。第 15 天起不付费也可永久免费使用 1 条随时解除规则（定时或每日限额）、25 分钟单次计时、近 7 天概览、已保存日记的查看/导出/删除及紧急恢复访问。深度锁定、45 秒缓冲、最多 10 条并行规则、番茄钟循环、150 米地点与撰写新日记需登录 Offzone 账户并开通 Offzone Pro（月度、年度或一次性终身买断，跨 iOS 与 Android 通用）。订阅费用在确认购买时向 Apple ID 收取，周期结束前至少 24 小时未取消将自动续期；终身买断为一次性付费，无自动续期。
 
 使用条款 (EULA): https://www.apple.com/legal/internet-services/itunes/dev/stdeula/
 隐私政策: https://offzone.app/privacy/
@@ -128,28 +143,32 @@ Privacy Policy: https://offzone.app/privacy/
 ## `zh-Hant`
 
 - **Name (19/30)**: `Offzone: App封鎖與專注計時`
-- **Subtitle (14/30)**: `螢幕使用時間・排程與地點限制`
-- **Keywords (98/100)**: `鎖手機,上鎖,網站,番茄鐘,戒手機,防沉迷,讀書,學習,自律,習慣,工作,考試,備考,時間管理,回顧,日誌,位置,專心,阻擋,數位排毒,規劃,社群,作息,自習,拖延症,分心,學生,辦公,極簡,睡眠`
-- **Promotional Text (82/170)**: 首次啟動免費體驗 14 天，無須提前登入。2 步驟選取分心 App、排程與選填 150 公尺地點後手動開始專注，14 天後可訂閱 Offzone Pro 繼續使用。
-- **What’s New**: 為規則與快速專注新增 3 檔鎖定強度（深度鎖定、45 秒緩衝、隨時解除），加入 90 分鐘快速專注、即時進度條與本機專注統計和連續天數，建立新規則預設開啟地點選項。
+- **Subtitle (17/30)**: `深度鎖定 · 每日上限 · 番茄鐘`
+- **Keywords (94/100)**: `鎖手機,上鎖,網站,戒手機,防沉迷,讀書,學習,自律,習慣,工作,考試,備考,時間管理,回顧,日誌,位置,專心,阻擋,數位排毒,規劃,社群,作息,自習,拖延症,分心,學生,辦公,極簡,睡眠`
+- **Promotional Text (67/170)**: 告別高價年費與本機 VPN 衝突。深度鎖定、免 VPN 每日上限與番茄鐘合一。14 天免卡完整體驗，之後保留永久免費版或一次終身買斷。
+- **What’s New**: Offzone 3.0.1 強化了登入、到期引導與封鎖穩定性，加入第 15 天起永久免費基礎版（1 條隨時解除規則、25 分鐘計時與免費恢復），並將新規則的地點選項改為預設關閉。
 
-### Description (777/4000)
+### Description (1247/4000)
 
-首次啟動即享 14 天完整免費體驗，無須提前登入。依照你的排程暫時放下分心的 App 與網站，2 步驟設好規則，每次專注都由你手動開始。
+總是不自覺點掉「忽略限制」嗎？Offzone 將深度鎖定、免 VPN 每日 App 上限與番茄鐘循環整合在一起，不裝本機 VPN，也沒有昂貴的高額年費陷阱。
+
+首次啟動即享 14 天完整免費體驗，免登入、免綁卡。第 15 天起依然永久免費保留 1 條隨時解除規則、25 分鐘單次計時與緊急恢復存取；升級 Offzone Pro（月訂、年訂或 iOS/Android 通用的一次性終身買斷）可解鎖深度鎖定、45 秒呼吸緩衝、最多 10 條並行規則、番茄鐘循環、選填 150 公尺地點與撰寫回顧。
 
 主要功能
-• 透過 Apple「螢幕使用時間」選擇器，挑選要封鎖的 App、類別與網站。
-• 2 步驟建立規則：第一步選取 App；第二步設定時段、星期幾與選填的 150 公尺地圖範圍。
-• 於排程時段內（若加入了 150 公尺地點範圍，須同時位於該範圍內）手動點擊「開始專注」。不需設定地點，隨時隨地也能啟動 15、25 或 50 分鐘「快速專注」。
-• 撰寫每週目標與每日回顧，所有紀錄僅儲存在本機裝置上。
-• 專注階段或封鎖生效期間，無需額外付費即可隨時「恢復存取」。
+• 深度鎖定與 45 秒呼吸緩衝：深度鎖定於結束前隱藏提前解鎖與編輯並限制刪除 App；45 秒緩衝協助你在衝動開啟前冷靜片刻；亦可選擇隨時解除。
+• 最多 10 條規則並行：結合排程、每日上限與選填 150 公尺地點範圍。時段重疊時合併封鎖目標，並採最嚴格鎖定（深度鎖定 > 45 秒緩衝 > 隨時解除）。
+• 免本機 VPN 每日 App 上限：透過系統原生機制在本機累計 App、類別與網站每日額度，不建立 VPN 描述檔，不干擾工作 VPN 或自訂 DNS。
+• 番茄鐘循環與單次計時：在「專注」分頁執行 25/5、50/10、90/15 分鐘專注／休息循環，或 15、25、50、90 分鐘單次專注。
+• 一鍵快速範本：直接套用「深度工作」「睡眠保護」「社群每日 30 分鐘」或「學習區」。地點條件預設關閉，幾秒即可開始。
+• 近 7 天本機統計與日誌：專注分鐘、完成率、連續天數、每週目標與每日回顧僅儲存於本機。
+• 永久免費緊急恢復：權限異常或方案到期時，「恢復存取」始終免費。
 
 權限說明
-• 螢幕使用時間（Family Controls）：所選 App 與網站均在裝置本機封鎖，不會將你的 App 清單上傳至外部伺服器。
-• 位置權限（選填）：僅用於設有 150 公尺地點範圍的規則，須在「設定」中開啟「永遠」與「準確位置」。約 150 公尺的大致半徑偵測會受系統環境影響，無法區分室內個別房間。抵達地點不會自動開始封鎖。
+• 螢幕使用時間（Family Controls）：封鎖與每日上限判斷皆於本機完成，不會上傳你的 App 清單。
+• 位置權限（選填，預設關閉）：僅用於主動加入 150 公尺地點範圍的規則，須於「設定」開啟「永遠」與「準確位置」。半徑偵測為大致範圍，無法區分室內房間，抵達亦不會自動開始封鎖。
 
-訂閱說明
-首次啟動包含 14 天完整免費體驗。14 天後繼續啟用封鎖規則、開始排程專注、使用快速專注以及撰寫每週目標與每日回顧，須登入 Offzone 帳號並訂閱 Offzone Pro。費用將於確認購買時向你的 Apple ID 帳號收取；除非在目前訂閱期結束前至少 24 小時取消，否則將會自動續訂。你隨時可在 App Store 帳號設定中管理或取消訂閱。
+免費版、訂閱與終身方案說明
+新安裝即含 14 天免卡完整體驗。第 15 天起不付費也能永久免費使用 1 條隨時解除規則（排程或每日上限）、25 分鐘單次計時、近 7 天摘要檢視、已保存日誌的閱讀／匯出／刪除與緊急恢復存取。深度鎖定、45 秒緩衝、最多 10 條並行規則、番茄鐘循環、150 公尺地點與撰寫新日誌須登入 Offzone 帳號並開通 Offzone Pro（月訂、年訂或跨 iOS 與 Android 的一次性終身買斷）。訂閱費用於確認購買時向 Apple ID 收取，若未於到期前至少 24 小時取消將自動續訂；終身買斷為一次性購買，無自動續訂。
 
 使用條款（EULA）：https://www.apple.com/legal/internet-services/itunes/dev/stdeula/
 隱私權政策：https://offzone.app/privacy/
@@ -159,28 +178,32 @@ Privacy Policy: https://offzone.app/privacy/
 ## `es-ES`
 
 - **Name (27/30)**: `Offzone: Bloqueador de Apps`
-- **Subtitle (29/30)**: `Tiempo de uso y Concentración`
-- **Keywords (97/100)**: `bloquear,web,pantalla,horario,temporizador,pomodoro,estudio,hábito,rutina,detox,lugar,diario,foco`
-- **Promotional Text (167/170)**: 14 días gratis desde el primer inicio, sin registro previo. Elige apps, horario y zona opcional de 150 m, y pulsa Iniciar concentración. Después sigue con Offzone Pro.
-- **What’s New**: Añadimos tres modos de bloqueo (Bloqueo total, Espera de 45 s y Flexible) para reglas y Concentración rápida, opción de 90 minutos, barra de progreso en vivo, racha local y activación de lugar por defecto al crear reglas.
+- **Subtitle (28/30)**: `Bloqueo total, Límites, Foco`
+- **Keywords (97/100)**: `bloquear,web,pantalla,temporizador,pomodoro,estudio,hábito,rutina,detox,lugar,diario,tiempo,sueño`
+- **Promotional Text (149/170)**: Deja de pulsar Ignorar límite. Bloqueo total, límites sin VPN y Pomodoro. 14 días gratis sin tarjeta, nivel gratis permanente o pago único vitalicio.
+- **What’s New**: Offzone 3.0.1 mejora la estabilidad de inicio de sesión, vencimiento y pantallas de bloqueo, añade el nivel gratis permanente desde el día 15 (1 regla Flexible, temporizador de 25 min y rescate gratis) y deja la ubicación desactivada por defecto.
 
-### Description (2032/4000)
+### Description (2793/4000)
 
-Empieza con 14 días gratis desde el primer inicio, sin registro previo. Offzone pausa apps y sitios web que distraen según tu horario para que te centres en estudiar, trabajar o descansar.
+Deja de pulsar «Ignorar límite» cuando necesitas concentrarte. Offzone combina Bloqueo total, límites diarios sin VPN local y ciclos Pomodoro — sin pagar suscripciones de $99 al año.
+
+Empieza con 14 días de acceso completo sin cuenta ni tarjeta. Desde el día 15 mantienes gratis para siempre 1 regla Flexible, un temporizador de 25 minutos y Restaurar acceso de emergencia, o pasa a Offzone Pro (mensual, anual o pago único vitalicio para iOS y Android).
 
 Qué puedes hacer
-• Selecciona apps, categorías y sitios web con el selector de Tiempo de uso de Apple.
-• Crea reglas en dos pasos: primero elige las apps y después define tu horario, los días de la semana y una zona opcional de 150 m en el mapa.
-• Pulsa Iniciar concentración dentro de tu franja horaria (y dentro de tu zona de 150 m si añadiste una), o lanza Concentración rápida de 15, 25 o 50 minutos en cualquier sitio sin lugar.
-• Escribe propósitos semanales y reflexiones diarias guardados en local en tu dispositivo.
-• Restaurar acceso sigue disponible sin coste adicional siempre que haya una sesión o bloqueo activo.
+• Bloqueo total y pausa de 45 s: oculta el desbloqueo anticipado y la edición hasta terminar (con protección frente a borrado de apps), añade una respiración de 45 segundos o usa modo Flexible.
+• Hasta 10 reglas simultáneas: combina horarios, límites diarios y zonas opcionales de 150 m. Si se solapan, se suman las apps bloqueadas y manda el bloqueo más estricto.
+• Límites diarios sin VPN local: controla minutos al día para apps, categorías y webs de forma nativa con los controles de Apple, sin tocar tu VPN de trabajo ni DNS privado.
+• Ciclos Pomodoro y bloques únicos: ejecuta ciclos 25/5, 50/10 o 90/15 min, o sesiones únicas de 15, 25, 50 y 90 minutos en Enfoque.
+• Plantillas en 1 toque: Trabajo profundo, Modo sueño, Redes 30 min o Zona de estudio. La ubicación viene desactivada por defecto para configurar en segundos.
+• Resumen local de 7 días y diario: minutos, cumplimiento, racha, propósitos y reflexiones guardados solo en tu dispositivo.
+• Rescate gratuito siempre: Restaurar acceso sigue siendo gratis si fallan permisos o termina tu plan.
 
 Permisos y privacidad
-• Tiempo de uso (Family Controls) bloquea las apps y los sitios web elegidos en el propio dispositivo sin subir tu lista de apps.
-• El acceso a la ubicación es opcional y solo se usa en reglas con una zona guardada de 150 m. Esas reglas requieren los permisos Siempre y Ubicación precisa en Ajustes. La detección por radio es aproximada, depende del sistema y no distingue habitaciones concretas. Llegar a un lugar nunca activa el bloqueo por sí solo.
+• Tiempo de uso (Family Controls) bloquea tus apps y webs en el dispositivo y mide límites diarios localmente sin subir tu lista de apps.
+• La ubicación es opcional y está apagada por defecto; solo se usa si añades una zona de 150 m (requiere Siempre y Ubicación precisa en Ajustes). El radio es aproximado, no distingue habitaciones y llegar nunca inicia el bloqueo por sí solo.
 
-Suscripciones
-Cada nueva instalación incluye 14 días de acceso gratuito completo desde el primer inicio. Después de 14 días, para seguir activando reglas, iniciando sesiones programadas, usando Concentración rápida y escribiendo propósitos o reflexiones necesitas una cuenta de Offzone y una suscripción a Offzone Pro. El pago se carga a tu cuenta de Apple ID al confirmar la compra y se renueva automáticamente salvo que canceles al menos 24 horas antes del final del periodo vigente. Puedes gestionar o cancelar la suscripción en cualquier momento en los ajustes de tu cuenta del App Store.
+Nivel gratis, Suscripciones y Plan vitalicio
+Cada instalación incluye 14 días de acceso completo sin tarjeta. Desde el día 15 sin Pro conservas gratis 1 regla Flexible activa (horario o límite diario), temporizador de 25 min, vista resumen de 7 días, lectura/exportación/borrado del diario y Restaurar acceso. Offzone Pro ($4.99/mes, $29.99/año o $39.99 vitalicio en compra única; precio local en tienda) requiere cuenta Offzone y desbloquea Bloqueo total, espera de 45 s, hasta 10 reglas simultáneas, Pomodoro, zonas de 150 m y nuevas entradas del diario en iOS y Android. Las suscripciones se cargan a tu Apple ID y se renuevan salvo cancelación 24 h antes; el plan vitalicio es un pago único sin renovación.
 
 Condiciones de uso (EULA): https://www.apple.com/legal/internet-services/itunes/dev/stdeula/
 Política de privacidad: https://offzone.app/privacy/
@@ -190,28 +213,32 @@ Política de privacidad: https://offzone.app/privacy/
 ## `fr-FR`
 
 - **Name (25/30)**: `Offzone : Bloqueur d’apps`
-- **Subtitle (29/30)**: `Temps d’écran & Concentration`
-- **Keywords (98/100)**: `bloquer,site,minuteur,pomodoro,étude,focus,habitude,routine,détox,distraction,horaire,lieu,journal`
-- **Promotional Text (169/170)**: 14 jours gratuits dès le premier lancement, sans inscription préalable. Choisissez apps, horaire et zone 150 m facultative, puis lancez la concentration. Suite avec Pro.
-- **What’s New**: Ajout de trois modes de verrouillage (Verrouillage strict, Délai 45 s et Flexible) pour les règles et la Concentration rapide, option 90 minutes, barre de progression, série locale et déclenchement par lieu activé par défaut.
+- **Subtitle (30/30)**: `Verrou strict, Limites & Focus`
+- **Keywords (95/100)**: `bloquer,site,minuteur,pomodoro,étude,habitude,routine,détox,distraction,lieu,journal,temps,nuit`
+- **Promotional Text (151/170)**: Ne contournez plus vos limites. Verrouillage strict, quotas sans VPN et Pomodoro. 14 jours complets sans carte, offre gratuite durable ou achat unique.
+- **What’s New**: Offzone 3.0.1 fiabilise la connexion, la fin d’essai et les écrans de blocage, ajoute l’accès gratuit permanent dès le 15e jour (1 règle Flexible, minuteur 25 min et secours gratuit) et désactive la localisation par défaut.
 
-### Description (2096/4000)
+### Description (2831/4000)
 
-Profitez de 14 jours gratuits dès le premier lancement, sans inscription préalable. Offzone met en pause les apps et sites web distrayants selon votre emploi du temps.
+Arrêtez d’ignorer vos propres limites d’écran. Offzone réunit Verrouillage strict, limites quotidiennes sans VPN local et cycles Pomodoro — sans abonnement à 99 $/an.
+
+Commencez avec 14 jours d’accès complet sans compte ni carte. Dès le 15e jour, vous gardez gratuitement 1 règle Flexible, un minuteur de 25 minutes et le secours d’urgence, ou passez à Offzone Pro (mensuel, annuel ou achat unique à vie sur iOS et Android).
 
 Ce que vous pouvez faire
-• Sélectionnez apps, catégories et sites web avec le sélecteur Temps d’écran d’Apple.
-• Créez vos règles en deux étapes : choisissez d’abord les apps, puis réglez votre plage horaire, les jours de la semaine et une zone facultative de 150 m sur la carte.
-• Appuyez sur Lancer la concentration pendant votre créneau prévu (et dans votre zone de 150 m si vous en avez ajouté une), ou démarrez une Concentration rapide de 15, 25 ou 50 minutes partout, sans lieu.
-• Rédigez vos intentions de la semaine et réflexions du jour stockées localement sur votre appareil.
-• Rétablir l’accès reste disponible sans frais supplémentaires lorsqu’une session ou un blocage est actif.
+• Verrouillage strict et délai 45 s : masquez la sortie anticipée et la modification jusqu’à la fin (avec protection contre la suppression d’apps), ajoutez 45 s de respiration ou restez en mode Flexible.
+• Jusqu’à 10 règles simultanées : combinez horaires, limites quotidiennes et zones facultatives de 150 m. En cas de chevauchement, les cibles s’additionnent et le mode le plus strict s’applique.
+• Limites quotidiennes sans VPN local : plafonnez apps, catégories et sites via les contrôles natifs d’Apple, sans perturber votre VPN pro ni votre DNS privé.
+• Cycles Pomodoro et blocs simples : lancez 25/5, 50/10 ou 90/15 min, ou des sessions uniques de 15, 25, 50 et 90 minutes depuis Focus.
+• Modèles en 1 geste : Travail profond, Nuit calme, Réseaux 30 min/j ou Zone d’étude. Le lieu est désactivé par défaut pour démarrer en quelques secondes.
+• Bilan local sur 7 jours et journal : minutes, taux de réussite, série, intentions et réflexions stockés uniquement sur l’appareil.
+• Secours gratuit en tout temps : Rétablir l’accès reste gratuit en cas d’erreur d’autorisation ou de fin d’abonnement.
 
 Autorisations et confidentialité
-• Temps d’écran (Family Controls) bloque vos apps et sites web choisis sur l’appareil, sans envoyer votre liste d’apps.
-• L’accès à la localisation est facultatif et sert uniquement aux règles dotées d’une zone de 150 m. Ces règles nécessitent « Toujours » et « Position exacte » dans Réglages. La détection par rayon approximatif dépend des conditions du système et n’identifie pas les pièces. L’arrivée sur place ne déclenche jamais le blocage automatiquement.
+• Temps d’écran (Family Controls) bloque apps et sites sur l’appareil et vérifie les quotas localement sans envoyer votre liste d’apps.
+• La localisation est facultative et désactivée par défaut ; elle ne sert que si vous ajoutez une zone de 150 m (« Toujours » et « Position exacte » requis). Le rayon est approximatif et l’arrivée ne bloque jamais automatiquement.
 
-Abonnements
-Chaque nouvelle installation inclut 14 jours d’accès gratuit complet dès le premier lancement. Après 14 jours, la connexion à un compte Offzone et un abonnement Offzone Pro sont requis pour continuer à activer des règles, lancer la concentration ou rédiger des réflexions. Le paiement est débité de votre compte Apple ID lors de la confirmation d’achat et l’abonnement est renouvelé automatiquement sauf annulation au moins 24 heures avant la fin de la période en cours. Gérez ou annulez votre abonnement à tout moment dans les réglages de votre compte App Store.
+Accès gratuit, Abonnements et Accès à vie
+Chaque installation inclut 14 jours complets sans carte. Dès le 15e jour sans Pro, vous gardez gratuitement 1 règle Flexible active (horaire ou quota quotidien), un minuteur 25 min, l’aperçu 7 jours, la lecture/export/suppression du journal et le secours d’urgence. Offzone Pro (4,99 $/mois, 29,99 $/an ou 39,99 $ à vie ; prix local en boutique) nécessite un compte Offzone et débloque Verrouillage strict, délai 45 s, jusqu’à 10 règles simultanées, Pomodoro, zones 150 m et rédaction du journal sur iOS et Android. Les abonnements sont facturés sur votre Apple ID et renouvelés sauf annulation 24 h avant l’échéance ; l’accès à vie est un achat unique sans renouvellement.
 
 Conditions d’utilisation (EULA) : https://www.apple.com/legal/internet-services/itunes/dev/stdeula/
 Politique de confidentialité : https://offzone.app/privacy/
@@ -221,28 +248,32 @@ Politique de confidentialité : https://offzone.app/privacy/
 ## `de-DE`
 
 - **Name (28/30)**: `Offzone: App-Blocker & Fokus`
-- **Subtitle (27/30)**: `Bildschirmzeit, Timer & Ort`
-- **Keywords (97/100)**: `sperren,sperre,website,ablenkung,konzentration,pomodoro,lernen,routine,detox,zeitplan,limit,handy`
-- **Promotional Text (166/170)**: 14 Tage kostenlos ab dem ersten Start — ohne Anmeldung vorab. Apps, Zeitplan und optionale 150-m-Zone wählen und Fokus starten. Danach geht es mit Offzone Pro weiter.
-- **What’s New**: Neu: Drei Sperrmodi (Strikte Sperre, 45 s Pause und Flexibel) für Regeln und Schnellfokus, 90-Minuten-Option, Fortschrittsbalken, lokale Fokus-Serie sowie standardmäßig aktivierte Ortsoption bei neuen Regeln.
+- **Subtitle (29/30)**: `Strikte Sperre, Limit & Timer`
+- **Keywords (93/100)**: `sperren,website,ablenkung,konzentration,pomodoro,lernen,routine,detox,zeitplan,handy,ort,ruhe`
+- **Promotional Text (146/170)**: Schluss mit „Limit ignorieren“. Strikte Sperre, Tageslimits ohne VPN & Pomodoro. 14 Tage gratis ohne Karte, dauerhafte Gratis-Basis oder Lifetime.
+- **What’s New**: Offzone 3.0.1 stabilisiert Anmeldung, Testzeit-Ende und Sperrbildschirme, führt die dauerhafte Gratis-Basis ab Tag 15 ein (1 Flexible Regel, 25-Min-Timer, kostenlose Freigabe) und deaktiviert Ortsregeln standardmäßig.
 
-### Description (1960/4000)
+### Description (2768/4000)
 
-Starte mit 14 Tagen kostenlos ab dem ersten Start — ohne Anmeldung vorab. Offzone pausiert ablenkende Apps und Websites nach deinem Zeitplan, damit du dranbleibst.
+Schluss mit dem Reflex, dein eigenes Zeitlimit wegzutippen. Offzone kombiniert Strikte Sperre, Tageslimits ohne lokales VPN und Pomodoro-Zyklen — ohne 99-Dollar-Abofalle.
+
+Starte mit 14 Tagen Vollzugang ohne Anmeldung oder Karte. Ab Tag 15 bleiben 1 aktive Flexible Regel, der 25-Minuten-Timer und die Notfallfreigabe dauerhaft kostenlos — oder wechsle zu Offzone Pro (Monatsabo, Jahresabo oder einmaliger Lifetime-Kauf für iOS und Android).
 
 Das kannst du tun
-• Wähle Apps, Kategorien und Websites über Apples Bildschirmzeit-Auswahl.
-• Erstelle Regeln in zwei Schritten: Zuerst wählst du die Apps, dann legst du Zeitfenster, Wochentage und optional eine 150-m-Zone auf der Karte fest.
-• Tippe während deines Zeitfensters (und innerhalb der gespeicherten 150-m-Zone, falls hinzugefügt) auf Fokus starten, oder nutze den Schnellfokus überall für 15, 25 oder 50 Minuten ohne Ortsangabe.
-• Halte Wochenvorsätze und Tagesreflexionen lokal auf deinem Gerät fest.
-• Zugriff freigeben bleibt bei laufender Sitzung oder Sperre jederzeit ohne Zusatzkosten verfügbar.
+• Strikte Sperre & 45-s-Atempause: Blende vorzeitiges Entsperren und Bearbeiten bis Sitzungsende aus (inkl. App-Löschschutz), nutze 45 Sekunden Atempause oder bleib Flexibel.
+• Bis zu 10 parallele Regeln: Kombiniere Zeitpläne, Tageslimits und optionale 150-m-Zonen. Bei Überschneidungen gelten alle Ziele gemeinsam und der strengste Modus gewinnt.
+• Tageslimits ohne lokales VPN: Begrenze Apps, Kategorien und Websites nativ über Apples Systemfunktionen — Firmen-VPN und privates DNS laufen ungestört weiter.
+• Pomodoro-Zyklen & Einzelblöcke: Starte 25/5-, 50/10- oder 90/15-Minuten-Zyklen sowie 15-, 25-, 50- und 90-Minuten-Timer im Tab Fokus.
+• Vorlagen mit einem Tipp: Deep Work, Schlafschutz, Social 30 Min./Tag oder Lernzone. Ortsregeln sind standardmäßig aus, damit du sofort loslegen kannst.
+• Lokale 7-Tage-Einblicke & Journal: Fokusminuten, Abschlussrate, Serie, Wochenvorsätze und Tagesreflexionen bleiben nur auf deinem Gerät.
+• Kostenlose Notfallfreigabe: Zugriff freigeben bleibt bei Berechtigungsfehlern oder Abo-Ende immer kostenfrei.
 
 Berechtigungen und Datenschutz
-• Bildschirmzeit (Family Controls) sperrt deine gewählten Apps und Websites direkt auf dem Gerät, ohne deine App-Liste hochzuladen.
-• Der Standortzugriff ist optional und wird nur für Regeln mit gespeicherter 150-m-Zone genutzt. Dafür sind in den Einstellungen „Immer“ und „Genauer Standort“ erforderlich. Die ungefähre Radiuserkennung hängt von Systembedingungen ab und erkennt keine einzelnen Räume. Die Ankunft startet nie automatisch eine Sperre.
+• Bildschirmzeit (Family Controls) sperrt gewählte Apps und Websites direkt auf dem Gerät und prüft Tageslimits lokal ohne Upload deiner App-Liste.
+• Standortzugriff ist optional und standardmäßig aus. Er wird nur bei hinzugefügter 150-m-Zone genutzt („Immer“ und „Genauer Standort“ nötig). Der Radius ist ungefähr, unterscheidet keine Räume und startet nie automatisch eine Sperre.
 
-Abonnements
-Jede Neuinstallation enthält 14 Tage vollen kostenlosen Zugang ab dem ersten Start. Nach 14 Tagen sind ein Offzone-Konto und ein Offzone Pro Abo erforderlich, um Sperrregeln, geplante Fokussitzungen, Schnellfokus sowie Wochenvorsätze und Tagesreflexionen weiter zu nutzen. Die Zahlung wird bei Kaufbestätigung deinem Apple-ID-Konto belastet und verlängert sich automatisch, wenn nicht mindestens 24 Stunden vor Ablauf des aktuellen Zeitraums gekündigt wird. Verwalten oder kündigen kannst du jederzeit in den App-Store-Kontoeinstellungen.
+Gratis-Basis, Abos & Lifetime
+Jede Neuinstallation enthält 14 Tage Vollzugang ohne Karte. Ab Tag 15 ohne Pro behältst du dauerhaft 1 aktive Flexible Regel (Zeitplan oder Tageslimit), 25-Minuten-Timer, 7-Tage-Überblick, Lesen/Export/Löschen gespeicherter Einträge und Notfallfreigabe. Offzone Pro ($4.99/Monat, $29.99/Jahr oder $39.99 Lifetime-Einmalkauf; lokaler Store-Preis beim Kauf) erfordert ein Offzone-Konto und schaltet Strikte Sperre, 45-s-Pause, bis zu 10 parallele Regeln, Pomodoro, 150-m-Zonen und neue Journaleinträge auf iOS & Android frei. Abos verlängern sich über deine Apple ID, sofern nicht mindestens 24 Stunden vorher gekündigt; Lifetime ist ein Einmalkauf ohne Verlängerung.
 
 Nutzungsbedingungen (EULA): https://www.apple.com/legal/internet-services/itunes/dev/stdeula/
 Datenschutzerklärung: https://offzone.app/privacy/
@@ -252,28 +283,32 @@ Datenschutzerklärung: https://offzone.app/privacy/
 ## `pt-BR`
 
 - **Name (27/30)**: `Offzone: Bloqueador de Apps`
-- **Subtitle (27/30)**: `Tempo de Uso, Agenda e Foco`
-- **Keywords (100/100)**: `bloquear,site,tela,aplicativos,distração,pomodoro,estudo,hábito,rotina,detox,timer,local,diário,meta`
-- **Promotional Text (170/170)**: 14 dias grátis desde a primeira abertura, sem cadastro prévio. Escolha apps, horário e zona opcional de 150 m, e toque em Iniciar foco. Depois continue com o Offzone Pro.
-- **What’s New**: Adicionamos três modos de bloqueio (Bloqueio total, Espera de 45 s e Flexível) para regras e Foco rápido, opção de 90 minutos, barra de progresso ao vivo, sequência local e opção de local ativada por padrão em novas regras.
+- **Subtitle (29/30)**: `Bloqueio Total, Limite & Foco`
+- **Keywords (95/100)**: `bloquear,site,tela,aplicativos,distração,pomodoro,estudo,hábito,rotina,detox,timer,local,diário`
+- **Promotional Text (149/170)**: Pare de tocar em Ignorar limite. Bloqueio total, limites sem VPN e Pomodoro. 14 dias completos sem cartão, base grátis permanente ou plano vitalício.
+- **What’s New**: O Offzone 3.0.1 reforça login, fim do teste e estabilidade dos bloqueios, traz a base gratuita permanente a partir do dia 15 (1 regra Flexível, timer de 25 min e resgate grátis) e deixa o local desligado por padrão.
 
-### Description (1905/4000)
+### Description (2731/4000)
 
-Comece com 14 dias grátis desde a primeira abertura, sem cadastro prévio. O Offzone pausa apps e sites que distraem no seu horário para você estudar, trabalhar ou descansar melhor.
+Pare de tocar em «Ignorar limite» quando precisa trabalhar ou estudar. O Offzone reúne Bloqueio total, limites diários sem VPN local e ciclos Pomodoro — sem armadilha de assinatura de US$ 99/ano.
+
+Comece com 14 dias de acesso completo sem cadastro nem cartão. A partir do dia 15 você mantém grátis para sempre 1 regra Flexível, timer de 25 minutos e Restaurar acesso de emergência, ou libera o Offzone Pro (mensal, anual ou vitalício em pagamento único no iOS e Android).
 
 O que você pode fazer
-• Escolha apps, categorias e sites pelo seletor oficial de Tempo de Uso da Apple.
-• Crie regras em duas etapas: primeiro escolha os apps e depois defina o horário, os dias da semana e uma zona opcional de 150 m no mapa.
-• Toque em Iniciar foco dentro da sua faixa horária (e dentro da zona de 150 m salva, se houver), ou use o Foco rápido em qualquer lugar por 15, 25 ou 50 minutos sem precisar de local.
-• Registre intenções semanais e reflexões diárias salvas localmente no seu aparelho.
-• Restaurar acesso permanece disponível sem custo adicional sempre que uma sessão ou bloqueio estiver ativo.
+• Bloqueio total e espera de 45 s: oculte saída antecipada e edições até o fim da sessão (com proteção contra exclusão de apps), respire por 45 segundos ou escolha Flexível.
+• Até 10 regras simultâneas: junte horários, limites diários e zonas opcionais de 150 m. Quando há sobreposição, os apps são combinados e vale o modo mais rígido.
+• Limites diários sem VPN local: limite apps, categorias e sites de forma nativa pelos controles da Apple, mantendo sua VPN de trabalho e DNS privado intactos.
+• Ciclos Pomodoro e blocos únicos: rode ciclos 25/5, 50/10 ou 90/15 min, ou blocos únicos de 15, 25, 50 e 90 minutos na aba Foco.
+• Modelos rápidos em 1 toque: Foco profundo, Proteção noturna, Redes 30 min/dia ou Zona de estudo. O gatilho de local vem desligado por padrão para configurar em segundos.
+• Resumo local de 7 dias e diário: minutos, conclusão, sequência, metas semanais e reflexões salvos apenas no seu aparelho.
+• Resgate sempre gratuito: Restaurar acesso segue grátis em caso de erro de permissão ou fim de plano.
 
 Permissões e privacidade
-• O Tempo de Uso (Family Controls) bloqueia os apps e sites escolhidos no próprio dispositivo, sem enviar sua lista de apps.
-• A permissão de localização é opcional e usada apenas em regras com zona salva de 150 m. Essas regras exigem Sempre e Localização Precisa nos Ajustes. A detecção por raio é aproximada, varia conforme o sistema e não identifica cômodos específicos. Chegar ao local nunca inicia o bloqueio automaticamente.
+• O Tempo de Uso (Family Controls) bloqueia apps e sites no aparelho e mede limites diários localmente, sem enviar sua lista de apps.
+• A localização é opcional e vem desativada por padrão; só é usada quando você adiciona uma zona de 150 m (exige Sempre e Localização Precisa nos Ajustes). O raio é aproximado, não distingue cômodos e chegar ao local nunca inicia o bloqueio sozinho.
 
-Assinaturas
-Toda nova instalação inclui 14 dias de acesso gratuito completo a partir da primeira abertura. Após 14 dias, é necessário fazer login em uma conta Offzone e ter uma assinatura Offzone Pro para continuar usando regras, foco agendado, Foco rápido e reflexões. A cobrança é feita na sua conta Apple ID na confirmação da compra, com renovação automática, salvo cancelamento pelo menos 24 horas antes do fim do período atual. Gerencie ou cancele quando quiser nos ajustes da conta da App Store.
+Base gratuita, Assinaturas e Vitalício
+Toda instalação inclui 14 dias completos sem cartão. Do dia 15 em diante sem Pro, você mantém grátis 1 regra Flexível ativa (horário ou limite diário), timer de 25 min, resumo de 7 dias, leitura/exportação/exclusão do diário e Restaurar acesso. O Offzone Pro (US$ 4,99/mês, US$ 29,99/ano ou US$ 39,99 vitalício único; preço local na loja) exige conta Offzone e libera Bloqueio total, espera de 45 s, até 10 regras simultâneas, Pomodoro, zonas de 150 m e novas anotações no iOS e Android. Assinaturas renovam pela conta Apple ID salvo cancelamento com 24 h de antecedência; o vitalício é pagamento único sem renovação.
 
 Termos de Uso (EULA): https://www.apple.com/legal/internet-services/itunes/dev/stdeula/
 Política de Privacidade: https://offzone.app/privacy/
@@ -283,28 +318,32 @@ Política de Privacidade: https://offzone.app/privacy/
 ## `it`
 
 - **Name (27/30)**: `Offzone: Blocca App e Focus`
-- **Subtitle (25/30)**: `Tempo di utilizzo e Orari`
-- **Keywords (100/100)**: `blocco,siti,schermo,concentrazione,timer,pomodoro,studio,abitudine,routine,detox,luogo,diario,lavoro`
-- **Promotional Text (166/170)**: 14 giorni gratis dal primo avvio, senza accesso iniziale. Scegli app, orario e zona opzionale di 150 m, poi tocca Avvia concentrazione. Dopo continua con Offzone Pro.
-- **What’s New**: Aggiunte tre modalità di blocco (Blocco totale, Attesa 45 s e Flessibile) per regole e Concentrazione rapida, opzione 90 minuti, barra di avanzamento, serie locale e opzione luogo attiva di default nelle nuove regole.
+- **Subtitle (28/30)**: `Blocco Totale, Limiti, Timer`
+- **Keywords (100/100)**: `orari,siti,schermo,concentrazione,pomodoro,studio,abitudine,routine,detox,luogo,diario,lavoro,social`
+- **Promotional Text (147/170)**: Basta toccare Ignora limite. Blocco totale, limiti senza VPN e Pomodoro. 14 giorni completi senza carta, piano gratis per sempre o acquisto a vita.
+- **What’s New**: Offzone 3.0.1 migliora stabilità di accesso, fine prova e schermate di blocco, introduce il piano gratis permanente dal giorno 15 (1 regola Flessibile, timer 25 min e ripristino gratis) e imposta il luogo su disattivato di default.
 
-### Description (2032/4000)
+### Description (2756/4000)
 
-Inizia con 14 giorni gratis dal primo avvio, senza accesso iniziale. Offzone mette in pausa app e siti web che distraggono secondo i tuoi orari, per studio, lavoro o riposo.
+Smetti di toccare «Ignora limite» appena ti distrai. Offzone unisce Blocco totale, limiti giornalieri senza VPN locale e cicli Pomodoro — senza abbonamenti da 99 $/anno.
+
+Inizia con 14 giorni completi senza account né carta. Dal giorno 15 restano gratis per sempre 1 regola Flessibile, un timer da 25 minuti e Ripristina accesso di emergenza, oppure sblocca Offzone Pro (mensile, annuale o acquisto unico a vita su iOS e Android).
 
 Cosa puoi fare
-• Scegli app, categorie e siti web con il selettore Tempo di utilizzo di Apple.
-• Crea regole in due passaggi: prima seleziona le app, poi imposta fascia oraria, giorni della settimana e una zona opzionale di 150 m sulla mappa.
-• Tocca Avvia concentrazione nella tua fascia oraria (e dentro la zona di 150 m salvata, se aggiunta), oppure attiva Concentrazione rapida ovunque per 15, 25 o 50 minuti senza impostare un luogo.
-• Scrivi propositi settimanali e riflessioni quotidiane salvati localmente sul dispositivo.
-• Ripristina accesso resta disponibile senza costi aggiuntivi ogni volta che una sessione o un blocco è attivo.
+• Blocco totale e attesa 45 s: nascondi sblocco anticipato e modifiche fino a fine sessione (con protezione contro l’eliminazione delle app), usa 45 s di respiro o resta Flessibile.
+• Fino a 10 regole simultanee: combina orari, limiti giornalieri e zone opzionali di 150 m. Quando si sovrappongono, le app si sommano e prevale il blocco più severo.
+• Limiti giornalieri senza VPN locale: imposta budget giornalieri per app, categorie e siti web tramite i controlli nativi Apple, lasciando intatti VPN aziendale e DNS privato.
+• Cicli Pomodoro e blocchi singoli: avvia cicli 25/5, 50/10 o 90/15 min, oppure timer singoli da 15, 25, 50 e 90 minuti nella scheda Focus.
+• Modelli rapidi in un tocco: Deep Work, Protezione sonno, Social 30 min/g o Zona studio. Il luogo è disattivato di default per configurare in pochi secondi.
+• Riepilogo locale 7 giorni e diario: minuti, completamento, serie, propositi e riflessioni salvati solo sul dispositivo.
+• Ripristino sempre gratuito: Ripristina accesso resta gratuito su errori di permesso o scadenza del piano.
 
 Permessi e privacy
-• Tempo di utilizzo (Family Controls) blocca le app e i siti web scelti sul dispositivo senza caricare l’elenco delle tue app.
-• L’accesso alla posizione è facoltativo e viene usato solo per le regole con una zona salvata di 150 m. Queste regole richiedono Sempre e Posizione esatta in Impostazioni. Il rilevamento approssimativo del raggio dipende dalle condizioni di sistema e non individua singole stanze. L’arrivo nel luogo non avvia mai il blocco in automatico.
+• Tempo di utilizzo (Family Controls) blocca app e siti sul dispositivo e controlla i limiti giornalieri in locale senza inviare l’elenco delle tue app.
+• La posizione è facoltativa e disattivata di default; serve solo se aggiungi una zona di 150 m (richiede Sempre e Posizione esatta in Impostazioni). Il raggio è approssimativo, non distingue le stanze e l’arrivo non avvia mai il blocco in automatico.
 
-Abbonamenti
-Ogni nuova installazione include 14 giorni di accesso gratuito completo dal primo avvio. Dopo 14 giorni, per continuare ad attivare regole di blocco, avviare sessioni programmate, usare Concentrazione rapida e scrivere riflessioni sono necessari un account Offzone e un abbonamento Offzone Pro. Il pagamento viene addebitato sul tuo account Apple ID alla conferma dell’acquisto e si rinnova automaticamente se non annullato almeno 24 ore prima della scadenza del periodo in corso. Gestisci o annulla in qualsiasi momento dalle impostazioni dell’account App Store.
+Piano gratis, Abbonamenti e Piano a vita
+Ogni installazione include 14 giorni completi senza carta. Dal giorno 15 senza Pro mantieni gratis 1 regola Flessibile attiva (orario o limite giornaliero), timer da 25 min, riepilogo 7 giorni, lettura/esportazione/eliminazione del diario e Ripristina accesso. Offzone Pro ($4.99/mese, $29.99/anno o $39.99 a vita una tantum; prezzo locale in store) richiede un account Offzone e sblocca Blocco totale, attesa 45 s, fino a 10 regole simultanee, Pomodoro, zone 150 m e nuove note su iOS e Android. Gli abbonamenti si rinnovano sull’account Apple ID se non annullati almeno 24 ore prima; il piano a vita è un pagamento unico senza rinnovo.
 
 Termini di utilizzo (EULA): https://www.apple.com/legal/internet-services/itunes/dev/stdeula/
 Informativa sulla privacy: https://offzone.app/privacy/

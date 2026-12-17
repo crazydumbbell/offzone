@@ -107,4 +107,8 @@
     <string name="android_usage_fallback_hint">Suivi actif en cours. Accordez l’accès aux données d’utilisation pour l’historique du jour.</string>
     <string name="android_usage_allow_cta">Autoriser l’accès</string>
     <string name="android_usage_granted">Accès aux données actif</string>
+    <string name="access_partially_restored">Sessions flexibles terminées. Deep Lock reste actif.</string>
+    <string name="lock_mode_sheet_title">Choisir le verrouillage</string>
+    <string name="place_pro_hint">La zone de 150 m nécessite Pro.</string>
+    <string name="free_basics_rule_limit">L’essentiel gratuit autorise 1 règle flexible active.</string>
 </resources>

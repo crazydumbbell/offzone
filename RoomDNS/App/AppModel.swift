@@ -71,7 +71,7 @@ final class AppModel: NSObject, ObservableObject {
     @Published private(set) var draftHasPlace: Bool
     @Published private(set) var draftPlaceCoordinate: CLLocationCoordinate2D?
     @Published private(set) var isCheckingPlace = false
-    @Published var lockMode: FocusLockMode = .deepLock
+    @Published var lockMode: FocusLockMode = .flexible
     @Published var preventAppRemoval = false
     @Published var isPickerPresented = false
     @Published private(set) var screenTimeStatus = AuthorizationCenter.shared.authorizationStatus
@@ -154,7 +154,7 @@ final class AppModel: NSObject, ObservableObject {
         draftPlaceCoordinate = active.flatMap { rule in
             rule.hasPlace ? CLLocationCoordinate2D(latitude: rule.placeLatitude, longitude: rule.placeLongitude) : nil
         }
-        lockMode = active?.effectiveLockMode ?? .deepLock
+        lockMode = active?.effectiveLockMode ?? .flexible
         preventAppRemoval = active?.preventAppRemoval == true
 #if targetEnvironment(simulator)
         simulatorScreenTimeAuthorized = !state.effectiveRules.isEmpty || state.enabled || !savedRules.isEmpty
@@ -804,7 +804,7 @@ final class AppModel: NSObject, ObservableObject {
         draftTemplateID = nil
         draftHasPlace = false
         draftPlaceCoordinate = nil
-        lockMode = .deepLock
+        lockMode = .flexible
         preventAppRemoval = false
 #if targetEnvironment(simulator)
         simulatorSelectionCount = templateSource?.targetCount ?? 0
@@ -1616,9 +1616,25 @@ final class AppModel: NSObject, ObservableObject {
 
     func pauseAutomationWhenAccessExpired() {
         guard !isFocused, quickEndsAt == nil, intervalState == nil, SharedState.ruleEnabled else { return }
-        stopAllSlotMonitors()
-        stopLocationAutomation(forceCleanup: true)
-        try? SharedState.restoreAccess(pause: true)
+        // Preserve up to 1 Free Forever rule (Flexible, Anywhere); pause Pro-only rules and extras.
+        let runtimes = SharedState.activeRules
+        var keptFreeRuleID: UUID?
+        for entry in runtimes {
+            let eligibleForFree = entry.rule.effectiveLockMode == .flexible && entry.rule.placeMode != .gps
+            if eligibleForFree && keptFreeRuleID == nil {
+                keptFreeRuleID = entry.rule.id
+                continue
+            }
+#if !targetEnvironment(simulator)
+            DeviceActivityCenter().stopMonitoring([.ruleSlot(entry.slot)])
+#endif
+            try? SharedState.disableRule(entry.rule.id)
+        }
+        if keptFreeRuleID == nil {
+            stopAllSlotMonitors()
+            stopLocationAutomation(forceCleanup: true)
+            try? SharedState.restoreAccess(pause: true)
+        }
         refresh()
     }
 

@@ -24,6 +24,7 @@ struct ProJournalContent: View {
     private enum Field { case intention, note }
     let goal: FocusGoal
     var isEmbedded = false
+    var onRequestUpgrade: (() -> Void)? = nil
     var onUnsavedChangesChanged: ((Bool) -> Void)? = nil
     var onRequestDismiss: (() -> Void)? = nil
 
@@ -92,6 +93,25 @@ struct ProJournalContent: View {
                 weeklyIntentionSection
                 if hasAccess && !isFutureWeek {
                     dailyReflectionSection
+                } else if !hasAccess, let onRequestUpgrade {
+                    journalCard {
+                        HStack(spacing: 12) {
+                            Image(systemName: "lock.fill")
+                                .font(.suit(.subheadline, weight: .semibold))
+                                .foregroundStyle(Color.roomAccent)
+                                .accessibilityHidden(true)
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(roomString("free_floor_journal_locked"))
+                                    .font(.suit(.subheadline, weight: .medium))
+                                    .foregroundStyle(Color.roomInk)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                Button(roomString("pro_see_plans"), action: onRequestUpgrade)
+                                    .font(.suit(.subheadline, weight: .bold))
+                                    .foregroundStyle(Color.roomAccent)
+                                    .frame(minHeight: 44, alignment: .leading)
+                            }
+                        }
+                    }
                 }
                 weeklyReflectionsSection
             }
@@ -309,7 +329,7 @@ struct ProJournalContent: View {
                     let targetWeek = ProJournalStore.week(date)
                     let needsDiscard = targetWeek != week ? hasUnsavedChanges : hasUnsavedReflectionChanges
                     if needsDiscard {
-                        DispatchQueue.main.async {
+                        Task { @MainActor in
                             navigate(confirmWhen: true) {
                                 reflectionDate = date
                                 if targetWeek != week {

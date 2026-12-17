@@ -3,9 +3,9 @@
     <string name="pro_headline_rest">Schaff Raum für ruhigere Abende.</string>
     <string name="pro_headline_presence">Schaff Raum für den Moment.</string>
     <string name="pro_headline_personal">Schaff Raum für dich.</string>
-    <string name="pro_benefit_plan">Fokusregeln nach Zeitplan und optionalem 150-m-Ort.</string>
-    <string name="pro_benefit_journal">Schnellfokus für 15, 25 oder 50 Min., wann immer du willst.</string>
-    <string name="pro_benefit_review">Private Wochenpläne und tägliche Reflexionen direkt auf deinem Gerät.</string>
+    <string name="pro_benefit_plan">Deep Lock mit Deinstallationsschutz und 45 Sek. Atempause.</string>
+    <string name="pro_benefit_journal">Bis zu 10 gleichzeitige VPN-freie Regeln, Tageslimits, 15/25/50/90 Min. &amp; Pomodoro.</string>
+    <string name="pro_benefit_review">Ein Konto für iOS &amp; Android, Lifetime-Option und lokale Reflexionen.</string>
     <string name="pro_tomorrow">Morgen</string>
     <plurals name="pro_days">
         <item quantity="one">%d Tag</item>

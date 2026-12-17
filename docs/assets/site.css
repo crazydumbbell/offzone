@@ -657,8 +657,8 @@ tbody tr:last-child th,tbody tr:last-child td{border-bottom:none}
   border-radius:28px;
   padding:28px;
   display:grid;
-  grid-template-columns:minmax(0,1fr) minmax(0,1fr);
-  gap:24px;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:20px;
   align-items:stretch;
 }
 .price-tier{
@@ -667,7 +667,8 @@ tbody tr:last-child th,tbody tr:last-child td{border-bottom:none}
   border-radius:20px;
   padding:20px 22px;
 }
-.price-tier.pro{background:var(--butter)}
+.price-tier.free-floor{background:var(--soft-butter)}
+.price-tier.pro{background:var(--butter);border-color:var(--line-strong)}
 .tier-kicker{
   display:inline-block;
   font-size:13px;

@@ -74,4 +74,14 @@
     <string name="feedback_message_too_short">送信前に3文字以上入力してください。</string>
     <string name="feedback_send_failed">現在送信できません。接続を確認してもう一度お試しください。</string>
     <string name="feedback_open_github">GitHub Issuesを開く</string>
+    <string name="account_pro_restored">Pro を復元しました。すべての機能を利用できます。</string>
+    <string name="account_signed_in_no_pro">%1$s でログインしました。このアカウントに有効な Offzone Pro はありません。プランを選ぶか無料基本モードで続けられます。</string>
+    <string name="account_reset_dialog_body">パスワード再設定リンクを送るメールアドレスを入力してください。</string>
+    <string name="starter_expired_title">14日間の無料利用が終了しました</string>
+    <string name="starter_expired_summary">この端末で %1$s 集中・%2$d 回完了しました。</string>
+    <string name="starter_expired_empty_summary">ルールと端末内のふりかえりはそのまま残ります。</string>
+    <string name="free_basics_continue">無料基本モードで続ける</string>
+    <string name="free_basics_badge">無料基本</string>
+    <string name="free_basics_journal_upgrade">新しい週間計画とふりかえりの作成には Pro が必要です。</string>
+    <string name="lock_mode_pro_tag">Pro</string>
 </resources>

@@ -33,38 +33,35 @@ struct RoomDNSApp: App {
 }
 
 
-// Single-weight bundled faces (Jua by default; Fredoka-SemiBold for accented European locales).
-// Every weight resolves to the same static face to avoid faux bold; relativeTo retains Dynamic Type.
+// System typography with true multi-weight hierarchy, rounded display titles, and Dynamic Type support.
 extension Font {
-    private static let fredokaLanguages: Set<String> = ["de", "es", "fr", "it", "pt"]
-
     static func suit(_ style: Font.TextStyle, weight: Font.Weight? = nil) -> Font {
-        custom(suitFace(weight ?? (style == .headline ? .semibold : .regular)), size: suitSize(style), relativeTo: style)
-    }
-
-    static func suitFace(_ weight: Font.Weight) -> String {
-        suitFace(forLanguage: Bundle.main.preferredLocalizations.first)
-    }
-
-    static func suitFace(forLanguage language: String?) -> String {
-        let primary = (language ?? "en")
-            .lowercased()
-            .split(whereSeparator: { $0 == "-" || $0 == "_" })
-            .first
-            .map(String.init) ?? "en"
-        return fredokaLanguages.contains(primary) ? "Fredoka-SemiBold" : "Jua-Regular"
+        switch style {
+        case .largeTitle, .title, .title2, .title3:
+            return .system(style, design: .rounded, weight: weight ?? .bold)
+        case .headline:
+            return .system(.headline, design: .default, weight: weight ?? .semibold)
+        case .body, .callout, .subheadline, .footnote, .caption, .caption2:
+            return .system(style, design: .default, weight: weight ?? .regular)
+        @unknown default:
+            return .system(style, design: .default, weight: weight ?? .regular)
+        }
     }
 
     static func suitSize(_ style: Font.TextStyle) -> CGFloat {
         switch style {
-        case .largeTitle: return 32
+        case .largeTitle: return 34
         case .title: return 28
-        case .title2: return 24
+        case .title2: return 22
         case .title3: return 20
         case .headline: return 17
-        case .body, .callout: return 16
+        case .body: return 17
+        case .callout: return 16
         case .subheadline: return 15
-        default: return 14
+        case .footnote: return 13
+        case .caption: return 12
+        case .caption2: return 11
+        @unknown default: return 17
         }
     }
 }

@@ -94,4 +94,46 @@ class AccountIdentityTest {
         assertFalse(AccountIdentity.shouldAutoReturnToPaywall(HardPaywallFlow.ROUTE_PAYWALL, "monthly", false))
         assertFalse(AccountIdentity.shouldAutoReturnToPaywall(HardPaywallFlow.ROUTE_HOME, "monthly", true))
     }
+
+    @Test fun lifetimeCacheHydrationThreeWayOutcomeAndFeedbackTimeout() {
+        // BPR-07: Lifetime Pro detection.
+        assertTrue(AccountIdentity.isLifetimeEntitlement(null, false, "com.exchip.roomdns.pro.annual"))
+        assertTrue(AccountIdentity.isLifetimeEntitlement(999L, true, "promo_grant"))
+        assertTrue(AccountIdentity.isLifetimeEntitlement(999L, false, "com.exchip.roomdns.pro.lifetime"))
+        assertFalse(AccountIdentity.isLifetimeEntitlement(999L, false, "com.exchip.roomdns.pro.annual"))
+
+        // BPR-01: Synchronous offline cache hydration enforces strict UID and expiry comparison.
+        assertTrue(AccountIdentity.cachedProAccess("u1", "u1", true, null, 1_000L))
+        assertTrue(AccountIdentity.cachedProAccess("u1", "u1", true, 1_001L, 1_000L))
+        assertFalse(AccountIdentity.cachedProAccess("u1", "u1", true, 1_000L, 1_000L))
+        assertFalse(AccountIdentity.cachedProAccess("u1", "u2", true, 2_000L, 1_000L))
+        assertFalse(AccountIdentity.cachedProAccess("u1", "u1", false, 2_000L, 1_000L))
+
+        assertEquals("u1", AccountIdentity.effectiveEntitlementUID("u1", null, "u1", "u1"))
+        assertEquals("u1", AccountIdentity.effectiveEntitlementUID("u1", "u1", "u1", null))
+        assertNull(AccountIdentity.effectiveEntitlementUID("u1", "u2", "u1", "u1"))
+        assertNull(AccountIdentity.effectiveEntitlementUID("u2", null, "u1", "u1"))
+        assertNull(AccountIdentity.effectiveEntitlementUID(null, null, "u1", "u1"))
+
+        // 3-way login outcome contract (Opus P0-1).
+        assertEquals(
+            AuthOutcomeKind.PRO_RESTORED,
+            AccountIdentity.classifyAuthOutcome(signedIn = true, verified = true, hasPro = true, email = "a@b.com", error = null)?.kind,
+        )
+        assertEquals(
+            AuthOutcomeKind.SIGNED_IN_NO_PRO,
+            AccountIdentity.classifyAuthOutcome(signedIn = true, verified = true, hasPro = false, email = "a@b.com", error = null)?.kind,
+        )
+        assertEquals(
+            AuthOutcomeKind.ERROR,
+            AccountIdentity.classifyAuthOutcome(signedIn = false, verified = false, hasPro = false, email = "", error = "network")?.kind,
+        )
+        assertNull(AccountIdentity.classifyAuthOutcome(signedIn = true, verified = false, hasPro = false, email = "a@b.com", error = null))
+
+        // Reset password dialog email check + BPR-02 12s feedback timeout.
+        assertTrue(AccountIdentity.isValidEmail("user@example.com"))
+        assertFalse(AccountIdentity.isValidEmail("   "))
+        assertFalse(AccountIdentity.isValidEmail("not-an-email"))
+        assertEquals(12_000L, AccountStore.FEEDBACK_TIMEOUT_MS)
+    }
 }

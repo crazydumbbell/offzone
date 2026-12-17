@@ -8,6 +8,7 @@ struct RoomPaywallView: View {
     var activeSessionTitle: String? = nil
     var activeSessionRestore: (() -> Void)? = nil
     var onClose: (() -> Void)? = nil
+    var onContinueFree: (() -> Void)? = nil
     var onHoldDone: (Bool) -> Void = { _ in }
     var onUnlocked: () -> Void = {}
     @EnvironmentObject private var account: AccountStore
@@ -54,8 +55,10 @@ struct RoomPaywallView: View {
                         goal: goal,
                         plans: plans,
                         preview: preview != nil,
+                        starterExpired: account.isStarterExpired,
                         signIn: { openAccount(manage: true) },
                         openAccount: { openAccount(manage: false) },
+                        onContinueFree: onContinueFree,
                         onHoldDone: onHoldDone,
                         onUnlocked: onUnlocked
                     )
@@ -110,12 +113,12 @@ struct RoomPaywallView: View {
                             .accessibilityIdentifier("pro.close")
                     }
                 }
-                ToolbarItem(placement: .principal) {
-                    Text(roomString("pro_eyebrow")).font(.suit(.subheadline, weight: .bold)).tracking(1.4)
-                }
             }
             .safeAreaInset(edge: .top, spacing: 0) {
-                if activeSessionRestore != nil || preview != nil {
+                let showExpiredBanner = preview == nil && account.isStarterExpired
+                let showOutcome = preview == nil && AccountViewPolicy.showsSignInOutcomeBanner(account.signInOutcome)
+                let showAnonymousRestore = preview == nil && account.pendingAnonymousRestoreFound && !account.isSignedIn
+                if activeSessionRestore != nil || preview != nil || showExpiredBanner || showOutcome || showAnonymousRestore {
                     VStack(spacing: 8) {
                         if let activeSessionRestore {
                             PaywallActiveSessionBar(
@@ -123,25 +126,64 @@ struct RoomPaywallView: View {
                                 restore: activeSessionRestore
                             )
                         }
+                        if showExpiredBanner {
+                            PaywallExpiredStarterBanner(
+                                summary: FocusStatsStore.recentSummary(days: 14),
+                                onContinueFree: onContinueFree
+                            )
+                        }
+                        if showOutcome {
+                            AccountSignInOutcomeBanner(
+                                outcome: account.signInOutcome,
+                                onContinueFree: onContinueFree
+                            )
+                            .padding(.horizontal, 24)
+                        } else if showAnonymousRestore {
+                            HStack(spacing: 10) {
+                                Text(roomString("restore_found_sign_in_prompt"))
+                                    .font(.suit(.subheadline, weight: .medium))
+                                    .foregroundStyle(Color.roomInk)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                Spacer(minLength: 8)
+                                Button(roomString("Sign in to Offzone")) {
+                                    openAccount(manage: true)
+                                }
+                                .font(.suit(.subheadline, weight: .bold))
+                                .foregroundStyle(Color.roomAccent)
+                                .frame(minHeight: 44)
+                            }
+                            .padding(14)
+                            .frame(maxWidth: 560, alignment: .leading)
+                            .editorialPanel(Color.roomMint, cornerRadius: 16, outlined: false)
+                            .padding(.horizontal, 24)
+                        }
                         if preview != nil {
                             Text(roomString("pro_preview_note"))
-                                .font(.suit(.subheadline)).foregroundStyle(Color.roomInkSecondary)
+                                .font(.suit(.footnote)).foregroundStyle(Color.roomInkSecondary)
                                 .fixedSize(horizontal: false, vertical: true)
-                                .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 24).padding(.bottom, 8)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(.horizontal, 24)
+                                .padding(.bottom, 6)
                         }
                     }
+                    .padding(.top, 4)
+                    .padding(.bottom, 6)
                     .background(Color.roomCanvas)
                 }
             }
         }
         .font(.suit(.body)).foregroundStyle(Color.roomInk).tint(Color.roomAccent)
-        .preferredColorScheme(.light)
         .sheet(isPresented: $accountPresented, onDismiss: {
             guard preview == nil else { return }
             updateDisplayPlans()
             loadMissingOffer()
         }) {
-            RoomAccountView(goal: goal, startInManage: accountStartInManage).presentationCornerRadius(24)
+            RoomAccountView(
+                goal: goal,
+                startInManage: accountStartInManage,
+                onUpgrade: account.hasProAccess ? nil : { accountPresented = false }
+            )
+            .presentationCornerRadius(24)
         }
         .onAppear {
             if proAtEntry == nil { proAtEntry = account.hasProAccess }
@@ -156,9 +198,9 @@ struct RoomPaywallView: View {
 #endif
         }
         .task(id: account.isSignedIn) { loadMissingOffer() }
-        .onChange(of: account.canMakeStorePurchase) { _, ready in
+        .onChange(of: account.hasProAccess) { _, hasPro in
             if preview == nil && accountPresented &&
-                AccountViewPolicy.shouldAutoDismissAccountSheet(canMakeStorePurchase: ready, startedInManage: accountStartInManage) {
+                AccountViewPolicy.shouldAutoDismissAccountSheet(hasProAccess: hasPro, startedInManage: accountStartInManage) {
                 accountPresented = false
             }
         }
@@ -183,10 +225,6 @@ struct RoomPaywallView: View {
 
     private func restoreFromFallback() {
         guard !account.isBusy else { return }
-        guard AccountStore.canRetryStoreAction(canMakeStorePurchase: account.canMakeStorePurchase, hasVerifiedAccount: account.hasVerifiedAccount) else {
-            openAccount(manage: true)
-            return
-        }
         Task {
             await account.restorePurchases()
             restored = account.errorMessage == nil
@@ -217,18 +255,36 @@ struct RoomPaywallView: View {
     // D-45 remains the sales-off / failed-offering screen. No prices or purchase claims.
     private var unavailable: some View {
         ProPage {
-            RoomSpirit(state: .welcome).frame(height: 184).frame(maxWidth: .infinity).accessibilityHidden(true)
+            RoomSpirit(state: .welcome).frame(height: 168).frame(maxWidth: .infinity).accessibilityHidden(true)
             Text(roomString(goal.headline)).proHeading()
             if !account.proBenefits.isEmpty { ProBenefits(benefits: account.proBenefits) }
             Text(account.hasProAccess ? roomString("Your Pro subscription is active.") : roomString("Plans aren’t available right now. Try again in a moment."))
-                .font(.suit(.subheadline)).padding(18).frame(maxWidth: .infinity, alignment: .leading)
+                .font(.suit(.subheadline))
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(18)
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .editorialPanel(Color.roomMint, outlined: false)
-            if let error = account.errorMessage { Text(error).font(.suit(.subheadline)).foregroundStyle(Color.roomInkSecondary) }
-            if restored && !account.hasProAccess { Text("No active Pro subscription was found.").font(.suit(.subheadline)) }
+            if let error = account.errorMessage, account.signInOutcome != .error(error) {
+                Text(error)
+                    .font(.suit(.subheadline))
+                    .foregroundStyle(Color.roomWarning)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if restored && !account.hasProAccess && !account.pendingAnonymousRestoreFound && account.signInOutcome == .none {
+                Text("No active Pro subscription was found.")
+                    .font(.suit(.subheadline))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         } footer: {
             if account.offersEnabled && !account.hasProAccess {
                 Button("Try again") { Task { await account.loadOfferings(forPaywall: true); updateDisplayPlans() } }
                     .roomPrimaryAction().disabled(account.isBusy)
+            }
+            if account.isStarterExpired, let onContinueFree {
+                Button(roomString("continue_free_basics"), action: onContinueFree)
+                    .font(.suit(.subheadline, weight: .semibold))
+                    .foregroundStyle(Color.roomInkSecondary)
+                    .frame(minHeight: 44)
             }
             PaywallSecondaryActions(
                 showsSignIn: !account.isSignedIn,
@@ -247,12 +303,55 @@ struct RoomPaywallView: View {
 
 private enum ProStep: String { case invite, remind, how, plans, done }
 
+private struct PaywallExpiredStarterBanner: View {
+    let summary: (minutes: Int, sessions: Int)
+    let onContinueFree: (() -> Void)?
+
+    private var formattedMinutes: String {
+        if summary.minutes >= 60 {
+            let h = summary.minutes / 60
+            let m = summary.minutes % 60
+            return m == 0 ? roomString("stats_hours_short", h) : roomString("stats_hours_minutes_short", h, m)
+        }
+        return roomString("%d min", summary.minutes)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(roomString("starter_expired_title"))
+                .font(.suit(.subheadline, weight: .bold))
+                .foregroundStyle(Color.roomInk)
+            if summary.minutes > 0 || summary.sessions > 0 {
+                Text(roomString("starter_expired_summary", formattedMinutes, summary.sessions))
+                    .font(.suit(.footnote))
+                    .monospacedDigit()
+                    .foregroundStyle(Color.roomInkSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if let onContinueFree {
+                Button(roomString("continue_free_basics"), action: onContinueFree)
+                    .font(.suit(.subheadline, weight: .bold))
+                    .foregroundStyle(Color.roomAccent)
+                    .frame(minHeight: 44, alignment: .leading)
+                    .accessibilityIdentifier("pro.continueFree")
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
+        .frame(maxWidth: 560, alignment: .leading)
+        .editorialPanel(Color.roomButter, cornerRadius: 16, outlined: false)
+        .padding(.horizontal, 24)
+    }
+}
+
 private struct ProFunnelView: View {
     let goal: FocusGoal
     let plans: [ProPlanDisplay]
     let preview: Bool
+    let starterExpired: Bool
     let signIn: () -> Void
     let openAccount: () -> Void
+    let onContinueFree: (() -> Void)?
     let onHoldDone: (Bool) -> Void
     let onUnlocked: () -> Void
     @EnvironmentObject private var account: AccountStore
@@ -271,22 +370,26 @@ private struct ProFunnelView: View {
         goal: FocusGoal,
         plans: [ProPlanDisplay],
         preview: Bool,
+        starterExpired: Bool = false,
         signIn: @escaping () -> Void,
         openAccount: @escaping () -> Void,
+        onContinueFree: (() -> Void)? = nil,
         onHoldDone: @escaping (Bool) -> Void,
         onUnlocked: @escaping () -> Void
     ) {
         self.goal = goal
         self.plans = plans
         self.preview = preview
+        self.starterExpired = starterExpired
         self.signIn = signIn
         self.openAccount = openAccount
+        self.onContinueFree = onContinueFree
         self.onHoldDone = onHoldDone
         self.onUnlocked = onUnlocked
         _selectedID = State(initialValue: ProPlanMath.defaultPlan(plans)?.id ?? "")
 #if DEBUG
         if preview, let initial = ProPaywallPreview.initialStep {
-            let trial = ProPlanMath.defaultPlan(plans)?.trialDays != nil
+            let trial = !starterExpired && ProPlanMath.defaultPlan(plans)?.trialDays != nil
             let steps: [ProStep] = trial ? [.invite, .remind, .how, .plans] : [.invite, .plans]
             _index = State(initialValue: steps.firstIndex(where: { $0.rawValue == initial }) ?? 0)
             _done = State(initialValue: initial == "done")
@@ -297,7 +400,8 @@ private struct ProFunnelView: View {
 
     private var defaultPlan: ProPlanDisplay { ProPlanMath.defaultPlan(plans)! }
     private var selected: ProPlanDisplay { plans.first(where: { $0.id == selectedID }) ?? defaultPlan }
-    private var steps: [ProStep] { defaultPlan.trialDays != nil ? [.invite, .remind, .how, .plans] : [.invite, .plans] }
+    private var showsIntroTrialFunnel: Bool { !starterExpired && defaultPlan.trialDays != nil }
+    private var steps: [ProStep] { showsIntroTrialFunnel ? [.invite, .remind, .how, .plans] : [.invite, .plans] }
     private var activeIndex: Int { min(index, max(0, steps.count - 1)) }
     private var step: ProStep { done ? .done : steps[activeIndex] }
 
@@ -311,8 +415,11 @@ private struct ProFunnelView: View {
                 if !done {
                     HStack(spacing: 6) {
                         ForEach(steps.indices, id: \.self) { i in
-                            Capsule().fill(i == activeIndex ? Color.roomAccent : Color.roomLine)
-                                .frame(width: i == activeIndex ? 24 : 8, height: 8)
+                            Capsule()
+                                .fill(i == activeIndex ? Color.roomAccent : Color.roomLine)
+                                .frame(width: 24, height: 8)
+                                .scaleEffect(x: i == activeIndex ? 1 : 0.34, y: 1, anchor: .center)
+                                .animation(reduceMotion ? OffzoneMotion.reduced : OffzoneMotion.selectionSnap, value: activeIndex)
                         }
                     }.accessibilityElement(children: .ignore).accessibilityLabel(roomString("pro_step_of", activeIndex + 1, steps.count))
                 }
@@ -357,14 +464,18 @@ private struct ProFunnelView: View {
         case .invite:
             ProPage(centered: true) {
                 ProInviteHero()
-                Text(defaultPlan.trialDays.map { roomString("pro_try_title", ProPlanMath.dayLabel($0)) } ?? roomString(goal.proHeadlineKey))
-                    .proHeading().proReveal(delay: 300)
-                if defaultPlan.trialDays == nil { ProBenefits().proReveal(delay: 370) }
-                if let error = account.errorMessage { Text(error).font(.suit(.subheadline)).foregroundStyle(Color.roomInkSecondary) }
+                Text(showsIntroTrialFunnel
+                     ? (defaultPlan.trialDays.map { roomString("pro_try_title", ProPlanMath.dayLabel($0)) } ?? roomString(goal.proHeadlineKey))
+                     : roomString(goal.proHeadlineKey))
+                    .proHeading().proReveal(delay: 240)
+                if !showsIntroTrialFunnel { ProBenefits().proReveal(delay: 300) }
+                if let error = account.errorMessage, account.signInOutcome != .error(error) {
+                    Text(error).font(.suit(.subheadline)).foregroundStyle(Color.roomWarning)
+                }
                 if let notice { Text(notice).font(.suit(.subheadline)).foregroundStyle(Color.roomInkSecondary) }
             } footer: {
-                Button(roomString(defaultPlan.trialDays != nil ? "pro_start_trial" : "pro_see_plans")) { go(index + 1) }
-                    .roomPrimaryAction().accessibilityIdentifier("pro.next").proReveal(delay: 440)
+                Button(roomString(showsIntroTrialFunnel ? "pro_start_trial" : "pro_see_plans")) { go(index + 1) }
+                    .roomPrimaryAction().accessibilityIdentifier("pro.next").proReveal(delay: 360)
                 PaywallSecondaryActions(
                     showsSignIn: !account.isSignedIn,
                     busy: preview ? false : account.isBusy,
@@ -410,9 +521,9 @@ private struct ProFunnelView: View {
             ProPlansPage(plans: plans, selected: selected, busy: preview ? false : account.isBusy,
                          signedInForPurchase: verifiedForStoreAction,
                          showsSignInAction: !account.isSignedIn,
-                         showsSummary: defaultPlan.trialDays != nil,
+                         starterExpired: starterExpired,
                          select: { selectedID = $0.id }, purchase: purchase, restore: restore,
-                         signIn: signIn, openAccount: openAccount, notice: notice)
+                         signIn: signIn, openAccount: openAccount, onContinueFree: onContinueFree, notice: notice)
         case .done:
             ProPage(centered: true) {
                 ProDoneHero()
@@ -476,17 +587,18 @@ private struct ProFunnelView: View {
     }
     private func restore() {
         guard preview || !account.isBusy else { return }
-        guard ProPlanMath.storeAction(verifiedAccount: verifiedForStoreAction, restoring: true) == .restore else { signIn(); return }
         guard !preview else { return }
-        onHoldDone(true)
+        if account.isSignedIn { onHoldDone(true) }
         Task {
             await account.restorePurchases()
             if account.hasProAccess {
                 trialStarted = false
-                withAnimation(reduceMotion ? .linear(duration: 0.1) : ProMotion.enter) { done = true }
+                withAnimation(reduceMotion ? OffzoneMotion.reduced : OffzoneMotion.routePush) { done = true }
             } else {
                 onHoldDone(false)
-                if account.errorMessage == nil { notice = roomString("No active Pro subscription was found.") }
+                if account.errorMessage == nil && !account.pendingAnonymousRestoreFound && account.signInOutcome == .none {
+                    notice = roomString("No active Pro subscription was found.")
+                }
             }
         }
     }
@@ -518,7 +630,7 @@ private struct PaywallActiveSessionBar: View {
             Button(action: restore) {
                 Label(roomString("Restore access"), systemImage: "arrow.counterclockwise")
                     .font(.suit(.subheadline, weight: .bold))
-                    .foregroundStyle(Color.roomCanvas)
+                    .foregroundStyle(Color.roomOnAccent)
                     .padding(.horizontal, 14)
                     .padding(.vertical, 8)
                     .frame(minHeight: 44)
@@ -633,7 +745,7 @@ private struct PaywallUtilityLinks: View {
                         accountButton
                     }
                 }
-                .font(.custom(Font.suitFace(.regular), size: 13, relativeTo: .footnote))
+                .font(.suit(.footnote))
             }
         }
         .foregroundStyle(Color.roomInkSecondary)
@@ -647,12 +759,13 @@ private struct ProPlansPage: View {
     let busy: Bool
     let signedInForPurchase: Bool
     let showsSignInAction: Bool
-    let showsSummary: Bool
+    let starterExpired: Bool
     let select: (ProPlanDisplay) -> Void
     let purchase: () -> Void
     let restore: () -> Void
     let signIn: () -> Void
     let openAccount: () -> Void
+    let onContinueFree: (() -> Void)?
     let notice: String?
     @EnvironmentObject private var account: AccountStore
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -669,6 +782,8 @@ private struct ProPlansPage: View {
            let discount = package.storeProduct.introductoryDiscount,
            discount.paymentMode != .freeTrial {
             intro = BillingTerms(package: package, eligibility: .eligible).introduction
+        } else if starterExpired && selected.trialDays != nil {
+            intro = roomString("pro_store_offer_note")
         } else {
             intro = nil
         }
@@ -680,34 +795,27 @@ private struct ProPlansPage: View {
     }
 
     var body: some View {
-        ProPage(spacing: 8, verticalPadding: 8) {
+        ProPage(spacing: 12, verticalPadding: 12) {
             if !dynamicTypeSize.isAccessibilitySize {
-                Image("OffzonePro-nook-peek").resizable().scaledToFit().frame(height: 52)
-                    .frame(maxWidth: .infinity).accessibilityHidden(true).proReveal(delay: 0, duration: 420, rise: 24)
+                Image("OffzonePro-nook-peek").resizable().scaledToFit().frame(height: 48)
+                    .frame(maxWidth: .infinity).accessibilityHidden(true).proReveal(delay: 0, duration: 360, rise: 20)
             }
-            VStack(alignment: .leading, spacing: 4) {
-                Text(roomString("pro_plans_title")).proHeading().proReveal(delay: 120)
-                if showsSummary {
-                    Text(roomString("pro_plans_sub"))
-                        .font(.suit(.subheadline))
-                        .foregroundStyle(Color.roomInkSecondary)
-                        .fixedSize(horizontal: false, vertical: true).proReveal(delay: 180)
-                }
-            }
-            VStack(spacing: 8) {
+            Text(roomString("pro_plans_title")).proHeading().proReveal(delay: 100)
+            VStack(spacing: 10) {
                 ForEach(Array(plans.enumerated()), id: \.element.id) { i, plan in
                     ProPlanCard(plan: plan, selected: selected.id == plan.id,
                                 savings: plan.annual ? ProPlanMath.savingsPercent(annual: annual, monthly: monthly) : nil,
                                 perMonth: plan.annual ? ProPlanMath.monthlyEquivalent(annual: annual, monthly: monthly).flatMap { ProPlanMath.money($0, currency: plan.currency) } : nil,
-                                burst: plan.annual ? burst : 0) {
-                        withAnimation(reduceMotion ? .linear(duration: 0.1) : ProMotion.state(duration: 0.22)) { select(plan) }
+                                burst: plan.annual ? burst : 0,
+                                starterExpired: starterExpired) {
+                        withAnimation(reduceMotion ? OffzoneMotion.reduced : OffzoneMotion.selectionSnap) { select(plan) }
                     }
-                    .disabled(busy).proReveal(delay: 200 + i * 90, rise: 24)
+                    .disabled(busy).proReveal(delay: 140 + i * 70, rise: 20)
                     .id(plan.lifetime ? "pro.plan.lifetime" : (plan.annual ? "pro.plan.annual" : "pro.plan.monthly"))
                 }
             }
             Text(legalNoticeText)
-                .font(.custom(Font.suitFace(.regular), size: 13, relativeTo: .footnote))
+                .font(.suit(.footnote))
                 .foregroundStyle(Color.roomInkSecondary)
                 .fixedSize(horizontal: false, vertical: true)
             PaywallSecondaryActions(
@@ -721,26 +829,28 @@ private struct ProPlansPage: View {
                 privacyURL: account.privacyURL,
                 openAccount: openAccount
             )
-            if let error = account.errorMessage { Text(error).font(.suit(.subheadline)).foregroundStyle(Color.roomInkSecondary) }
+            if let error = account.errorMessage, account.signInOutcome != .error(error) {
+                Text(error).font(.suit(.subheadline)).foregroundStyle(Color.roomWarning)
+            }
             if let notice { Text(notice).font(.suit(.subheadline)).foregroundStyle(Color.roomInkSecondary) }
         } footer: {
             if !signedInForPurchase {
                 Text(roomString("pro_sign_in_note"))
-                    .font(.suit(.subheadline)).foregroundStyle(Color.roomInkSecondary)
+                    .font(.suit(.footnote)).foregroundStyle(Color.roomInkSecondary)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            if selected.trialDays != nil, let zero = ProPlanMath.money(0, currency: selected.currency) {
-                Text(roomString("pro_due_today", zero)).font(.suit(.subheadline, weight: .semibold))
+            if !starterExpired, selected.trialDays != nil, let zero = ProPlanMath.money(0, currency: selected.currency) {
+                Text(roomString("pro_due_today", zero)).font(.suit(.subheadline, weight: .semibold)).monospacedDigit()
             }
             Button(action: purchase) {
                 Group {
-                    if busy { ProgressView().tint(Color.roomCanvas) }
+                    if busy { ProgressView().tint(Color.roomOnAccent) }
                     else {
-                        Text(roomString(selected.lifetime ? "pro_buy_lifetime" : (selected.trialDays != nil ? "pro_start_trial" : "Subscribe")))
+                        Text(roomString(selected.lifetime ? "pro_buy_lifetime" : ((!starterExpired && selected.trialDays != nil) ? "pro_start_trial" : "Subscribe")))
                     }
                 }.frame(maxWidth: .infinity).multilineTextAlignment(.center)
-            }.roomPrimaryAction().disabled(busy).proShimmer(disabled: busy).accessibilityIdentifier("pro.purchase")
+            }.roomPrimaryAction().disabled(busy).accessibilityIdentifier("pro.purchase")
         }
         .task(id: reduceMotion) {
             guard !reduceMotion && selected.annual else { return }
@@ -762,12 +872,15 @@ struct ProPage<Content: View, Footer: View>: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: spacing) {
                         content()
-                        Color.clear.frame(height: 1).id("pro.page.bottom")
+                        Color.clear.frame(height: 16).id("pro.page.bottom")
                     }
                     .frame(maxWidth: 560).frame(maxWidth: .infinity)
                     .frame(minHeight: max(0, proxy.size.height - verticalPadding * 2), alignment: centered ? .center : .top)
-                    .padding(.horizontal, 24).padding(.vertical, verticalPadding)
+                    .padding(.horizontal, 24)
+                    .padding(.top, verticalPadding)
+                    .padding(.bottom, max(20, verticalPadding))
                 }
+                .scrollBounceBehavior(.basedOnSize)
 #if DEBUG
                 .task {
                     guard let target = ProPaywallPreview.scrollTarget else { return }
@@ -780,8 +893,12 @@ struct ProPage<Content: View, Footer: View>: View {
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            VStack(spacing: 4, content: footer).frame(maxWidth: 560).frame(maxWidth: .infinity)
-                .padding(.horizontal, 24).padding(.top, 8).padding(.bottom, 6).background(Color.roomCanvas)
+            VStack(spacing: 4) {
+                Divider().overlay(Color.roomLine).padding(.bottom, 6)
+                footer()
+            }
+            .frame(maxWidth: 560).frame(maxWidth: .infinity)
+            .padding(.horizontal, 24).padding(.bottom, 8).background(Color.roomCanvas)
         }
     }
 }

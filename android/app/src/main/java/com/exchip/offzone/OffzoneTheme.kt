@@ -1,13 +1,12 @@
 package com.exchip.offzone
 
 import android.app.Activity
-import android.app.LocaleManager
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
-import android.os.Build
-import androidx.annotation.FontRes
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -21,8 +20,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
+import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
@@ -32,156 +35,285 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.path
-import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontSynthesis
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
-import java.util.Locale
 
 internal val LocalMotion = staticCompositionLocalOf { true }
 
-// D-47 palette. Ink is for text only; Pine carries every action, selection and progress state.
-internal val Butter = Color(0xFFF7F0C7)
-internal val Pine = Color(0xFF3D5B3F)
-internal val Ink = Color(0xFF1F2A22)
-internal val InkMuted = Color(0xFF5E6660)
-internal val WarmIvory = Color(0xFFFAF7E8)
-internal val Mint = Color(0xFFE8EEDD)
-internal val SoftButter = Color(0xFFEFE5AB)
-internal val Warning = Color(0xFF896839)
-internal val PineLine = Pine.copy(alpha = 0.28f)
-internal val PineHairline = Pine.copy(alpha = 0.14f)
-
-private val FredokaLanguages = setOf("de", "es", "fr", "it", "pt")
-
-private fun singleWeightFamily(@FontRes fontRes: Int): FontFamily = FontFamily(
-    Font(fontRes, FontWeight.Thin),
-    Font(fontRes, FontWeight.ExtraLight),
-    Font(fontRes, FontWeight.Light),
-    Font(fontRes, FontWeight.Normal),
-    Font(fontRes, FontWeight.Medium),
-    Font(fontRes, FontWeight.SemiBold),
-    Font(fontRes, FontWeight.Bold),
-    Font(fontRes, FontWeight.ExtraBold),
-    Font(fontRes, FontWeight.Black),
+@Immutable
+internal data class OffzonePalette(
+    val canvas: Color,
+    val accent: Color,
+    val onAccent: Color,
+    val ink: Color,
+    val inkMuted: Color,
+    val surface: Color,
+    val surfaceElevated: Color,
+    val surfaceAttention: Color,
+    val warning: Color,
+    val pineLine: Color,
+    val pineHairline: Color,
+    val focusSanctuary: Color,
+    val onFocusSanctuary: Color,
+    val isDark: Boolean,
 )
 
-private val JuaFontFamily = singleWeightFamily(R.font.jua_regular)
-private val FredokaFontFamily = singleWeightFamily(R.font.fredoka_semibold)
+internal val LightOffzonePalette = OffzonePalette(
+    canvas = Color(0xFFF7F0C7),          // Butter
+    accent = Color(0xFF3D5B3F),          // Pine
+    onAccent = Color(0xFFFAF7E8),        // Warm Ivory
+    ink = Color(0xFF1F2A22),
+    inkMuted = Color(0xFF525B54),        // 5.6:1+ contrast on Butter/Ivory
+    surface = Color(0xFFFAF7E8),         // Warm Ivory
+    surfaceElevated = Color(0xFFE8EEDD), // Mint
+    surfaceAttention = Color(0xFFEFE5AB),// Soft Butter
+    warning = Color(0xFF735324),         // 5.7:1+ contrast (fixed from #896839)
+    pineLine = Color(0xFF3D5B3F).copy(alpha = 0.28f),
+    pineHairline = Color(0xFF3D5B3F).copy(alpha = 0.14f),
+    focusSanctuary = Color(0xFF2F4A32),  // Deep Pine
+    onFocusSanctuary = Color(0xFFFAF7E8),
+    isDark = false,
+)
 
-internal fun usesFredokaForLanguage(languageTag: String?): Boolean {
-    val primary = languageTag.orEmpty().lowercase(Locale.ROOT).substringBefore('-').substringBefore('_')
-    return primary in FredokaLanguages
-}
+internal val DarkOffzonePalette = OffzonePalette(
+    canvas = Color(0xFF111713),          // Deep Moss
+    accent = Color(0xFF9BC29E),          // Soft Sage
+    onAccent = Color(0xFF101A12),
+    ink = Color(0xFFF2EFE4),
+    inkMuted = Color(0xFFA3AFA5),
+    surface = Color(0xFF1A231D),         // Pine Charcoal
+    surfaceElevated = Color(0xFF233227), // Muted Pine
+    surfaceAttention = Color(0xFF2E2718),// Warm Amber Dark
+    warning = Color(0xFFE2B56D),         // 8.0:1+ on Deep Moss
+    pineLine = Color(0xFF9BC29E).copy(alpha = 0.34f),
+    pineHairline = Color(0xFF9BC29E).copy(alpha = 0.18f),
+    focusSanctuary = Color(0xFF1F3322),  // Sanctuary Pine
+    onFocusSanctuary = Color(0xFFF2EFE4),
+    isDark = true,
+)
 
-internal fun appLocale(context: Context): Locale {
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-        val appLocales = context.getSystemService(LocaleManager::class.java)?.applicationLocales
-        if (appLocales != null && !appLocales.isEmpty) {
-            appLocales[0]?.let { return it }
-        }
-    }
-    val configLocales = context.resources.configuration.locales
-    if (!configLocales.isEmpty) {
-        configLocales[0]?.let { return it }
-    }
-    return Locale.getDefault()
-}
+internal val LocalOffzonePalette = staticCompositionLocalOf { LightOffzonePalette }
 
-@FontRes
-internal fun appFontRes(locale: Locale): Int =
-    if (usesFredokaForLanguage(locale.language)) R.font.fredoka_semibold else R.font.jua_regular
+internal val Butter: Color @Composable @ReadOnlyComposable get() = LocalOffzonePalette.current.canvas
+internal val Pine: Color @Composable @ReadOnlyComposable get() = LocalOffzonePalette.current.accent
+internal val OnPine: Color @Composable @ReadOnlyComposable get() = LocalOffzonePalette.current.onAccent
+internal val Ink: Color @Composable @ReadOnlyComposable get() = LocalOffzonePalette.current.ink
+internal val InkMuted: Color @Composable @ReadOnlyComposable get() = LocalOffzonePalette.current.inkMuted
+internal val WarmIvory: Color @Composable @ReadOnlyComposable get() = LocalOffzonePalette.current.surface
+internal val Mint: Color @Composable @ReadOnlyComposable get() = LocalOffzonePalette.current.surfaceElevated
+internal val SoftButter: Color @Composable @ReadOnlyComposable get() = LocalOffzonePalette.current.surfaceAttention
+internal val Warning: Color @Composable @ReadOnlyComposable get() = LocalOffzonePalette.current.warning
+internal val PineLine: Color @Composable @ReadOnlyComposable get() = LocalOffzonePalette.current.pineLine
+internal val PineHairline: Color @Composable @ReadOnlyComposable get() = LocalOffzonePalette.current.pineHairline
+internal val FocusSanctuary: Color @Composable @ReadOnlyComposable get() = LocalOffzonePalette.current.focusSanctuary
+internal val OnFocusSanctuary: Color @Composable @ReadOnlyComposable get() = LocalOffzonePalette.current.onFocusSanctuary
 
-@FontRes
-internal fun appFontRes(context: Context): Int = appFontRes(appLocale(context))
+/** Multi-weight system sans hierarchy (Roboto / Noto Sans CJK) with tabular hero timer figures. */
+internal val OffzoneFontFamily: FontFamily = FontFamily.SansSerif
 
-internal fun suitFontFamily(locale: Locale): FontFamily =
-    if (usesFredokaForLanguage(locale.language)) FredokaFontFamily else JuaFontFamily
+internal val HeroTimerTextStyle: TextStyle = TextStyle(
+    fontFamily = OffzoneFontFamily,
+    fontWeight = FontWeight.Bold,
+    fontSize = 44.sp,
+    lineHeight = 48.sp,
+    letterSpacing = (-0.88).sp,
+    fontFeatureSettings = "tnum",
+)
 
-internal val Suit: FontFamily
-    get() = suitFontFamily(Locale.getDefault())
-
-internal fun offzoneTypography(family: FontFamily, opticalTrimSp: Int = if (family == FredokaFontFamily) 1 else 0): Typography = Typography().let { base ->
-    val d = opticalTrimSp
+internal fun offzoneTypography(family: FontFamily = OffzoneFontFamily): Typography = Typography().let { base ->
     base.copy(
-        displayLarge = base.displayLarge.copy(fontFamily = family, fontWeight = FontWeight.Normal, fontSynthesis = FontSynthesis.None, lineBreak = LineBreak.Heading),
-        displayMedium = base.displayMedium.copy(fontFamily = family, fontWeight = FontWeight.Normal, fontSynthesis = FontSynthesis.None, lineBreak = LineBreak.Heading),
-        displaySmall = base.displaySmall.copy(fontFamily = family, fontWeight = FontWeight.Normal, fontSynthesis = FontSynthesis.None, lineBreak = LineBreak.Heading),
-        headlineLarge = base.headlineLarge.copy(fontFamily = family, fontWeight = FontWeight.Normal, fontSynthesis = FontSynthesis.None, fontSize = (30 - d).sp, lineHeight = (36 - d).sp, lineBreak = LineBreak.Heading),
-        headlineMedium = base.headlineMedium.copy(fontFamily = family, fontWeight = FontWeight.Normal, fontSynthesis = FontSynthesis.None, fontSize = (26 - d).sp, lineHeight = (32 - d).sp, lineBreak = LineBreak.Heading),
-        headlineSmall = base.headlineSmall.copy(fontFamily = family, fontWeight = FontWeight.Normal, fontSynthesis = FontSynthesis.None, fontSize = (22 - d).sp, lineHeight = (28 - d).sp, lineBreak = LineBreak.Heading),
-        titleLarge = base.titleLarge.copy(fontFamily = family, fontWeight = FontWeight.Normal, fontSynthesis = FontSynthesis.None, fontSize = (20 - d).sp, lineHeight = (26 - d).sp, lineBreak = LineBreak.Heading),
-        titleMedium = base.titleMedium.copy(fontFamily = family, fontWeight = FontWeight.Normal, fontSynthesis = FontSynthesis.None, fontSize = (17 - d).sp, lineHeight = (23 - d).sp, lineBreak = LineBreak.Heading),
-        titleSmall = base.titleSmall.copy(fontFamily = family, fontWeight = FontWeight.Normal, fontSynthesis = FontSynthesis.None, lineBreak = LineBreak.Heading),
-        bodyLarge = base.bodyLarge.copy(fontFamily = family, fontWeight = FontWeight.Normal, fontSynthesis = FontSynthesis.None, fontSize = (16 - d).sp, lineHeight = (22 - d).sp, lineBreak = LineBreak.Paragraph),
-        bodyMedium = base.bodyMedium.copy(fontFamily = family, fontWeight = FontWeight.Normal, fontSynthesis = FontSynthesis.None, fontSize = (15 - d).sp, lineHeight = (21 - d).sp, lineBreak = LineBreak.Paragraph),
-        bodySmall = base.bodySmall.copy(fontFamily = family, fontWeight = FontWeight.Normal, fontSynthesis = FontSynthesis.None, fontSize = (13 - d).sp, lineHeight = (18 - d).sp, lineBreak = LineBreak.Paragraph),
-        labelLarge = base.labelLarge.copy(fontFamily = family, fontWeight = FontWeight.Normal, fontSynthesis = FontSynthesis.None, fontSize = (15 - d).sp, lineHeight = (20 - d).sp),
-        labelMedium = base.labelMedium.copy(fontFamily = family, fontWeight = FontWeight.Normal, fontSynthesis = FontSynthesis.None),
-        labelSmall = base.labelSmall.copy(fontFamily = family, fontWeight = FontWeight.Normal, fontSynthesis = FontSynthesis.None),
+        displayLarge = base.displayLarge.copy(fontFamily = family, fontWeight = FontWeight.Bold, letterSpacing = (-0.6).sp, lineBreak = LineBreak.Heading),
+        displayMedium = base.displayMedium.copy(fontFamily = family, fontWeight = FontWeight.Bold, letterSpacing = (-0.4).sp, lineBreak = LineBreak.Heading),
+        displaySmall = base.displaySmall.copy(fontFamily = family, fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp, lineBreak = LineBreak.Heading),
+        headlineLarge = base.headlineLarge.copy(fontFamily = family, fontWeight = FontWeight.Bold, fontSize = 30.sp, lineHeight = 36.sp, letterSpacing = (-0.6).sp, lineBreak = LineBreak.Heading),
+        headlineMedium = base.headlineMedium.copy(fontFamily = family, fontWeight = FontWeight.Bold, fontSize = 26.sp, lineHeight = 32.sp, letterSpacing = (-0.4).sp, lineBreak = LineBreak.Heading),
+        headlineSmall = base.headlineSmall.copy(fontFamily = family, fontWeight = FontWeight.Bold, fontSize = 22.sp, lineHeight = 28.sp, letterSpacing = (-0.25).sp, lineBreak = LineBreak.Heading),
+        titleLarge = base.titleLarge.copy(fontFamily = family, fontWeight = FontWeight.SemiBold, fontSize = 20.sp, lineHeight = 26.sp, letterSpacing = (-0.3).sp, lineBreak = LineBreak.Heading),
+        titleMedium = base.titleMedium.copy(fontFamily = family, fontWeight = FontWeight.SemiBold, fontSize = 17.sp, lineHeight = 23.sp, lineBreak = LineBreak.Heading),
+        titleSmall = base.titleSmall.copy(fontFamily = family, fontWeight = FontWeight.SemiBold, lineBreak = LineBreak.Heading),
+        bodyLarge = base.bodyLarge.copy(fontFamily = family, fontWeight = FontWeight.Normal, fontSize = 16.sp, lineHeight = 23.sp, lineBreak = LineBreak.Paragraph),
+        bodyMedium = base.bodyMedium.copy(fontFamily = family, fontWeight = FontWeight.Normal, fontSize = 15.sp, lineHeight = 21.sp, lineBreak = LineBreak.Paragraph),
+        bodySmall = base.bodySmall.copy(fontFamily = family, fontWeight = FontWeight.Medium, fontSize = 13.sp, lineHeight = 18.sp, lineBreak = LineBreak.Paragraph),
+        labelLarge = base.labelLarge.copy(fontFamily = family, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, lineHeight = 20.sp),
+        labelMedium = base.labelMedium.copy(fontFamily = family, fontWeight = FontWeight.Medium),
+        labelSmall = base.labelSmall.copy(fontFamily = family, fontWeight = FontWeight.Medium),
     )
 }
 
-internal val OffzoneTypography: Typography
-    get() = offzoneTypography(Suit)
+internal val OffzoneTypography: Typography = offzoneTypography()
 
 // Every Material default that would otherwise show purple or grey is mapped to the palette here.
 internal val OffzoneColors = lightColorScheme(
-    primary = Pine, onPrimary = Butter, secondaryContainer = Mint, onSecondaryContainer = Ink,
-    background = Butter, onBackground = Ink, surface = Butter, onSurface = Ink, onSurfaceVariant = InkMuted,
-    surfaceContainerLowest = WarmIvory, surfaceContainerLow = WarmIvory, surfaceContainer = WarmIvory,
-    surfaceContainerHigh = WarmIvory, surfaceContainerHighest = WarmIvory,
-    outline = InkMuted, outlineVariant = PineHairline, error = Warning, onError = Butter, scrim = Ink.copy(alpha = 0.55f),
+    primary = LightOffzonePalette.accent,
+    onPrimary = LightOffzonePalette.onAccent,
+    secondaryContainer = LightOffzonePalette.surfaceElevated,
+    onSecondaryContainer = LightOffzonePalette.ink,
+    background = LightOffzonePalette.canvas,
+    onBackground = LightOffzonePalette.ink,
+    surface = LightOffzonePalette.canvas,
+    onSurface = LightOffzonePalette.ink,
+    onSurfaceVariant = LightOffzonePalette.inkMuted,
+    surfaceContainerLowest = LightOffzonePalette.surface,
+    surfaceContainerLow = LightOffzonePalette.surface,
+    surfaceContainer = LightOffzonePalette.surface,
+    surfaceContainerHigh = LightOffzonePalette.surface,
+    surfaceContainerHighest = LightOffzonePalette.surface,
+    outline = LightOffzonePalette.inkMuted,
+    outlineVariant = LightOffzonePalette.pineHairline,
+    error = LightOffzonePalette.warning,
+    onError = LightOffzonePalette.onAccent,
+    scrim = LightOffzonePalette.ink.copy(alpha = 0.55f),
 )
+
+internal val OffzoneDarkColors = darkColorScheme(
+    primary = DarkOffzonePalette.accent,
+    onPrimary = DarkOffzonePalette.onAccent,
+    secondaryContainer = DarkOffzonePalette.surfaceElevated,
+    onSecondaryContainer = DarkOffzonePalette.ink,
+    background = DarkOffzonePalette.canvas,
+    onBackground = DarkOffzonePalette.ink,
+    surface = DarkOffzonePalette.canvas,
+    onSurface = DarkOffzonePalette.ink,
+    onSurfaceVariant = DarkOffzonePalette.inkMuted,
+    surfaceContainerLowest = DarkOffzonePalette.surface,
+    surfaceContainerLow = DarkOffzonePalette.surface,
+    surfaceContainer = DarkOffzonePalette.surface,
+    surfaceContainerHigh = DarkOffzonePalette.surface,
+    surfaceContainerHighest = DarkOffzonePalette.surface,
+    outline = DarkOffzonePalette.inkMuted,
+    outlineVariant = DarkOffzonePalette.pineHairline,
+    error = DarkOffzonePalette.warning,
+    onError = DarkOffzonePalette.onAccent,
+    scrim = Color.Black.copy(alpha = 0.65f),
+)
+
 // small = chips, extraSmall = text fields (rows, radius 16); extraLarge = dialogs (radius 24).
 internal val OffzoneShapes = Shapes(
-    extraSmall = RoundedCornerShape(16.dp), small = RoundedCornerShape(16.dp), extraLarge = RoundedCornerShape(24.dp),
+    extraSmall = RoundedCornerShape(16.dp),
+    small = RoundedCornerShape(16.dp),
+    extraLarge = RoundedCornerShape(24.dp),
 )
 
 @Composable
-internal fun OffzoneTheme(content: @Composable () -> Unit) {
-    val configuration = LocalConfiguration.current
-    val context = LocalContext.current
-    val locale = remember(configuration) {
-        val perApp = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            context.getSystemService(LocaleManager::class.java)?.applicationLocales
-                ?.takeIf { !it.isEmpty }?.get(0)
-        } else null
-        perApp ?: if (!configuration.locales.isEmpty) configuration.locales[0] else appLocale(context)
+internal fun OffzoneTheme(
+    darkTheme: Boolean = isSystemInDarkTheme(),
+    content: @Composable () -> Unit,
+) {
+    val palette = if (darkTheme) DarkOffzonePalette else LightOffzonePalette
+    val colorScheme = if (darkTheme) OffzoneDarkColors else OffzoneColors
+    CompositionLocalProvider(LocalOffzonePalette provides palette) {
+        MaterialTheme(
+            colorScheme = colorScheme,
+            typography = OffzoneTypography,
+            shapes = OffzoneShapes,
+            content = content,
+        )
     }
-    val typography = remember(locale.language) { offzoneTypography(suitFontFamily(locale)) }
-    MaterialTheme(colorScheme = OffzoneColors, typography = typography, shapes = OffzoneShapes, content = content)
 }
 
 @Composable
 internal fun StepProgress(progress: Float, modifier: Modifier = Modifier) =
-    LinearProgressIndicator({ progress }, modifier.fillMaxWidth(), color = Pine, trackColor = PineHairline, gapSize = 0.dp, drawStopIndicator = {})
+    LinearProgressIndicator(
+        progress = { progress },
+        modifier = modifier.fillMaxWidth(),
+        color = Pine,
+        trackColor = PineHairline,
+        gapSize = 0.dp,
+        drawStopIndicator = {},
+    )
 
 @Composable
-internal fun PrimaryButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, content: @Composable RowScope.() -> Unit) =
-    Button(onClick, modifier.heightIn(min = 56.dp), enabled, content = content)
+internal fun PrimaryButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    content: @Composable RowScope.() -> Unit,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val scale = rememberTactileScale(interaction, enabled)
+    val haptic = LocalHapticFeedback.current
+    Button(
+        onClick = {
+            haptic.confirm()
+            onClick()
+        },
+        modifier = modifier.heightIn(min = 56.dp).tactilePress(scale),
+        enabled = enabled,
+        interactionSource = interaction,
+        content = content,
+    )
+}
 
 @Composable
-internal fun SecondaryButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, content: @Composable RowScope.() -> Unit) =
+internal fun SecondaryButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    content: @Composable RowScope.() -> Unit,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val scale = rememberTactileScale(interaction, enabled)
+    val haptic = LocalHapticFeedback.current
     OutlinedButton(
-        onClick, modifier.heightIn(min = 56.dp), enabled,
-        colors = ButtonDefaults.outlinedButtonColors(containerColor = WarmIvory, contentColor = Ink, disabledContainerColor = WarmIvory.copy(alpha = 0.5f)),
-        border = BorderStroke(1.dp, if (enabled) PineLine else Ink.copy(alpha = 0.10f)), content = content,
+        onClick = {
+            haptic.segmentTick()
+            onClick()
+        },
+        modifier = modifier.heightIn(min = 56.dp).tactilePress(scale),
+        enabled = enabled,
+        interactionSource = interaction,
+        colors = ButtonDefaults.outlinedButtonColors(
+            containerColor = WarmIvory,
+            contentColor = Ink,
+            disabledContainerColor = WarmIvory.copy(alpha = 0.5f),
+        ),
+        border = BorderStroke(1.dp, if (enabled) PineLine else Ink.copy(alpha = 0.10f)),
+        content = content,
     )
+}
 
 @Composable
-internal fun OffzoneChip(selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, label: @Composable () -> Unit) =
+internal fun OffzoneChip(
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    label: @Composable () -> Unit,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val scale = rememberTactileScale(interaction, enabled)
+    val haptic = LocalHapticFeedback.current
     FilterChip(
-        selected, onClick, label, modifier.heightIn(min = 48.dp), enabled,
-        colors = FilterChipDefaults.filterChipColors(containerColor = WarmIvory, labelColor = Ink, selectedContainerColor = Mint),
-        border = FilterChipDefaults.filterChipBorder(enabled, selected, borderColor = PineLine, selectedBorderColor = Pine, selectedBorderWidth = 1.5.dp),
+        selected = selected,
+        onClick = {
+            haptic.segmentTick()
+            onClick()
+        },
+        label = label,
+        modifier = modifier.heightIn(min = 48.dp).tactilePress(scale),
+        enabled = enabled,
+        interactionSource = interaction,
+        colors = FilterChipDefaults.filterChipColors(
+            containerColor = WarmIvory,
+            labelColor = Ink,
+            selectedContainerColor = Mint,
+            selectedLabelColor = Ink,
+        ),
+        border = FilterChipDefaults.filterChipBorder(
+            enabled = enabled,
+            selected = selected,
+            borderColor = PineLine,
+            selectedBorderColor = Pine,
+            selectedBorderWidth = 1.5.dp,
+        ),
     )
+}
 
 internal object OffzoneIcons {
     private fun strokeIcon(name: String, block: ImageVector.Builder.() -> Unit): ImageVector =

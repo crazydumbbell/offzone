@@ -3,9 +3,9 @@
     <string name="pro_headline_rest">차분한 저녁을 만들어요.</string>
     <string name="pro_headline_presence">지금 이 순간에 머물러요.</string>
     <string name="pro_headline_personal">나를 위한 시간을 만들어요.</string>
-    <string name="pro_benefit_plan">일정과 선택형 150m 장소 집중 규칙을 켜요.</string>
-    <string name="pro_benefit_journal">필요할 때 15·25·50분 바로 집중을 시작해요.</string>
-    <string name="pro_benefit_review">기기에만 남는 주간 계획과 일간 회고를 기록해요.</string>
+    <string name="pro_benefit_plan">앱 삭제 방지 완전 잠금과 45초 호흡 지연으로 충동을 막아요.</string>
+    <string name="pro_benefit_journal">VPN 없는 최대 10개 동시 규칙·하루 한도·15/25/50/90분·뽀모도로.</string>
+    <string name="pro_benefit_review">iOS·Android 통합 계정, 평생 이용권, 기기에만 저장되는 회고.</string>
     <string name="pro_tomorrow">내일</string>
     <plurals name="pro_days">
         <item quantity="other">%d일</item>

@@ -35,9 +35,13 @@
     <string name="goal_rest">休息</string>
     <string name="goal_presence">人との時間</string>
     <string name="goal_personal">自分の時間</string>
-    <string name="onboarding_title">大切なことに、余白を。</string>
-    <string name="onboarding_detail">集中を妨げるアプリを制限する時間と場所を選びましょう。</string>
+    <string name="onboarding_title">制限の「無視」を、もう終わりに。</string>
+    <string name="onboarding_detail">削除防止のディープロックとポモドーロ。VPN不要・カード不要で14日間無料。</string>
     <string name="onboarding_start">はじめる</string>
     <string name="onboarding_continue">続ける</string>
     <string name="nook_description">あなたの集中パートナー、ヌーク猫</string>
+    <string name="onboarding_chip_deep_lock">ディープロック</string>
+    <string name="onboarding_chip_no_vpn">VPN不要・ポモドーロ</string>
+    <string name="onboarding_chip_free_trial">14日間無料・カード不要</string>
+    <string name="nook_tap_hint">Nookをタップしてあいさつ</string>
 </resources>

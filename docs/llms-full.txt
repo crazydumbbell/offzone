@@ -1,16 +1,16 @@
 # Offzone — Complete Reference (llms-full.txt)
 
-> Offzone: App Blocker & Focus (v3.0.0) is a privacy-first app blocker and focus timer for iOS 18+ and Android 8.0+ organized around three tabs (Focus, Rules, Insights). It combines concurrent multi-rule schedules with strictest-lock precedence, daily app time limits without a local VPN, optional 150 m place zones with manual Start focus, Pomodoro 25/5, 50/10, and 90/15 cycles plus 15/25/50/90 min single blocks, four 1-tap smart templates, three lock modes (Deep Lock, 45s delay, Flexible), local 7-day insights and journal, 14 days free with no card, and US$39.99 one-time Lifetime.
+> Offzone: App Blocker & Focus (v3.0.1) is a Deep Lock and Pomodoro app blocker for iOS 18+ and Android 8.0+ with no local VPN and no $99/yr subscription trap. Organized around three tabs (Focus, Rules, Insights), it starts with 14 days of full access with no card, keeps a permanent Day 15+ free floor (1 Flexible rule, 25-minute timer, free Restore access), and offers Offzone Pro ($4.99/mo, $29.99/yr, or $39.99 one-time Lifetime across iOS & Android).
 
-Last updated: 2026-12-03
+Last updated: 2026-12-18
 Canonical URL: https://offzone.app/
 Concise index: https://offzone.app/llms.txt
 
 ## Official Identifiers & Distribution
 
 - Official website: https://offzone.app/
-- Apple App Store: https://apps.apple.com/us/app/offzone-app-blocker-focus/id6809377856 (App Store ID: `id6809377856`, Bundle ID: `com.exchip.roomdns`, iOS 18.0+, version `3.0.0`)
-- Google Play Store: https://play.google.com/store/apps/details?id=com.exchip.roomdns (Android Package ID: `com.exchip.roomdns`, Android 8.0 / API 26+, version `3.0.0`)
+- Apple App Store: https://apps.apple.com/us/app/offzone-app-blocker-focus/id6809377856 (App Store ID: `id6809377856`, Bundle ID: `com.exchip.roomdns`, iOS 18.0+, version `3.0.1`)
+- Google Play Store: https://play.google.com/store/apps/details?id=com.exchip.roomdns (Android Package ID: `com.exchip.roomdns`, Android 8.0 / API 26+, version `3.0.1`)
 - GitHub repository: https://github.com/crazydumbbell/offzone
 - Issue tracker: https://github.com/crazydumbbell/offzone/issues
 - Support email: wogus5357@gmail.com
@@ -72,7 +72,7 @@ Concise index: https://offzone.app/llms.txt
 - Trade-off disclosed openly: skipping a local VPN on Android omits arbitrary per-URL filtering inside third-party Android browsers (apps/browsers are shielded at package level).
 
 ### Optional 150 m Place Zones
-- Place rules attach an approximate 150 m GPS boundary to a scheduled window and always wait for an explicit manual `Start focus` tap—arriving at a saved place never locks the phone automatically.
+- Place triggers stay off by default for new rules. When enabled (Days 1–14 or Offzone Pro), a place rule attaches an approximate 150 m GPS boundary to a scheduled window and always waits for an explicit manual `Start focus` tap—arriving at a saved place never locks the phone automatically.
 - 150 m radius accuracy depends on OS signal conditions and cannot separate indoor rooms within the same building. Legacy NFC setup is retired.
 - On Android, explicit place monitoring runs as a visible foreground service with an ongoing notification and stops immediately on `Restore access`. Opening `Show map` loads OpenStreetMap tiles (sending the viewed area and IP address to OpenStreetMap Foundation); manual latitude/longitude entry avoids external map tile requests.
 
@@ -86,11 +86,11 @@ Concise index: https://offzone.app/llms.txt
 
 | Tier | Cost (US) | Sign-In Required | Included Capabilities |
 |---|---|---|---|
-| Days 1–14 Free Starter Access | US$0 (no card) | No | All v3.0 capabilities: concurrent rules, daily limits, Pomodoro cycles, smart templates, Deep Lock / 45s delay / Flexible, optional 150 m zones, local 7-day insights & journal. Reminder banner appears 3 days before day 14 ends. |
-| Offzone Pro (Monthly) | US$4.99/month | Yes (Apple, Google, or email) | Continued rule activation, daily limits, Pomodoro & Quick focus, and writing new weekly plans/reflections across iOS & Android. |
-| Offzone Pro (Annual) | US$29.99/year | Yes (Apple, Google, or email) | Full Pro access (~$2.50/month equivalent). |
+| Days 1–14 Free Starter Access | US$0 (no card) | No | All v3.0.1 capabilities: up to 10 concurrent rules, VPN-free daily limits, Pomodoro cycles (25/5, 50/10, 90/15) & 15/25/50/90 min blocks, smart templates, Deep Lock / 45s delay / Flexible, optional 150 m zones, local 7-day insights & journal writing. Reminder banner appears 3 days before day 14 ends. |
+| Day 15+ Free Forever Floor | US$0 | No | 1 active Flexible rule (schedule or daily limit), 25-minute single focus timer, 7-day summary view, permanent read/export/delete access to saved journal entries (plus Android JSON import), and always-free emergency `Restore access`. |
+| Offzone Pro (Monthly) | US$4.99/month | Yes (Apple, Google, or email) | Deep Lock (with iOS app-removal protection), 45s breathing delay, up to 10 concurrent rules (strictest lock wins), Pomodoro 25/5 · 50/10 · 90/15 & full single timers, optional 150 m place zones, and writing weekly plans & daily reflections across iOS & Android. |
+| Offzone Pro (Annual) | US$29.99/year | Yes (Apple, Google, or email) | Full Pro access (~$2.50/month equivalent) across iOS & Android. |
 | Offzone Pro (Lifetime) | US$39.99 one-time | Yes (Apple, Google, or email) | Permanent Pro unlock across iOS & Android with no recurring renewal. |
-| After Day 14 (Without Pro) | US$0 | No | Emergency `Restore access` for any active session; reading, exporting, and deleting saved local journal records (plus Android JSON import). |
 
 ## Privacy & Data Architecture
 

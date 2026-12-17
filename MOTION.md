@@ -1,6 +1,31 @@
 # Offzone Character & Motion System
 
-## Rue v6 정지 그림 + 기존 반응 계산 — 2026-09-24 (현재 앱 코드)
+## 2026-12-18 현재 모션 기준 (Nook Cat · 6대 스프링 물리 · 120fps)
+
+현재 앱 마스코트는 **Nook Cat**이며 아래 Rue v6·Kiwi·Roomie 기록은 역사 보존용이다. iOS `OffzoneMotion.swift`와 Android `OffzoneMotion.kt`가 동일한 6개 스프링 물리 토큰과 120fps 성능 계약을 공유한다.
+
+### 1. 6대 공통 스프링 물리 토큰
+
+| 토큰 | 용도 | iOS SwiftUI | Android Compose | 촉각 (iOS / Android) |
+|---|---|---|---|---|
+| `tactilePress` | Primary/Secondary 버튼, 템플릿 카드 눌림 | `.spring(duration: 0.22, bounce: 0.12)` (`scale: 0.97`) | `spring(dampingRatio = 0.85f, stiffness = 700f)` (`graphicsLayer`) | `.impact(flexibility: .rigid, intensity: 0.45)` / `Confirm` |
+| `selectionSnap` | 세그먼트 썸, 시간 칩, 요일, 플랜 카드, 잠금 필 | `.snappy(duration: 0.26, extraBounce: 0.04)` | `spring(dampingRatio = 0.82f, stiffness = 520f)` | `.selection` / `SegmentTick` |
+| `stateMorph` | Focus Stage 대기 ↔ 집중 영역 변형, 시트 내부 확장 | `.spring(duration: 0.44, bounce: 0.08)` (`matchedGeometryEffect`) | `spring(dampingRatio = 0.86f, stiffness = 340f)` (`SharedTransitionLayout`) | `.impact(weight: .medium, intensity: 0.7)` / `Confirm` |
+| `routePush` | 온보딩·편집·설정·페이월 단계 전환 | `.smooth(duration: 0.32)` (±20pt + opacity) | `AnimatedContent` `spring(dampingRatio = 0.92f, stiffness = 420f)` + `20.dp` density 변환 | 없음 |
+| `focalBeat` | ① 집중 시작 Threshold Seal ② 45초 쿨다운 4초 호흡 링 | ① `KeyframeAnimator` + `MeshGradient`/Metal 광원 1회 ② 네이티브 주사율 `TimelineView(.animation)` | ① `Animatable` + `graphicsLayer` + AGSL `RuntimeShader` (API 33+) ② `withFrameNanos` → `graphicsLayer` | ① `.success` / `Confirm` ② 4초 들숨 전환 미세 틱 |
+| `reduced` | iOS `accessibilityReduceMotion` / Android 실시간 `ANIMATOR_DURATION_SCALE == 0f` | 이동·확대·입자·호흡·심볼 루프 정지, `.easeOut(duration: 0.12)` 페이드만 허용 | 실시간 `ContentObserver` 기반 `LocalMotion`, 이동·스케일·입자·`iTime` 정지(`0f`), 120ms 페이드 | 촉각 피드백 유지 |
+
+### 2. Nook Cat 모션 패리티
+- **iOS (`RoomSpirit`)**: 30fps `TimelineView` 하드캡을 제거하고 대기 호흡은 `PhaseAnimator`(3.2초 주기, ±3pt, `scenePhase == .active` 조건), 탭 인사·완료·확인 반응은 `KeyframeAnimator`(바닥 기준 `scaleY` 0.94 → 도약 -6pt → 착지 0.96 → 1.0)로 구동한다.
+- **Android (`NookCatView`)**: 정지 이미지를 `graphicsLayer` 전용 3.2초 호흡·상태 반응 키프레임·탭 인사(`Confirm` 햅틱 + 0.92초 쿨다운 + TalkBack 안내)로 확장하며 인접 UI Recomposition 0회를 유지한다.
+
+### 3. 120fps 및 슬롭 금지 불변 규칙 (`BPR-FPS`, `BPR-SLOP`)
+1. **30fps 하드캡 금지**: `TimelineView(.animation(minimumInterval: 1 / 30` 사용을 전면 금지하고 네이티브 주사율(60/120Hz)을 따른다.
+2. **GPU 드로우 격리**: `ProConfetti`는 `Canvas`로만 그리고, Android `CooldownReleaseDialog`·`StepDots`·주간 차트 막대 등 연속 애니메이션은 반드시 `graphicsLayer {}` / `drawBehind {}` 내부에서만 값을 읽는다.
+3. **무한 CTA 시머 금지**: `ProShimmer` / `proShimmer` 대각선 광택 스위프를 제거한다. 한 화면에서 스스로 움직이는 초점은 Nook 또는 활성 집중 호흡 광원 하나뿐이다.
+4. **백그라운드·오프스크린 자동 정지**: `scenePhase != .active` (iOS) / `Lifecycle.Event.ON_STOP` (Android)에서 모든 반복 모션과 셰이더 루프를 즉시 멈춘다.
+
+## Rue v6 정지 그림 + 기존 반응 계산 — 2026-09-24 (과거 기록)
 
 iOS `RoomSpirit`가 새 [Rue 상반신8/전신4](.growth-design/mascots/2026-09-24-rue-statebook/index.html) 정지 PNG를 사용하며 기존 `RoomSpiritMotion.sample` 미세 호흡·`RoomSpiritReaction.sample` 단발 이동/회전 변환, Reduce Motion·가시성 일시정지를 그대로 유지. Kiwi HEVC MOV/포스터 경로는 코드·Xcode Resources에서 제거; Android는 `RueView`의 정적 이미지로 Kiwi animated WebP 경로를 대체. 이것은 **생성된 Rue 영상이나 리깅된 옷입히기 모션이 아니다**. 새 의상3종은 전신 concept PNG라 반응/표정 상태와 동기화되지 않으며 실제 장착 불가. 투명 컷아웃·작은 슬롯/권리·접근성·기기/배터리 QA와 별도 모션 제작을 출시 전 검토. 아래 과거 Kiwi 영상 기록은 역사적 자산이다.
 

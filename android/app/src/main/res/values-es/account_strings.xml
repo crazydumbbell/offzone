@@ -73,4 +73,14 @@
     <string name="feedback_message_too_short">Escribe al menos 3 caracteres antes de enviar.</string>
     <string name="feedback_send_failed">No se pudieron enviar tus comentarios ahora. Revisa tu conexión e inténtalo de nuevo.</string>
     <string name="feedback_open_github">Abrir GitHub Issues</string>
+    <string name="account_pro_restored">Pro restaurado. Todas las funciones están disponibles.</string>
+    <string name="account_signed_in_no_pro">Sesión iniciada como %1$s. Esta cuenta no tiene Offzone Pro activo. Elige un plan o usa lo básico gratis.</string>
+    <string name="account_reset_dialog_body">Introduce tu correo para recibir el enlace de restablecimiento.</string>
+    <string name="starter_expired_title">Terminaron tus 14 días gratis</string>
+    <string name="starter_expired_summary">%1$s enfocado · %2$d sesiones completadas en este dispositivo.</string>
+    <string name="starter_expired_empty_summary">Tus reglas y tu diario local siguen en este dispositivo.</string>
+    <string name="free_basics_continue">Seguir con lo básico gratis</string>
+    <string name="free_basics_badge">Básico gratis</string>
+    <string name="free_basics_journal_upgrade">Pasa a Pro para escribir nuevos planes semanales y reflexiones.</string>
+    <string name="lock_mode_pro_tag">Pro</string>
 </resources>

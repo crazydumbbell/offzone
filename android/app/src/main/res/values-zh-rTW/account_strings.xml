@@ -74,4 +74,14 @@
     <string name="feedback_message_too_short">傳送前請至少輸入 3 個字元。</string>
     <string name="feedback_send_failed">目前無法傳送意見回饋，請檢查連線後再試。</string>
     <string name="feedback_open_github">開啟 GitHub Issues</string>
+    <string name="account_pro_restored">已恢復 Pro，全部功能已解鎖。</string>
+    <string name="account_signed_in_no_pro">已登入 %1$s。此帳號沒有有效的 Offzone Pro。請選擇方案或繼續使用免費基礎版。</string>
+    <string name="account_reset_dialog_body">請輸入接收密碼重設連結的電子郵件。</string>
+    <string name="starter_expired_title">14 天免費體驗已結束</string>
+    <string name="starter_expired_summary">此裝置已完成 %1$s 專注 · %2$d 次工作階段。</string>
+    <string name="starter_expired_empty_summary">你的規則與本機回顧仍保留在此裝置上。</string>
+    <string name="free_basics_continue">使用免費基礎版</string>
+    <string name="free_basics_badge">免費基礎版</string>
+    <string name="free_basics_journal_upgrade">升級 Pro 以撰寫新的每週計畫與回顧。</string>
+    <string name="lock_mode_pro_tag">Pro</string>
 </resources>

@@ -1,16 +1,15 @@
 # Offzone
 
-Offzone 3.0 (`Offzone: App Blocker & Focus`, `3.0.0 (15)`) is a privacy-first app blocker and focus timer with native iOS 18+ (SwiftUI, FamilyControls, ManagedSettings, DeviceActivity) and Android 8.0+ (Kotlin, Jetpack Compose, AccessibilityService, optional UsageStatsManager) clients plus Firebase backend functions.
+Offzone 3.0.1 (`Offzone: App Blocker & Focus`, `3.0.1 (16)`) is a Deep Lock and Pomodoro app blocker for iOS 18+ (SwiftUI, Apple Screen Time) and Android 8.0+ (Kotlin, Jetpack Compose, AccessibilityService, optional Usage Access), backed by Firebase Functions and RevenueCat — with no local VPN and no $99/yr subscription trap.
 
-## What Offzone 3.0 Includes
+## What Offzone 3.0.1 Includes
 
-- Three-tab UI (`Focus`, `Rules`, `Insights`) with weekly planning and daily reflections embedded inside `Insights`
-- Concurrent multi-rule engine (up to 10 active slots) merging blocked targets across schedules, daily limits, and optional 150 m place zones; the strictest active lock mode (`Deep Lock`, `45s delay`, or `Flexible`) wins
-- Daily app time limits (5–720 min) without a local VPN using `DeviceActivityEvent` on iOS and optional `UsageStatsManager` (with local `AccessibilityService` fallback) on Android
-- Pomodoro Focus and Break cycles (`25/5`, `50/10`, `90/15`) alongside `15/25/50/90` min single focus blocks
+- Three-tab UI (`Focus`, `Rules`, `Insights`) with Nook Cat, multi-weight typography, Night Sanctuary dark mode, and 120fps spring motion
+- 14 days of full free starter access from first launch with no sign-in or card, followed by a permanent Day 15+ Free Forever floor (1 active Flexible rule, 25-minute single timer, 7-day summary, journal read/export/delete, always-free emergency `Restore access`)
+- Offzone Pro (`$4.99/mo`, `$29.99/yr`, or `$39.99` one-time Lifetime across iOS & Android): Deep Lock (with iOS app-removal protection), 45s breathing delay, up to 10 concurrent rules (strictest lock wins), Pomodoro `25/5`, `50/10`, `90/15` cycles and `15/25/50/90` min blocks, optional 150 m place zones (off by default, manual `Start focus`), and local journal writing
+- Daily app time limits (5–720 min) without a local VPN so corporate VPNs and private DNS stay untouched
 - Four 1-tap smart templates (*Deep Work*, *Sleep Shield*, *Social 30m Limit*, *Study Zone*)
 - On-device 7-day focus insights, completion rate, streak tracking, and always-free emergency `Restore access`
-- 14 days of free starter access from first launch with no sign-in or payment card, followed by optional Offzone Pro (Monthly, Annual, or one-time Lifetime)
 
 ## Official Links
 
@@ -27,9 +26,10 @@ Offzone 3.0 (`Offzone: App Blocker & Focus`, `3.0.0 (15)`) is a privacy-first ap
 
 ## Local Build & Verification
 
-- iOS: open `RoomDNS.xcodeproj` in Xcode (marketing version `3.0.0`, build `15`).
-- Android: run `cd android && ./gradlew :app:assembleDebug` (`versionName "3.0.0"`, `versionCode 15`).
+- iOS: open `RoomDNS.xcodeproj` in Xcode (marketing version `3.0.1`, build `16`).
+- Android: run `cd android && ./gradlew :app:assembleDebug` (`versionName "3.0.1"`, `versionCode 16`).
 - Backend: run `cd functions && npm ci && npm test`.
-- Repo checks: run `python3 tools/check_localization.py`, `python3 tools/check_aso.py`, `python3 tools/check_product_alignment.py --self-test`, `python3 tools/check_nook_assets.py`, and `swiftc RoomDNS/App/ProJournal.swift tools/check_pro_journal.swift -o /tmp/check_pro_journal && /tmp/check_pro_journal && rm -f /tmp/check_pro_journal`.
+- Repo checks: run `python3 tools/check_localization.py`, `python3 tools/check_aso.py`, `python3 tools/check_product_alignment.py --self-test`, `python3 tools/check_bug_prevention.py`, `python3 tools/check_nook_assets.py`, and `swiftc RoomDNS/App/ProJournal.swift tools/check_pro_journal.swift -o /tmp/check_pro_journal && /tmp/check_pro_journal && rm -f /tmp/check_pro_journal`.
+- Permanent quality and regression rules: [BUG_PREVENTION_RULES.md](BUG_PREVENTION_RULES.md).
 
 The repository includes public client configuration, 10-locale App Store and Google Play metadata (`store/aso/`), the `offzone.app` static site (`docs/`), and current Nook Cat artwork sources (plus historical Rue studies). Signing credentials, local build output, research exports, and internal handoffs stay outside Git. Store submission and device validation are separate release steps.

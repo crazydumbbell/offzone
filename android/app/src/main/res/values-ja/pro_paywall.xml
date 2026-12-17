@@ -4,9 +4,9 @@
     <string name="pro_headline_rest">穏やかな夜の余白をつくろう。</string>
     <string name="pro_headline_presence">今この瞬間の余白をつくろう。</string>
     <string name="pro_headline_personal">自分のための余白をつくろう。</string>
-    <string name="pro_benefit_plan">スケジュールと任意の150 mエリアで集中ルールを設定。</string>
-    <string name="pro_benefit_journal">いつでも15分・25分・50分のクイック集中を開始。</string>
-    <string name="pro_benefit_review">端末内のみに保存される週間計画と毎日のふりかえり。</string>
+    <string name="pro_benefit_plan">削除防止のディープロックと45秒の呼吸待機で衝動を防止。</string>
+    <string name="pro_benefit_journal">VPN不要の同時ルール最大10件・1日制限・15/25/50/90分・ポモドーロ。</string>
+    <string name="pro_benefit_review">iOS・Android共通アカウント、買い切りプラン、端末内保存のふりかえり。</string>
     <string name="pro_tomorrow">明日</string>
     <plurals name="pro_days">
         <item quantity="other">%d日</item>

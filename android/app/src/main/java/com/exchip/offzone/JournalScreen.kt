@@ -251,6 +251,7 @@ fun JournalScreen(
     onBack: () -> Unit,
     accessCheck: () -> Boolean = { hasPro },
     onReflectionSaved: () -> Unit = {},
+    onUpgrade: (() -> Unit)? = null,
 ) {
     val ui = rememberJournalUiState(accessCheck, onReflectionSaved)
     val exportLauncher = rememberJournalExportLauncher(ui)
@@ -290,6 +291,7 @@ fun JournalScreen(
                     dateFormat = dateFormat,
                     onExport = { exportLauncher.launch("offzone-journal-${LocalDate.now()}.json") },
                     onImport = { ui.navigate { importLauncher.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) } },
+                    onUpgrade = onUpgrade,
                 )
             }
             SnackbarHost(ui.snackbar, Modifier.align(Alignment.BottomCenter).padding(16.dp))
@@ -343,7 +345,20 @@ internal fun LazyListScope.journalItems(
     dateFormat: DateTimeFormatter,
     onExport: () -> Unit,
     onImport: () -> Unit,
+    onUpgrade: (() -> Unit)? = null,
 ) {
+    if (!hasPro && onUpgrade != null) {
+        item {
+            Surface(color = SoftButter, shape = RoundedCornerShape(20.dp), border = BorderStroke(1.dp, PineHairline)) {
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(stringResource(R.string.free_basics_journal_upgrade), style = MaterialTheme.typography.bodyMedium, color = Ink)
+                    SecondaryButton(onClick = onUpgrade, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.pro_see_plans))
+                    }
+                }
+            }
+        }
+    }
     val store = ui.store
     if (store == null) {
         item { CircularProgressIndicator() }

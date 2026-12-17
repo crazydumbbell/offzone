@@ -107,4 +107,8 @@
     <string name="android_usage_fallback_hint">실시간 추적 중이에요. 오늘 전체 사용 시간을 보려면 사용 정보 접근을 허용해 주세요.</string>
     <string name="android_usage_allow_cta">사용 정보 접근 허용</string>
     <string name="android_usage_granted">사용 정보 접근 켜짐</string>
+    <string name="access_partially_restored">다른 세션은 해제했어요. 완전 잠금은 계속 유지돼요.</string>
+    <string name="lock_mode_sheet_title">잠금 강도 선택</string>
+    <string name="place_pro_hint">150m 장소 조건은 Pro 기능이에요.</string>
+    <string name="free_basics_rule_limit">무료 기본 모드에서는 자유 해제 규칙 1개만 켤 수 있어요.</string>
 </resources>

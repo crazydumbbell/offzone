@@ -12,6 +12,14 @@ import UIKit
 import RevenueCat
 import Security
 
+enum AccountSignInOutcome: Equatable {
+    case none
+    case checking
+    case proRestored
+    case signedInNoPro(email: String)
+    case error(String)
+}
+
 /// Account and store work never controls the local restriction/recovery engine.
 @MainActor
 final class AccountStore: ObservableObject {
@@ -37,8 +45,39 @@ final class AccountStore: ObservableObject {
     @Published private(set) var email = ""
     @Published private(set) var emailVerified = false
     @Published var statusMessage: String?
+    @Published private(set) var signInOutcome: AccountSignInOutcome = .none
+    @Published private(set) var pendingAnonymousRestoreFound = false
     var needsEmailVerification: Bool {
         isSignedIn && !Self.identityIsVerified(providerIDs: providerIDs, emailVerified: emailVerified)
+    }
+    var isStarterExpired: Bool {
+        !hasProAccess && !isStarterAccessActive
+    }
+    var displayEmailOrName: String {
+        let trimmedEmail = email.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !trimmedEmail.isEmpty { return trimmedEmail }
+        return accountName.isEmpty ? NSLocalizedString("Account", comment: "") : accountName
+    }
+
+    static func resolveSignInOutcome(
+        isSignedIn: Bool,
+        needsEmailVerification: Bool,
+        hasProAccess: Bool,
+        email: String,
+        accountName: String,
+        errorMessage: String?,
+        isChecking: Bool
+    ) -> AccountSignInOutcome {
+        if let errorMessage, !errorMessage.isEmpty {
+            return .error(errorMessage)
+        }
+        guard isSignedIn, !needsEmailVerification else { return .none }
+        if isChecking { return .checking }
+        if hasProAccess { return .proRestored }
+        let label = email.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            ? (accountName.isEmpty ? NSLocalizedString("Account", comment: "") : accountName)
+            : email.trimmingCharacters(in: .whitespacesAndNewlines)
+        return .signedInNoPro(email: label)
     }
     var googleSignInConfigured: Bool {
         isConfigured && !(FirebaseApp.app()?.options.clientID ?? "").isEmpty
@@ -131,6 +170,7 @@ final class AccountStore: ObservableObject {
     private var proExpiryTask: Task<Void, Never>?
     private var starterExpiryTask: Task<Void, Never>?
     private var purchaseGeneration = UUID()
+    private var shouldReportSignInOutcome = false
 
     deinit {
         if let authListener { Auth.auth().removeStateDidChangeListener(authListener) }
@@ -258,7 +298,7 @@ final class AccountStore: ObservableObject {
             deletingAccount = deleting
             linkingApple = linking
             appleRequestUID = Auth.auth().currentUser?.uid
-            request.requestedScopes = []
+            request.requestedScopes = deleting ? [] : [.email]
             request.nonce = SHA256.hash(data: Data(rawNonce.utf8)).map { String(format: "%02x", $0) }.joined()
         } catch { errorMessage = Self.localizedAuthError(error) }
     }
@@ -282,13 +322,21 @@ final class AccountStore: ObservableObject {
                 try await Auth.auth().revokeToken(withAuthorizationCode: codeString)
                 try await deleteAuthenticatedAccount(user)
             } else {
+                shouldReportSignInOutcome = true
+                signInOutcome = .checking
                 try await authenticate(credential, linking: linkingApple, expectedUID: appleRequestUID)
             }
             // Process the actual Firebase identity immediately; the listener is idempotent.
             identityChanged(Auth.auth().currentUser, retry: true)
             await identityTask?.value
+            updateSignInOutcome(isChecking: false)
         } catch {
-            if (error as? ASAuthorizationError)?.code != .canceled { reportAuthError(error) }
+            if (error as? ASAuthorizationError)?.code != .canceled {
+                reportAuthError(error)
+                updateSignInOutcome(isChecking: false)
+            } else if signInOutcome == .checking {
+                signInOutcome = .none
+            }
         }
         isBusy = false
         // Refresh offerings without blocking sign-in completion or clobbering auth/login errors.
@@ -464,6 +512,8 @@ final class AccountStore: ObservableObject {
         errorMessage = nil
         statusMessage = nil
         Auth.auth().useAppLanguage()
+        shouldReportSignInOutcome = true
+        signInOutcome = .checking
         var succeeded = true
         do { try await action() }
         catch {
@@ -474,6 +524,7 @@ final class AccountStore: ObservableObject {
         // account so the user can resend, sign out or delete it without signing up again.
         identityChanged(Auth.auth().currentUser, retry: true)
         await identityTask?.value
+        updateSignInOutcome(isChecking: false)
         isBusy = false
         if isSignedIn && !needsEmailVerification {
             Task { [weak self] in
@@ -499,6 +550,10 @@ final class AccountStore: ObservableObject {
             GIDSignIn.sharedInstance.signOut()
             ProTrialReminder.cancel()
             statusMessage = nil
+            errorMessage = nil
+            signInOutcome = .none
+            pendingAnonymousRestoreFound = false
+            shouldReportSignInOutcome = false
             identityChanged(nil)
             await identityTask?.value
         } catch { errorMessage = Self.localizedAuthError(error) }
@@ -800,14 +855,65 @@ final class AccountStore: ObservableObject {
         try? UnlockPassPendingStore.remove(uid: uid)
     }
 
+    func clearSignInOutcome() {
+        signInOutcome = .none
+        shouldReportSignInOutcome = false
+    }
+
+    private func updateSignInOutcome(isChecking: Bool) {
+        guard shouldReportSignInOutcome else { return }
+        signInOutcome = Self.resolveSignInOutcome(
+            isSignedIn: isSignedIn,
+            needsEmailVerification: needsEmailVerification,
+            hasProAccess: hasProAccess,
+            email: email,
+            accountName: accountName,
+            errorMessage: errorMessage,
+            isChecking: isChecking
+        )
+    }
+
     func restorePurchases() async {
         guard !isBusy else { return }
         isBusy = true
         errorMessage = nil
+        statusMessage = nil
+        pendingAnonymousRestoreFound = false
         defer { isBusy = false }
+
+        // Allow unauthenticated StoreKit / anonymous RevenueCat restore per App Review 5.1.1(v).
+        if !isSignedIn {
+            guard sdkKey.hasPrefix("appl_") else {
+                errorMessage = AccountError.unavailable.localizedDescription
+                return
+            }
+            if !purchasesConfigured {
+                if !Purchases.isConfigured {
+                    Purchases.configure(withAPIKey: sdkKey)
+                }
+                purchasesConfigured = true
+            }
+            do {
+                let info = try await Purchases.shared.restorePurchases()
+                let entitlement = info.entitlements.active[entitlementID]
+                if info.entitlements.verification != .failed && entitlement != nil {
+                    pendingAnonymousRestoreFound = true
+                    statusMessage = NSLocalizedString("restore_found_sign_in_prompt", comment: "")
+                } else {
+                    statusMessage = NSLocalizedString("No active Pro subscription was found.", comment: "")
+                }
+            } catch {
+                errorMessage = Self.localizedStoreError(error)
+            }
+            return
+        }
+
+        shouldReportSignInOutcome = true
+        signInOutcome = .checking
         await preparePurchaseIdentity()
         guard let uid = currentPurchaseUID else {
             if errorMessage == nil { errorMessage = AccountError.unavailable.localizedDescription }
+            updateSignInOutcome(isChecking: false)
             return
         }
         do {
@@ -815,13 +921,38 @@ final class AccountStore: ObservableObject {
             if currentPurchaseUID == uid {
                 apply(info)
                 if unlockPassEnabled { try await refreshUnlockBalance(for: uid) }
+                if hasProAccess {
+                    statusMessage = NSLocalizedString(
+                        isLifetimePro ? "pro_lifetime_sub" : "Your Pro subscription is active.",
+                        comment: ""
+                    )
+                }
             }
-        } catch { errorMessage = Self.localizedStoreError(error) }
+            updateSignInOutcome(isChecking: false)
+        } catch {
+            errorMessage = Self.localizedStoreError(error)
+            updateSignInOutcome(isChecking: false)
+        }
     }
 
     func refresh(forceFetch: Bool = false, silent: Bool = false) async {
         refreshStarterAccess()
         guard !isBusy, isConfigured else { return }
+        // Reload unverified email users on refresh so clicking the verification link exits the loop automatically.
+        if let user = Auth.auth().currentUser, needsEmailVerification {
+            try? await user.reload()
+            if user.isEmailVerified {
+                _ = try? await user.getIDToken(forcingRefresh: true)
+                providerIDs = Set(user.providerData.map(\.providerID))
+                email = user.email ?? ""
+                emailVerified = true
+                identityChanged(user, retry: true)
+                await identityTask?.value
+                updateSignInOutcome(isChecking: false)
+            } else {
+                return
+            }
+        }
         await preparePurchaseIdentity()
         guard let uid = currentPurchaseUID else { return }
         do {

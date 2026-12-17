@@ -1,38 +1,16 @@
 package com.exchip.offzone
 
-import androidx.compose.ui.text.font.FontSynthesis
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.util.Locale
 
 class OffzoneTypographyTest {
     @Test
-    fun selectsFredokaOnlyForAccentedEuropeanLanguages() {
-        for (tag in listOf("de", "de-DE", "es", "es-MX", "fr", "fr-CA", "it", "pt", "pt-BR", "PT_BR")) {
-            assertTrue("Expected Fredoka for $tag", usesFredokaForLanguage(tag))
-            assertEquals(R.font.fredoka_semibold, appFontRes(Locale.forLanguageTag(tag.replace('_', '-'))))
-        }
-        for (tag in listOf("en", "en-US", "ko", "ko-KR", "ja", "ja-JP", "zh-CN", "zh-TW", "")) {
-            assertFalse("Expected Jua for $tag", usesFredokaForLanguage(tag))
-            assertEquals(R.font.jua_regular, appFontRes(Locale.forLanguageTag(tag)))
-        }
-        assertFalse(usesFredokaForLanguage(null))
-    }
-
-    @Test
-    fun mapsAllTypographyStylesToSelectedSingleWeightFamilyWithoutSynthesis() {
-        val jua = suitFontFamily(Locale.US)
-        val fredoka = suitFontFamily(Locale.GERMANY)
-        assertEquals(jua, suitFontFamily(Locale.KOREA))
-        assertEquals(jua, suitFontFamily(Locale.JAPAN))
-        assertEquals(jua, suitFontFamily(Locale.SIMPLIFIED_CHINESE))
-        assertEquals(fredoka, suitFontFamily(Locale.forLanguageTag("pt-BR")))
-        assertEquals(fredoka, suitFontFamily(Locale.FRENCH))
-
-        val typography = offzoneTypography(fredoka)
-        val juaTypography = offzoneTypography(jua)
+    fun usesMultiWeightSystemSansHierarchyAndTabularTimer() {
+        val typography = offzoneTypography()
         val styles = listOf(
             typography.displayLarge, typography.displayMedium, typography.displaySmall,
             typography.headlineLarge, typography.headlineMedium, typography.headlineSmall,
@@ -40,9 +18,32 @@ class OffzoneTypographyTest {
             typography.bodyLarge, typography.bodyMedium, typography.bodySmall,
             typography.labelLarge, typography.labelMedium, typography.labelSmall,
         )
-        assertTrue(styles.all { it.fontFamily == fredoka && it.fontSynthesis == FontSynthesis.None })
+        assertTrue(styles.all { it.fontFamily == FontFamily.SansSerif })
+        // True 4-tier weight hierarchy: Bold > SemiBold > Medium > Normal.
+        assertEquals(FontWeight.Bold, typography.headlineLarge.fontWeight)
+        assertEquals(FontWeight.SemiBold, typography.titleLarge.fontWeight)
+        assertEquals(FontWeight.Medium, typography.bodySmall.fontWeight)
+        assertEquals(FontWeight.Normal, typography.bodyLarge.fontWeight)
+        assertTrue(typography.headlineLarge.fontWeight!!.weight > typography.titleLarge.fontWeight!!.weight)
+        assertTrue(typography.titleLarge.fontWeight!!.weight > typography.bodySmall.fontWeight!!.weight)
+        assertTrue(typography.bodySmall.fontWeight!!.weight > typography.bodyLarge.fontWeight!!.weight)
         assertTrue(typography.titleMedium.fontSize > typography.bodyLarge.fontSize)
-        assertTrue(juaTypography.titleMedium.fontSize > juaTypography.bodyLarge.fontSize)
-        assertTrue(typography.bodyMedium.fontSize < juaTypography.bodyMedium.fontSize)
+
+        // Hero timer uses bold tabular numerals so seconds never jitter horizontally.
+        assertEquals(FontFamily.SansSerif, HeroTimerTextStyle.fontFamily)
+        assertEquals(FontWeight.Bold, HeroTimerTextStyle.fontWeight)
+        assertEquals("tnum", HeroTimerTextStyle.fontFeatureSettings)
+    }
+
+    @Test
+    fun definesHighContrastLightAndNightSanctuaryPalettes() {
+        assertEquals(Color(0xFF735324), LightOffzonePalette.warning)
+        assertEquals(Color(0xFF525B54), LightOffzonePalette.inkMuted)
+        assertEquals(Color(0xFF111713), DarkOffzonePalette.canvas)
+        assertEquals(Color(0xFF1A231D), DarkOffzonePalette.surface)
+        assertEquals(Color(0xFF9BC29E), DarkOffzonePalette.accent)
+        assertEquals(Color(0xFFF2EFE4), DarkOffzonePalette.ink)
+        assertEquals(Color(0xFFE2B56D), DarkOffzonePalette.warning)
+        assertTrue(DarkOffzonePalette.isDark)
     }
 }

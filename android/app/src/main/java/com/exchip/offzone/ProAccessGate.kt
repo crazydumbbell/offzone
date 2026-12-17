@@ -13,10 +13,18 @@ object StarterAccess {
     const val REMINDER_BANNER_THRESHOLD_DAYS = 3
     private const val PREFS_NAME = "starter_access"
     private const val KEY_FIRST_LAUNCH_MS = "first_launch_ms"
+    private const val KEY_FREE_BASICS_ACCEPTED = "free_basics_accepted"
 
     /** Debug-only override for tests. Ignored in release builds. */
     @Volatile
     internal var debugExpiredOverride: Boolean? = null
+
+    fun freeBasicsAccepted(context: Context): Boolean =
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getBoolean(KEY_FREE_BASICS_ACCEPTED, false)
+
+    fun setFreeBasicsAccepted(context: Context, accepted: Boolean) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().putBoolean(KEY_FREE_BASICS_ACCEPTED, accepted).apply()
+    }
 
     fun ensureStarted(context: Context, nowMs: Long = System.currentTimeMillis()): Long {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -86,19 +94,56 @@ object FeedbackValidation {
  */
 object ProAccessGate {
     internal const val EXTRA_DEBUG_PRO = "offzone_debug_pro"
+    const val FREE_MAX_ACTIVE_RULES = 1
+    const val FREE_SINGLE_DURATION_MINUTES = 25
 
     /** Debug-only Pro access override for instrumentation tests. Ignored in release builds. */
     @Volatile
     internal var debugProOverride: Boolean? = null
 
-    /** Returns whether rule activation is permitted for the given Pro status. */
+    /** Returns whether rule activation is permitted for the given full Pro/starter status. */
     fun canActivateRule(hasProAccess: Boolean): Boolean = hasProAccess
+
+    /** Returns whether a specific rule can be enabled under the Day 15+ Free Forever floor. */
+    fun canActivateRule(hasFullAccess: Boolean, rule: FocusRule, currentEnabledCount: Int, alreadyEnabled: Boolean = false): Boolean {
+        if (hasFullAccess) return true
+        if (rule.lockMode != FocusLockMode.FLEXIBLE) return false
+        if (!rule.anywhere) return false
+        return alreadyEnabled || currentEnabledCount < FREE_MAX_ACTIVE_RULES
+    }
 
     /** Returns whether starting a scheduled or place-based focus session is permitted. */
     fun canStartFocus(hasProAccess: Boolean): Boolean = hasProAccess
 
+    /** Returns whether a specific rule session can start under the Day 15+ Free Forever floor. */
+    fun canStartRule(hasFullAccess: Boolean, rule: FocusRule): Boolean =
+        hasFullAccess || (rule.lockMode == FocusLockMode.FLEXIBLE && rule.anywhere)
+
     /** Returns whether Quick Focus can be opened and started. */
     fun canQuickFocus(hasProAccess: Boolean): Boolean = hasProAccess
+
+    /** Returns whether a Quick Focus configuration is allowed under the Day 15+ Free Forever floor. */
+    fun canQuickFocus(
+        hasFullAccess: Boolean,
+        minutes: Int,
+        lockMode: FocusLockMode,
+        isInterval: Boolean = false,
+    ): Boolean {
+        if (hasFullAccess) return true
+        return !isInterval && minutes == FREE_SINGLE_DURATION_MINUTES && lockMode == FocusLockMode.FLEXIBLE
+    }
+
+    fun canUseLockMode(mode: FocusLockMode, hasFullAccess: Boolean): Boolean =
+        hasFullAccess || mode == FocusLockMode.FLEXIBLE
+
+    fun canUseDuration(minutes: Int, hasFullAccess: Boolean): Boolean =
+        hasFullAccess || minutes == FREE_SINGLE_DURATION_MINUTES
+
+    fun canUseIntervals(hasFullAccess: Boolean): Boolean = hasFullAccess
+
+    fun canUsePlaceCondition(hasFullAccess: Boolean): Boolean = hasFullAccess
+
+    fun canWriteJournal(hasFullAccess: Boolean): Boolean = hasFullAccess
 
     /**
      * Returns whether an active focus session can be ended early for free.
@@ -115,10 +160,11 @@ object ProAccessGate {
 }
 
 /**
- * Pure routing rules for the starter-access + paywall flow:
- * - New users get 14-day free starter access: Welcome -> first rule & accessibility setup -> Home.
- * - After 14 days without Pro, unsubscribed users cannot reach Home, Settings, Rule Editor, Quick Focus, or Journal,
- *   while an active focus session always exposes free Restore access over the paywall, and Account/Feedback stay reachable.
+ * Routing rules for the starter-access + Day 15+ Free Forever floor + contextual paywall flow:
+ * - Days 1-14: full free starter access (Welcome -> first rule & setup -> Home).
+ * - Day 15+: opens Paywall once with expiry summary & "Keep free basics"; once accepted,
+ *   the Free Forever floor allows Home, Rule Editor, Settings, Insights (7d), and read-only Journal.
+ * - An active focus session always exposes free Restore access over the paywall (BPR-08).
  */
 internal object HardPaywallFlow {
     const val ROUTE_WELCOME = "welcome"
@@ -145,19 +191,20 @@ internal object HardPaywallFlow {
         storageError: Boolean,
         hasPreviewPaywall: Boolean,
         starterAccessActive: Boolean = false,
+        freeBasicsAccepted: Boolean = false,
     ): String {
         val hasAppAccess = hasProAccess || starterAccessActive
         return when {
             hasPreviewPaywall -> ROUTE_PAYWALL
-            !hasAppAccess && hasActiveSession -> ROUTE_PAYWALL
+            !hasAppAccess && hasActiveSession && !freeBasicsAccepted -> ROUTE_PAYWALL
             !hasProAccess && needsFirstRule(onboardingCompleted, hasRules, storageError) -> ROUTE_WELCOME
-            !hasAppAccess -> ROUTE_PAYWALL
+            !hasAppAccess && !freeBasicsAccepted -> ROUTE_PAYWALL
             needsFirstRule(onboardingCompleted, hasRules, storageError) -> ROUTE_EDIT
             else -> ROUTE_HOME
         }
     }
 
-    /** Guards every route against expired unsubscribed entry while keeping active-session restore & feedback reachable. */
+    /** Resolves requested route while honoring the Day 15+ Free Forever floor and active-session restore invariant. */
     fun resolveRoute(
         requestedRoute: String,
         hasProAccess: Boolean,
@@ -167,12 +214,14 @@ internal object HardPaywallFlow {
         storageError: Boolean,
         hasPreviewPaywall: Boolean,
         starterAccessActive: Boolean = false,
+        freeBasicsAccepted: Boolean = false,
     ): String {
         if (hasPreviewPaywall && requestedRoute in setOf(ROUTE_PAYWALL, ROUTE_ACCOUNT, ROUTE_FEEDBACK)) {
             return requestedRoute
         }
         val hasAppAccess = hasProAccess || starterAccessActive
-        if (!hasAppAccess) {
+        val floorOpen = hasAppAccess || freeBasicsAccepted
+        if (!floorOpen) {
             if (hasActiveSession) {
                 return if (requestedRoute in setOf(ROUTE_ACCOUNT, ROUTE_FEEDBACK)) requestedRoute else ROUTE_PAYWALL
             }
@@ -182,6 +231,7 @@ internal object HardPaywallFlow {
                 else -> ROUTE_PAYWALL
             }
         }
+        if (requestedRoute == ROUTE_QUICK) return ROUTE_HOME
         return requestedRoute
     }
 
@@ -201,7 +251,7 @@ internal object HardPaywallFlow {
     fun afterRuleSavedRoute(firstTime: Boolean, accessibilityConnected: Boolean): String =
         if (firstTime && !accessibilityConnected) ROUTE_SETUP else ROUTE_HOME
 
-    /** Safe destination when closing AccountScreen. Never enters gated screens without Pro or active starter access. */
+    /** Safe destination when closing AccountScreen. */
     fun accountBackRoute(
         returnRoute: String,
         hasProAccess: Boolean,
@@ -210,8 +260,11 @@ internal object HardPaywallFlow {
         hasRules: Boolean,
         storageError: Boolean,
         starterAccessActive: Boolean = false,
+        freeBasicsAccepted: Boolean = false,
     ): String {
-        if (hasProAccess || starterAccessActive) return returnRoute
+        if (hasProAccess || starterAccessActive || freeBasicsAccepted) {
+            return if (returnRoute == ROUTE_QUICK) ROUTE_HOME else returnRoute
+        }
         if (hasActiveSession) return ROUTE_PAYWALL
         return if (returnRoute == ROUTE_WELCOME && needsFirstRule(onboardingCompleted, hasRules, storageError)) {
             ROUTE_WELCOME

@@ -1,6 +1,46 @@
 # Offzone Design System
 
-## v2 리디자인·유료 전환·10개 언어·스토어 ASO — 2026-11-23 (D-57)
+## 2026-12-18 현재 디자인 기준 (v3.0.1 · 다중 웨이트 타이포 · Night Sanctuary 다크모드 · Nook Cat)
+
+아래 과거 D-44~D-59 기록보다 이 절이 우선한다.
+
+### 1. 타이포그래피 (다중 웨이트 복원 + `tnum`)
+단일 웨이트 장식 폰트(`Jua-Regular.ttf`, `Fredoka-SemiBold.ttf`)를 본문·타이머·고지에 강제하던 방식을 폐기하고, 4단계 웨이트(Regular / Medium / SemiBold / Bold)와 고정폭 숫자(`monospacedDigit` / `tnum`)를 복원한다.
+
+| 역할 토큰 | iOS (SwiftUI) | Android (Compose) | 굵기·규칙 |
+|---|---|---|---|
+| `heroTimer` | `.system(.largeTitle, design: .rounded).weight(.bold)` (44pt 기준 `ScaledMetric`) | `FontFamily.SansSerif` / 가변 디스플레이 Bold `44.sp`, `fontFeatureSettings = "tnum"` | Bold(700), `-0.02em`, `tnum` 필수 |
+| `screenTitle` | `.system(.largeTitle, design: .rounded).weight(.bold)` | `headlineLarge` Bold `30.sp / 36.sp`, `LineBreak.Heading` | Bold(700), `-0.02em` |
+| `cardTitle` | `.system(.title2, design: .rounded).weight(.bold)` | `titleLarge` SemiBold `20.sp / 26.sp`, `LineBreak.Heading` | SemiBold(600)–Bold(700) |
+| `control` | `.system(.headline, design: .default).weight(.semibold)` | `labelLarge` SemiBold `16.sp / 20.sp` | SemiBold(600), 버튼·칩·탭 |
+| `body` | `.system(.body, design: .default).weight(.regular)` | `bodyLarge` Regular `16.sp / 23.sp`, `LineBreak.Paragraph` | Regular(400), 10개 로케일 자동 대응 |
+| `caption` | `.system(.footnote, design: .default).weight(.medium)` | `bodySmall` Medium `13.sp / 18.sp` | Medium(500), 법적 고지·보조 |
+
+Dynamic Type(`.dynamicTypeSize(.large)` 강제 고정 금지)과 Android `font_scale 1.6`에서 잘림 없이 동작하며 모든 조작 요소는 iOS 44pt / Android 48dp 이상 터치 영역을 지킨다.
+
+### 2. 시맨틱 컬러 (Light + Night Sanctuary 다크모드)
+시스템 다크 모드를 1급 테마로 지원한다(`preferredColorScheme(.light)` 고정 금지). 라이트 모드 경고색은 WCAG AA(4.5:1 이상)를 충족하도록 `#735324`(5.7:1+)로 보강했다.
+
+| 시맨틱 토큰 | 라이트 (`Light`) | 다크 (`Night Sanctuary`) | 용도 |
+|---|---|---|---|
+| `canvas` | `#F7F0C7` (Butter) | `#111713` (Deep Moss) | 화면 배경 |
+| `surface` | `#FAF7E8` (Warm Ivory) | `#1A231D` (Pine Charcoal) | 기본 카드·시트 |
+| `surfaceElevated` | `#E8EEDD` (Mint) | `#233227` (Muted Pine) | 긍정·선택·복구 면 |
+| `surfaceAttention` | `#EFE5AB` (Soft Butter) | `#2E2718` (Warm Amber Dark) | 주의·권한 안내 |
+| `accent` | `#3D5B3F` (Pine) | `#9BC29E` (Soft Sage) | Primary CTA·활성 표시 |
+| `onAccent` | `#FAF7E8` | `#101A12` | accent 위 텍스트 |
+| `focusSanctuary` | `#2F4A32` (Deep Pine) | `#1F3322` (Sanctuary Pine) | 집중 중 히어로 카드 |
+| `ink` | `#1F2A22` | `#F2EFE4` | 주 텍스트 (12:1+) |
+| `inkSecondary` | `#525B54` | `#A3AFA5` | 보조 텍스트 (5.6:1+) |
+| `warning` | `#735324` | `#E2B56D` | 경고·주의 (5.7:1+ WCAG AA) |
+
+### 3. 마스코트·화면 위계·AI 슬롭 가드레일
+- **Nook Cat**: 크림색 털·짙은 녹색 눈·니트 조끼 고양이(표정 8종·전신 4종). iOS `RoomSpirit`와 Android `NookCatView` 모두 상태별 표정과 전신을 공유한다.
+- **단일 행동 Focus Stage**: 대기 상태 Focus 탭은 하나의 통합 Focus Stage 카드와 단일 Primary CTA로 정리한다. 잠금 강도 3종 상세 설명은 선택 필 탭 시 열리는 하프 시트/바텀 시트로 분리하고, `Send feedback`은 Account/Settings로 이동한다. 새 규칙 생성 시 GPS 장소는 기본 OFF다.
+- **Day 15+ 영구 무료 & 페이월**: 14일 무카드 체험 후 Day 15+ 영구 무료 바닥선(자유 해제 규칙 1개·25분 타이머·무료 복구)을 유지하며, Pro 페이월은 v3.0.1 실제 가치(Deep Lock·45초 대기·10슬롯·뽀모도로·150m 장소·iOS/Android 통합)를 보여 준다.
+- **AI 슬롭 금지**: `OFFZONE` / `OFFZONE PRO` 대문자 아이브로우(`pro_eyebrow`) 금지, CTA 무한 광택(`ProShimmer`/`proShimmer`) 금지, 버튼은 상태 형용사(`Paused`) 대신 행동 동사(`Pause`)만 쓴다.
+
+## v2 리디자인·유료 전환·10개 언어·스토어 ASO — 2026-11-23 (D-57, 과거 기록)
 
 v2는 첫 설정을 마친 사용자가 무료 차단으로 우회하지 않고 바로 구독 페이월로 들어가도록 구조를 바꾸고, 화면 단계와 다국어·스토어 메타데이터를 함께 손봤다.
 

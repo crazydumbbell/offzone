@@ -26,7 +26,9 @@ class PlaceMonitor : Service() {
             FocusController.acceptLocation(location, token, awaitingStart)
             if (!FocusController.state.value.checkingPlace) awaitingStart = false
         }
-        override fun onProviderDisabled(provider: String) { if (!permissionReady(this@PlaceMonitor)) FocusController.locationFailure(token) }
+        override fun onProviderDisabled(provider: String) {
+            if (!permissionReady(this@PlaceMonitor)) FocusController.locationFailure(token)
+        }
     }
     private val ticker = object : Runnable {
         override fun run() {

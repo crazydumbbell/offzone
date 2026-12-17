@@ -55,7 +55,7 @@ header{
 }
 .nav{
   display:flex;align-items:center;justify-content:space-between;
-  min-height:64px;gap:12px;
+  min-height:64px;padding:10px 0;gap:12px;flex-wrap:wrap;
 }
 .brand{
   display:inline-flex;align-items:center;gap:10px;
@@ -68,10 +68,14 @@ header{
 .nav-links{display:flex;gap:16px;font-size:14px}
 .nav-links a{color:var(--soft);text-decoration:none;font-weight:500}
 .nav-links a:hover{color:var(--ink)}
-main{padding:36px 0 64px}
-.hero{margin-bottom:24px}
-.hero h1{margin:0 0 8px;font-size:clamp(1.75rem,4.5vw,2.25rem);line-height:1.18}
+main.wrap{padding:40px 20px 64px}
+.hero{margin-bottom:24px;scroll-margin-top:84px}
+.hero h1{margin:0 0 10px;font-size:clamp(1.75rem,4.5vw,2.25rem);line-height:1.18}
 .hero p{margin:0;color:var(--soft)}
+@media (max-width:560px){
+  .nav{min-height:56px;padding:10px 0;gap:8px 12px}
+  main.wrap{padding:32px 20px 56px}
+}
 .card{
   background:var(--ivory);
   border:1px solid var(--line);

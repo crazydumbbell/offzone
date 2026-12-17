@@ -1,12 +1,12 @@
 # Offzone
 
-> Offzone 3.0 is a privacy-first app blocker and focus timer for iOS 18+ and Android 8.0+. Stack concurrent multi-rule schedules, enforce daily app time limits without a local VPN, attach optional 150 m place zones with manual Start focus, run Pomodoro 25/5, 50/10, and 90/15 cycles or 15/25/50/90 min single blocks, use 1-tap smart templates, and track 7-day local insights—14 days free with no sign-in or card.
+> Offzone 3.0.1 is a Deep Lock and Pomodoro app blocker for iOS 18+ and Android 8.0+ with no local VPN and no $99/yr subscription trap. Start with 14 days of full access with no card, keep a permanent Day 15+ free tier (1 Flexible rule, 25-minute timer, free Restore access), or unlock Offzone Pro ($4.99/mo, $29.99/yr, or $39.99 Lifetime) for Deep Lock, 45s delay, up to 10 concurrent rules, Pomodoro 25/5 · 50/10 · 90/15, optional 150 m place zones, and local journal writing.
 
 ## Core Pages
 
 - [Offzone Home](https://offzone.app/): Offzone 3.0 overview across Focus, Rules, and Insights tabs, 60-second walkthrough, 1-tap smart templates, iOS vs Android spec table, 14-day free starter access, and FAQ.
 - [How Offzone Works](https://offzone.app/how-it-works/): Technical guide to concurrent rules with strictest-lock precedence, VPN-free daily app limits (`DeviceActivityEvent` / `UsageStatsManager`), Pomodoro cycles, 150 m place zones, and local 7-day insights.
-- [Pricing & 14-Day Free Access](https://offzone.app/pricing/): Breakdown of 14-day free starter access without sign-in or card, Offzone Pro monthly ($4.99), annual ($29.99), and one-time Lifetime ($39.99), plus always-free emergency Restore access and journal export.
+- [Pricing & 14-Day Free Access](https://offzone.app/pricing/): Breakdown of 14-day full free starter access without sign-in or card, Day 15+ Free Forever floor (1 Flexible rule, 25-min timer, free Restore access), and Offzone Pro monthly ($4.99), annual ($29.99), or one-time Lifetime ($39.99).
 - [About Offzone](https://offzone.app/about/): 3-tab IA (`Focus`, `Rules`, `Insights`), explicit manual Start focus principle, on-device storage model, editorial comparison disclosure standards, languages, and store IDs.
 - [Support & FAQ](https://offzone.app/support/): Troubleshooting for iOS Screen Time, Android `AccessibilityService`, optional `PACKAGE_USAGE_STATS` daily limits, concurrent lock precedence, Pomodoro transitions, 150 m place monitoring, journal JSON export/import, and account deletion.
 - [Privacy Policy](https://offzone.app/privacy/): Legal disclosure covering on-device storage, iOS Screen Time, Android `AccessibilityService` and `PACKAGE_USAGE_STATS`, 7-day local insights, Firebase, RevenueCat, OpenStreetMap, and deletion controls.
@@ -35,11 +35,12 @@
 
 ## Official Listings & Key Facts
 
-- [Apple App Store (iOS)](https://apps.apple.com/us/app/offzone-app-blocker-focus/id6809377856): App ID `id6809377856`, iOS 18.0 or later, version `3.0.0`.
-- [Google Play Store (Android)](https://play.google.com/store/apps/details?id=com.exchip.roomdns): Package ID `com.exchip.roomdns`, Android 8.0 / API 26 or later, version `3.0.0`.
+- [Apple App Store (iOS)](https://apps.apple.com/us/app/offzone-app-blocker-focus/id6809377856): App ID `id6809377856`, iOS 18.0 or later, version `3.0.1`.
+- [Google Play Store (Android)](https://play.google.com/store/apps/details?id=com.exchip.roomdns): Package ID `com.exchip.roomdns`, Android 8.0 / API 26 or later, version `3.0.1`.
 - [GitHub Repository](https://github.com/crazydumbbell/offzone): Source configuration, documentation, and issue tracker.
 - Free starter access: 14 full days from first launch with no sign-in or payment card up front.
-- Offzone Pro: US$4.99/month, US$29.99/year, or US$39.99 one-time Lifetime; emergency `Restore access` and reading/exporting/deleting saved journals stay free forever.
+- Day 15+ Free Forever floor: 1 active Flexible rule (schedule or daily limit), 25-minute single focus timer, 7-day summary view, reading/exporting/deleting saved journals, and always-free emergency `Restore access`.
+- Offzone Pro: US$4.99/month, US$29.99/year, or US$39.99 one-time Lifetime across iOS and Android (Deep Lock, 45s delay, up to 10 concurrent rules, Pomodoro 25/5 · 50/10 · 90/15, optional 150 m place zones, journal writing).
 - Extended AI reference: https://offzone.app/llms-full.txt
 
 ## Contact

@@ -32,6 +32,7 @@ fun AccountScreen(
     starterRemainingDays: Int = 0,
     onUpgrade: (() -> Unit)? = null,
     onFeedback: (() -> Unit)? = null,
+    onContinueFreeBasics: (() -> Unit)? = null,
     initialManage: Boolean = false,
 ) {
     val state by store.state.collectAsState()
@@ -43,6 +44,9 @@ fun AccountScreen(
     var confirmation by remember { mutableStateOf("") }
     var mode by rememberSaveable { mutableStateOf("signin") }
     var deleting by remember { mutableStateOf(false) }
+    var resetDialogOpen by rememberSaveable { mutableStateOf(false) }
+    var resetEmail by rememberSaveable { mutableStateOf("") }
+    var resetEmailInvalid by remember { mutableStateOf(false) }
     var mismatch by remember { mutableStateOf(false) }
     var signInExpanded by rememberSaveable { mutableStateOf(false) }
     var previousUid by remember { mutableStateOf(state.uid) }
@@ -75,15 +79,32 @@ fun AccountScreen(
                         Text(stringResource(R.string.restore))
                     }
                 }
+                AuthOutcomeBanner(
+                    outcome = state.lastAuthOutcome,
+                    fallbackEmail = state.email,
+                    onUpgrade = onUpgrade,
+                    onContinueFreeBasics = onContinueFreeBasics,
+                )
                 if (hasProAccess) {
                     Surface(color = WarmIvory, shape = RoundedCornerShape(24.dp), border = BorderStroke(1.dp, PineHairline)) {
                         Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                             Text(stringResource(R.string.account_pro_active), style = MaterialTheme.typography.bodyLarge)
-                            PrimaryButton(
-                                onClick = { activity?.let(store::manageSubscription) },
-                                enabled = activity != null && !state.busy,
-                                modifier = Modifier.fillMaxWidth(),
-                            ) { Text(stringResource(R.string.account_manage)) }
+                            if (state.isLifetimePro) {
+                                Surface(color = Mint, shape = RoundedCornerShape(14.dp)) {
+                                    Text(
+                                        stringResource(R.string.pro_lifetime_sub),
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = Pine,
+                                        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+                                    )
+                                }
+                            } else {
+                                PrimaryButton(
+                                    onClick = { activity?.let(store::manageSubscription) },
+                                    enabled = activity != null && !state.busy,
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) { Text(stringResource(R.string.account_manage)) }
+                            }
                         }
                     }
                 } else if (starterRemainingDays > 0) {
@@ -115,6 +136,11 @@ fun AccountScreen(
                         confirmation = confirmation, onConfirmation = { confirmation = it },
                         mode = mode, onMode = { mode = it },
                         mismatch = mismatch, onMismatch = { mismatch = it },
+                        onOpenResetPassword = {
+                            resetEmail = email.trim()
+                            resetEmailInvalid = false
+                            resetDialogOpen = true
+                        },
                     )
                 } else {
                     Surface(color = WarmIvory, shape = RoundedCornerShape(24.dp), border = BorderStroke(1.dp, PineHairline)) {
@@ -186,6 +212,12 @@ fun AccountScreen(
                         Text(stringResource(R.string.restore))
                     }
                 }
+                AuthOutcomeBanner(
+                    outcome = state.lastAuthOutcome,
+                    fallbackEmail = state.email,
+                    onUpgrade = onUpgrade,
+                    onContinueFreeBasics = onContinueFreeBasics,
+                )
                 if (!state.configured) {
                     Surface(color = WarmIvory, shape = RoundedCornerShape(24.dp), border = BorderStroke(1.dp, PineHairline)) {
                         Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -209,6 +241,11 @@ fun AccountScreen(
                             confirmation = confirmation, onConfirmation = { confirmation = it },
                             mode = mode, onMode = { mode = it },
                             mismatch = mismatch, onMismatch = { mismatch = it },
+                            onOpenResetPassword = {
+                                resetEmail = email.trim()
+                                resetEmailInvalid = false
+                                resetDialogOpen = true
+                            },
                         )
                     }
                 } else {
@@ -244,11 +281,20 @@ fun AccountScreen(
                                         if (mismatch) Text(stringResource(R.string.account_password_mismatch), color = MaterialTheme.colorScheme.error)
                                         PrimaryButton(onClick = {
                                             mismatch = password != confirmation
-                                            if (!mismatch) { store.linkEmail(email, password); password = ""; confirmation = "" }
+                                            if (!mismatch) {
+                                                store.linkEmail(email, password) {
+                                                    password = ""
+                                                    confirmation = ""
+                                                }
+                                            }
                                         }, enabled = !state.busy, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.account_link_email)) }
                                     }
                                 } else {
-                                    TextButton(onClick = { store.resetPassword(state.email) }, enabled = !state.busy) { Text(stringResource(R.string.account_reset)) }
+                                    TextButton(onClick = {
+                                        resetEmail = state.email.trim()
+                                        resetEmailInvalid = false
+                                        resetDialogOpen = true
+                                    }, enabled = !state.busy) { Text(stringResource(R.string.account_reset)) }
                                 }
                             }
                             if (AccountIdentity.canAttemptStoreRestore(state.verified, store.offersEnabled, state.purchasesConfigured)) {
@@ -315,12 +361,114 @@ fun AccountScreen(
                 when {
                     "apple.com" in state.providers -> activity?.let { store.apple(it, deleting = true) }
                     "google.com" in state.providers -> activity?.let { store.google(it, deleting = true) }
-                    else -> { store.deleteWithPassword(password); password = "" }
+                    else -> store.deleteWithPassword(password) { password = "" }
                 }
             }, enabled = !state.busy && (!needsActivity || activity != null)) { Text(stringResource(R.string.account_confirm_delete)) }
         },
         dismissButton = { TextButton(onClick = { deleting = false; password = "" }, enabled = !state.busy) { Text(stringResource(R.string.account_keep)) } },
     )
+    if (resetDialogOpen) AlertDialog(
+        onDismissRequest = { if (!state.busy) resetDialogOpen = false },
+        title = { Text(stringResource(R.string.account_reset)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(R.string.account_reset_dialog_body), style = MaterialTheme.typography.bodyMedium, color = InkMuted)
+                OutlinedTextField(
+                    value = resetEmail,
+                    onValueChange = {
+                        resetEmail = it
+                        if (resetEmailInvalid) resetEmailInvalid = false
+                    },
+                    label = { Text(stringResource(R.string.account_email)) },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                    isError = resetEmailInvalid,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                if (resetEmailInvalid) {
+                    Text(stringResource(R.string.account_invalid_email), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    val trimmed = resetEmail.trim()
+                    if (!AccountIdentity.isValidEmail(trimmed)) {
+                        resetEmailInvalid = true
+                    } else {
+                        resetDialogOpen = false
+                        store.resetPassword(trimmed)
+                    }
+                },
+                enabled = !state.busy,
+                modifier = Modifier.heightIn(min = 48.dp),
+            ) { Text(stringResource(R.string.feedback_send)) }
+        },
+        dismissButton = {
+            TextButton(
+                onClick = { resetDialogOpen = false },
+                enabled = !state.busy,
+                modifier = Modifier.heightIn(min = 48.dp),
+            ) { Text(stringResource(R.string.journal_cancel)) }
+        },
+    )
+}
+
+@Composable
+private fun AuthOutcomeBanner(
+    outcome: AuthOutcome?,
+    fallbackEmail: String,
+    onUpgrade: (() -> Unit)?,
+    onContinueFreeBasics: (() -> Unit)?,
+) {
+    if (outcome == null) return
+    when (outcome.kind) {
+        AuthOutcomeKind.PRO_RESTORED -> Surface(
+            color = Mint,
+            shape = RoundedCornerShape(20.dp),
+            border = BorderStroke(1.dp, PineLine),
+        ) {
+            Text(
+                stringResource(R.string.account_pro_restored),
+                style = MaterialTheme.typography.bodyLarge,
+                color = Pine,
+                modifier = Modifier.fillMaxWidth().padding(16.dp),
+            )
+        }
+        AuthOutcomeKind.SIGNED_IN_NO_PRO -> Surface(
+            color = SoftButter,
+            shape = RoundedCornerShape(20.dp),
+            border = BorderStroke(1.dp, PineLine),
+        ) {
+            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    stringResource(R.string.account_signed_in_no_pro, outcome.email.ifBlank { fallbackEmail }),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Ink,
+                )
+                if (onUpgrade != null) {
+                    PrimaryButton(onClick = onUpgrade, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.pro_see_plans))
+                    }
+                }
+                if (onContinueFreeBasics != null) {
+                    TextButton(onClick = onContinueFreeBasics, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                        Text(stringResource(R.string.free_basics_continue), color = Pine)
+                    }
+                }
+            }
+        }
+        AuthOutcomeKind.ERROR -> outcome.message?.takeIf { it.isNotBlank() }?.let { msg ->
+            Surface(
+                color = SoftButter,
+                shape = RoundedCornerShape(20.dp),
+                border = BorderStroke(1.dp, Warning.copy(alpha = 0.45f)),
+            ) {
+                Text(msg, style = MaterialTheme.typography.bodyMedium, color = Warning, modifier = Modifier.fillMaxWidth().padding(16.dp))
+            }
+        }
+    }
 }
 
 @Composable
@@ -333,6 +481,7 @@ private fun AccountSignInCard(
     confirmation: String, onConfirmation: (String) -> Unit,
     mode: String, onMode: (String) -> Unit,
     mismatch: Boolean, onMismatch: (Boolean) -> Unit,
+    onOpenResetPassword: () -> Unit,
 ) {
     Surface(color = WarmIvory, shape = RoundedCornerShape(24.dp), border = BorderStroke(1.dp, PineHairline)) {
         Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -360,7 +509,7 @@ private fun AccountSignInCard(
             TextButton(onClick = { onMode(if (mode == "create") "signin" else "create"); onPassword(""); onConfirmation(""); onMismatch(false) }, enabled = !state.busy) {
                 Text(stringResource(if (mode == "create") R.string.account_signin else R.string.account_create))
             }
-            TextButton(onClick = { store.resetPassword(email) }, enabled = !state.busy) { Text(stringResource(R.string.account_reset)) }
+            TextButton(onClick = onOpenResetPassword, enabled = !state.busy, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.account_reset)) }
         }
     }
 }
@@ -469,7 +618,7 @@ fun FeedbackScreen(
                 enabled = !sending && FeedbackValidation.sanitize(category, message, contact) != null,
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                if (sending) CircularProgressIndicator(Modifier.size(20.dp), color = Butter, strokeWidth = 2.dp)
+                if (sending) CircularProgressIndicator(Modifier.size(20.dp), color = MaterialTheme.colorScheme.onPrimary, strokeWidth = 2.dp)
                 else Text(stringResource(R.string.feedback_send))
             }
         }

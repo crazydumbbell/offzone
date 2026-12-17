@@ -107,4 +107,8 @@
     <string name="android_usage_fallback_hint">Monitoraggio attivo in corso. Consenti l’accesso ai dati di utilizzo per la cronologia completa.</string>
     <string name="android_usage_allow_cta">Consenti accesso</string>
     <string name="android_usage_granted">Accesso ai dati attivo</string>
+    <string name="access_partially_restored">Sessioni flessibili terminate. Deep Lock resta attivo.</string>
+    <string name="lock_mode_sheet_title">Scegli la modalità di blocco</string>
+    <string name="place_pro_hint">La zona di 150 m richiede Pro.</string>
+    <string name="free_basics_rule_limit">Le funzioni base consentono 1 regola flessibile attiva.</string>
 </resources>

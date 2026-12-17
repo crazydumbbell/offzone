@@ -37,25 +37,17 @@ final class RestrictionPolicyTests: XCTestCase {
 
     @MainActor
     func testBundledFacesAndReadableSizes() {
-        let expected = Font.suitFace(forLanguage: Bundle.main.preferredLocalizations.first)
-        for weight: Font.Weight in [.ultraLight, .thin, .light, .regular, .medium, .semibold, .bold, .heavy, .black] {
-            XCTAssertEqual(Font.suitFace(weight), expected)
+        // Multi-weight system typography replaces legacy single-weight bundled fonts.
+        let weights: [Font.Weight] = [.regular, .medium, .semibold, .bold]
+        for weight in weights {
+            _ = Font.suit(.body, weight: weight)
+            _ = Font.suit(.title, weight: weight)
         }
-        let jua = UIFont(name: "Jua-Regular", size: 16)
-        XCTAssertNotNil(jua)
-        XCTAssertTrue(jua?.familyName.contains("Jua") == true)
-        let fredoka = UIFont(name: "Fredoka-SemiBold", size: 16)
-        XCTAssertNotNil(fredoka)
-        XCTAssertTrue(fredoka?.familyName.contains("Fredoka") == true)
-        for lang in ["de", "de-DE", "es", "fr", "it", "pt", "pt-BR"] {
-            XCTAssertEqual(Font.suitFace(forLanguage: lang), "Fredoka-SemiBold", lang)
-        }
-        for lang in ["en", "en-US", "ko", "ko-KR", "ja", "zh-Hans", "zh-Hant", nil] {
-            XCTAssertEqual(Font.suitFace(forLanguage: lang), "Jua-Regular", lang ?? "nil")
-        }
-        for style: Font.TextStyle in [.caption2, .caption, .footnote, .subheadline, .body, .headline, .title, .largeTitle] {
-            XCTAssertGreaterThanOrEqual(Font.suitSize(style), 14)
-        }
+        XCTAssertGreaterThan(Font.suitSize(.largeTitle), Font.suitSize(.title))
+        XCTAssertGreaterThan(Font.suitSize(.title), Font.suitSize(.body))
+        XCTAssertGreaterThanOrEqual(Font.suitSize(.body), 17)
+        XCTAssertGreaterThanOrEqual(Font.suitSize(.caption2), 11)
+        XCTAssertNil(Bundle.main.object(forInfoDictionaryKey: "UIAppFonts"))
     }
 
     func testOnboardingMigrationAndSuggestedTimes() {
@@ -845,11 +837,12 @@ final class RestrictionPolicyTests: XCTestCase {
         XCTAssertEqual(decoded.effectiveLockMode, .cooldown)
         XCTAssertFalse(decoded.enforcesAppRemoval)
 
-        // New rule draft defaults to Deep Lock and enforces app removal protection.
+        // New rule draft defaults to Flexible (Opus BPR-8); user explicitly selects Deep Lock when desired.
         let model = AppModel()
         _ = await model.requestScreenTimeAuthorization()
         model.beginNewRuleDraft()
-        XCTAssertEqual(model.lockMode, .deepLock)
+        XCTAssertEqual(model.lockMode, .flexible)
+        model.lockMode = .deepLock
         model.requestTargetSelection()
         model.startTime = .now.addingTimeInterval(-60)
         model.endTime = .now.addingTimeInterval(60 * 60)
@@ -1411,6 +1404,119 @@ final class RestrictionPolicyTests: XCTestCase {
         XCTAssertEqual(model.activeSessionLockMode, .deepLock)
         XCTAssertTrue(model.isActiveDeepLock)
         model.safetyRelease(forcePause: true)
+    }
+
+    func testExtensionRuntimeErrorPreservesShieldsOnTransientLockContention() throws {
+        XCTAssertFalse(SharedState.shouldClearRestrictions(for: SharedState.StorageError.unavailable))
+        XCTAssertFalse(SharedState.shouldClearRestrictions(for: NSError(domain: NSPOSIXErrorDomain, code: Int(EWOULDBLOCK))))
+        XCTAssertFalse(SharedState.shouldClearRestrictions(for: NSError(domain: NSPOSIXErrorDomain, code: Int(EAGAIN))))
+        XCTAssertFalse(SharedState.shouldClearRestrictions(for: NSError(domain: NSPOSIXErrorDomain, code: Int(EBUSY))))
+        XCTAssertFalse(SharedState.shouldClearRestrictions(for: NSError(domain: NSPOSIXErrorDomain, code: Int(EINTR))))
+        XCTAssertTrue(SharedState.shouldClearRestrictions(for: SharedState.StorageError.invalidRuntime))
+        XCTAssertTrue(SharedState.shouldClearRestrictions(for: SharedState.StorageError.invalidRules))
+        XCTAssertTrue(SharedState.shouldClearRestrictions(for: DecodingError.dataCorrupted(.init(codingPath: [], debugDescription: "corrupt"))))
+
+        var clearedCount = 0
+        SharedState.handleExtensionRuntimeError(SharedState.StorageError.unavailable) { clearedCount += 1 }
+        XCTAssertEqual(clearedCount, 0)
+        SharedState.handleExtensionRuntimeError(SharedState.StorageError.invalidRuntime) { clearedCount += 1 }
+        XCTAssertEqual(clearedCount, 1)
+
+        // With runtime.lock held externally, extension handlers must preserve persisted runtime state and metadata.
+        var rule = sampleRule(mode: .anywhere)
+        rule.kind = .dailyLimit
+        rule.dailyLimitMinutes = 30
+        rule.lockMode = .deepLock
+        rule.days = RestrictionPolicy.everyDay
+        let entry = try SharedState.enableRule(rule)
+        SharedState.setShieldMetadata(lockMode: .deepLock, endsAt: Date.now.addingTimeInterval(3600), kind: "dailyLimit")
+        let url = try XCTUnwrap(SharedState.runtimeURL)
+        let beforeBytes = try Data(contentsOf: url)
+        let lockPath = url.deletingLastPathComponent().appendingPathComponent("runtime.lock").path
+        let descriptor = open(lockPath, O_RDWR)
+        XCTAssertGreaterThanOrEqual(descriptor, 0)
+        defer {
+            flock(descriptor, LOCK_UN)
+            close(descriptor)
+            try? SharedState.disableRule(rule.id)
+        }
+        XCTAssertEqual(flock(descriptor, LOCK_EX | LOCK_NB), 0)
+
+        SharedState.handleDailySlotIntervalStart(slot: entry.slot)
+        SharedState.handleDailyThresholdEvent(slot: entry.slot, quarter: nil)
+        SharedState.reconcileRestrictions(intervalEnded: true, endedSlot: entry.slot)
+
+        XCTAssertEqual(try Data(contentsOf: url), beforeBytes)
+        XCTAssertEqual(SharedState.defaults.string(forKey: SharedState.activeLockModeKey), FocusLockMode.deepLock.rawValue)
+    }
+
+    func testAutoStartBoundaryPlusMinusSixtySeconds() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try XCTUnwrap(TimeZone(identifier: "UTC"))
+        func utc(_ hour: Int, _ minute: Int, _ second: Int) throws -> Date {
+            try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: 6, day: 15, hour: hour, minute: minute, second: second)))
+        }
+
+        var rule = sampleRule(mode: .anywhere)
+        rule.startMinutes = 9 * 60
+        rule.endMinutes = 10 * 60
+        rule.days = RestrictionPolicy.everyDay
+        rule.autoStart = true
+        rule.lockMode = .flexible
+        _ = try SharedState.enableRule(rule)
+        defer { try? SharedState.deactivate() }
+
+        // start - 60s: inactive, no shield.
+        SharedState.reconcileRestrictions(at: try utc(8, 59, 0), calendar: calendar)
+        var runtime = try XCTUnwrap(SharedState.activeRules.first { $0.rule.id == rule.id })
+        XCTAssertFalse(runtime.shouldShield(at: try utc(8, 59, 0), hasSelection: true, calendar: calendar))
+        XCTAssertNil(runtime.focusOccurrenceStart)
+
+        // start + 60s: active, shields automatically, occurrence recorded.
+        SharedState.reconcileRestrictions(at: try utc(9, 1, 0), calendar: calendar)
+        runtime = try XCTUnwrap(SharedState.activeRules.first { $0.rule.id == rule.id })
+        XCTAssertTrue(runtime.shouldShield(at: try utc(9, 1, 0), hasSelection: true, calendar: calendar))
+        XCTAssertNotNil(runtime.focusOccurrenceStart)
+
+        // end - 61s with intervalEnded=true: still >60s before end, stays active without early safety release.
+        SharedState.reconcileRestrictions(intervalEnded: true, endedSlot: runtime.slot, at: try utc(9, 58, 59), calendar: calendar)
+        runtime = try XCTUnwrap(SharedState.activeRules.first { $0.rule.id == rule.id })
+        XCTAssertNil(runtime.safetyReleaseUntil)
+        XCTAssertTrue(runtime.shouldShield(at: try utc(9, 58, 59), hasSelection: true, calendar: calendar))
+
+        // end - 60s with intervalEnded=true: coalesced early callback releases shield until scheduled end.
+        SharedState.reconcileRestrictions(intervalEnded: true, endedSlot: runtime.slot, at: try utc(9, 59, 0), calendar: calendar)
+        runtime = try XCTUnwrap(SharedState.activeRules.first { $0.rule.id == rule.id })
+        XCTAssertNil(runtime.focusOccurrenceStart)
+        XCTAssertEqual(runtime.safetyReleaseUntil, try utc(10, 0, 0))
+        XCTAssertFalse(runtime.shouldShield(at: try utc(9, 59, 30), hasSelection: true, calendar: calendar))
+
+        // end and end + 60s: inactive, no shield.
+        SharedState.reconcileRestrictions(at: try utc(10, 0, 0), calendar: calendar)
+        runtime = try XCTUnwrap(SharedState.activeRules.first { $0.rule.id == rule.id })
+        XCTAssertFalse(runtime.shouldShield(at: try utc(10, 0, 0), hasSelection: true, calendar: calendar))
+        SharedState.reconcileRestrictions(at: try utc(10, 1, 0), calendar: calendar)
+        runtime = try XCTUnwrap(SharedState.activeRules.first { $0.rule.id == rule.id })
+        XCTAssertFalse(runtime.shouldShield(at: try utc(10, 1, 0), hasSelection: true, calendar: calendar))
+    }
+
+    func testFocusStatsStoreRecentSummary14Days() throws {
+        let suiteName = "com.exchip.roomdns.stats14.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try XCTUnwrap(TimeZone(identifier: "UTC"))
+        let now = try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: 6, day: 20, hour: 12)))
+        let day13Ago = try XCTUnwrap(calendar.date(byAdding: .day, value: -13, to: now))
+        let day14Ago = try XCTUnwrap(calendar.date(byAdding: .day, value: -14, to: now))
+
+        FocusStatsStore.recordCompletedSession(sessionKey: "s1", minutes: 25, endedAt: now, calendar: calendar, defaults: defaults)
+        FocusStatsStore.recordCompletedSession(sessionKey: "s2", minutes: 50, endedAt: day13Ago, calendar: calendar, defaults: defaults)
+        FocusStatsStore.recordCompletedSession(sessionKey: "s3", minutes: 90, endedAt: day14Ago, calendar: calendar, defaults: defaults)
+
+        let summary = FocusStatsStore.recentSummary(days: 14, at: now, calendar: calendar, defaults: defaults)
+        XCTAssertEqual(summary.minutes, 75)
+        XCTAssertEqual(summary.sessions, 2)
     }
 #endif
 }

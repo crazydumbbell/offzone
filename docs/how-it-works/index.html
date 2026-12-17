@@ -25,7 +25,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Offzone app screens showing focus rules, pause screen, and Nook Cat mascot">
 <meta property="article:published_time" content="2026-11-30">
-<meta property="article:modified_time" content="2026-12-03">
+<meta property="article:modified_time" content="2026-12-18">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="How Offzone Works — Multi-Rule Limits, Places &amp; Pomodoro">
 <meta name="twitter:description" content="Technical and workflow breakdown of Offzone 3.0 on iOS 18+ and Android 8.0+.">
@@ -64,7 +64,7 @@
       "@id": "https://offzone.app/#software",
       "name": "Offzone: App Blocker & Focus",
       "operatingSystem": "iOS 18.0 or later, Android 8.0 or later",
-      "softwareVersion": "3.0.0",
+      "softwareVersion": "3.0.1",
       "applicationCategory": "ProductivityApplication",
       "url": "https://offzone.app/"
     },
@@ -76,7 +76,7 @@
       "image": "https://offzone.app/assets/og-card.png",
       "inLanguage": "en",
       "datePublished": "2026-11-30",
-      "dateModified": "2026-12-03",
+      "dateModified": "2026-12-18",
       "mainEntityOfPage": "https://offzone.app/how-it-works/",
       "author": { "@id": "https://offzone.app/#organization" },
       "publisher": { "@id": "https://offzone.app/#organization" },
@@ -124,10 +124,10 @@
       <li aria-current="page">How it works</li>
     </ol>
   </nav>
-  <p class="kicker">Product Architecture · Offzone 3.0</p>
+  <p class="kicker">Product Architecture · Offzone 3.0.1</p>
   <h1>How Offzone Works</h1>
-  <p class="meta">Updated <time datetime="2026-12-03">December 3, 2026</time> · Covers Offzone 3.0.0 on iOS 18+ and Android 8.0+</p>
-  <p class="lead-answer">Offzone 3.0 splits blocking into three tabs—Focus, Rules, and Insights—and enforces restrictions through native OS controls instead of a local VPN. Every install starts with 14 days free with no card, supporting concurrent rules, daily app time limits, Pomodoro cycles, optional 150 m place zones, and free emergency Restore access.</p>
+  <p class="meta">Updated <time datetime="2026-12-18">December 18, 2026</time> · Covers Offzone 3.0.1 on iOS 18+ and Android 8.0+</p>
+  <p class="lead-answer">Offzone organizes blocking into three tabs &mdash; Focus, Rules, and Insights &mdash; and enforces limits through native OS controls instead of a local VPN. Every install includes 14 days of full access with no card, followed by a permanent free tier (1 Flexible rule, 25-minute timer, free Restore access) or Offzone Pro for Deep Lock, 45s delay, up to 10 concurrent rules, Pomodoro cycles, and optional 150 m places.</p>
 
   <section class="card-section" id="two-step-rules">
     <h2>How does a two-step blocking rule work in Offzone?</h2>
@@ -181,21 +181,21 @@
 
   <section class="card-section" id="place-zones">
     <h2>How do optional 150 m place zones work without auto-locking?</h2>
-    <p class="guide-answer">An optional 150 m place zone links a blocking rule to a library, studio, or office without ever locking your phone automatically when you walk past the door. You always confirm by tapping Start focus inside your scheduled hours.</p>
+    <p class="guide-answer">Place triggers stay off by default so new rules take seconds to set up. When you add an optional 150 m place zone (Offzone Pro / Days 1–14), it links a rule to a library, studio, or office without ever locking your phone automatically on arrival &mdash; you still confirm by tapping Start focus inside your scheduled hours.</p>
     <p>GPS boundaries at 150 meters are approximate, shift indoors, and cannot distinguish individual rooms inside one building. Legacy NFC tags from older builds are retired on iOS and Android. On Android, explicit place monitoring runs as a foreground service with a persistent notification and stops when you tap Restore access; OpenStreetMap tiles load only if you tap Show map (manual coordinate entry avoids external requests).</p>
     <p>Read the field guide: <a href="../blog/location-based-app-blocker-guide/">Location-Based App Blocking: How 150 m Zones Actually Work</a>.</p>
   </section>
 
   <section class="card-section" id="ios-vs-android">
-    <h2>iOS vs Android technical specifications (v3.0.0)</h2>
+    <h2>iOS vs Android technical specifications (v3.0.1)</h2>
     <p class="guide-answer">Offzone builds natively on SwiftUI + Apple Screen Time for iOS 18+ and Kotlin/Compose + Android AccessibilityService / UsageStatsManager for Android 8.0+.</p>
     <div class="table-wrap">
       <table>
         <thead>
           <tr>
             <th scope="col">Capability</th>
-            <th scope="col">iOS (App Store · v3.0.0)</th>
-            <th scope="col">Android (Google Play · v3.0.0)</th>
+            <th scope="col">iOS (App Store · v3.0.1)</th>
+            <th scope="col">Android (Google Play · v3.0.1)</th>
           </tr>
         </thead>
         <tbody>
@@ -252,7 +252,7 @@
   <section class="card-section" id="insights-and-journal">
     <h2>How do local 7-day insights, weekly plans, and emergency recovery work?</h2>
     <p class="guide-answer">The Insights tab compiles completed sessions into a local 7-day focus bar chart, completion rate, focus streak, weekly plan intention, and short daily reflections. Every record lives in protected local storage excluded from device and cloud backups.</p>
-    <p>Writing a weekly plan never alters or triggers blocking rules behind your back. Even if you decide not to subscribe after the 14-day starter window, you retain permanent access to read, export, and delete saved journal notes (plus local JSON import on Android), and emergency Restore access stays free. Compare plans on <a href="../pricing/">Pricing</a> or inspect how Offzone stacks up in <a href="../alternatives/">App Blocker Comparisons</a>.</p>
+    <p>Writing a weekly plan never alters or triggers blocking rules behind your back. After the 14-day starter window, you still keep 1 active Flexible rule, a 25-minute timer, 7-day summary view, permanent read/export/delete access to saved journal notes (plus local JSON import on Android), and free emergency Restore access. Compare plans on <a href="../pricing/">Pricing</a> or inspect how Offzone stacks up in <a href="../alternatives/">App Blocker Comparisons</a>.</p>
     <div class="cta-row">
       <a class="btn primary" href="https://apps.apple.com/us/app/offzone-app-blocker-focus/id6809377856">Download for iOS</a>
       <a class="btn" href="https://play.google.com/store/apps/details?id=com.exchip.roomdns">Get on Android</a>
@@ -263,7 +263,7 @@
 
 <footer class="sub-footer">
   <div class="foot-inner">
-    <span>Offzone · Updated <time datetime="2026-12-03">December 3, 2026</time></span>
+    <span>Offzone · Updated <time datetime="2026-12-18">December 18, 2026</time></span>
     <nav class="foot-links" aria-label="Footer links">
       <a href="../">Home</a>
       <a href="./" aria-current="page">How it works</a>

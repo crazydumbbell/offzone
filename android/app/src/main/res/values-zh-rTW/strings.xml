@@ -108,4 +108,8 @@
     <string name="android_usage_fallback_hint">正在即時追蹤。授予使用情況存取權限即可讀取今日完整時長。</string>
     <string name="android_usage_allow_cta">允許使用情況存取</string>
     <string name="android_usage_granted">使用情況存取已開啟</string>
+    <string name="access_partially_restored">已解除其他工作階段，深度鎖定仍維持啟用。</string>
+    <string name="lock_mode_sheet_title">選擇鎖定強度</string>
+    <string name="place_pro_hint">150 公尺地點條件為 Pro 功能。</string>
+    <string name="free_basics_rule_limit">免費基礎版最多啟用 1 條彈性規則。</string>
 </resources>

@@ -12,7 +12,7 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class RuleRuntimeTest {
-    @Test fun reconnectNeverResumesFocusAndKeepsInterruptionOrErrorVisible() {
+    @Test fun reconnectPreservesActiveFocusAndFailsOpenOnStorageError() {
         assumeTrue(Build.MODEL.contains("sdk") || Build.FINGERPRINT.contains("generic"))
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         instrumentation.runOnMainSync {
@@ -22,17 +22,19 @@ class RuleRuntimeTest {
                 FocusController.stop()
                 FocusController.connect()
                 assertEquals(R.string.engine_reconnected, FocusController.state.value.message)
-                assertTrue(FocusController.start(setOf(instrumentation.context.packageName), 15))
+                assertTrue(FocusController.start(setOf(instrumentation.context.packageName), 15, lockMode = FocusLockMode.DEEP_LOCK))
+                // Reconnect or transient service unbind/disconnect must preserve unexpired Deep Lock.
+                FocusController.disconnect()
+                assertFalse(FocusController.state.value.connected)
+                assertNull(FocusController.blockingMatchFor(instrumentation.context.packageName))
                 FocusController.connect()
-                assertNull(FocusController.state.value.session)
-                assertFalse(FocusController.state.value.monitoringPlace)
-                assertEquals(R.string.service_stopped, FocusController.state.value.message)
+                assertNotNull(FocusController.state.value.session)
+                assertEquals(FocusLockMode.DEEP_LOCK, FocusController.state.value.session?.lockMode)
+                assertEquals(R.string.engine_reconnected, FocusController.state.value.message)
                 FocusController.stop(R.string.engine_storage_error)
                 FocusController.connect()
+                assertNull(FocusController.state.value.session)
                 assertEquals(R.string.engine_storage_error, FocusController.state.value.message)
-                FocusController.disconnect()
-                FocusController.connect()
-                assertEquals(R.string.service_stopped, FocusController.state.value.message)
             } finally {
                 FocusController.stop()
                 if (!wasConnected) FocusController.disconnect()

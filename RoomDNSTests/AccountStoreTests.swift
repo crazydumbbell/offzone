@@ -178,10 +178,62 @@ final class AccountStoreTests: XCTestCase {
         XCTAssertFalse(AccountViewPolicy.showsRestorePurchases(needsEmailVerification: true, offersEnabled: true, purchasesConfigured: true))
         XCTAssertFalse(AccountViewPolicy.showsRestorePurchases(needsEmailVerification: false, offersEnabled: false, purchasesConfigured: false))
 
-        // Paywall Account sheet auto-dismisses only when opened specifically for sign-in/manage flow.
-        XCTAssertTrue(AccountViewPolicy.shouldAutoDismissAccountSheet(canMakeStorePurchase: true, startedInManage: true))
-        XCTAssertFalse(AccountViewPolicy.shouldAutoDismissAccountSheet(canMakeStorePurchase: true, startedInManage: false))
-        XCTAssertFalse(AccountViewPolicy.shouldAutoDismissAccountSheet(canMakeStorePurchase: false, startedInManage: true))
+        // Paywall Account sheet auto-dismisses only when Pro access is confirmed in the sign-in/manage flow.
+        XCTAssertTrue(AccountViewPolicy.shouldAutoDismissAccountSheet(hasProAccess: true, startedInManage: true))
+        XCTAssertFalse(AccountViewPolicy.shouldAutoDismissAccountSheet(hasProAccess: true, startedInManage: false))
+        XCTAssertFalse(AccountViewPolicy.shouldAutoDismissAccountSheet(hasProAccess: false, startedInManage: true))
+
+        XCTAssertFalse(AccountViewPolicy.showsSignInOutcomeBanner(.none))
+        XCTAssertTrue(AccountViewPolicy.showsSignInOutcomeBanner(.checking))
+        XCTAssertTrue(AccountViewPolicy.showsSignInOutcomeBanner(.proRestored))
+        XCTAssertTrue(AccountViewPolicy.showsSignInOutcomeBanner(.signedInNoPro(email: "a@example.com")))
+        XCTAssertTrue(AccountViewPolicy.showsSignInOutcomeBanner(.error("Network error.")))
+    }
+
+    @MainActor
+    func testThreeBranchSignInOutcomeContract() {
+        XCTAssertEqual(
+            AccountStore.resolveSignInOutcome(
+                isSignedIn: true, needsEmailVerification: false, hasProAccess: true,
+                email: "pro@example.com", accountName: "Pro", errorMessage: nil, isChecking: false
+            ),
+            .proRestored
+        )
+        XCTAssertEqual(
+            AccountStore.resolveSignInOutcome(
+                isSignedIn: true, needsEmailVerification: false, hasProAccess: false,
+                email: "free@example.com", accountName: "Free", errorMessage: nil, isChecking: false
+            ),
+            .signedInNoPro(email: "free@example.com")
+        )
+        XCTAssertEqual(
+            AccountStore.resolveSignInOutcome(
+                isSignedIn: true, needsEmailVerification: false, hasProAccess: false,
+                email: "free@example.com", accountName: "Free", errorMessage: "Network error.", isChecking: false
+            ),
+            .error("Network error.")
+        )
+        XCTAssertEqual(
+            AccountStore.resolveSignInOutcome(
+                isSignedIn: true, needsEmailVerification: false, hasProAccess: false,
+                email: "free@example.com", accountName: "Free", errorMessage: nil, isChecking: true
+            ),
+            .checking
+        )
+        XCTAssertEqual(
+            AccountStore.resolveSignInOutcome(
+                isSignedIn: true, needsEmailVerification: true, hasProAccess: false,
+                email: "new@example.com", accountName: "New", errorMessage: nil, isChecking: false
+            ),
+            .none
+        )
+        XCTAssertEqual(
+            AccountStore.resolveSignInOutcome(
+                isSignedIn: false, needsEmailVerification: false, hasProAccess: false,
+                email: "", accountName: "", errorMessage: nil, isChecking: false
+            ),
+            .none
+        )
     }
 
     @MainActor

@@ -1,6 +1,8 @@
 # Offzone Product Orchestrator
 
-Strategy revision: **G1** · Updated: **2026-09-06**
+Strategy revision: **G1** · Updated: **2026-12-18**
+
+> **v3.0.1 (build 16) P2 기준 동기화**: 웹(`docs/`), 10개 로케일 ASO(`store/aso/`), 메타데이터(`APP_METADATA.json`), 제품·디자인·모션 기준(`PRODUCT.md`, `DESIGN.md`, `MOTION.md`)을 **14일 무카드 전체 체험 + Day 15+ 영구 무료 바닥선(자유 해제 규칙 1개·25분 타이머·무료 복구) + Offzone Pro(Deep Lock·45초 대기·10슬롯·뽀모도로·150m 장소·회고 작성 · $4.99/월·$29.99/년·$39.99 평생권)** 및 **GPS 기본 OFF** 기준으로 정렬했다. 전수 감사(BG-1~BG-6)에서 확정된 영구 버그 방지 규칙은 [BUG_PREVENTION_RULES.md](BUG_PREVENTION_RULES.md)와 `tools/check_bug_prevention.py`로 자동 검증한다. `APP_GRAPH.json` 최종 지문 해시는 P2-A/P2-B 병합 후 오케스트레이터가 일괄 갱신한다.
 
 ## 공통 제품 기준
 

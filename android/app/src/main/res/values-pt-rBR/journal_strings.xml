@@ -34,9 +34,13 @@
     <string name="goal_rest">Descanso</string>
     <string name="goal_presence">Presença</string>
     <string name="goal_personal">Tempo pessoal</string>
-    <string name="onboarding_title">Abra espaço para o que importa.</string>
-    <string name="onboarding_detail">Escolha quando e onde bloquear distrações.</string>
+    <string name="onboarding_title">Pare de tocar em «Ignorar limite».</string>
+    <string name="onboarding_detail">Bloqueador Deep Lock e Pomodoro — sem VPN, 14 dias grátis sem cartão.</string>
     <string name="onboarding_start">Começar</string>
     <string name="onboarding_continue">Continuar</string>
     <string name="nook_description">Nook Cat, seu companheiro de foco</string>
+    <string name="onboarding_chip_deep_lock">Deep Lock</string>
+    <string name="onboarding_chip_no_vpn">Sem VPN · Pomodoro</string>
+    <string name="onboarding_chip_free_trial">14 dias grátis · Sem cartão</string>
+    <string name="nook_tap_hint">Toque em Nook para cumprimentar</string>
 </resources>

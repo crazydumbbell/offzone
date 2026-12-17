@@ -3,9 +3,9 @@
     <string name="pro_headline_rest">Faites de la place pour des soirées apaisées.</string>
     <string name="pro_headline_presence">Faites de la place pour l’instant présent.</string>
     <string name="pro_headline_personal">Faites de la place pour vous.</string>
-    <string name="pro_benefit_plan">Règles de concentration par horaire et lieu optionnel de 150 m.</string>
-    <string name="pro_benefit_journal">Concentration rapide de 15, 25 ou 50 min à tout moment.</string>
-    <string name="pro_benefit_review">Plans hebdomadaires et réflexions quotidiennes stockés uniquement sur votre appareil.</string>
+    <string name="pro_benefit_plan">Deep Lock avec protection contre la désinstallation et pause de 45 s.</string>
+    <string name="pro_benefit_journal">Jusqu’à 10 règles simultanées sans VPN, limites par jour, 15/25/50/90 min et Pomodoro.</string>
+    <string name="pro_benefit_review">Un compte iOS et Android, option à vie et réflexions locales.</string>
     <string name="pro_tomorrow">Demain</string>
     <plurals name="pro_days">
         <item quantity="one">%d jour</item>

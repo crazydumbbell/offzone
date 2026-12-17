@@ -1,28 +1,33 @@
-# Google Play Store ASO / SEO Listings (10 Locales)
+# Google Play Store ASO / SEO Listings (10 Locales · Offzone 3.0.1)
 
 ## `en-US`
 
 - **App Name (28/30)**: `Offzone: App Blocker & Focus`
-- **Short Description (78/80)**: Deep Lock & 45s delay app blocker. 14 days free, 90m timer, streak & lifetime.
-- **Release Notes (178/500)**: Added three Focus Lock modes (Deep Lock, 45s delay, Flexible), 90-minute Quick focus, live progress bars, local focus streak stats, and place trigger ON by default for new rules.
+- **Short Description (80/80)**: Deep Lock & Pomodoro blocker. No VPN, 14d full access, free forever or Lifetime.
+- **Release Notes (212/500)**: Offzone 3.0.1 fixes Android startup initialization, hardens sign-in and trial expiry, adds the permanent Day 15+ free tier (1 Flexible rule, 25-min timer, free Restore access), and defaults place triggers to OFF.
 
-### Full Description (2140/4000)
+### Full Description (3186/4000)
 
-Start with 14 days free from first launch — no sign-in or card upfront. Block distracting apps and limit screen time with Deep Lock, a 45-second breathing delay, optional 150 m place zones, Quick focus timers, and private daily reflections.
+Stop tapping "Ignore Limit" when focus matters. Offzone pairs Deep Lock, VPN-free daily app limits, and Pomodoro cycles across iOS and Android — without a local VPN or a $99/year subscription trap.
+
+Start with 14 days of full access from first launch with no sign-in or card. From day 15 onward, keep 1 active Flexible rule, a 25-minute focus timer, and emergency Restore access free forever, or unlock Offzone Pro (Monthly, Annual, or one-time Lifetime across iOS and Android).
 
 What you can do
-• Choose your Focus Lock strength: Deep Lock (hides early unlock and edits until the session ends), 45s delay (breathing cooldown before unlocking), or Flexible.
-• Step 1: pick installed apps with real icons and live selection counts. Step 2: set your time window, weekdays, and an optional 150 m map zone.
-• Tap Start focus during your scheduled window (and inside your saved 150 m zone if added), or run a 15, 25, 50, or 90 minute Quick focus timer anywhere for deep work, study, or Pomodoro routines.
-• Track today's focus minutes, focus streaks, weekly plans, and daily reflections locally on your device.
-• Free emergency recovery remains available on permission errors or if a plan ends.
+• Deep Lock & 45s breathing delay: hide early unlock and edits until the session ends, add a calm 45-second pause before unlocking, or choose Flexible.
+• Stack up to 10 concurrent rules: combine weekday schedules, daily app limits, and optional 150 m place zones. Overlapping rules merge blocked apps and enforce the strictest lock mode.
+• Daily app limits without a local VPN: cap distracting apps per day locally using optional Android Usage Access — work VPNs and private DNS stay untouched.
+• Pomodoro cycles & single timers: run 25/5, 50/10, or 90/15 Focus/Break cycles or 15, 25, 50, and 90 minute single blocks on the Focus tab.
+• One-tap smart templates: start quickly with Deep Work, Sleep Shield, Social 30m Limit, or Study Zone in Rules. Place triggers stay off by default so setup takes seconds.
+• Private 7-day insights & journal: review focus minutes, completion rate, streaks, daily budgets, weekly plans, and daily reflections stored locally on your phone.
+• Always-free emergency rescue: Restore access stays free on permission errors or plan expiry.
 
 Android permissions and disclosures
-• AccessibilityService API: Offzone uses Android AccessibilityService solely to detect when apps you selected open during a focus session you start and display the Offzone pause screen over them. Offzone uses app package names only, does not read screen contents, messages, passwords, or typed text, and does not change device settings without your action.
-• Location permission (optional): Used only when you add a 150 m zone to a rule. Radius detection is approximate and does not identify individual rooms. Arrival never starts blocking automatically. Opening the place picker loads map tiles from OpenStreetMap.
+• AccessibilityService API: Offzone uses Android AccessibilityService solely to detect when selected apps open during active focus sessions or daily-limit rules, measure local fallback time when Usage Access is not granted, and display the Offzone pause screen. Offzone uses app package names only, never reads screen contents, messages, passwords, or typed text, and never changes device settings without your action.
+• Usage Access (optional): Sums daily app foreground time locally against your daily limits without a VPN. You can skip Usage Access and still use scheduled rules, 150 m zones, and Pomodoro timers.
+• Location permission (optional, off by default): Used only when you add a 150 m zone to a rule. Radius detection is approximate, never starts blocking on arrival alone, and opening the place picker loads OpenStreetMap tiles.
 
-Subscriptions & Lifetime
-Every new install includes 14 days of full free access from first launch. After 14 days, an Offzone account sign-in and Offzone Pro (monthly, annual, or one-time Lifetime) are required to continue activating rules, starting scheduled focus, launching Quick focus, and writing weekly plans or daily reflections. Subscriptions bill through Google Play and renew automatically until cancelled in Google Play Settings; Lifetime is a one-time purchase with no renewal.
+Free tier, Subscriptions & Lifetime
+Every install includes 14 days of full access with no sign-in or card. From day 15 onward without Pro, you keep 1 active Flexible rule (schedule or daily limit), a 25-minute single timer, 7-day summary view, saved journal read/export/delete, and emergency Restore access free forever. Offzone Pro ($4.99/mo, $29.99/yr, or $39.99 one-time Lifetime; local currency shown in Google Play) requires an Offzone account and unlocks Deep Lock, 45s delay, up to 10 concurrent rules, Pomodoro cycles, optional 150 m places, and journal writing across iOS and Android. Subscriptions renew via Google Play until cancelled; Lifetime is a one-time purchase with no renewal.
 
 Privacy Policy: https://offzone.app/privacy/
 
@@ -31,26 +36,31 @@ Privacy Policy: https://offzone.app/privacy/
 ## `ko-KR`
 
 - **App Name (22/30)**: `Offzone: 앱 차단 · 집중 타이머`
-- **Short Description (51/80)**: 첫 실행 14일 무료. 완전 잠금·45초 대기 앱 차단, 90분 집중 타이머와 평생 이용권.
-- **Release Notes (101/500)**: 잠금 강도 3단계(완전 잠금·45초 대기·자유 해제), 바로 집중 90분 옵션, 실시간 진행률 바, 기기 내 집중 시간·연속 기록 표시, 새 규칙 장소 옵션 기본 켜짐을 추가했어요.
+- **Short Description (47/80)**: VPN 없는 완전 잠금·뽀모도로. 14일 전체 무료, 영구 무료 기본 기능, 평생권.
+- **Release Notes (105/500)**: Offzone 3.0.1은 실행 초기화·로그인·만료 처리를 안정화하고, 15일 차 이후 영구 무료 기본 기능(자유 해제 규칙 1개·25분 타이머·무료 복구)과 장소 기본 꺼짐을 반영했어요.
 
-### Full Description (1142/4000)
+### Full Description (1712/4000)
 
-첫 실행부터 14일 무료, 로그인이나 결제 없이 바로 시작해요. 완전 잠금과 45초 호흡 대기, 일정·선택형 150m 장소 차단, 15·25·50·90분 바로 집중 타이머, 기기 내 집중 기록과 회고로 스마트폰 사용 습관을 지켜 보세요.
+앱 제한을 자꾸 스스로 풀게 된다면, 연 10만 원 구독 함정과 VPN 충돌 없이 완전 잠금과 뽀모도로를 한 번에 써 보세요.
+
+첫 실행부터 14일간 로그인·카드 없이 모든 기능을 이용할 수 있어요. 15일 차부터도 규칙 1개(자유 해제)·25분 타이머·무료 비상 복구는 영구 무료로 유지되며, 완전 잠금·45초 대기·최대 10개 동시 규칙·뽀모도로·150m 장소·회고 작성은 Offzone Pro(월간·연간 또는 iOS·Android 통합 1회 평생권)로 열려요.
 
 주요 기능
-• 잠금 강도 3단계 선택: 완전 잠금(세션이 끝날 때까지 조기 해제·편집 숨김), 45초 대기(호흡 카운트다운 후 해제), 자유 해제.
-• 1단계에서 앱 아이콘과 실시간 선택 수를 보며 가릴 앱을 고르고, 2단계에서 요일·시간표와 선택형 150m 지도 구역을 설정해요.
-• 정한 일정 안에서(장소를 넣었다면 150m 구역 안에서) 직접 집중 시작을 눌러 차단을 켜요. 장소 없이 어디서나 15·25·50·90분 바로 집중 타이머로 공부나 뽀모도로 루틴을 이어 갈 수 있어요.
-• 오늘의 집중 시간, 연속 기록(스트릭), 주간 계획과 일간 회고를 기기에만 안전하게 저장해요.
-• 권한 오류나 구독 만료 시 비상 복구는 언제든 무료로 유지돼요.
+• 완전 잠금과 45초 호흡 대기: 세션 종료 전 중도 해제·편집을 숨기는 완전 잠금, 45초 호흡 카운트다운, 자유 해제 중 고를 수 있어요.
+• 최대 10개 동시 규칙 병합: 시간표, 하루 앱 제한, 선택형 150m 장소 규칙을 함께 켜면 차단 앱을 합치고 가장 강한 잠금(완전 잠금 > 45초 대기 > 자유 해제)이 적용돼요.
+• VPN 없는 하루 앱 제한: 로컬 VPN 없이 선택형 사용정보 접근 권한으로 하루 앱 사용 한도를 기기 안에서만 계산해요. 회사 VPN이나 사설 DNS 설정이 끊기지 않아요.
+• 뽀모도로 인터벌과 단일 타이머: 집중 탭에서 25/5, 50/10, 90/15분 집중·휴식 사이클이나 15·25·50·90분 단일 집중을 바로 켜요.
+• 1탭 추천 템플릿: 규칙 탭에서 딥 워크, 수면 보호, SNS 하루 30분, 스터디 존으로 바로 시작해요. 장소 옵션은 기본 꺼짐이라 설정이 간편해요.
+• 기기 내 7일 기록과 회고: 최근 7일 집중 시간, 완료율, 연속 기록, 하루 한도 진행률, 주간 계획과 일간 회고를 기기에만 저장해요.
+• 상시 무료 비상 복구: 권한 오류나 플랜 만료 시에도 비상 해제는 항상 무료예요.
 
 권한 및 서비스 고지
-• AccessibilityService API: Offzone은 사용자가 직접 시작한 집중 세션 동안 고른 앱이 열리면 차단 화면을 띄우는 데만 Android AccessibilityService를 사용해요. 앱 패키지 이름만 확인하며 화면 내용, 메시지, 비밀번호, 키 입력은 읽거나 수집하지 않아요. 사용자 조작 없이 기기 설정을 바꾸지도 않아요.
-• 위치 권한(선택): 150m 장소 조건을 추가한 규칙에서만 사용해요. 반경 150m 감지는 대략적인 범위이며 실내 방 단위로는 구분하지 않아요. 장소에 도착해도 차단이 자동으로 시작되지 않으며 지도 선택 화면을 열면 OpenStreetMap 지도를 불러와요.
+• AccessibilityService API: Offzone은 활성 집중 세션이나 하루 제한 규칙이 켜진 동안 고른 앱이 열리면 차단 화면을 띄우거나 사용정보 권한이 없을 때 활성 사용 시간을 보조 계산하는 데만 Android AccessibilityService를 사용해요. 앱 패키지 이름만 확인하며 화면 내용, 메시지, 비밀번호, 키 입력은 읽거나 수집하지 않아요. 사용자 조작 없이 기기 설정을 바꾸지도 않아요.
+• 사용정보 접근 권한(선택): 로컬 VPN 없이 기기 안에서 하루 앱 사용 시간을 합산할 때만 써요. 허용하지 않아도 시간표·150m 장소·뽀모도로 차단은 정상 동작해요.
+• 위치 권한(선택·기본 꺼짐): 150m 장소 조건을 직접 추가한 규칙에서만 사용해요. 반경 감지는 대략적이며 도착만으로 차단이 자동 시작되지 않고, 지도 선택 화면을 열면 OpenStreetMap 지도를 불러와요.
 
-구독 및 평생 이용권 안내
-첫 실행부터 14일 동안 무료로 모든 기능을 이용할 수 있어요. 14일 뒤 계속 규칙을 활성화하고 예정 집중·바로 집중·주간 계획·일간 회고를 쓰려면 Offzone 계정 로그인과 Offzone Pro(월간·연간 구독 또는 1회 결제 평생 이용권)가 필요해요. 구독은 Google Play로 청구되고 Google Play 설정에서 해지하기 전까지 자동 갱신되며, 평생 이용권은 자동 갱신 없는 1회 결제예요.
+영구 무료, 구독 및 평생 이용권 안내
+신규 설치 시 14일 동안 카드 없이 모든 기능을 이용할 수 있어요. 15일 차 이후 구독하지 않아도 활성 규칙 1개(시간표 또는 하루 제한, 자유 해제), 25분 단일 타이머, 7일 요약 조회, 기존 회고 열람·내보내기·삭제, 비상 복구는 영구 무료로 유지돼요. 완전 잠금, 45초 대기, 최대 10개 동시 규칙, 뽀모도로, 150m 장소, 새 회고 작성은 Offzone 계정 로그인과 Offzone Pro(월간·연간 또는 iOS·Android 통합 평생권)로 열려요. 구독은 Google Play에서 해지하기 전까지 자동 갱신되며, 평생 이용권은 자동 갱신 없는 1회 결제예요.
 
 개인정보 처리방침: https://offzone.app/privacy/
 
@@ -59,26 +69,31 @@ Privacy Policy: https://offzone.app/privacy/
 ## `ja-JP`
 
 - **App Name (21/30)**: `Offzone: アプリ制限・集中タイマー`
-- **Short Description (43/80)**: 初回14日無料。完全ロック・45秒待機のアプリ制限、90分集中タイマーと買い切り対応。
-- **Release Notes (86/500)**: 3段階のロック強度（完全ロック・45秒待機・いつでも解除）、90分クイック集中、進捗バー、ローカル集中記録・連続日数、新規ルール作成時の場所トリガー初期オンを追加しました。
+- **Short Description (40/80)**: VPN不要の完全ロック＆ポモドーロ。14日全機能無料・永続無料枠・買い切り対応。
+- **Release Notes (101/500)**: Offzone 3.0.1ではAndroid起動時の初期化エラーとログイン・期限切れ処理を修正し、15日目以降の永続無料枠（通常ルール1件・25分タイマー・無料復元）と場所条件の初期オフに対応しました。
 
-### Full Description (1095/4000)
+### Full Description (1473/4000)
 
-初回起動から14日間は無料・事前登録なしですぐ試せます。完全ロック・45秒の深呼吸待機・いつでも解除の3段階ロック強度、スケジュールと任意の150 mの場所条件、15・25・50・90分のクイック集中タイマーでスマホ依存やスクリーンタイムを見直せます。
+制限を自分で解除してしまう習慣を見直しませんか。OffzoneはローカルVPNや高額な年額課金なしで、完全ロック・1日のアプリ上限・ポモドーロを一つにまとめた集中ブロッカーです。
+
+初回起動から14日間は登録やカード不要で全機能が使えます。15日目以降も1つの通常ルール・25分タイマー・緊急復元は永続無料のまま残り、完全ロック・45秒待機・最大10ルール同時実行・ポモドーロ・150m場所・日誌作成はOffzone Pro（月額・年額・iOS/Android共通の買い切り）で続けられます。
 
 主な機能
-• 3段階のロック強度：完全ロック（終了まで途中解除や編集を非表示）、45秒待機（深呼吸カウントダウン後に解除）、いつでも解除。
-• ステップ1でアプリアイコンとリアルタイムの選択件数を見ながらインストール済みアプリを選び、ステップ2で時間帯・曜日と任意の半径150 mの地図エリアを設定します。
-• スケジュール時間内（150 mエリアを設定した場合はそのエリア内）で手動で「集中を開始」します。場所を設定せず、どこでも15分・25分・50分・90分の「クイック集中」タイマーで勉強やポモドーロ習慣に活用できます。
-• 今日の集中時間、連続日数、週間計画と毎日のふりかえりを端末内のみに保存します。
-• 権限エラーやプラン終了時の緊急アクセス復元は常に無料です。
+• 完全ロックと45秒待機：終了まで途中解除や編集を隠す完全ロック、45秒の深呼吸カウントダウン、いつでも解除の3段階から選べます。
+• 最大10ルールの同時実行：スケジュール、1日の上限、任意の150mエリアを重ねて有効化。重複時は対象を統合し、最も強いロックが適用されます。
+• VPN不要の1日の利用上限：ローカルVPNを作らず、任意の使用状況へのアクセスで端末内のみで利用時間を集計。仕事用VPNや独自DNSに影響しません。
+• ポモドーロと単発タイマー：集中タブで25/5・50/10・90/15分のサイクル、または15・25・50・90分の単発タイマーを実行できます。
+• 1タップテンプレート：ディープワーク、おやすみガード、SNS 1日30分、スタディゾーンを搭載。場所条件は初期オフなので素早く設定できます。
+• 端末内保存の7日間記録と日誌：過去7日間の集中時間、達成率、連続日数、週間計画と毎日のふりかえりを端末内のみに保存します。
+• いつでも無料の緊急復元：権限エラーやプラン終了時も緊急アクセス復元は常に無料です。
 
 Androidの権限と開示事項
-• AccessibilityService API：OffzoneはAndroid AccessibilityServiceを、ユーザーが開始した集中セッション中に選択したアプリが開かれたことを検知し、一時停止画面を表示する目的でのみ使用します。アプリのパッケージ名のみを確認し、画面の内容、メッセージ、パスワード、入力文字は読み取りません。ユーザーの操作なしに端末設定を変更することもありません。
-• 位置情報権限（任意）：半径150 mのエリアを追加したルールでのみ使用します。半径検知はおおよその範囲であり、室内の部屋単位では識別しません。場所に到着しただけで自動的に制限が開始されることはありません。場所選択の地図を開くとOpenStreetMapの地図を読み込みます。
+• AccessibilityService API：OffzoneはAndroid AccessibilityServiceを、有効な集中セッションまたは1日の上限ルール中に選択したアプリが開かれたことを検知して一時停止画面を表示し、使用状況権限がない場合の補助計測を行う目的でのみ使用します。アプリのパッケージ名のみを確認し、画面内容、メッセージ、パスワード、入力文字は読み取りません。ユーザーの操作なしに端末設定を変更することもありません。
+• 使用状況へのアクセス（任意）：VPNを使わず端末内で1日の利用上限を集計するために使います。許可しなくてもスケジュール・150m場所・ポモドーロは動作します。
+• 位置情報権限（任意・初期オフ）：半径150mエリアを追加したルールでのみ使用します。検知はおおよその範囲で到着のみで自動制限せず、地図画面を開くとOpenStreetMapを読み込みます。
 
-サブスクリプションと買い切りプラン
-初回起動から14日間は全機能を無料で利用できます。14日後にルールの有効化、スケジュール集中、クイック集中、週間計画・毎日のふりかえりを継続するには、OffzoneアカウントでのログインとOffzone Pro（月額・年額サブスクリプション、または買い切りライフタイム）が必要です。サブスクリプションはGoogle Playを通じて請求され解約するまで自動更新されます。買い切りプランは自動更新のない1回払いとなります。
+無料枠・サブスクリプション・買い切りプラン
+初回14日間は全機能を無料で試せます。15日目以降に課金しない場合も、有効ルール1件（いつでも解除）、25分単発タイマー、7日間サマリー閲覧、保存済み日誌の閲覧・書き出し・削除、緊急復元は永続無料です。完全ロック、45秒待機、最大10ルール同時実行、ポモドーロ、150m場所、新規日誌作成はOffzoneアカウントとOffzone Pro（月額・年額・買い切り、iOS/Android共通）が必要です。サブスクリプションはGoogle Playを通じて請求され解約まで自動更新され、買い切りプランは自動更新のない1回払いです。
 
 プライバシーポリシー: https://offzone.app/privacy/
 
@@ -87,26 +102,31 @@ Androidの権限と開示事項
 ## `zh-CN`
 
 - **App Name (18/30)**: `Offzone: 应用屏蔽与专注计时`
-- **Short Description (42/80)**: 免费体验14天。深度锁定与45秒缓冲屏蔽应用，90分钟专注计时、连续打卡与终身买断。
-- **Release Notes (70/500)**: 新增 3 档锁定强度（深度锁定、45 秒缓冲、随时解除）、90 分钟快速专注、实时进度条、本地专注统计与连续天数，新建规则默认开启地点选项。
+- **Short Description (35/80)**: 免VPN深度锁定与番茄钟。14天全功能免费，永久免费基础版或终身买断。
+- **Release Notes (99/500)**: Offzone 3.0.1 修复了 Android 启动初始化问题并加固登录与到期流程，新增第 15 天起永久免费基础版（1 条随时解除规则、25 分钟计时、免费恢复），且新建规则默认关闭地点开关。
 
-### Full Description (884/4000)
+### Full Description (1272/4000)
 
-首次启动即享 14 天完整免费体验，无需提前登录或绑卡。支持深度锁定、45 秒呼吸缓冲与随时解除三档强度，按日程与可选 150 米地点屏蔽分心应用，内置 15/25/50/90 分钟快速专注计时器与本地专注统计。
+不想再随手关掉应用限制？Offzone 将深度锁定、免本地 VPN 每日应用限额与番茄钟循环合一，告别高价年费订阅与 VPN 冲突。
+
+首次启动即享 14 天完整免费体验，免登录、免绑卡。第 15 天起依然永久免费保留 1 条随时解除规则、25 分钟单次计时与紧急恢复访问；升级 Offzone Pro（月订、年订或跨 iOS/Android 一次性终身买断）可解锁深度锁定、45 秒呼吸缓冲、最多 10 条规则并行、番茄钟循环、可选 150 米地点与日记撰写。
 
 主要功能
-• 三档锁定强度：深度锁定（专注结束前隐藏提前解锁与规则编辑）、45 秒缓冲（呼吸倒计时后才可解锁）、随时解除。
-• 第一步从带真实图标与实时已选数量的已安装应用列表中勾选应用；第二步设置时间段、星期几与可选的 150 米地图地点范围。
-• 在计划时段内（添加了 150 米地点范围时，需位于该范围内）手动点击“开始专注”。无需地点设置，随时随地也能启动 15、25、50 或 90 分钟“快速专注”计时器，适合学习、备考与番茄钟自律。
-• 在本机设备上私密记录今日专注时长、连续专注天数、每周目标与每日回顾。
-• 遇到权限异常或订阅到期时，紧急恢复访问始终免费。
+• 深度锁定与 45 秒缓冲：深度锁定在结束前隐藏提前解锁与规则编辑；45 秒呼吸倒计时减少冲动解锁；也支持随时解除。
+• 最多 10 条规则并行：组合定时、每日限额与可选 150 米地点范围，重叠时段合并屏蔽对象并按最严锁定执行。
+• 免本地 VPN 每日限额：通过可选“使用情况访问权限”在本地累计每日应用时长，不建本地 VPN，不干扰公司 VPN 或自定义 DNS。
+• 番茄钟循环与单次计时：在“专注”页启动 25/5、50/10、90/15 分钟专注/休息循环，或 15、25、50、90 分钟单次专注。
+• 一键常用模板：快速套用“深度工作”“睡眠保护”“社交每日 30 分钟”与“学习区”。地点开关默认关闭，上手更快。
+• 本地 7 天统计与日记：专注时长、完成率、连续天数、每周目标与每日回顾全部保存在本机。
+• 永久免费紧急恢复：权限异常或到期时，紧急恢复访问始终免费。
 
 Android 权限与服务说明
-• AccessibilityService API：Offzone 仅在你手动开始的专注会话期间，使用 Android AccessibilityService 检测所选应用何时打开并在其上显示暂停界面。仅使用应用包名，不会读取屏幕内容、消息、密码或输入文字，也不会未经你操作更改设备设置。
-• 位置权限（可选）：仅在规则添加了 150 米地点范围时使用。约 150 米半径检测为大致范围，无法区分室内单个房间。到达地点不会自动开始屏蔽。打开地点选择地图时会加载 OpenStreetMap 地图。
+• AccessibilityService API：Offzone 仅在有效专注会话或每日限额规则开启期间，使用 Android AccessibilityService 检测所选应用何时打开、显示暂停界面，并在未授使用情况权限时在本地辅助计算激活时长。仅使用应用包名，绝不读取屏幕内容、消息、密码或输入文字，也不会未经你操作更改设备设置。
+• 使用情况访问权限（可选）：仅用于在本地累计每日应用时长而不使用 VPN；跳过该权限仍可正常使用定时、150 米地点和番茄钟。
+• 位置权限（可选，默认关闭）：仅在添加 150 米地点范围时使用。约 150 米半径为大致范围，到达地点不会自动开始屏蔽，打开选点地图时会加载 OpenStreetMap。
 
-订阅与终身买断说明
-首次启动包含 14 天完整免费体验。14 天后继续启用屏蔽规则、开始定时专注、使用快速专注以及编写每周目标与每日回顾，需登录 Offzone 账户并开通 Offzone Pro（支持月度、年度订阅或一次性终身买断）。订阅通过 Google Play 结算并自动续订，可随时在 Google Play 设置中取消；终身买断为一次性付费，无自动续费。
+免费版、订阅与终身买断说明
+新安装即含 14 天完整免费体验。第 15 天起不付费仍永久免费提供 1 条随时解除规则（定时或每日限额）、25 分钟单次计时、近 7 天概览、已保存日记查看/导出/删除及紧急恢复访问。深度锁定、45 秒缓冲、最多 10 条并行规则、番茄钟循环、150 米地点与撰写新日记需登录 Offzone 账户并开通 Offzone Pro（月度、年度或跨 iOS 与 Android 的一次性终身买断）。订阅通过 Google Play 结算并自动续订，可随时取消；终身买断为一次性付费，无自动续费。
 
 隐私政策: https://offzone.app/privacy/
 
@@ -115,26 +135,31 @@ Android 权限与服务说明
 ## `zh-TW`
 
 - **App Name (19/30)**: `Offzone: App封鎖與專注計時`
-- **Short Description (43/80)**: 免費體驗14天。深度鎖定與45秒緩衝封鎖App，90分鐘專注計時、連續天數與終身買斷。
-- **Release Notes (71/500)**: 新增 3 檔鎖定強度（深度鎖定、45 秒緩衝、隨時解除）、90 分鐘快速專注、即時進度條、本機專注統計與連續天數，建立新規則預設開啟地點選項。
+- **Short Description (34/80)**: 免VPN深度鎖定與番茄鐘。14天完整免費，永久免費基礎版或終身買斷。
+- **Release Notes (96/500)**: Offzone 3.0.1 修正 Android 啟動初始化問題並強化登入與到期流程，新增第 15 天起永久免費基礎版（1 條隨時解除規則、25 分鐘計時、免費恢復），新規則預設關閉地點開關。
 
-### Full Description (912/4000)
+### Full Description (1310/4000)
 
-首次啟動即享 14 天完整免費體驗，無須提前登入或綁卡。支援深度鎖定、45 秒呼吸緩衝與隨時解除三檔強度，依排程與選填 150 公尺地點封鎖分心 App，內建 15/25/50/90 分鐘快速專注計時器與本機專注統計。
+總是不小心自己關掉 App 限制？Offzone 結合深度鎖定、免本機 VPN 每日 App 上限與番茄鐘循環，沒有高額年費陷阱，也不影響工作 VPN。
+
+首次啟動即享 14 天完整免費體驗，免登入、免綁卡。第 15 天起仍永久免費保留 1 條隨時解除規則、25 分鐘單次計時與緊急恢復存取；升級 Offzone Pro（月訂、年訂或跨 iOS/Android 一次性終身買斷）即可解鎖深度鎖定、45 秒緩衝、最多 10 條並行規則、番茄鐘循環、選填 150 公尺地點與撰寫回顧。
 
 主要功能
-• 三檔鎖定強度：深度鎖定（專注結束前隱藏提前解鎖與規則編輯）、45 秒緩衝（呼吸倒數後才可解鎖）、隨時解除。
-• 第一步從附真實圖示與即時已選數量的已安裝 App 清單中挑選項目；第二步設定時間區間、星期幾與選填的 150 公尺地圖地點範圍。
-• 於排程時段內（若加入了 150 公尺地點範圍，須同時位於該範圍內）手動點擊「開始專注」。不需設定地點，隨時隨地也能啟動 15、25、50 或 90 分鐘「快速專注」計時器，適合讀書、備考與番茄鐘習慣。
-• 在本機裝置上私密保存今日專注分鐘、連續專注天數、每週目標與每日回顧。
-• 遇到權限異常或方案到期時，緊急恢復存取始終免費。
+• 深度鎖定與 45 秒緩衝：深度鎖定於結束前隱藏提前解鎖與編輯；45 秒呼吸倒數減少衝動解鎖；亦可選隨時解除。
+• 最多 10 條規則並行：搭配排程、每日上限與選填 150 公尺地點，重疊時段合併封鎖目標並採最嚴格鎖定。
+• 免本機 VPN 每日上限：透過選填的「使用情況存取權限」在裝置本機計算每日 App 時間，不建立本機 VPN，不干擾工作 VPN 或自訂 DNS。
+• 番茄鐘循環與單次計時：在「專注」分頁啟動 25/5、50/10、90/15 分鐘專注／休息循環，或 15、25、50、90 分鐘單次計時。
+• 一鍵常用範本：套用「深度工作」「睡眠保護」「社群每日 30 分鐘」與「學習區」。地點開關預設關閉，幾秒即可開始。
+• 本機 7 天統計與日誌：專注分鐘、完成率、連續天數、每週目標與每日回顧僅保存在本機。
+• 永久免費緊急恢復：權限異常或方案到期時，緊急恢復存取始終免費。
 
 Android 權限與服務揭露
-• AccessibilityService API：Offzone 僅於你手動開始的專注階段期間，使用 Android AccessibilityService 偵測所選取的 App 何時開啟並在其上顯示暫停畫面。僅使用 App 套件名稱，不會讀取螢幕內容、訊息、密碼或輸入文字，也不會在未經你操作的情況下變更裝置設定。
-• 位置權限（選填）：僅在你為規則加入 150 公尺地點範圍時使用。約 150 公尺的半徑偵測僅為大致範圍，無法區分室內單一房間。抵達地點不會自動開始封鎖。開啟地點選取地圖時會載入 OpenStreetMap 地圖。
+• AccessibilityService API：Offzone 僅在專注階段或每日上限規則啟用期間，使用 Android AccessibilityService 偵測所選取的 App 何時開啟、顯示暫停畫面，並在未授予使用情況權限時於本機輔助累計時間。僅使用 App 套件名稱，絕不讀取螢幕內容、訊息、密碼或輸入文字，也不會在未經你操作的情況下變更裝置設定。
+• 使用情況存取權限（選填）：僅用於在不建立 VPN 的情況下於本機加總每日 App 時間；未開啟時仍可正常使用排程、150 公尺地點與番茄鐘。
+• 位置權限（選填，預設關閉）：僅於主動加入 150 公尺地點範圍時使用。約 150 公尺半徑為大致範圍，抵達地點不會自動開始封鎖，開啟選點地圖時會載入 OpenStreetMap。
 
-訂閱與終身方案說明
-首次啟動包含 14 天完整免費體驗。14 天後繼續啟用封鎖規則、開始排程專注、使用快速專注以及撰寫每週目標與每日回顧，須登入 Offzone 帳號並開通 Offzone Pro（提供月訂、年訂或一次性終身買斷）。訂閱透過 Google Play 計費並自動續訂，可隨時於 Google Play 設定中取消；終身買斷為一次性購買，無自動續訂。
+免費版、訂閱與終身方案說明
+新安裝即含 14 天完整免費體驗。第 15 天起不付費仍永久免費提供 1 條隨時解除規則（排程或每日上限）、25 分鐘單次計時、近 7 天摘要檢視、已保存日誌閱讀／匯出／刪除與緊急恢復存取。深度鎖定、45 秒緩衝、最多 10 條並行規則、番茄鐘循環、150 公尺地點與撰寫新日誌須登入 Offzone 帳號並開通 Offzone Pro（月訂、年訂或跨 iOS 與 Android 一次性終身買斷）。訂閱透過 Google Play 計費並自動續訂，可隨時取消；終身買斷為一次性購買，無自動續訂。
 
 隱私權政策：https://offzone.app/privacy/
 
@@ -143,26 +168,31 @@ Android 權限與服務揭露
 ## `es-ES`
 
 - **App Name (27/30)**: `Offzone: Bloqueador de Apps`
-- **Short Description (79/80)**: Bloqueo total y pausa de 45 s. 14 días gratis, timer 90 min, racha y vitalicio.
-- **Release Notes (175/500)**: Tres modos de bloqueo (Bloqueo total, Espera de 45 s y Flexible), 90 min en Concentración rápida, barra de progreso, racha local y lugar activado por defecto en nuevas reglas.
+- **Short Description (80/80)**: Bloqueo total y Pomodoro sin VPN. 14 días gratis, nivel gratis fijo o vitalicio.
+- **Release Notes (216/500)**: Offzone 3.0.1 corrige el inicio en Android, refuerza el inicio de sesión y vencimiento, añade el nivel gratis permanente desde el día 15 (1 regla Flexible, timer 25 min y rescate gratis) y apaga el lugar por defecto.
 
-### Full Description (2355/4000)
+### Full Description (2816/4000)
 
-Empieza con 14 días gratis desde el primer inicio, sin registro ni tarjeta. Bloquea apps que distraen y controla tu tiempo de uso con Bloqueo total, espera de respiración de 45 s, zona opcional de 150 m, temporizador hasta 90 min y racha local.
+Deja de pulsar «Ignorar límite» cuando toca concentrarse. Offzone reúne Bloqueo total, límites diarios sin VPN local y ciclos Pomodoro en iOS y Android — sin suscripciones de $99 al año.
+
+Empieza con 14 días de acceso completo sin cuenta ni tarjeta. Desde el día 15 conservas gratis para siempre 1 regla Flexible, un temporizador de 25 minutos y Restaurar acceso de emergencia, o pasa a Offzone Pro (mensual, anual o compra única vitalicia en iOS y Android).
 
 Qué puedes hacer
-• Elige tres modos de bloqueo: Bloqueo total (oculta el desbloqueo anticipado y la edición hasta terminar), Espera de 45 s (pausa de respiración antes de salir) o Flexible.
-• Paso 1: selecciona apps instaladas con sus iconos reales y conteo en vivo. Paso 2: fija tu franja horaria, días de la semana y una zona opcional de 150 m en el mapa.
-• Pulsa Iniciar concentración dentro de tu franja horaria (y dentro de tu zona de 150 m si añadiste una), o activa Concentración rápida de 15, 25, 50 o 90 minutos en cualquier sitio para estudiar, trabajar o seguir rutinas Pomodoro.
-• Registra tus minutos de hoy, racha local, propósitos semanales y reflexiones diarias de forma privada en tu dispositivo.
-• La recuperación de emergencia sigue siendo gratuita ante errores de permisos o fin de plan.
+• Bloqueo total y espera de 45 s: oculta el desbloqueo anticipado y la edición hasta terminar, respira 45 s antes de salir o usa modo Flexible.
+• Hasta 10 reglas simultáneas: combina horarios, límites diarios y zonas opcionales de 150 m; al solaparse, se suman apps y manda el modo más estricto.
+• Límites diarios sin VPN local: controla minutos por app en tu móvil con Acceso de uso opcional, sin VPN local ni cortes en tu VPN de trabajo o DNS privado.
+• Ciclos Pomodoro y bloques únicos: 25/5, 50/10 o 90/15 min, más sesiones únicas de 15, 25, 50 y 90 minutos.
+• Plantillas rápidas en 1 toque: Trabajo profundo, Escudo nocturno, Redes 30 min/día o Zona de estudio. Ubicación desactivada por defecto.
+• Actividad local de 7 días y diario: minutos, cumplimiento, racha, propósitos y reflexiones guardados solo en tu móvil.
+• Rescate gratis siempre: Restaurar acceso sigue siendo gratuito ante errores de permiso o fin de plan.
 
 Permisos y avisos en Android
-• API AccessibilityService: Offzone utiliza Android AccessibilityService únicamente para detectar cuándo se abren las apps que has elegido durante una sesión de concentración que tú inicies y mostrar la pantalla de pausa de Offzone. Solo usa nombres de paquete de las apps; no lee el contenido de la pantalla, mensajes, contraseñas ni el texto que escribes, y no cambia ajustes del dispositivo sin tu acción.
-• Permiso de ubicación (opcional): Solo se usa cuando añades una zona de 150 m a una regla. La detección por radio es aproximada y no distingue habitaciones concretas. Llegar a un lugar nunca inicia el bloqueo automáticamente. Al abrir el mapa selector de lugar se cargan mapas de OpenStreetMap.
+• API AccessibilityService: Offzone utiliza Android AccessibilityService únicamente para detectar cuándo se abren las apps seleccionadas durante sesiones o reglas de límite diario activas, medir tiempo local si no otorgas Acceso de uso y mostrar la pantalla de pausa. Solo usa nombres de paquete; no lee contenido de pantalla, mensajes, contraseñas ni texto escrito, y no cambia ajustes sin tu acción.
+• Acceso de uso (opcional): suma el tiempo diario en el dispositivo sin VPN. Si lo omites, siguen funcionando horarios, zonas de 150 m y Pomodoro.
+• Ubicación (opcional, apagada por defecto): solo si añades una zona de 150 m. El radio es aproximado, llegar nunca inicia el bloqueo por sí solo y abrir el mapa carga OpenStreetMap.
 
-Suscripciones y pago único
-Cada nueva instalación incluye 14 días de acceso gratuito completo desde el primer inicio. Después de 14 días, necesitas una cuenta de Offzone y Offzone Pro (mensual, anual o compra única vitalicia) para seguir activando reglas, iniciando sesiones programadas, usando Concentración rápida y escribiendo reflexiones. Las suscripciones se cobran mediante Google Play y se renuevan automáticamente hasta que las canceles en Google Play; el plan vitalicio es un pago único sin renovación.
+Nivel gratis, Suscripciones y Pago único
+Cada instalación incluye 14 días completos sin tarjeta. Desde el día 15 sin Pro conservas gratis 1 regla Flexible activa (horario o límite diario), temporizador de 25 min, resumen de 7 días, lectura/exportación/borrado del diario y Restaurar acceso. Offzone Pro ($4.99/mes, $29.99/año o $39.99 vitalicio único; precio local en Google Play) requiere cuenta Offzone y desbloquea Bloqueo total, espera de 45 s, hasta 10 reglas simultáneas, Pomodoro, zonas de 150 m y nuevas entradas en iOS y Android. Suscripciones vía Google Play; vitalicio sin renovación.
 
 Política de privacidad: https://offzone.app/privacy/
 
@@ -171,26 +201,31 @@ Política de privacidad: https://offzone.app/privacy/
 ## `fr-FR`
 
 - **App Name (25/30)**: `Offzone : Bloqueur d’apps`
-- **Short Description (79/80)**: Verrouillage strict & délai 45 s. 14 jours gratuits, timer 90 min, accès à vie.
-- **Release Notes (174/500)**: Trois modes de verrouillage (Verrouillage strict, Délai 45 s, Flexible), option 90 min en Concentration rapide, progression en direct, série locale et lieu activé par défaut.
+- **Short Description (78/80)**: Verrou strict & Pomodoro sans VPN. 14 j gratuits, base gratuite fixe ou à vie.
+- **Release Notes (214/500)**: Offzone 3.0.1 corrige le démarrage Android, fiabilise connexion et fin d’essai, ajoute l’accès gratuit permanent dès le 15e jour (1 règle Flexible, minuteur 25 min, secours gratuit) et désactive le lieu par défaut.
 
-### Full Description (2480/4000)
+### Full Description (2999/4000)
 
-Profitez de 14 jours gratuits dès le premier lancement, sans inscription ni carte. Bloquez les apps distrayantes avec le Verrouillage strict, un délai de respiration de 45 s, une zone 150 m facultative, un minuteur jusqu'à 90 min et un suivi local.
+Ne contournez plus vos propres limites. Offzone combine Verrouillage strict, quotas quotidiens sans VPN local et cycles Pomodoro sur iOS et Android — sans abonnement à 99 $/an.
+
+Profitez de 14 jours complets dès l’ouverture, sans compte ni carte. Dès le 15e jour, vous gardez gratuitement 1 règle Flexible, un minuteur 25 minutes et le secours d’urgence, ou passez à Offzone Pro (mensuel, annuel ou achat unique à vie sur iOS et Android).
 
 Ce que vous pouvez faire
-• Choisissez votre niveau de blocage : Verrouillage strict (masque la sortie anticipée et la modification jusqu'à la fin), Délai 45 s (pause respiratoire avant de débloquer) ou Flexible.
-• Étape 1 : sélectionnez vos apps installées avec leurs vraies icônes et un compteur en direct. Étape 2 : définissez votre plage horaire, vos jours de la semaine et une zone facultative de 150 m sur la carte.
-• Appuyez sur Lancer la concentration pendant votre créneau prévu (et dans votre zone de 150 m si vous en avez ajouté une), ou démarrez une Concentration rapide de 15, 25, 50 ou 90 minutes partout pour étudier, travailler ou suivre un rythme Pomodoro.
-• Suivez vos minutes du jour, votre série locale, vos intentions hebdomadaires et vos réflexions sur votre appareil.
-• La récupération d'urgence reste gratuite en cas d'erreur d'autorisation ou d'expiration.
+• Verrouillage strict et délai 45 s : masquez la sortie anticipée et l’édition jusqu’à la fin, faites une pause respiratoire de 45 s ou restez Flexible.
+• Jusqu’à 10 règles simultanées : combinez horaires, limites quotidiennes et zones facultatives de 150 m ; en cas de chevauchement, les cibles s’additionnent et le niveau le plus strict prévaut.
+• Limites quotidiennes sans VPN local : suivez l’usage quotidien en local via l’accès aux données d’utilisation facultatif, sans VPN local ni coupure de votre VPN pro ou DNS privé.
+• Cycles Pomodoro et blocs simples : 25/5, 50/10 ou 90/15 min, plus des blocs de 15, 25, 50 et 90 minutes dans Focus.
+• Modèles rapides en 1 geste : Travail profond, Bouclier sommeil, Réseaux 30 min/j ou Zone d’étude. Lieu désactivé par défaut.
+• Suivi local 7 jours et journal : minutes, taux de réussite, série, intentions et réflexions conservés sur votre appareil.
+• Secours gratuit : Rétablir l’accès reste gratuit en cas d’erreur d’autorisation ou de fin d’abonnement.
 
 Autorisations et mentions Android
-• API AccessibilityService : Offzone utilise Android AccessibilityService uniquement pour détecter l’ouverture des apps sélectionnées pendant une session de concentration que vous lancez et afficher l’écran de pause Offzone. Il utilise uniquement les noms de paquets des apps, ne lit ni le contenu de l’écran, ni les messages, ni les mots de passe, ni les frappes au clavier, et ne modifie aucun réglage sans votre action.
-• Autorisation de localisation (facultative) : Utilisée uniquement lorsque vous ajoutez une zone de 150 m à une règle. La détection de rayon est approximative et ne distingue pas les pièces. L’arrivée sur place ne déclenche jamais le blocage automatiquement. L’ouverture de la carte de sélection charge les tuiles OpenStreetMap.
+• API AccessibilityService : Offzone utilise Android AccessibilityService uniquement pour détecter l’ouverture des apps choisies pendant une session ou règle de limite quotidienne active, mesurer l’usage local si l’accès d’utilisation n’est pas accordé et afficher l’écran de pause. Il utilise uniquement les noms de paquets, ne lit ni contenu d’écran, ni messages, ni mots de passe, ni frappes, et ne modifie aucun réglage sans votre action.
+• Accès aux données d’utilisation (facultatif) : additionne le temps quotidien localement sans VPN ; sans lui, horaires, zones 150 m et Pomodoro restent utilisables.
+• Localisation (facultative, désactivée par défaut) : utilisée uniquement avec une zone 150 m. Le rayon est approximatif, l’arrivée ne bloque jamais automatiquement et la carte charge OpenStreetMap.
 
-Abonnements et achat unique
-Chaque nouvelle installation inclut 14 jours d’accès gratuit complet dès le premier lancement. Après 14 jours, la connexion à un compte Offzone et Offzone Pro (mensuel, annuel ou achat unique à vie) sont requis pour continuer à activer des règles, lancer la concentration ou rédiger des réflexions. Les abonnements sont facturés via Google Play et renouvelés automatiquement jusqu’à leur annulation dans Google Play ; l'accès à vie est un achat unique sans renouvellement.
+Accès gratuit, Abonnements et Achat unique
+Chaque installation inclut 14 jours complets sans carte. Dès le 15e jour sans Pro, vous gardez gratuitement 1 règle Flexible active (horaire ou limite quotidienne), un minuteur 25 min, l’aperçu 7 jours, la lecture/export/suppression du journal et le secours d’urgence. Offzone Pro (4,99 $/mois, 29,99 $/an ou 39,99 $ à vie ; tarif local sur Google Play) nécessite un compte Offzone et débloque Verrouillage strict, délai 45 s, jusqu’à 10 règles simultanées, Pomodoro, zones 150 m et rédaction du journal sur iOS et Android. Facturation Google Play ; accès à vie sans renouvellement.
 
 Politique de confidentialité : https://offzone.app/privacy/
 
@@ -199,26 +234,31 @@ Politique de confidentialité : https://offzone.app/privacy/
 ## `de-DE`
 
 - **App Name (28/30)**: `Offzone: App-Blocker & Fokus`
-- **Short Description (78/80)**: Strikte Sperre & 45-s-Pause. 14 Tage gratis, 90-Min-Timer, Serie & Einmalkauf.
-- **Release Notes (165/500)**: Drei Sperrmodi (Strikte Sperre, 45 s Pause, Flexibel), 90-Minuten-Schnellfokus, Fortschrittsbalken, lokale Serie und Ortsoption standardmäßig aktiv bei neuen Regeln.
+- **Short Description (79/80)**: Strikte Sperre & Pomodoro ohne VPN. 14 Tage gratis, Gratis-Basis oder Lifetime.
+- **Release Notes (224/500)**: Offzone 3.0.1 behebt den Android-Startabsturz, stärkt Anmeldung und Testzeit-Ende, ergänzt die dauerhafte Gratis-Basis ab Tag 15 (1 Flexible Regel, 25-Min-Timer, kostenlose Freigabe) und deaktiviert Ortsregeln standardmäßig.
 
-### Full Description (2301/4000)
+### Full Description (2857/4000)
 
-Starte mit 14 Tagen kostenlos ab dem ersten Start — ohne Anmeldung oder Karte. Sperre ablenkende Apps mit Strikter Sperre, 45-Sekunden-Atempause, optionaler 150-m-Zone, Schnellfokus bis 90 Minuten und lokaler Fokus-Serie.
+Schluss mit dem Wegtippen eigener App-Limits. Offzone vereint Strikte Sperre, Tageslimits ohne lokales VPN und Pomodoro-Zyklen auf iOS und Android — ohne 99-Dollar-Abofalle.
+
+Starte mit 14 Tagen Vollzugang ohne Anmeldung oder Karte. Ab Tag 15 bleiben 1 aktive Flexible Regel, der 25-Minuten-Timer und die Notfallfreigabe dauerhaft kostenlos — oder schalte Offzone Pro (Monatsabo, Jahresabo oder einmaliger Lifetime-Kauf für iOS und Android) frei.
 
 Das kannst du tun
-• Drei Sperrmodi: Strikte Sperre (blendet vorzeitiges Entsperren und Bearbeiten bis Sitzungsende aus), 45 s Pause (Atem-Countdown vor dem Entsperren) oder Flexibel.
-• Schritt 1: Wähle installierte Apps mit echten Symbolen und Live-Zähler. Schritt 2: Lege Zeitfenster, Wochentage und optional eine 150-m-Zone auf der Karte fest.
-• Tippe während deines Zeitfensters (und innerhalb der gespeicherten 150-m-Zone, falls hinzugefügt) auf Fokus starten, oder nutze den Schnellfokus-Timer überall für 15, 25, 50 oder 90 Minuten beim Lernen, Arbeiten oder für Pomodoro-Phasen.
-• Verfolge heutige Fokusminuten, Serien, Wochenvorsätze und Tagesreflexionen privat auf deinem Gerät.
-• Die Notfall-Wiederherstellung bleibt bei Berechtigungsfehlern oder Planende kostenlos.
+• Strikte Sperre & 45-s-Pause: Blende vorzeitiges Entsperren und Bearbeiten bis Sitzungsende aus, nutze 45 s Atempause oder wähle Flexibel.
+• Bis zu 10 parallele Regeln: Kombiniere Zeitpläne, Tageslimits und optionale 150-m-Zonen; bei Überschneidungen greifen alle Ziele zusammen und der strengste Modus gilt.
+• Tageslimits ohne lokales VPN: Miss tägliche App-Nutzung lokal per optionalem Nutzungszugriff ohne VPN-Profil, sodass Firmen-VPN und privates DNS weiterlaufen.
+• Pomodoro-Zyklen & Einzelblöcke: 25/5, 50/10 oder 90/15 Min. sowie 15-, 25-, 50- und 90-Minuten-Timer im Tab Fokus.
+• Vorlagen mit einem Tipp: Tiefe Arbeit, Schlafschutz, Social 30 Min./Tag oder Lernzone. Standortoption standardmäßig aus.
+• Lokale 7-Tage-Einblicke & Journal: Minuten, Abschlussrate, Serie, Wochenvorsätze und Tagesreflexionen bleiben nur auf deinem Gerät.
+• Kostenlose Notfallfreigabe: Zugriff freigeben bleibt bei Berechtigungsfehlern oder Planende immer gratis.
 
 Android-Berechtigungen und Hinweise
-• AccessibilityService API: Offzone verwendet den Android AccessibilityService ausschließlich, um während einer von dir gestarteten Fokussitzung das Öffnen deiner ausgewählten Apps zu erkennen und den Offzone-Pausenbildschirm anzuzeigen. Es werden nur App-Paketnamen verwendet; Bildschirminhalte, Nachrichten, Passwörter oder Tastatureingaben werden nicht gelesen, und Geräteeinstellungen werden nicht ohne dein Zutun geändert.
-• Standortberechtigung (optional): Wird nur verwendet, wenn du einer Regel eine 150-m-Zone hinzufügst. Die Radiuserkennung ist ungefähr und unterscheidet keine einzelnen Räume. Die Ankunft startet nie automatisch eine Sperre. Beim Öffnen der Ortsauswahl werden Karten von OpenStreetMap geladen.
+• AccessibilityService API: Offzone nutzt Android AccessibilityService ausschließlich, um bei aktiven Fokussitzungen oder Tageslimit-Regeln das Öffnen ausgewählter Apps zu erkennen, aktive Nutzungszeit ohne Nutzungszugriff lokal mitzuzählen und den Pausenbildschirm anzuzeigen. Es nutzt nur App-Paketnamen, liest keine Bildschirminhalte, Nachrichten, Passwörter oder Eingaben und ändert keine Einstellungen ohne dein Zutun.
+• Nutzungszugriff (optional): Zählt Tageslimits rein lokal ohne VPN. Ohne Zugriff funktionieren Zeitpläne, 150-m-Zonen und Pomodoro weiterhin.
+• Standort (optional, standardmäßig aus): Nur für Regeln mit 150-m-Zone. Der Radius ist ungefähr, Ankunft startet nie automatisch eine Sperre und die Karte lädt OpenStreetMap.
 
-Abonnements & Einmalkauf
-Jede Neuinstallation enthält 14 Tage vollen kostenlosen Zugang ab dem ersten Start. Danach sind ein Offzone-Konto und Offzone Pro (Monatsabo, Jahresabo oder einmaliger Lifetime-Kauf) erforderlich, um Regeln, geplante Fokussitzungen, Schnellfokus sowie Reflexionen weiter zu nutzen. Abonnements werden über Google Play abgerechnet und automatisch verlängert, bis sie in den Google-Play-Einstellungen gekündigt werden; Lifetime ist ein Einmalkauf ohne Verlängerung.
+Gratis-Basis, Abos & Einmalkauf
+Jede Installation enthält 14 Tage Vollzugang ohne Karte. Ab Tag 15 ohne Pro behältst du dauerhaft 1 aktive Flexible Regel (Zeitplan oder Tageslimit), 25-Minuten-Timer, 7-Tage-Überblick, Lesen/Export/Löschen gespeicherter Einträge und Notfallfreigabe. Offzone Pro ($4.99/Monat, $29.99/Jahr oder $39.99 Lifetime-Einmalkauf; lokaler Google-Play-Preis) erfordert ein Offzone-Konto und schaltet Strikte Sperre, 45-s-Pause, bis zu 10 parallele Regeln, Pomodoro, 150-m-Zonen und neue Journaleinträge auf iOS & Android frei. Abrechnung über Google Play; Lifetime ohne Verlängerung.
 
 Datenschutzerklärung: https://offzone.app/privacy/
 
@@ -227,26 +267,31 @@ Datenschutzerklärung: https://offzone.app/privacy/
 ## `pt-BR`
 
 - **App Name (27/30)**: `Offzone: Bloqueador de Apps`
-- **Short Description (79/80)**: Bloqueio total e pausa de 45 s. 14 dias grátis, timer 90 min e plano vitalício.
-- **Release Notes (170/500)**: Três modos de bloqueio (Bloqueio total, Espera de 45 s e Flexível), Foco rápido de 90 min, barra de progresso, sequência local e local ativado por padrão em novas regras.
+- **Short Description (80/80)**: Bloqueio total e Pomodoro sem VPN. 14 dias grátis, base grátis fixa ou vitalício
+- **Release Notes (217/500)**: Offzone 3.0.1 corrige a inicialização no Android, reforça login e fim do teste, adiciona a base gratuita permanente a partir do dia 15 (1 regra Flexível, timer de 25 min e resgate grátis) e desliga o local por padrão.
 
-### Full Description (2309/4000)
+### Full Description (2762/4000)
 
-Comece com 14 dias grátis desde o primeiro uso, sem cadastro nem cartão. Bloqueie apps que distraem com Bloqueio total, espera de respiração de 45 s, zona opcional de 150 m, timer de até 90 minutos e sequência de foco no aparelho.
+Pare de ignorar seus próprios limites. O Offzone reúne Bloqueio total, limites diários sem VPN local e ciclos Pomodoro no iOS e Android — sem assinatura de US$ 99/ano.
+
+Comece com 14 dias completos sem cadastro nem cartão. A partir do dia 15 você mantém grátis para sempre 1 regra Flexível, timer de 25 minutos e Restaurar acesso de emergência, ou libera o Offzone Pro (mensal, anual ou compra única vitalícia no iOS e Android).
 
 O que você pode fazer
-• Escolha entre três modos de bloqueio: Bloqueio total (oculta o desbloqueio antecipado e edições até o fim da sessão), Espera de 45 s (pausa de respiração antes de sair) ou Flexível.
-• Etapa 1: selecione apps instalados com ícones reais e contagem ao vivo. Etapa 2: defina seu horário, dias da semana e adicione opcionalmente uma zona de 150 m no mapa.
-• Toque em Iniciar foco dentro da sua faixa horária (e dentro da zona de 150 m salva, se houver), ou use o timer Foco rápido em qualquer lugar por 15, 25, 50 ou 90 minutos para estudo, trabalho ou rotina Pomodoro.
-• Acompanhe seus minutos de foco de hoje, sequência local, intenções semanais e reflexões diárias com privacidade no seu aparelho.
-• A recuperação de emergência permanece gratuita em caso de falha de permissão ou fim de plano.
+• Bloqueio total e espera de 45 s: oculte saída antecipada e edições até o fim da sessão, use 45 s de respiração ou escolha Flexível.
+• Até 10 regras simultâneas: combine horários, limites diários e zonas opcionais de 150 m; havendo sobreposição, os apps são somados e vale o modo mais rígido.
+• Limites diários sem VPN local: controle o tempo diário por app no aparelho com Acesso de uso opcional, sem VPN local e sem afetar VPN corporativa ou DNS privado.
+• Ciclos Pomodoro e blocos únicos: 25/5, 50/10 ou 90/15 min, além de blocos de 15, 25, 50 e 90 minutos na aba Foco.
+• Modelos rápidos em 1 toque: Foco profundo, Proteção noturna, Redes 30 min/dia ou Zona de estudo. Local desligado por padrão.
+• Histórico local de 7 dias e diário: minutos, conclusão, sequência, metas semanais e reflexões salvos apenas no seu aparelho.
+• Resgate gratuito sempre: Restaurar acesso segue grátis em erro de permissão ou fim de plano.
 
 Permissões e avisos no Android
-• API AccessibilityService: O Offzone usa o Android AccessibilityService apenas para detectar quando os apps escolhidos por você são abertos durante uma sessão de foco iniciada por você e exibir a tela de pausa do Offzone. Ele usa apenas nomes de pacotes dos apps; não lê conteúdo da tela, mensagens, senhas nem texto digitado e não altera configurações do aparelho sem sua ação.
-• Permissão de localização (opcional): Usada apenas quando você adiciona uma zona de 150 m a uma regra. A detecção por raio é aproximada e não distingue cômodos individuais. Chegar ao local nunca inicia o bloqueio automaticamente. Ao abrir o mapa de seleção de local, são carregados mapas do OpenStreetMap.
+• API AccessibilityService: O Offzone usa o Android AccessibilityService apenas para detectar quando os apps selecionados são abertos durante sessões ou regras de limite diário ativas, contar o uso local alternativo sem Acesso de uso e exibir a tela de pausa. Usa apenas nomes de pacotes; não lê conteúdo de tela, mensagens, senhas nem texto digitado e não altera configurações sem sua ação.
+• Acesso de uso (opcional): soma limites diários no aparelho sem VPN. Se pular, horários, zonas de 150 m e Pomodoro continuam funcionando.
+• Localização (opcional, desligada por padrão): apenas para regras com zona de 150 m. O raio é aproximado, chegar nunca inicia o bloqueio sozinho e abrir o mapa carrega OpenStreetMap.
 
-Assinaturas e compra única
-Toda nova instalação inclui 14 dias de acesso gratuito completo desde o primeiro uso. Depois disso, é necessário fazer login em uma conta Offzone e ter o Offzone Pro (mensal, anual ou compra única vitalícia) para continuar ativando regras, iniciando foco e escrevendo reflexões. As assinaturas são cobradas pelo Google Play e renovadas automaticamente até serem canceladas nas configurações do Google Play; o plano vitalício é uma compra única sem renovação.
+Base gratuita, Assinaturas e Vitalício
+Toda instalação inclui 14 dias completos sem cartão. Do dia 15 em diante sem Pro, você mantém grátis 1 regra Flexível ativa (horário ou limite diário), timer de 25 min, resumo de 7 dias, leitura/exportação/exclusão do diário e Restaurar acesso. O Offzone Pro (US$ 4,99/mês, US$ 29,99/ano ou US$ 39,99 vitalício único; preço local no Google Play) exige conta Offzone e libera Bloqueio total, espera de 45 s, até 10 regras simultâneas, Pomodoro, zonas de 150 m e novas anotações no iOS e Android. Cobrança via Google Play; vitalício sem renovação.
 
 Política de Privacidade: https://offzone.app/privacy/
 
@@ -255,26 +300,31 @@ Política de Privacidade: https://offzone.app/privacy/
 ## `it-IT`
 
 - **App Name (27/30)**: `Offzone: Blocca App e Focus`
-- **Short Description (76/80)**: Blocco totale e attesa 45 s. 14 giorni gratis, timer 90 min, serie e a vita.
-- **Release Notes (176/500)**: Tre modalità di blocco (Blocco totale, Attesa 45 s, Flessibile), Concentrazione rapida da 90 min, barra di avanzamento, serie locale e luogo attivo di default per nuove regole.
+- **Short Description (75/80)**: Blocco totale e Pomodoro senza VPN. 14g gratis, base gratis fissa o a vita.
+- **Release Notes (211/500)**: Offzone 3.0.1 risolve l’avvio su Android, migliora accesso e fine prova, introduce il piano gratis permanente dal giorno 15 (1 regola Flessibile, timer 25 min, ripristino gratis) e disattiva il luogo di default.
 
-### Full Description (2409/4000)
+### Full Description (2835/4000)
 
-Inizia con 14 giorni gratis dal primo avvio, senza accesso né carta. Blocca le app che distraggono con Blocco totale, attesa respiratoria di 45 s, zona opzionale di 150 m, timer fino a 90 minuti e serie locale di concentrazione.
+Smetti di ignorare i tuoi limiti. Offzone unisce Blocco totale, limiti giornalieri senza VPN locale e cicli Pomodoro su iOS e Android — senza abbonamenti da 99 $/anno.
+
+Inizia con 14 giorni completi senza accesso né carta. Dal giorno 15 mantieni gratis per sempre 1 regola Flessibile, un timer da 25 minuti e Ripristina accesso di emergenza, oppure sblocca Offzone Pro (mensile, annuale o acquisto unico a vita su iOS e Android).
 
 Cosa puoi fare
-• Scegli tre modalità di blocco: Blocco totale (nasconde lo sblocco anticipato e le modifiche fino a fine sessione), Attesa 45 s (pausa di respiro prima di uscire) o Flessibile.
-• Passaggio 1: scegli le app installate con icone reali e conteggio in tempo reale. Passaggio 2: imposta fascia oraria, giorni della settimana e facoltativamente una zona di 150 m sulla mappa.
-• Tocca Avvia concentrazione nella tua fascia oraria (e dentro la zona di 150 m salvata, se aggiunta), oppure attiva il timer Concentrazione rapida ovunque per 15, 25, 50 o 90 minuti per studio, lavoro o sessioni Pomodoro.
-• Tieni traccia dei minuti di oggi, della serie locale, dei propositi settimanali e delle riflessioni quotidiane privatamente sul tuo dispositivo.
-• Il ripristino di emergenza resta gratuito in caso di errori di autorizzazione o scadenza del piano.
+• Blocco totale e attesa 45 s: nascondi sblocco anticipato e modifiche fino a fine sessione, usa 45 s di respiro o scegli Flessibile.
+• Fino a 10 regole simultanee: combina orari, limiti giornalieri e zone opzionali di 150 m; quando si sovrappongono, le app si sommano e prevale il blocco più stretto.
+• Limiti giornalieri senza VPN locale: misura l’uso quotidiano sul dispositivo con Accesso utilizzo opzionale, senza VPN locale e senza toccare VPN aziendali o DNS privati.
+• Cicli Pomodoro e blocchi singoli: 25/5, 50/10 o 90/15 min, più timer singoli da 15, 25, 50 e 90 minuti su Focus.
+• Modelli rapidi in un tocco: Lavoro profondo, Protezione notte, Social 30 min/g o Zona studio. Luogo disattivato di default.
+• Riepilogo locale 7 giorni e diario: minuti, completamento, serie, propositi e riflessioni salvati solo sul telefono.
+• Ripristino sempre gratuito: Ripristina accesso resta gratis su errori di permesso o scadenza del piano.
 
 Permessi e informative Android
-• API AccessibilityService: Offzone utilizza Android AccessibilityService esclusivamente per rilevare l’apertura delle app da te selezionate durante una sessione di concentrazione avviata da te e mostrare la schermata di pausa di Offzone. Usa solo i nomi dei pacchetti delle app; non legge contenuti dello schermo, messaggi, password o testo digitato e non modifica le impostazioni del dispositivo senza un tuo intervento.
-• Permesso posizione (opzionale): Usato solo quando aggiungi una zona di 150 m a una regola. Il rilevamento del raggio è approssimativo e non distingue le singole stanze. L’arrivo nel luogo non avvia mai il blocco in automatico. L’apertura della mappa di selezione carica le mappe di OpenStreetMap.
+• API AccessibilityService: Offzone usa Android AccessibilityService solo per rilevare l’apertura delle app selezionate durante sessioni o limiti giornalieri attivi, misurare l’uso locale se Accesso utilizzo non è attivo e mostrare la schermata di pausa. Usa solo i nomi dei pacchetti; non legge schermo, messaggi, password o testi digitati e non modifica impostazioni senza un tuo intervento.
+• Accesso ai dati di utilizzo (opzionale): somma i limiti giornalieri sul dispositivo senza VPN. Senza questo permesso, orari, zone 150 m e Pomodoro restano utilizzabili.
+• Posizione (opzionale, spenta di default): solo per regole con zona di 150 m. Il raggio è approssimativo, l’arrivo non avvia mai il blocco in automatico e la mappa carica OpenStreetMap.
 
-Abbonamenti e acquisto unico
-Ogni nuova installazione include 14 giorni di accesso gratuito completo dal primo avvio. In seguito sono necessari l’accesso a un account Offzone e Offzone Pro (mensile, annuale o acquisto unico a vita) per continuare ad attivare regole, avviare la concentrazione e scrivere riflessioni. Gli abbonamenti vengono fatturati tramite Google Play e si rinnovano automaticamente fino all’annullamento nelle impostazioni di Google Play; il piano a vita è un acquisto unico senza rinnovo.
+Piano gratis, Abbonamenti e Acquisto unico
+Ogni installazione include 14 giorni completi senza carta. Dal giorno 15 senza Pro conservi gratis 1 regola Flessibile attiva (orario o limite giornaliero), timer da 25 min, riepilogo 7 giorni, lettura/esportazione/eliminazione del diario e Ripristina accesso. Offzone Pro ($4.99/mese, $29.99/anno o $39.99 a vita una tantum; prezzo locale su Google Play) richiede un account Offzone e sblocca Blocco totale, attesa 45 s, fino a 10 regole simultanee, Pomodoro, zone 150 m e nuove riflessioni su iOS e Android. Fatturazione Google Play; piano a vita senza rinnovo.
 
 Informativa sulla privacy: https://offzone.app/privacy/
 

@@ -73,9 +73,9 @@ final class ProPlansTests: XCTestCase {
         XCTAssertEqual(ProPlanMath.ordered([lifetime, annual, trialMonthly]).map(\.id), ["monthly", "annual", "lifetime"])
     }
 
-    func testStoreActionsRequireVerifiedAccountBeforePurchaseOrRestore() {
+    func testStoreActionsAllowUnauthenticatedRestoreButRequireAccountForPurchase() {
         XCTAssertEqual(ProPlanMath.storeAction(verifiedAccount: false), .signIn)
-        XCTAssertEqual(ProPlanMath.storeAction(verifiedAccount: false, restoring: true), .signIn)
+        XCTAssertEqual(ProPlanMath.storeAction(verifiedAccount: false, restoring: true), .restore)
         XCTAssertEqual(ProPlanMath.storeAction(verifiedAccount: true), .purchase)
         XCTAssertEqual(ProPlanMath.storeAction(verifiedAccount: true, restoring: true), .restore)
     }
@@ -117,6 +117,37 @@ final class ProPlansTests: XCTestCase {
         XCTAssertTrue(ProAccessGate.canRestoreActiveSession(hasActiveSession: true))
         XCTAssertFalse(HardPaywallPolicy.showsPaywallRestoreAccess(hasActiveSession: false))
         XCTAssertTrue(HardPaywallPolicy.showsPaywallRestoreAccess(hasActiveSession: true))
+
+        // Day 15+ Free Forever floor: 1 Flexible Anywhere rule & 25m single Flexible quick focus stay free.
+        XCTAssertTrue(ProAccessGate.canEnableRule(hasFullAccess: false, enabledCount: 0, isAlreadyEnabled: false, lockMode: .flexible, placeMode: .anywhere))
+        XCTAssertFalse(ProAccessGate.canEnableRule(hasFullAccess: false, enabledCount: 1, isAlreadyEnabled: false, lockMode: .flexible, placeMode: .anywhere))
+        XCTAssertTrue(ProAccessGate.canEnableRule(hasFullAccess: false, enabledCount: 1, isAlreadyEnabled: true, lockMode: .flexible, placeMode: .anywhere))
+        XCTAssertFalse(ProAccessGate.canEnableRule(hasFullAccess: false, enabledCount: 0, isAlreadyEnabled: false, lockMode: .deepLock, placeMode: .anywhere))
+        XCTAssertFalse(ProAccessGate.canEnableRule(hasFullAccess: false, enabledCount: 0, isAlreadyEnabled: false, lockMode: .cooldown, placeMode: .anywhere))
+        XCTAssertFalse(ProAccessGate.canEnableRule(hasFullAccess: false, enabledCount: 0, isAlreadyEnabled: false, lockMode: .flexible, placeMode: .gps))
+        XCTAssertTrue(ProAccessGate.canEnableRule(hasFullAccess: true, enabledCount: 5, isAlreadyEnabled: false, lockMode: .deepLock, placeMode: .gps))
+
+        XCTAssertTrue(ProAccessGate.canStartRuleFocus(hasFullAccess: false, lockMode: .flexible, placeMode: .anywhere))
+        XCTAssertFalse(ProAccessGate.canStartRuleFocus(hasFullAccess: false, lockMode: .deepLock, placeMode: .anywhere))
+        XCTAssertFalse(ProAccessGate.canStartRuleFocus(hasFullAccess: false, lockMode: .cooldown, placeMode: .anywhere))
+        XCTAssertFalse(ProAccessGate.canStartRuleFocus(hasFullAccess: false, lockMode: .flexible, placeMode: .gps))
+
+        XCTAssertTrue(ProAccessGate.canStartQuickFocus(hasFullAccess: false, isInterval: false, minutes: 25, lockMode: .flexible))
+        XCTAssertFalse(ProAccessGate.canStartQuickFocus(hasFullAccess: false, isInterval: false, minutes: 50, lockMode: .flexible))
+        XCTAssertFalse(ProAccessGate.canStartQuickFocus(hasFullAccess: false, isInterval: false, minutes: 15, lockMode: .flexible))
+        XCTAssertFalse(ProAccessGate.canStartQuickFocus(hasFullAccess: false, isInterval: false, minutes: 90, lockMode: .flexible))
+        XCTAssertFalse(ProAccessGate.canStartQuickFocus(hasFullAccess: false, isInterval: true, minutes: 25, lockMode: .flexible))
+        XCTAssertFalse(ProAccessGate.canStartQuickFocus(hasFullAccess: false, isInterval: false, minutes: 25, lockMode: .deepLock))
+        XCTAssertFalse(ProAccessGate.canStartQuickFocus(hasFullAccess: false, isInterval: false, minutes: 25, lockMode: .cooldown))
+        XCTAssertTrue(ProAccessGate.canStartQuickFocus(hasFullAccess: true, isInterval: true, minutes: 50, lockMode: .deepLock))
+
+        XCTAssertFalse(ProAccessGate.canWriteJournal(hasFullAccess: false))
+        XCTAssertTrue(ProAccessGate.canWriteJournal(hasFullAccess: true))
+        XCTAssertFalse(ProAccessGate.canUsePlaceMode(hasFullAccess: false))
+        XCTAssertTrue(ProAccessGate.canUsePlaceMode(hasFullAccess: true))
+        XCTAssertTrue(ProAccessGate.canUseLockMode(.flexible, hasFullAccess: false))
+        XCTAssertFalse(ProAccessGate.canUseLockMode(.cooldown, hasFullAccess: false))
+        XCTAssertFalse(ProAccessGate.canUseLockMode(.deepLock, hasFullAccess: false))
     }
 
     func testHardPaywallFlowBlocksNonProAndRoutesUnlockedUsers() {
@@ -245,11 +276,38 @@ final class ProPlansTests: XCTestCase {
             HardPaywallPolicy.rootGate(hasProAccess: false, starterAccessActive: true, shouldShowWelcome: false, welcomeDismissed: false),
             .unlocked
         )
-        // Expired starter without Pro transitions to Paywall.
+        // Expired starter without Pro shows Paywall once, then unlocks into Free Forever floor once dismissed.
         XCTAssertEqual(
             HardPaywallPolicy.rootGate(hasProAccess: false, starterAccessActive: false, shouldShowWelcome: false, welcomeDismissed: false),
             .paywall
         )
+        XCTAssertEqual(
+            HardPaywallPolicy.rootGate(
+                hasProAccess: false,
+                starterAccessActive: false,
+                shouldShowWelcome: false,
+                welcomeDismissed: false,
+                expiredPaywallDismissed: true
+            ),
+            .unlocked
+        )
+    }
+
+    func testStarterAccessCustomDefaultsStaysIsolated() {
+        let suiteA = "com.exchip.roomdns.starter-iso-a.\(UUID().uuidString)"
+        let suiteB = "com.exchip.roomdns.starter-iso-b.\(UUID().uuidString)"
+        let defaultsA = UserDefaults(suiteName: suiteA)!
+        let defaultsB = UserDefaults(suiteName: suiteB)!
+        defer {
+            defaultsA.removePersistentDomain(forName: suiteA)
+            defaultsB.removePersistentDomain(forName: suiteB)
+        }
+        let day0 = Date(timeIntervalSince1970: 1_700_000_000)
+        let day20 = day0.addingTimeInterval(20 * 86_400)
+        XCTAssertEqual(StarterAccessPolicy.ensureStarted(defaults: defaultsA, now: day0), day0)
+        XCTAssertEqual(StarterAccessPolicy.ensureStarted(defaults: defaultsB, now: day20), day20)
+        XCTAssertEqual(StarterAccessPolicy.remainingDays(defaults: defaultsA, now: day20), 0)
+        XCTAssertEqual(StarterAccessPolicy.remainingDays(defaults: defaultsB, now: day20), 14)
     }
 
     func testFeedbackValidationTrimsAndBoundsInputs() {

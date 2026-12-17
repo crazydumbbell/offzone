@@ -3,7 +3,6 @@ package com.exchip.offzone
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
-import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -50,22 +49,19 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -105,6 +101,9 @@ fun ProPaywallScreen(
     resumePlanId: String? = null,
     resumeRemind: Boolean = false,
     preview: String? = null,
+    isStarterExpired: Boolean = false,
+    focusStats: FocusStatsSnapshot = FocusStatsSnapshot(),
+    onContinueFreeBasics: (() -> Unit)? = null,
 ) {
     val account by store.state.collectAsState()
     val context = LocalContext.current
@@ -112,8 +111,6 @@ fun ProPaywallScreen(
     val plans = remember(account.packages, sample) { ProPlans.ordered(sample ?: account.packages.map(ProPlans::of)) }
     val effectivePro = preview == null && hasProAccess
     val showRestore = HardPaywallFlow.showRestoreOverPaywall(hasProAccess = effectivePro, hasActiveSession = hasActiveSession)
-    // A user with animations switched off in system settings gets still screens (Reduce Motion).
-    val motion = remember { Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f }
     // True once the first offerings request has finished, so a failed or empty answer shows the hard-paywall fallback.
     var loadedOnce by remember { mutableStateOf(false) }
     // D-50: prices are public, so the funnel reads them signed out too. Sign-in is asked for only when the purchase button is tapped.
@@ -123,49 +120,130 @@ fun ProPaywallScreen(
     LaunchedEffect(effectivePro, plans.isEmpty()) {
         if (effectivePro && plans.isEmpty()) onDone()
     }
-    CompositionLocalProvider(LocalMotion provides motion) {
-        when {
-            plans.isNotEmpty() && (sample != null || store.offersEnabled) ->
-                ProFunnel(
-                    store = store,
-                    account = account,
-                    plans = plans,
-                    hasProAccess = effectivePro,
-                    showRestore = showRestore,
-                    remainingMillis = remainingMillis,
-                    onRestoreSession = onRestoreSession,
-                    signedIn = preview != "signedout" && (preview != null || account.verified),
-                    preview = preview != null,
-                    resumePlanId = resumePlanId,
-                    resumeRemind = resumeRemind,
-                    onDone = onDone,
-                    onBack = onBack,
-                    onOpenAccount = onOpenAccount,
-                )
-            store.offersEnabled && !loadedOnce && !effectivePro ->
-                ProLoading(
-                    busy = account.busy,
-                    showsSignIn = AccountIdentity.shouldShowSignInAction(account.uid),
-                    showRestore = showRestore,
-                    remainingMillis = remainingMillis,
-                    onRestoreSession = onRestoreSession,
-                    onRestore = {
-                        if (account.verified) store.restorePurchases()
-                        else onOpenAccount("", false, true)
-                    },
-                    onSignIn = { onOpenAccount("", false, true) },
-                    onOpenAccount = { onOpenAccount(null, false, account.uid != null) },
-                )
-            else ->
-                PaywallUnavailable(
-                    store = store,
-                    account = account,
-                    showRestore = showRestore,
-                    remainingMillis = remainingMillis,
-                    onRestoreSession = onRestoreSession,
-                    onBack = onBack,
-                    onOpenAccount = onOpenAccount,
-                )
+    when {
+        plans.isNotEmpty() && (sample != null || store.offersEnabled) ->
+            ProFunnel(
+                store = store,
+                account = account,
+                plans = plans,
+                hasProAccess = effectivePro,
+                showRestore = showRestore,
+                remainingMillis = remainingMillis,
+                onRestoreSession = onRestoreSession,
+                signedIn = preview != "signedout" && (preview != null || account.verified),
+                preview = preview != null,
+                isStarterExpired = isStarterExpired && preview == null && !effectivePro,
+                focusStats = focusStats,
+                onContinueFreeBasics = onContinueFreeBasics,
+                resumePlanId = resumePlanId,
+                resumeRemind = resumeRemind,
+                onDone = onDone,
+                onBack = onBack,
+                onOpenAccount = onOpenAccount,
+            )
+        store.offersEnabled && !loadedOnce && !effectivePro ->
+            ProLoading(
+                busy = account.busy,
+                showsSignIn = AccountIdentity.shouldShowSignInAction(account.uid),
+                showRestore = showRestore,
+                remainingMillis = remainingMillis,
+                onRestoreSession = onRestoreSession,
+                onRestore = {
+                    if (account.verified) store.restorePurchases()
+                    else onOpenAccount("", false, true)
+                },
+                onSignIn = { onOpenAccount("", false, true) },
+                onOpenAccount = { onOpenAccount(null, false, account.uid != null) },
+                onContinueFreeBasics = onContinueFreeBasics,
+            )
+        else ->
+            PaywallUnavailable(
+                store = store,
+                account = account,
+                showRestore = showRestore,
+                remainingMillis = remainingMillis,
+                isStarterExpired = isStarterExpired && preview == null && !effectivePro,
+                focusStats = focusStats,
+                onContinueFreeBasics = onContinueFreeBasics,
+                onRestoreSession = onRestoreSession,
+                onBack = onBack,
+                onOpenAccount = onOpenAccount,
+            )
+    }
+}
+
+@Composable
+private fun ExpiredStarterSummaryCard(
+    focusStats: FocusStatsSnapshot,
+    onContinueFreeBasics: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        color = SoftButter,
+        shape = RoundedCornerShape(22.dp),
+        border = BorderStroke(1.dp, PineLine),
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                stringResource(R.string.starter_expired_title),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = Ink,
+            )
+            val summaryText = if (focusStats.completedSessions > 0 || focusStats.totalMinutes > 0) {
+                val duration = if (focusStats.totalMinutes >= 60) {
+                    val h = focusStats.totalMinutes / 60
+                    val m = focusStats.totalMinutes % 60
+                    if (m == 0) stringResource(R.string.stats_hours_short, h)
+                    else stringResource(R.string.stats_hours_minutes_short, h, m)
+                } else {
+                    stringResource(R.string.minutes, focusStats.totalMinutes)
+                }
+                stringResource(R.string.starter_expired_summary, duration, focusStats.completedSessions)
+            } else {
+                stringResource(R.string.starter_expired_empty_summary)
+            }
+            Text(summaryText, style = MaterialTheme.typography.bodyMedium, color = InkMuted)
+            if (onContinueFreeBasics != null) {
+                TextButton(
+                    onClick = onContinueFreeBasics,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                ) {
+                    Text(stringResource(R.string.free_basics_continue), color = Pine)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PaywallSignedInNoProBanner(
+    account: AccountState,
+    onContinueFreeBasics: (() -> Unit)?,
+) {
+    val outcome = account.lastAuthOutcome ?: return
+    if (outcome.kind != AuthOutcomeKind.SIGNED_IN_NO_PRO) return
+    Surface(
+        color = WarmIvory,
+        shape = RoundedCornerShape(18.dp),
+        border = BorderStroke(1.dp, PineLine),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(
+                stringResource(R.string.account_signed_in_no_pro, outcome.email.ifBlank { account.email }),
+                style = MaterialTheme.typography.bodyMedium,
+                color = Ink,
+            )
+            if (onContinueFreeBasics != null) {
+                TextButton(
+                    onClick = onContinueFreeBasics,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                ) {
+                    Text(stringResource(R.string.free_basics_continue), color = Pine)
+                }
+            }
         }
     }
 }
@@ -174,19 +252,22 @@ fun ProPaywallScreen(
 private fun ActiveSessionRestoreCard(remainingMillis: Long, onRestore: () -> Unit) {
     val seconds = (remainingMillis + 999) / 1000
     Surface(
-        color = Pine,
-        contentColor = Butter,
+        color = FocusSanctuary,
+        contentColor = OnFocusSanctuary,
         shape = RoundedCornerShape(24.dp),
         modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp),
     ) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.home_in_focus), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-                Text("%d:%02d".format(seconds / 60, seconds % 60), style = MaterialTheme.typography.headlineSmall)
+                Text(
+                    "%d:%02d".format(seconds / 60, seconds % 60),
+                    style = MaterialTheme.typography.headlineSmall.copy(fontFeatureSettings = "tnum"),
+                )
             }
             Button(
                 onClick = onRestore,
-                colors = ButtonDefaults.buttonColors(containerColor = Butter, contentColor = Ink),
+                colors = ButtonDefaults.buttonColors(containerColor = OnFocusSanctuary, contentColor = FocusSanctuary),
                 modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
             ) { Text(stringResource(R.string.restore)) }
         }
@@ -198,7 +279,7 @@ private fun ActiveSessionRestoreCard(remainingMillis: Long, onRestore: () -> Uni
 private fun PaywallLinksRow(onOpenAccount: () -> Unit) {
     val context = LocalContext.current
     val linkStyle = MaterialTheme.typography.bodySmall
-    val linkPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp)
+    val linkPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
     FlowRow(
         Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
@@ -208,20 +289,20 @@ private fun PaywallLinksRow(onOpenAccount: () -> Unit) {
             TextButton(
                 onClick = { context.openExternalUrl(BuildConfig.TERMS_URL) },
                 contentPadding = linkPadding,
-                modifier = Modifier.heightIn(min = 36.dp),
+                modifier = Modifier.heightIn(min = 48.dp),
             ) { Text(stringResource(R.string.account_terms), style = linkStyle, color = InkMuted, maxLines = 1, softWrap = false) }
         }
         if (AccountStore.https(BuildConfig.PRIVACY_URL)) {
             TextButton(
                 onClick = { context.openExternalUrl(BuildConfig.PRIVACY_URL) },
                 contentPadding = linkPadding,
-                modifier = Modifier.heightIn(min = 36.dp),
+                modifier = Modifier.heightIn(min = 48.dp),
             ) { Text(stringResource(R.string.account_privacy), style = linkStyle, color = InkMuted, maxLines = 1, softWrap = false) }
         }
         TextButton(
             onClick = onOpenAccount,
             contentPadding = linkPadding,
-            modifier = Modifier.heightIn(min = 36.dp),
+            modifier = Modifier.heightIn(min = 48.dp),
         ) { Text(stringResource(R.string.m_account), style = linkStyle, color = InkMuted, maxLines = 1, softWrap = false) }
     }
 }
@@ -238,15 +319,15 @@ private fun PaywallSecondaryActions(
         TextButton(
             onClick = onRestore,
             enabled = !busy,
-            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 2.dp),
-            modifier = Modifier.heightIn(min = 38.dp),
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+            modifier = Modifier.heightIn(min = 48.dp),
         ) { Text(stringResource(R.string.account_restore), style = MaterialTheme.typography.bodyMedium, color = Pine) }
         if (showsSignIn) {
             TextButton(
                 onClick = onSignIn,
                 enabled = !busy,
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 2.dp),
-                modifier = Modifier.heightIn(min = 38.dp),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                modifier = Modifier.heightIn(min = 48.dp),
             ) { Text(stringResource(R.string.onboarding_sign_in), style = MaterialTheme.typography.bodyMedium, color = Ink) }
         }
         PaywallLinksRow(onOpenAccount)
@@ -264,6 +345,9 @@ private fun ProFunnel(
     onRestoreSession: () -> Unit,
     signedIn: Boolean,
     preview: Boolean,
+    isStarterExpired: Boolean,
+    focusStats: FocusStatsSnapshot,
+    onContinueFreeBasics: (() -> Unit)?,
     resumePlanId: String?,
     resumeRemind: Boolean,
     onDone: () -> Unit,
@@ -271,10 +355,13 @@ private fun ProFunnel(
     onOpenAccount: (String?, Boolean, Boolean) -> Unit,
 ) {
     val context = LocalContext.current
+    val haptic = LocalHapticFeedback.current
+    val density = LocalDensity.current
     val activity = remember(context) { context.findActivity() }
     val default = ProPlans.defaultPlan(plans)!!
-    val steps = remember(default.trialDays) {
-        if (default.trialDays != null) listOf(Step.INVITE, Step.REMIND, Step.HOW, Step.PLANS) else listOf(Step.INVITE, Step.PLANS)
+    val steps = remember(default.trialDays, isStarterExpired) {
+        if (!isStarterExpired && default.trialDays != null) listOf(Step.INVITE, Step.REMIND, Step.HOW, Step.PLANS)
+        else listOf(Step.INVITE, Step.PLANS)
     }
     // Coming back from the sign-in screen that the purchase button opened (D-50): land on the plans step with the same choices.
     val resumed = plans.any { it.id == resumePlanId }
@@ -286,8 +373,12 @@ private fun ProFunnel(
     val selected = plans.firstOrNull { it.id == selectedId } ?: default
     val done = previewDone || hasProAccess || (!preview && account.pro)
     val step = if (done) Step.DONE else steps[index.coerceIn(0, steps.lastIndex)]
-    fun go(to: Int) { index = to.coerceIn(0, steps.lastIndex) }
+    fun go(to: Int) {
+        haptic.segmentTick()
+        index = to.coerceIn(0, steps.lastIndex)
+    }
     fun restorePurchases() {
+        haptic.segmentTick()
         if (signedIn) store.restorePurchases()
         else onOpenAccount(selected.id, remind, true)
     }
@@ -305,6 +396,8 @@ private fun ProFunnel(
     }
     val goal = remember { OnboardingProfile.goal(context) }
     val motion = LocalMotion.current
+    val slideInPx = with(density) { 24.dp.roundToPx() }
+    val slideOutPx = with(density) { 16.dp.roundToPx() }
 
     Column(Modifier.fillMaxSize().background(Butter).safeDrawingPadding()) {
         if (showRestore) {
@@ -330,21 +423,24 @@ private fun ProFunnel(
             targetState = step, modifier = Modifier.weight(1f), label = "pro-step",
             transitionSpec = {
                 val shift = if (targetState.ordinal >= initialState.ordinal) 1 else -1
-                if (motion)
-                    (fadeIn(tween(320, easing = Decelerate)) + slideInHorizontally(tween(320, easing = Decelerate)) { 24 * shift * 3 }) togetherWith
-                        (fadeOut(tween(160, easing = Standard)) + slideOutHorizontally(tween(160, easing = Standard)) { -16 * shift * 3 })
-                else fadeIn(tween(100)) togetherWith fadeOut(tween(100))
+                if (motion) {
+                    (fadeIn(OffzoneMotion.routeFadeSpring) + slideInHorizontally(OffzoneMotion.routePushSpring) { slideInPx * shift }) togetherWith
+                        (fadeOut(tween(140, easing = Standard)) + slideOutHorizontally(OffzoneMotion.routePushSpring) { -slideOutPx * shift })
+                } else {
+                    fadeIn(tween(OffzoneMotion.REDUCED_FADE_MS)) togetherWith fadeOut(tween(OffzoneMotion.REDUCED_FADE_MS))
+                }
             },
         ) { current ->
             when (current) {
                 Step.INVITE -> {
+                    val showTrialHeadline = !isStarterExpired && default.trialDays != null
                     val trial = default.trialDays
                     StepScaffold(
                         center = true,
                         bottomPadding = 8.dp,
                         bottom = {
-                            PrimaryButton(onClick = { go(index + 1) }, modifier = Modifier.fillMaxWidth().reveal(rememberReveal(620))) {
-                                Text(stringResource(if (trial != null) R.string.pro_start_trial else R.string.pro_see_plans))
+                            PrimaryButton(onClick = { go(index + 1) }, modifier = Modifier.fillMaxWidth().reveal(rememberReveal(420))) {
+                                Text(stringResource(if (showTrialHeadline) R.string.pro_start_trial else R.string.pro_see_plans))
                             }
                             PaywallSecondaryActions(
                                 busy = account.busy,
@@ -355,12 +451,21 @@ private fun ProFunnel(
                             )
                         },
                     ) {
-                        InviteHero(compact = trial == null || showRestore)
+                        if (isStarterExpired) {
+                            ExpiredStarterSummaryCard(focusStats, onContinueFreeBasics)
+                        }
+                        PaywallSignedInNoProBanner(account, onContinueFreeBasics)
+                        InviteHero(compact = !showTrialHeadline || showRestore || isStarterExpired)
                         Text(
-                            if (trial != null) stringResource(R.string.pro_try_title, pluralStringResource(R.plurals.pro_days, trial, trial)) else stringResource(goalHeadline(goal)),
-                            style = headline(), modifier = Modifier.reveal(rememberReveal(300)),
+                            if (showTrialHeadline) {
+                                val days = checkNotNull(trial)
+                                stringResource(R.string.pro_try_title, pluralStringResource(R.plurals.pro_days, days, days))
+                            } else {
+                                stringResource(goalHeadline(goal))
+                            },
+                            style = headline(), modifier = Modifier.reveal(rememberReveal(240)),
                         )
-                        if (trial == null) BenefitList(Modifier.reveal(rememberReveal(380)))
+                        if (!showTrialHeadline) BenefitList(Modifier.reveal(rememberReveal(320)))
                         account.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                         account.notice?.let { Text(it) }
                     }
@@ -396,10 +501,16 @@ private fun ProFunnel(
                 Step.PLANS -> PlansStep(
                     plans = plans,
                     selected = selected,
-                    onSelect = { selectedId = it.id },
+                    onSelect = {
+                        haptic.segmentTick()
+                        selectedId = it.id
+                    },
                     account = account,
                     signedIn = signedIn,
-                    compactHeader = showRestore,
+                    compactHeader = showRestore || isStarterExpired,
+                    isStarterExpired = isStarterExpired,
+                    focusStats = focusStats,
+                    onContinueFreeBasics = onContinueFreeBasics,
                     onPurchase = {
                         when {
                             !signedIn -> onOpenAccount(selected.id, remind, true)
@@ -460,14 +571,27 @@ private fun StepScaffold(
 @Composable
 private fun StepDots(count: Int, current: Int, modifier: Modifier = Modifier) {
     val label = stringResource(R.string.pro_step_of, current + 1, count)
+    val motion = LocalMotion.current
+    val pineColor = Pine
+    val lineColor = PineLine
     Row(
         modifier.semantics(mergeDescendants = true) { contentDescription = label },
         horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         repeat(count) { i ->
-            val width by animateDpAsState(if (i == current) 24.dp else 8.dp, tween(220, easing = Standard), label = "dot")
-            Box(Modifier.height(8.dp).width(width).background(if (i == current) Pine else PineLine, CircleShape))
+            val scaleXState = animateFloatAsState(
+                targetValue = if (i == current) 2.2f else 1f,
+                animationSpec = if (motion) OffzoneMotion.selectionSnapSpring else tween(0),
+                label = "dot-scale",
+            )
+            val color = if (i == current) pineColor else lineColor
+            Box(
+                Modifier
+                    .size(8.dp)
+                    .graphicsLayer { scaleX = scaleXState.value }
+                    .background(color, CircleShape),
+            )
         }
     }
 }
@@ -519,15 +643,16 @@ private val inviteTiles = listOf(
 @Composable
 private fun InviteHero(compact: Boolean = false) {
     val motion = LocalMotion.current
+    val started = rememberLifecycleStarted()
     val room = rememberReveal(0, 600)
     val nook = rememberReveal(100, 500)
-    val float: State<Float>? = if (motion) rememberInfiniteTransition(label = "nook").animateFloat(
+    val float: State<Float>? = if (motion && started) rememberInfiniteTransition(label = "nook").animateFloat(
         -1f, 1f, infiniteRepeatable(tween(3200, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "float") else null
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val k = (maxWidth.value / 280f).coerceIn(0.75f, 1.05f) * if (compact) 0.78f else 1f
         Box(Modifier.fillMaxWidth().height((260 * k).dp), contentAlignment = Alignment.Center) {
             Box(Modifier.size((216 * k).dp).graphicsLayer { val s = 0.6f + 0.4f * room.value; scaleX = s; scaleY = s; alpha = room.value }.background(Mint, CircleShape))
-            inviteTiles.forEachIndexed { i, tile -> FloatingTile(tile, 120 + 80 * i, k) }
+            inviteTiles.forEachIndexed { i, tile -> FloatingTile(tile, 120 + 80 * i, k, started) }
             Image(painterResource(NookExpression.WELCOME_FULL.asset), stringResource(R.string.nook_description), Modifier.height((184 * k).dp).graphicsLayer {
                 val s = 0.92f + 0.08f * nook.value; scaleX = s; scaleY = s; alpha = nook.value
                 translationY = (float?.value ?: 0f) * 4.dp.toPx()
@@ -537,9 +662,9 @@ private fun InviteHero(compact: Boolean = false) {
 }
 
 @Composable
-private fun FloatingTile(tile: TileSpec, delayMs: Int, k: Float) {
+private fun FloatingTile(tile: TileSpec, delayMs: Int, k: Float, started: Boolean) {
     val enter = rememberReveal(delayMs, 700)
-    val drift: State<Float>? = if (LocalMotion.current) rememberInfiniteTransition(label = "tile").animateFloat(
+    val drift: State<Float>? = if (LocalMotion.current && started) rememberInfiniteTransition(label = "tile").animateFloat(
         0f, 1f, infiniteRepeatable(tween(4400, easing = LinearEasing)), label = "drift") else null
     Image(painterResource(tile.res), null, Modifier.size((tile.size * k).dp).graphicsLayer {
         val p = enter.value
@@ -554,16 +679,23 @@ private fun FloatingTile(tile: TileSpec, delayMs: Int, k: Float) {
 @Composable
 private fun RemindHero() {
     val motion = LocalMotion.current
+    val started = rememberLifecycleStarted()
     val drop = remember { Animatable(if (motion) 0f else 1f) }
     val pop = remember { Animatable(if (motion) 0f else 1f) }
     val wiggle = remember { Animatable(0f) }
-    LaunchedEffect(Unit) {
-        if (motion) {
-            launch { delay(200); drop.animateTo(1f, spring(dampingRatio = 0.7f, stiffness = 300f)) }
-            launch { delay(800); pop.animateTo(1f, spring(dampingRatio = 0.5f, stiffness = 420f)) }
-            delay(1200)
-            while (true) { wiggle.animateTo(1f, tween(700, easing = LinearEasing)); wiggle.snapTo(0f); delay(2700) }
+    LaunchedEffect(motion, started) {
+        if (!motion) {
+            drop.snapTo(1f); pop.snapTo(1f); wiggle.snapTo(0f)
+            return@LaunchedEffect
         }
+        if (!started) {
+            wiggle.snapTo(0f)
+            return@LaunchedEffect
+        }
+        launch { delay(200); drop.animateTo(1f, spring(dampingRatio = 0.7f, stiffness = 300f)) }
+        launch { delay(800); pop.animateTo(1f, spring(dampingRatio = 0.5f, stiffness = 420f)) }
+        delay(1200)
+        while (true) { wiggle.animateTo(1f, tween(700, easing = LinearEasing)); wiggle.snapTo(0f); delay(2700) }
     }
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Surface(
@@ -587,25 +719,39 @@ private fun RemindHero() {
             })
             Box(Modifier.align(Alignment.TopEnd).offset(x = (-4).dp, y = 14.dp).size(30.dp).graphicsLayer { scaleX = pop.value; scaleY = pop.value }
                 .background(Pine, CircleShape), contentAlignment = Alignment.Center) {
-                Text("1", color = Butter, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                Text("1", color = OnPine, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
             }
         }
     }
 }
 
-/** Today / reminder / trial end. One progress line fills over 2.4 s and lights each node as it arrives. */
+/** Today / reminder / trial end. Progress line fills with settle rhythm and ticks each node. */
 @Composable
 private fun TrialTimeline(days: List<Int>, remind: Boolean) {
     val motion = LocalMotion.current
+    val haptic = LocalHapticFeedback.current
     val fill = remember { Animatable(if (motion) 0f else 1.08f) } // 1.08: the last node lights once the line has arrived
     val card = rememberReveal(0, 360)
-    LaunchedEffect(Unit) { if (motion) { delay(300); fill.animateTo(1.08f, tween(2600, easing = LinearEasing)) } }
+    val pineColor = Pine
+    val hairlineColor = PineHairline
+    LaunchedEffect(motion) {
+        if (motion) {
+            delay(280)
+            fill.animateTo(1.08f, tween(2400, easing = Decelerate))
+        } else {
+            fill.snapTo(1.08f)
+        }
+    }
     val icons = listOf(Icons.Filled.Star, Icons.Filled.Notifications, Icons.Filled.DateRange)
     val last = days.lastIndex
     Column(Modifier.fillMaxWidth().reveal(card, 24.dp).background(WarmIvory, RoundedCornerShape(24.dp))
         .border(1.dp, PineHairline, RoundedCornerShape(24.dp)).padding(horizontal = 20.dp, vertical = 20.dp)) {
         days.forEachIndexed { i, day ->
             val litAt = i.toFloat() / last
+            val reached by remember(litAt) { derivedStateOf { fill.value >= litAt } }
+            LaunchedEffect(reached) {
+                if (motion && reached && i > 0) haptic.segmentTick()
+            }
             val row = rememberReveal(200 + 90 * i)
             val icon: ImageVector = if (i == 0) icons[0] else if (i == last) icons[2] else icons[1]
             Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).reveal(row)) {
@@ -614,8 +760,8 @@ private fun TrialTimeline(days: List<Int>, remind: Boolean) {
                     if (i < last) Box(Modifier.width(4.dp).weight(1f).padding(vertical = 4.dp).drawBehind {
                         val span = 1f / last
                         val part = ((fill.value - litAt) / span).coerceIn(0f, 1f)
-                        drawRoundRect(PineHairline, cornerRadius = CornerRadius(2.dp.toPx()))
-                        drawRoundRect(Pine, size = Size(size.width, size.height * part), cornerRadius = CornerRadius(2.dp.toPx()))
+                        drawRoundRect(hairlineColor, cornerRadius = CornerRadius(2.dp.toPx()))
+                        drawRoundRect(pineColor, size = Size(size.width, size.height * part), cornerRadius = CornerRadius(2.dp.toPx()))
                     })
                 }
                 Spacer(Modifier.width(16.dp))
@@ -642,14 +788,17 @@ private fun TrialTimeline(days: List<Int>, remind: Boolean) {
 
 @Composable
 private fun TimelineNode(icon: ImageVector, fill: Animatable<Float, AnimationVector1D>, litAt: Float) {
+    val pineColor = Pine
+    val hairlineColor = PineHairline
+    val onPineColor = OnPine
     Box(Modifier.size(36.dp).graphicsLayer {
         val lit = ((fill.value - litAt) / 0.08f).coerceIn(0f, 1f)
         val s = 1f + 0.15f * sin(PI.toFloat() * lit); scaleX = s; scaleY = s
     }.drawBehind {
         val lit = ((fill.value - litAt) / 0.08f).coerceIn(0f, 1f)
-        drawCircle(androidx.compose.ui.graphics.lerp(PineHairline, Pine, lit))
+        drawCircle(androidx.compose.ui.graphics.lerp(hairlineColor, pineColor, lit))
     }, contentAlignment = Alignment.Center) {
-        Icon(icon, null, tint = Butter, modifier = Modifier.size(20.dp).graphicsLayer { alpha = ((fill.value - litAt) / 0.08f).coerceIn(0f, 1f) })
+        Icon(icon, null, tint = onPineColor, modifier = Modifier.size(20.dp).graphicsLayer { alpha = ((fill.value - litAt) / 0.08f).coerceIn(0f, 1f) })
     }
 }
 
@@ -661,6 +810,9 @@ private fun PlansStep(
     account: AccountState,
     signedIn: Boolean,
     compactHeader: Boolean,
+    isStarterExpired: Boolean,
+    focusStats: FocusStatsSnapshot,
+    onContinueFreeBasics: (() -> Unit)?,
     onPurchase: () -> Unit,
     onRestore: () -> Unit,
     onSignIn: () -> Unit,
@@ -675,10 +827,6 @@ private fun PlansStep(
     val save = ProPlans.savingsPercent(yearly, monthly)
     var burst by remember { mutableIntStateOf(0) }
     LaunchedEffect(Unit) { if (motion) { delay(700); burst++ } }
-    val shimmer = remember { Animatable(0f) }
-    LaunchedEffect(account.busy) {
-        if (motion && !account.busy) { delay(2000); while (true) { shimmer.snapTo(0f); shimmer.animateTo(1f, tween(600, easing = Standard)); delay(5000) } }
-    }
     val trial = selected.trialDays
     val zero = remember(selected, locale) { ProPlans.money(0, selected.currency, locale) ?: NumberFormat.getNumberInstance(locale).format(0) }
     StepScaffold(
@@ -689,8 +837,8 @@ private fun PlansStep(
                 textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().reveal(rememberReveal(520)))
             if (!signedIn) Text(stringResource(R.string.pro_sign_in_note), style = MaterialTheme.typography.bodyMedium, color = InkMuted,
                 textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
-            PrimaryButton(onClick = onPurchase, enabled = !account.busy, modifier = Modifier.fillMaxWidth().reveal(rememberReveal(560)).shimmer(shimmer)) {
-                if (account.busy) CircularProgressIndicator(Modifier.size(24.dp), color = Butter, strokeWidth = 2.dp)
+            PrimaryButton(onClick = onPurchase, enabled = !account.busy, modifier = Modifier.fillMaxWidth().reveal(rememberReveal(560))) {
+                if (account.busy) CircularProgressIndicator(Modifier.size(24.dp), color = OnPine, strokeWidth = 2.dp)
                 else Text(stringResource(when {
                     selected.lifetime -> R.string.pro_buy_lifetime
                     trial != null -> R.string.pro_start_trial
@@ -699,6 +847,10 @@ private fun PlansStep(
             }
         },
     ) {
+        if (isStarterExpired) {
+            ExpiredStarterSummaryCard(focusStats, onContinueFreeBasics)
+        }
+        PaywallSignedInNoProBanner(account, onContinueFreeBasics)
         if (!largeFont && !compactHeader) {
             val peek = rememberReveal(0, 420)
             Box(Modifier.fillMaxWidth().height(54.dp).graphicsLayer { translationY = (1f - peek.value) * 20.dp.toPx(); alpha = peek.value }, contentAlignment = Alignment.BottomCenter) {
@@ -782,7 +934,7 @@ private fun PlanCard(
                     Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                     badges.forEachIndexed { i, label ->
                         Surface(color = if (i == 0) Pine else SoftButter, shape = RoundedCornerShape(12.dp)) {
-                            Text(label, color = if (i == 0) Butter else Ink, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                            Text(label, color = if (i == 0) OnPine else Ink, fontSize = 12.sp, fontWeight = FontWeight.Bold,
                                 maxLines = 2, modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp))
                         }
                     }
@@ -803,11 +955,16 @@ private class Particle(val angle: Float, val speed: Float, val spin: Float, val 
 /** 24 small pieces burst up and fall for 700 ms. Draws nothing when animations are off. */
 @Composable
 private fun ConfettiBurst(trigger: Int, modifier: Modifier = Modifier, originX: Float, originY: Float = 0f) {
-    if (!LocalMotion.current) return
+    val motion = LocalMotion.current
+    val started = rememberLifecycleStarted()
+    if (!motion || !started) return
     val progress = remember { Animatable(1f) }
     val pieces = remember(trigger) { List(24) { Particle(Random.nextFloat(), Random.nextFloat(), Random.nextFloat(), Random.nextInt(4), Random.nextBoolean()) } }
     LaunchedEffect(trigger) { if (trigger > 0) { progress.snapTo(0f); progress.animateTo(1f, tween(700, easing = LinearEasing)) } }
-    val palette = remember { listOf(Pine, SoftButter, Mint, Pine.copy(alpha = 0.6f)) }
+    val pine = Pine
+    val softButter = SoftButter
+    val mint = Mint
+    val palette = remember(pine, softButter, mint) { listOf(pine, softButter, mint, pine.copy(alpha = 0.6f)) }
     Canvas(modifier) {
         val t = progress.value
         if (t >= 1f) return@Canvas
@@ -826,20 +983,6 @@ private fun ConfettiBurst(trigger: Int, modifier: Modifier = Modifier, originX: 
     }
 }
 
-/** A soft diagonal light sweeps once across the button. */
-private fun Modifier.shimmer(progress: Animatable<Float, AnimationVector1D>) = drawWithContent {
-    drawContent()
-    val t = progress.value
-    if (t > 0f && t < 1f) {
-        val band = size.width * 0.25f
-        val x = -band + (size.width + 2 * band) * t
-        clipPath(Path().apply { addRoundRect(RoundRect(0f, 0f, size.width, size.height, CornerRadius(size.height / 2))) }) {
-            drawRect(Brush.linearGradient(listOf(Color.Transparent, Color.White.copy(alpha = 0.28f), Color.Transparent),
-                Offset(x - band, 0f), Offset(x + band, size.height)))
-        }
-    }
-}
-
 @Composable
 private fun ProLoading(
     busy: Boolean,
@@ -850,29 +993,40 @@ private fun ProLoading(
     onRestore: () -> Unit,
     onSignIn: () -> Unit,
     onOpenAccount: () -> Unit,
+    onContinueFreeBasics: (() -> Unit)?,
 ) {
     Column(Modifier.fillMaxSize().background(Butter).safeDrawingPadding()) {
         if (showRestore) ActiveSessionRestoreCard(remainingMillis = remainingMillis, onRestore = onRestoreSession)
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Pine) }
         Box(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp)) {
-            PaywallSecondaryActions(
-                busy = busy,
-                showsSignIn = showsSignIn,
-                onRestore = onRestore,
-                onSignIn = onSignIn,
-                onOpenAccount = onOpenAccount,
-            )
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (onContinueFreeBasics != null) {
+                    TextButton(onClick = onContinueFreeBasics, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                        Text(stringResource(R.string.free_basics_continue), color = Pine)
+                    }
+                }
+                PaywallSecondaryActions(
+                    busy = busy,
+                    showsSignIn = showsSignIn,
+                    onRestore = onRestore,
+                    onSignIn = onSignIn,
+                    onOpenAccount = onOpenAccount,
+                )
+            }
         }
     }
 }
 
-/** Hard-paywall fallback when store offerings are unavailable: stays gated with Restore, Sign in, and Account links. */
+/** Hard-paywall fallback when store offerings are unavailable: stays actionable with Try again + spinner, Restore, Sign in, and Free basics. */
 @Composable
 private fun PaywallUnavailable(
     store: AccountStore,
     account: AccountState,
     showRestore: Boolean,
     remainingMillis: Long,
+    isStarterExpired: Boolean,
+    focusStats: FocusStatsSnapshot,
+    onContinueFreeBasics: (() -> Unit)?,
     onRestoreSession: () -> Unit,
     onBack: (() -> Unit)?,
     onOpenAccount: (String?, Boolean, Boolean) -> Unit,
@@ -899,9 +1053,23 @@ private fun PaywallUnavailable(
                 if (store.offersEnabled) {
                     PrimaryButton(
                         onClick = { store.loadOfferings() },
-                        enabled = !account.busy,
+                        enabled = !account.busy && !account.loadingOfferings,
                         modifier = Modifier.fillMaxWidth(),
-                    ) { Text(stringResource(R.string.journal_again)) }
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            if (account.loadingOfferings) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(18.dp),
+                                    color = OnPine,
+                                    strokeWidth = 2.dp,
+                                )
+                            }
+                            Text(stringResource(R.string.journal_again))
+                        }
+                    }
                     PaywallSecondaryActions(
                         busy = account.busy,
                         showsSignIn = AccountIdentity.shouldShowSignInAction(account.uid),
@@ -919,7 +1087,7 @@ private fun PaywallUnavailable(
                         TextButton(
                             onClick = { onOpenAccount("", false, true) },
                             enabled = !account.busy,
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 2.dp),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
                             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                         ) { Text(stringResource(R.string.onboarding_sign_in), style = MaterialTheme.typography.bodyMedium, color = Ink) }
                     }
@@ -927,7 +1095,11 @@ private fun PaywallUnavailable(
                 }
             },
         ) {
-            NookCatView(NookExpression.WELCOME_FULL, Modifier.fillMaxWidth().height(if (showRestore) 136.dp else 184.dp))
+            if (isStarterExpired) {
+                ExpiredStarterSummaryCard(focusStats, onContinueFreeBasics)
+            }
+            PaywallSignedInNoProBanner(account, onContinueFreeBasics)
+            NookCatView(NookExpression.WELCOME_FULL, Modifier.fillMaxWidth().height(if (showRestore || isStarterExpired) 136.dp else 184.dp))
             Text(
                 stringResource(heading),
                 style = headline(),

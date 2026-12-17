@@ -1,10 +1,10 @@
 import SwiftUI
 
 enum ProMotion {
-    static let enter = Animation.timingCurve(0.2, 0, 0, 1, duration: 0.32)
-    static func entrance(_ seconds: Double) -> Animation { .timingCurve(0.2, 0, 0, 1, duration: seconds) }
-    static func state(duration: Double) -> Animation { .timingCurve(0.4, 0, 0.2, 1, duration: duration) }
-    static let spring = Animation.spring(response: 0.22, dampingFraction: 0.65)
+    static let enter = OffzoneMotion.routePush
+    static func entrance(_ seconds: Double) -> Animation { .spring(duration: max(0.24, seconds), bounce: 0.08) }
+    static func state(duration: Double) -> Animation { .snappy(duration: max(0.18, duration), extraBounce: 0.04) }
+    static let spring = OffzoneMotion.selectionSnap
 }
 
 private struct ProReveal: ViewModifier {
@@ -17,7 +17,7 @@ private struct ProReveal: ViewModifier {
         content.opacity(visible ? 1 : 0).offset(y: reduceMotion || visible ? 0 : rise)
             .task(id: reduceMotion) {
                 visible = false
-                if reduceMotion { withAnimation(.linear(duration: 0.1)) { visible = true }; return }
+                if reduceMotion { withAnimation(OffzoneMotion.reduced) { visible = true }; return }
                 do {
                     if delay > 0 { try await Task.sleep(for: .milliseconds(delay)) }
                     withAnimation(ProMotion.entrance(Double(duration) / 1000)) { visible = true }
@@ -30,14 +30,12 @@ extension View {
     func proReveal(delay: Int = 0, duration: Int = 320, rise: CGFloat = 16) -> some View {
         modifier(ProReveal(delay: delay, duration: duration, rise: rise))
     }
-    func proShimmer(disabled: Bool) -> some View { modifier(ProShimmer(disabled: disabled)) }
 }
 
 struct ProInviteHero: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
     @State private var entered = false
-    @State private var start = Date()
     private struct TileSpec {
         let x: CGFloat
         let y: CGFloat
@@ -53,32 +51,41 @@ struct ProInviteHero: View {
     var body: some View {
         GeometryReader { geo in
             let k: CGFloat = min(1.1, max(0.75, geo.size.width / 350))
-            TimelineView(.animation(minimumInterval: 1 / 30, paused: reduceMotion || scenePhase != .active)) { context in
-                let elapsed = context.date.timeIntervalSince(start)
-                ZStack {
-                    Circle().fill(Color.roomMint).frame(width: 224 * k, height: 224 * k)
-                        .scaleEffect(reduceMotion || entered ? 1 : 0.6).opacity(entered ? 1 : 0)
-                    ForEach(0..<4, id: \.self) { i in
-                        floatingTile(i, scale: k, elapsed: elapsed)
+            let animating = !reduceMotion && scenePhase == .active
+            ZStack {
+                Circle().fill(Color.roomMint).frame(width: 224 * k, height: 224 * k)
+                    .scaleEffect(reduceMotion || entered ? 1 : 0.6).opacity(entered ? 1 : 0)
+                ForEach(0..<4, id: \.self) { i in
+                    ProFloatingTile(
+                        index: i,
+                        x: tiles[i].x * k,
+                        y: tiles[i].y * k,
+                        rotation: tiles[i].rotation,
+                        size: tiles[i].size * k
+                    )
+                }
+                if animating {
+                    PhaseAnimator([false, true]) { lifted in
+                        Image(OffzoneNookFullBody.welcome.assetName).resizable().scaledToFit()
+                            .frame(height: 190 * k)
+                            .scaleEffect(entered ? 1 : 0.92)
+                            .opacity(entered ? 1 : 0)
+                            .offset(y: lifted ? -4 : 4)
+                    } animation: { _ in
+                        .easeInOut(duration: 1.6)
                     }
+                } else {
                     Image(OffzoneNookFullBody.welcome.assetName).resizable().scaledToFit()
-                        .frame(height: 190 * k).scaleEffect(reduceMotion || entered ? 1 : 0.92).opacity(entered ? 1 : 0)
-                        .offset(y: reduceMotion ? 0 : CGFloat(sin(elapsed * 2 * .pi / 3.2) * 4))
-                }.frame(maxWidth: .infinity, maxHeight: .infinity)
-            }
+                        .frame(height: 190 * k)
+                        .scaleEffect(reduceMotion || entered ? 1 : 0.92)
+                        .opacity(entered ? 1 : 0)
+                }
+            }.frame(maxWidth: .infinity, maxHeight: .infinity)
         }.frame(height: 270).accessibilityHidden(true)
             .task(id: reduceMotion) {
-                start = .now; entered = false
-                withAnimation(reduceMotion ? .linear(duration: 0.1) : ProMotion.entrance(0.5)) { entered = true }
+                entered = false
+                withAnimation(reduceMotion ? OffzoneMotion.reduced : OffzoneMotion.focalBeat) { entered = true }
             }
-    }
-
-    private func floatingTile(_ i: Int, scale: CGFloat, elapsed: TimeInterval) -> some View {
-        let spec = tiles[i]
-        let phase = Double(i) * Double.pi / 2
-        let drift: CGFloat = reduceMotion ? 0 : CGFloat(sin(elapsed * 2 * Double.pi / 4.4 + phase) * 3)
-        return ProFloatingTile(index: i, x: spec.x * scale, y: spec.y * scale + drift,
-                               rotation: spec.rotation, size: spec.size * scale)
     }
 }
 
@@ -89,34 +96,49 @@ private struct ProFloatingTile: View {
     let rotation: Double
     let size: CGFloat
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
     @State private var moved = false
     var body: some View {
-        Image("OffzonePro-tile-\(index + 1)").resizable().scaledToFit().frame(width: size, height: size)
+        let base = Image("OffzonePro-tile-\(index + 1)").resizable().scaledToFit().frame(width: size, height: size)
             .opacity(moved ? 1 : 0).scaleEffect(reduceMotion || moved ? 1 : 0.55)
             .rotationEffect(.degrees(reduceMotion || moved ? rotation : 0))
             .offset(x: reduceMotion || moved ? x : 0, y: reduceMotion || moved ? y : 0)
-            .task(id: reduceMotion) {
-                moved = false
-                if reduceMotion { withAnimation(.linear(duration: 0.1)) { moved = true }; return }
-                do {
-                    try await Task.sleep(for: .milliseconds(120 + 80 * index))
-                    withAnimation(ProMotion.entrance(0.7)) { moved = true }
-                } catch { }
+        Group {
+            if !reduceMotion && moved && scenePhase == .active {
+                PhaseAnimator([false, true]) { bob in
+                    base.offset(y: bob ? (index.isMultiple(of: 2) ? -3 : 3) : (index.isMultiple(of: 2) ? 3 : -3))
+                } animation: { _ in
+                    .easeInOut(duration: 2.2)
+                }
+            } else {
+                base
             }
+        }
+        .task(id: reduceMotion) {
+            moved = false
+            if reduceMotion { withAnimation(OffzoneMotion.reduced) { moved = true }; return }
+            do {
+                try await Task.sleep(for: .milliseconds(90 + 60 * index))
+                withAnimation(OffzoneMotion.focalBeat) { moved = true }
+            } catch { }
+        }
     }
 }
 
 struct ProRemindHero: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.scenePhase) private var scenePhase
     @State private var drop = false
-    @State private var badge: CGFloat = 0
-    @State private var start = Date()
+    @State private var badgeScale: CGFloat = 0
+    @State private var ringTrigger = 0
     var body: some View {
         VStack(spacing: 12) {
             HStack(alignment: .center, spacing: 12) {
-                Image(systemName: "bell.fill").font(.suit(.title2)).dynamicTypeSize(.large).foregroundStyle(Color.roomAccent)
-                    .frame(width: 40, height: 40).background(Color.roomMint, in: RoundedRectangle(cornerRadius: 10))
+                Image(systemName: "bell.fill")
+                    .font(.suit(.title3, weight: .semibold))
+                    .foregroundStyle(Color.roomAccent)
+                    .symbolEffect(.bounce, value: ringTrigger)
+                    .frame(width: 40, height: 40)
+                    .background(Color.roomMint, in: RoundedRectangle(cornerRadius: 10))
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(roomString("pro_banner_title")).font(.suit(.subheadline, weight: .semibold))
@@ -124,30 +146,41 @@ struct ProRemindHero: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }.frame(maxWidth: .infinity, alignment: .leading)
             }.padding(12).editorialPanel()
-                .offset(y: reduceMotion || drop ? 0 : -72).opacity(drop ? 1 : 0)
-            TimelineView(.animation(minimumInterval: 1 / 30, paused: reduceMotion || scenePhase != .active)) { context in
-                let cycle = max(0, context.date.timeIntervalSince(start) - 1.2).truncatingRemainder(dividingBy: 3.4)
-                let t = cycle / 0.7
-                let angle = reduceMotion || cycle >= 0.7 ? 0 : sin(t * 6 * .pi) * 4 * (1 - t)
+                .offset(y: reduceMotion || drop ? 0 : -56).opacity(drop ? 1 : 0)
+
+            KeyframeAnimator(initialValue: 0.0, trigger: ringTrigger) { angle in
                 Image("OffzonePro-nook-clock").resizable().scaledToFit().frame(height: 190)
-                    .rotationEffect(.degrees(angle), anchor: .bottom)
+                    .rotationEffect(.degrees(reduceMotion ? 0 : angle), anchor: .bottom)
                     .overlay(alignment: .topTrailing) {
-                        Text("1").font(.suit(.caption, weight: .bold)).dynamicTypeSize(.large).foregroundStyle(Color.roomCanvas)
-                            .frame(width: 30, height: 30).background(Color.roomAccent, in: Circle())
-                            .scaleEffect(reduceMotion ? 1 : badge).offset(x: -4, y: 14).accessibilityHidden(true)
+                        Text("1").font(.suit(.caption, weight: .bold))
+                            .foregroundStyle(Color.roomOnAccent)
+                            .frame(width: 30, height: 30)
+                            .background(Color.roomAccent, in: Circle())
+                            .scaleEffect(reduceMotion ? 1 : badgeScale)
+                            .offset(x: -4, y: 14)
+                            .accessibilityHidden(true)
                     }
-            }.frame(maxWidth: .infinity)
+            } keyframes: { _ in
+                KeyframeTrack {
+                    CubicKeyframe(4.5, duration: 0.14)
+                    CubicKeyframe(-4.0, duration: 0.16)
+                    CubicKeyframe(2.5, duration: 0.16)
+                    CubicKeyframe(-1.0, duration: 0.16)
+                    SpringKeyframe(0.0, duration: 0.24, spring: .smooth)
+                }
+            }
+            .frame(maxWidth: .infinity)
         }
         .task(id: reduceMotion) {
-            start = .now; drop = false; badge = reduceMotion ? 1 : 0
-            if reduceMotion { withAnimation(.linear(duration: 0.1)) { drop = true }; return }
+            drop = false
+            badgeScale = reduceMotion ? 1 : 0
+            if reduceMotion { withAnimation(OffzoneMotion.reduced) { drop = true }; return }
             do {
-                try await Task.sleep(for: .milliseconds(200))
-                withAnimation(.spring(response: 0.5, dampingFraction: 0.7)) { drop = true }
-                try await Task.sleep(for: .milliseconds(600))
-                withAnimation(.spring(response: 0.24, dampingFraction: 0.6)) { badge = 1.15 }
-                try await Task.sleep(for: .milliseconds(120))
-                withAnimation(.spring(response: 0.24, dampingFraction: 0.65)) { badge = 1 }
+                try await Task.sleep(for: .milliseconds(160))
+                withAnimation(OffzoneMotion.focalBeat) { drop = true }
+                try await Task.sleep(for: .milliseconds(420))
+                withAnimation(OffzoneMotion.selectionSnap) { badgeScale = 1 }
+                ringTrigger += 1
             } catch { }
         }
     }
@@ -197,13 +230,15 @@ struct ProTrialTimeline: View {
             fill = reduceMotion ? 1 : 0; litCount = reduceMotion ? days.count : 0
             guard !reduceMotion && !days.isEmpty else { return }
             do {
-                try await Task.sleep(for: .milliseconds(300))
-                withAnimation(.linear(duration: 2.4)) { fill = 1 }
+                try await Task.sleep(for: .milliseconds(240))
+                withAnimation(OffzoneMotion.stateMorph) { fill = 1 }
                 litCount = 1
                 // Explicit thresholds include 1.0: the last node must finish fully lit.
                 for i in 1..<days.count {
-                    try await Task.sleep(for: .milliseconds(2400 / max(1, days.count - 1)))
-                    litCount = i + 1
+                    try await Task.sleep(for: .milliseconds(520))
+                    withAnimation(OffzoneMotion.selectionSnap) {
+                        litCount = i + 1
+                    }
                 }
             } catch { }
         }
@@ -217,15 +252,16 @@ private struct ProTimelineNode: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var scale: CGFloat = 1
     var body: some View {
-        Image(systemName: icon).font(.suit(.body, weight: .semibold)).dynamicTypeSize(.large).foregroundStyle(Color.roomCanvas)
+        Image(systemName: icon).font(.suit(.body, weight: .semibold)).foregroundStyle(Color.roomOnAccent)
             .opacity(lit ? 1 : 0).frame(width: 36, height: 36)
             .background(lit ? Color.roomAccent : Color.roomLine, in: Circle()).scaleEffect(reduceMotion ? 1 : scale)
-            .animation(reduceMotion ? .linear(duration: 0.1) : ProMotion.state(duration: 0.18), value: lit)
+            .animation(reduceMotion ? OffzoneMotion.reduced : OffzoneMotion.selectionSnap, value: lit)
+            .sensoryFeedback(.selection, trigger: lit) { _, isLit in isLit }
             .accessibilityHidden(true)
             .task(id: lit) {
                 guard lit && !reduceMotion else { scale = 1; return }
-                withAnimation(ProMotion.spring) { scale = 1.15 }
-                do { try await Task.sleep(for: .milliseconds(110)); withAnimation(ProMotion.spring) { scale = 1 } } catch { }
+                withAnimation(OffzoneMotion.selectionSnap) { scale = 1.14 }
+                do { try await Task.sleep(for: .milliseconds(120)); withAnimation(OffzoneMotion.selectionSnap) { scale = 1 } } catch { }
             }
     }
 }
@@ -236,6 +272,7 @@ struct ProPlanCard: View {
     let savings: Int?
     let perMonth: String?
     let burst: Int
+    var starterExpired: Bool = false
     let action: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -250,39 +287,47 @@ struct ProPlanCard: View {
                     } else if let savings {
                         badges(savings)
                     }
-                    Text(plan.trialDays.map { roomString("pro_free_then", ProPlanMath.dayLabel($0), plan.cadence) } ?? plan.cadence)
-                        .font(.suit(.subheadline)).fixedSize(horizontal: false, vertical: true)
+                    Text(plan.trialDays.map {
+                        roomString(starterExpired ? "pro_store_offer_then" : "pro_free_then", ProPlanMath.dayLabel($0), plan.cadence)
+                    } ?? plan.cadence)
+                        .font(.suit(.subheadline))
+                        .monospacedDigit()
+                        .fixedSize(horizontal: false, vertical: true)
                     if plan.lifetime {
                         Text(roomString("pro_lifetime_sub")).font(.suit(.subheadline)).foregroundStyle(Color.roomInkSecondary)
                             .fixedSize(horizontal: false, vertical: true)
                     } else if let perMonth {
-                        Text(roomString("pro_per_month", perMonth)).font(.suit(.subheadline)).foregroundStyle(Color.roomInkSecondary)
+                        Text(roomString("pro_per_month", perMonth))
+                            .font(.suit(.subheadline))
+                            .monospacedDigit()
+                            .foregroundStyle(Color.roomInkSecondary)
                     }
                 }.frame(maxWidth: .infinity, alignment: .leading)
                 ZStack {
                     Circle().strokeBorder(selected ? Color.roomAccent : Color.roomInkSecondary, lineWidth: 1.5)
                     Circle().fill(Color.roomAccent).frame(width: 14, height: 14).scaleEffect(selected ? 1 : 0)
-                        .animation(reduceMotion ? .linear(duration: 0.1) : ProMotion.spring, value: selected)
+                        .animation(reduceMotion ? OffzoneMotion.reduced : OffzoneMotion.selectionSnap, value: selected)
                 }.frame(width: 24, height: 24).accessibilityHidden(true)
             }.padding(.horizontal, 16).padding(.vertical, 12).frame(maxWidth: .infinity, minHeight: 72, alignment: .leading)
                 .foregroundStyle(Color.roomInk).multilineTextAlignment(.leading)
                 .background(selected ? Color.roomMint : Color.roomCard, in: RoundedRectangle(cornerRadius: 24))
                 .overlay { RoundedRectangle(cornerRadius: 24).strokeBorder(selected ? Color.roomAccent : Color.roomOutline, lineWidth: selected ? 2 : 1) }
-                .animation(reduceMotion ? .linear(duration: 0.1) : ProMotion.state(duration: 0.22), value: selected)
-        }.buttonStyle(.plain).scaleEffect(reduceMotion ? 1 : scale)
+                .animation(reduceMotion ? OffzoneMotion.reduced : OffzoneMotion.selectionSnap, value: selected)
+        }.buttonStyle(TactileButtonStyle(scale: 0.985, emitsHaptic: false)).scaleEffect(reduceMotion ? 1 : scale)
+            .sensoryFeedback(.selection, trigger: selected) { _, isSelected in isSelected }
             .overlay { ProConfetti(trigger: burst) }
             .accessibilityAddTraits(selected ? .isSelected : []).accessibilityIdentifier(plan.lifetime ? "pro.lifetime" : (plan.annual ? "pro.annual" : "pro.monthly"))
             .task(id: selected) {
                 guard selected && !reduceMotion else { scale = 1; return }
-                withAnimation(ProMotion.spring) { scale = 1.03 }
-                do { try await Task.sleep(for: .milliseconds(110)); withAnimation(ProMotion.spring) { scale = 1 } } catch { }
+                withAnimation(OffzoneMotion.selectionSnap) { scale = 1.02 }
+                do { try await Task.sleep(for: .milliseconds(110)); withAnimation(OffzoneMotion.selectionSnap) { scale = 1 } } catch { }
             }
     }
     private var oneTimeBadge: some View {
         Text(roomString("pro_one_time_badge"))
             .padding(.horizontal, 8).padding(.vertical, 3)
             .background(Color.roomButter, in: Capsule())
-            .font(.custom(Font.suitFace(.bold), size: 12, relativeTo: .caption2))
+            .font(.suit(.caption2, weight: .bold))
             .lineLimit(1)
             .minimumScaleFactor(0.8)
     }
@@ -290,13 +335,13 @@ struct ProPlanCard: View {
         let content = Group {
             Text(roomString("pro_best_value"))
                 .padding(.horizontal, 8).padding(.vertical, 3)
-                .foregroundStyle(Color.roomCanvas)
+                .foregroundStyle(Color.roomOnAccent)
                 .background(Color.roomAccent, in: Capsule())
             Text(roomString("pro_save", savings))
                 .padding(.horizontal, 8).padding(.vertical, 3)
                 .background(Color.roomButter, in: Capsule())
         }
-        .font(.custom(Font.suitFace(.bold), size: 12, relativeTo: .caption2))
+        .font(.suit(.caption2, weight: .bold))
         .lineLimit(1)
         .minimumScaleFactor(0.8)
         if dynamicTypeSize.isAccessibilitySize {
@@ -309,35 +354,8 @@ struct ProPlanCard: View {
 
 struct ProConfetti: View {
     let trigger: Int
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.scenePhase) private var scenePhase
-    @State private var start = Date()
-    @State private var active = false
-    private let colors: [Color] = [.roomAccent, .roomButter, .roomMint, .roomCard]
     var body: some View {
-        if !reduceMotion {
-            GeometryReader { geo in
-                TimelineView(.animation(minimumInterval: 1 / 30, paused: !active || scenePhase != .active)) { context in
-                    let t = min(1, max(0, context.date.timeIntervalSince(start) / 0.7))
-                    if active && t < 1 {
-                        ForEach(0..<24, id: \.self) { i in
-                            let angle = (-160 + Double((i * 47) % 140)) * .pi / 180
-                            let reach = Double(90 + (i * 13) % 60) * t
-                            RoundedRectangle(cornerRadius: 2).fill(colors[i % 4])
-                                .frame(width: i % 2 == 0 ? 8 : 5, height: i % 2 == 0 ? 4 : 5)
-                                .rotationEffect(.degrees(Double(i * 37) * t))
-                                .position(x: geo.size.width * 0.78 + cos(angle) * reach, y: sin(angle) * reach + 140 * t * t)
-                                .opacity(1 - max(0, (t - 0.7) / 0.3))
-                        }
-                    }
-                }
-            }.allowsHitTesting(false).accessibilityHidden(true)
-                .task(id: trigger) {
-                    guard trigger > 0 else { return }
-                    start = .now; active = true
-                    do { try await Task.sleep(for: .milliseconds(700)); active = false } catch { active = false }
-                }
-        }
+        CanvasConfettiView(trigger: trigger)
     }
 }
 
@@ -346,38 +364,7 @@ struct ProDoneHero: View {
         ZStack {
             Circle().fill(Color.roomMint).frame(width: 224, height: 224)
             Image(OffzoneNookFullBody.ready.assetName).resizable().scaledToFit().frame(height: 200)
-        }.frame(maxWidth: .infinity).frame(height: 250).proReveal(duration: 500)
+        }.frame(maxWidth: .infinity).frame(height: 250).proReveal(duration: 420)
             .overlay { ProConfetti(trigger: 1) }.accessibilityHidden(true)
-    }
-}
-
-private struct ProShimmer: ViewModifier {
-    let disabled: Bool
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.scenePhase) private var scenePhase
-    @State private var progress: CGFloat = 0
-    func body(content: Content) -> some View {
-        content.overlay {
-            if !reduceMotion {
-                GeometryReader { geo in
-                    LinearGradient(colors: [.clear, Color.white.opacity(0.28), .clear], startPoint: .leading, endPoint: .trailing)
-                        .frame(width: geo.size.width * 0.25, height: geo.size.height * 3)
-                        .rotationEffect(.degrees(25)).offset(x: -geo.size.width * 0.25 + geo.size.width * 1.5 * progress, y: -geo.size.height)
-                }.clipShape(Capsule()).opacity(progress == 0 ? 0 : 1).allowsHitTesting(false).accessibilityHidden(true)
-            }
-        }
-        .task(id: reduceMotion || disabled || scenePhase != .active) {
-            progress = 0
-            guard !reduceMotion && !disabled && scenePhase == .active else { return }
-            do {
-                try await Task.sleep(for: .seconds(2))
-                while !Task.isCancelled {
-                    withAnimation(ProMotion.state(duration: 0.6)) { progress = 1 }
-                    try await Task.sleep(for: .milliseconds(650))
-                    progress = 0
-                    try await Task.sleep(for: .milliseconds(4350))
-                }
-            } catch { progress = 0 }
-        }
     }
 }

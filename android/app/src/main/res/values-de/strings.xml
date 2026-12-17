@@ -107,4 +107,8 @@
     <string name="android_usage_fallback_hint">Aktive Erfassung läuft. Gewähre Nutzungszugriff für den vollen Tagesverlauf.</string>
     <string name="android_usage_allow_cta">Nutzungszugriff erlauben</string>
     <string name="android_usage_granted">Nutzungszugriff aktiv</string>
+    <string name="access_partially_restored">Flexible Einheiten beendet. Deep Lock bleibt aktiv.</string>
+    <string name="lock_mode_sheet_title">Sperrmodus wählen</string>
+    <string name="place_pro_hint">150-m-Ort erfordert Pro.</string>
+    <string name="free_basics_rule_limit">Die Basisversion erlaubt 1 aktive flexible Regel.</string>
 </resources>

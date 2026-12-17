@@ -107,4 +107,8 @@
     <string name="android_usage_fallback_hint">Seguimiento activo en uso. Concede acceso de uso para ver el historial del día.</string>
     <string name="android_usage_allow_cta">Permitir acceso de uso</string>
     <string name="android_usage_granted">Acceso de uso activo</string>
+    <string name="access_partially_restored">Sesiones flexibles finalizadas. Deep Lock sigue activo.</string>
+    <string name="lock_mode_sheet_title">Elige el modo de bloqueo</string>
+    <string name="place_pro_hint">La zona de 150 m requiere Pro.</string>
+    <string name="free_basics_rule_limit">Lo básico gratis permite 1 regla flexible activa.</string>
 </resources>

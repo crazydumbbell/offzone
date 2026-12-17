@@ -24,7 +24,6 @@ ANDROID_DIRS = {
 }
 
 FORBIDDEN_SUBSTRINGS = [
-    "Continue with free",
     "pro_continue_free",
     "오프존",
     "checklists, prompts",
@@ -48,29 +47,40 @@ def extract_specs(text: str) -> list[str]:
     return sorted(specs)
 
 
-def parse_apple_strings(path: Path) -> dict[str, str]:
+def parse_apple_strings(path: Path) -> tuple[dict[str, str], list[str]]:
     raw = path.read_text(encoding="utf-8")
     out: dict[str, str] = {}
+    dups: list[str] = []
     # Match quoted entries, supporting escaped characters.
     pat = re.compile(r'"((?:\\.|[^"\\])*)"\s*=\s*"((?:\\.|[^"\\])*)"\s*;')
     for m in pat.finditer(raw):
-        out[m.group(1)] = m.group(2)
-    return out
+        k = m.group(1)
+        if k in out:
+            dups.append(k)
+        out[k] = m.group(2)
+    return out, sorted(set(dups))
 
 
-def parse_android_dir(d: Path) -> tuple[dict[str, tuple[str, bool]], dict[str, dict[str, str]]]:
+def parse_android_dir(d: Path) -> tuple[dict[str, tuple[str, bool]], dict[str, dict[str, str]], list[str]]:
     strings: dict[str, tuple[str, bool]] = {}
     plurals: dict[str, dict[str, str]] = {}
+    dups: list[str] = []
     for x in sorted(d.glob("*.xml")):
         if x.name == "styles.xml":
             continue
         root = ET.parse(x).getroot()
         for el in root.findall("string"):
+            name = el.attrib["name"]
+            if name in strings:
+                dups.append(f"string:{name} ({x.name})")
             trans = el.attrib.get("translatable", "true").lower() != "false"
-            strings[el.attrib["name"]] = ("".join(el.itertext()), trans)
+            strings[name] = ("".join(el.itertext()), trans)
         for el in root.findall("plurals"):
-            plurals[el.attrib["name"]] = {it.attrib["quantity"]: "".join(it.itertext()) for it in el.findall("item")}
-    return strings, plurals
+            name = el.attrib["name"]
+            if name in plurals:
+                dups.append(f"plurals:{name} ({x.name})")
+            plurals[name] = {it.attrib["quantity"]: "".join(it.itertext()) for it in el.findall("item")}
+    return strings, plurals, sorted(set(dups))
 
 
 def main() -> int:
@@ -95,9 +105,9 @@ def main() -> int:
             if expected_path not in pbx:
                 errors.append(f"project.pbxproj: missing fileReference path '{expected_path}'")
 
-    # 2. Check iOS .strings parity + plutil + placeholders + forbidden copy
-    base_ios = parse_apple_strings(ROOT / "RoomDNS/en.lproj/Localizable.strings")
-    base_info = parse_apple_strings(ROOT / "RoomDNS/en.lproj/InfoPlist.strings")
+    # 2. Check iOS .strings parity + plutil + duplicate keys + placeholders + forbidden copy
+    base_ios, _ = parse_apple_strings(ROOT / "RoomDNS/en.lproj/Localizable.strings")
+    base_info, _ = parse_apple_strings(ROOT / "RoomDNS/en.lproj/InfoPlist.strings")
 
     for loc in IOS_LOCALES:
         for fname, base_map in (("Localizable.strings", base_ios), ("InfoPlist.strings", base_info)):
@@ -108,7 +118,9 @@ def main() -> int:
             res = subprocess.run(["plutil", "-lint", "-s", str(p)], capture_output=True, text=True)
             if res.returncode != 0:
                 errors.append(f"iOS plutil failed for {p}: {res.stderr.strip() or res.stdout.strip()}")
-            cur = parse_apple_strings(p)
+            cur, dup_keys = parse_apple_strings(p)
+            if dup_keys:
+                errors.append(f"iOS {loc}/{fname}: duplicate keys {dup_keys[:5]}")
             missing = sorted(base_map.keys() - cur.keys())
             extra = sorted(cur.keys() - base_map.keys())
             if missing:
@@ -127,7 +139,7 @@ def main() -> int:
                         errors.append(f"iOS {loc}/{fname}: forbidden substring '{bad}' in '{k}'")
 
     # Check ko specifically for Ready -> 준비됨
-    ko_ios = parse_apple_strings(ROOT / "RoomDNS/ko.lproj/Localizable.strings")
+    ko_ios, _ = parse_apple_strings(ROOT / "RoomDNS/ko.lproj/Localizable.strings")
     if ko_ios.get("Ready") != "준비됨":
         errors.append(f"iOS ko/Localizable.strings: 'Ready' must be '준비됨', got '{ko_ios.get('Ready')}'")
 
@@ -138,9 +150,9 @@ def main() -> int:
         if loc not in lc_locales:
             errors.append(f"locales_config.xml: missing '{loc}'")
 
-    # 4. Check Android XML parity + placeholders + apostrophe safety + forbidden copy
+    # 4. Check Android XML parity + duplicate keys + placeholders + apostrophe safety + forbidden copy
     base_dir = ROOT / "android/app/src/main/res/values"
-    base_s, base_p = parse_android_dir(base_dir)
+    base_s, base_p, _ = parse_android_dir(base_dir)
     translatable_keys = {k for k, (_, tr) in base_s.items() if tr}
 
     for loc, folder in ANDROID_DIRS.items():
@@ -149,10 +161,12 @@ def main() -> int:
             errors.append(f"Android missing directory: {d}")
             continue
         try:
-            cur_s, cur_p = parse_android_dir(d)
+            cur_s, cur_p, dup_android = parse_android_dir(d)
         except ET.ParseError as e:
             errors.append(f"Android XML parse error in {d}: {e}")
             continue
+        if dup_android:
+            errors.append(f"Android {folder}: duplicate keys {dup_android[:5]}")
         expected_keys = set(base_s.keys()) if folder == "values" else translatable_keys
         missing = sorted(expected_keys - cur_s.keys())
         extra = sorted(cur_s.keys() - expected_keys)

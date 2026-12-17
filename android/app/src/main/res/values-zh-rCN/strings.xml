@@ -108,4 +108,8 @@
     <string name="android_usage_fallback_hint">正在实时追踪。授予使用情况访问权限即可读取今日完整时长。</string>
     <string name="android_usage_allow_cta">允许使用情况访问</string>
     <string name="android_usage_granted">使用情况访问已开启</string>
+    <string name="access_partially_restored">已解除其他会话，深度锁定仍保持启用。</string>
+    <string name="lock_mode_sheet_title">选择锁定强度</string>
+    <string name="place_pro_hint">150 米地点条件为 Pro 功能。</string>
+    <string name="free_basics_rule_limit">免费基础版最多启用 1 条灵活规则。</string>
 </resources>

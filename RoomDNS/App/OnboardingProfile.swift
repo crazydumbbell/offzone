@@ -1,4 +1,5 @@
 import Foundation
+import Security
 
 enum FocusGoal: String, CaseIterable, Identifiable {
     case work, rest, presence, personal
@@ -112,21 +113,83 @@ enum ReviewPromptPolicy {
     }
 }
 
-/// Grants 14 days of full free starter access from first launch before transitioning to Offzone Pro.
+/// Grants 14 days of full free starter access from first launch before transitioning to Free Forever / Offzone Pro.
 enum StarterAccessPolicy {
     static let firstLaunchKey = "starter.firstLaunchAt"
     static let durationDays = 14
     static let durationSeconds: TimeInterval = TimeInterval(durationDays) * 86_400
     static let reminderBannerThresholdDays = 3
+    private static let keychainService = "com.exchip.roomdns.starter"
+    private static let keychainAccount = "firstLaunchAt"
 
     @discardableResult
     static func ensureStarted(defaults: UserDefaults = .standard, now: Date = .now) -> Date {
-        let existing = defaults.double(forKey: firstLaunchKey)
-        if existing > 0 {
-            return Date(timeIntervalSince1970: existing)
+        let usesStandardStore = defaults === UserDefaults.standard
+        let defaultsTimestamp = defaults.double(forKey: firstLaunchKey)
+        let validDefaultsDate = defaultsTimestamp > 0 ? Date(timeIntervalSince1970: defaultsTimestamp) : nil
+        let keychainDate = usesStandardStore ? readKeychainDate() : nil
+
+        let resolved: Date
+        if let validDefaultsDate, let keychainDate {
+            // Preserve the earliest observed start date so reinstalling or clearing UserDefaults cannot reset the 14-day window.
+            resolved = min(validDefaultsDate, keychainDate)
+        } else if let validDefaultsDate {
+            resolved = validDefaultsDate
+        } else if let keychainDate {
+            resolved = keychainDate
+        } else {
+            resolved = now
         }
-        defaults.set(now.timeIntervalSince1970, forKey: firstLaunchKey)
-        return now
+
+        let resolvedTimestamp = resolved.timeIntervalSince1970
+        if validDefaultsDate?.timeIntervalSince1970 != resolvedTimestamp {
+            defaults.set(resolvedTimestamp, forKey: firstLaunchKey)
+        }
+        if usesStandardStore && keychainDate?.timeIntervalSince1970 != resolvedTimestamp {
+            writeKeychainDate(resolved)
+        }
+        return resolved
+    }
+
+    private static func readKeychainDate() -> Date? {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: keychainService,
+            kSecAttrAccount as String: keychainAccount,
+            kSecReturnData as String: true,
+            kSecMatchLimit as String: kSecMatchLimitOne
+        ]
+        var result: CFTypeRef?
+        let status = SecItemCopyMatching(query as CFDictionary, &result)
+        guard status == errSecSuccess,
+              let data = result as? Data,
+              let raw = String(data: data, encoding: .utf8),
+              let interval = TimeInterval(raw),
+              interval.isFinite,
+              interval > 0 else {
+            return nil
+        }
+        return Date(timeIntervalSince1970: interval)
+    }
+
+    private static func writeKeychainDate(_ date: Date) {
+        let data = Data(String(date.timeIntervalSince1970).utf8)
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: keychainService,
+            kSecAttrAccount as String: keychainAccount
+        ]
+        let attributes: [String: Any] = [
+            kSecValueData as String: data,
+            kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        ]
+        let updateStatus = SecItemUpdate(query as CFDictionary, attributes as CFDictionary)
+        if updateStatus == errSecItemNotFound {
+            var addQuery = query
+            addQuery[kSecValueData as String] = data
+            addQuery[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+            SecItemAdd(addQuery as CFDictionary, nil)
+        }
     }
 
     static func remainingDays(firstLaunchAt: Date, now: Date = .now) -> Int {

@@ -29,8 +29,15 @@ enum AccountViewPolicy {
         !needsEmailVerification && (purchasesConfigured || offersEnabled)
     }
 
-    static func shouldAutoDismissAccountSheet(canMakeStorePurchase: Bool, startedInManage: Bool) -> Bool {
-        canMakeStorePurchase && startedInManage
+    static func shouldAutoDismissAccountSheet(hasProAccess: Bool, startedInManage: Bool) -> Bool {
+        hasProAccess && startedInManage
+    }
+
+    static func showsSignInOutcomeBanner(_ outcome: AccountSignInOutcome) -> Bool {
+        switch outcome {
+        case .none: return false
+        case .checking, .proRestored, .signedInNoPro, .error: return true
+        }
     }
 
     static func subscriptionStatusKey(hasProAccess: Bool, isLifetimePro: Bool = false) -> String {
@@ -105,6 +112,7 @@ struct RoomAccountView: View {
                             .fixedSize(horizontal: false, vertical: true)
                             .accessibilityIdentifier("account.subscriptionStatus")
                     }
+                    AccountSignInOutcomeBanner(outcome: account.signInOutcome, onSeePlans: onUpgrade)
                     if AccountViewPolicy.showsManageSubscriptionOnOverview(
                         hasProAccess: account.hasProAccess,
                         isLifetimePro: account.isLifetimePro
@@ -112,7 +120,7 @@ struct RoomAccountView: View {
                         Link(destination: URL(string: "https://apps.apple.com/account/subscriptions")!) {
                             Text("Manage subscription")
                                 .font(.suit(.body, weight: .semibold))
-                                .foregroundStyle(Color.roomCanvas)
+                                .foregroundStyle(Color.roomOnAccent)
                                 .padding(.horizontal, 24).padding(.vertical, 12)
                                 .frame(maxWidth: .infinity, minHeight: 56)
                                 .background(Color.roomAccent, in: Capsule())
@@ -172,13 +180,13 @@ struct RoomAccountView: View {
             .navigationTitle("Account & plan").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
             .navigationDestination(for: AccountRoute.self) { _ in
-                AccountManageView(goal: goal, dismissSheet: { dismiss() })
+                AccountManageView(goal: goal, onUpgrade: onUpgrade, dismissSheet: { dismiss() })
             }
             .sheet(isPresented: $feedbackPresented) {
                 FeedbackView().presentationCornerRadius(24)
             }
         }
-        .tint(Color.roomAction).preferredColorScheme(.light)
+        .tint(Color.roomAction)
         .task {
             await account.refresh(forceFetch: true, silent: true)
             await account.loadOfferings()
@@ -186,10 +194,79 @@ struct RoomAccountView: View {
     }
 }
 
+struct AccountSignInOutcomeBanner: View {
+    let outcome: AccountSignInOutcome
+    var onSeePlans: (() -> Void)? = nil
+    var onContinueFree: (() -> Void)? = nil
+
+    var body: some View {
+        switch outcome {
+        case .none:
+            EmptyView()
+        case .checking:
+            HStack(spacing: 10) {
+                ProgressView()
+                Text(roomString("Please wait"))
+                    .font(.suit(.subheadline, weight: .medium))
+                    .foregroundStyle(Color.roomInkSecondary)
+            }
+            .padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .editorialPanel(Color.roomCard, cornerRadius: 16)
+        case .proRestored:
+            Label(roomString("pro_restored_banner"), systemImage: "checkmark.circle.fill")
+                .font(.suit(.subheadline, weight: .semibold))
+                .foregroundStyle(Color.roomAccent)
+                .padding(14)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .editorialPanel(Color.roomMint, cornerRadius: 16, outlined: false)
+                .accessibilityIdentifier("account.outcome.proRestored")
+        case .signedInNoPro(let email):
+            VStack(alignment: .leading, spacing: 10) {
+                Label(roomString("sign_in_no_pro_banner", email), systemImage: "person.crop.circle.badge.exclamationmark")
+                    .font(.suit(.subheadline, weight: .medium))
+                    .foregroundStyle(Color.roomInk)
+                    .fixedSize(horizontal: false, vertical: true)
+                if onSeePlans != nil || onContinueFree != nil {
+                    HStack(spacing: 12) {
+                        if let onSeePlans {
+                            Button(roomString("pro_see_plans"), action: onSeePlans)
+                                .font(.suit(.subheadline, weight: .bold))
+                                .foregroundStyle(Color.roomAccent)
+                                .frame(minHeight: 44)
+                        }
+                        if let onContinueFree {
+                            Button(roomString("continue_free_basics"), action: onContinueFree)
+                                .font(.suit(.subheadline, weight: .semibold))
+                                .foregroundStyle(Color.roomInkSecondary)
+                                .frame(minHeight: 44)
+                        }
+                    }
+                }
+            }
+            .padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .editorialPanel(Color.roomButter, cornerRadius: 16, outlined: false)
+            .accessibilityIdentifier("account.outcome.noPro")
+        case .error(let message):
+            Label(message, systemImage: "exclamationmark.triangle.fill")
+                .font(.suit(.subheadline, weight: .medium))
+                .foregroundStyle(Color.roomWarning)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(14)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .editorialPanel(Color.roomButter, cornerRadius: 16, outlined: false)
+                .accessibilityIdentifier("account.outcome.error")
+        }
+    }
+}
+
 private struct AccountManageView: View {
     let goal: FocusGoal
+    var onUpgrade: (() -> Void)? = nil
     let dismissSheet: () -> Void
     @EnvironmentObject private var account: AccountStore
+    @Environment(\.colorScheme) private var colorScheme
     @State private var deleting = false
     @State private var journalPresented = false
     @State private var restored = false
@@ -224,6 +301,10 @@ private struct AccountManageView: View {
                 if account.isSignedIn {
                     Label(account.accountName, systemImage: "person.crop.circle.fill")
                         .font(.suit(.headline))
+                    AccountSignInOutcomeBanner(
+                        outcome: account.signInOutcome,
+                        onSeePlans: onUpgrade ?? { dismissSheet() }
+                    )
                     if AccountViewPolicy.showsRestorePurchases(
                         needsEmailVerification: account.needsEmailVerification,
                         offersEnabled: account.offersEnabled,
@@ -258,8 +339,7 @@ private struct AccountManageView: View {
                             if account.providerIDs.contains("google.com") {
                                 Label("Google linked", systemImage: "checkmark")
                             } else if account.googleSignInConfigured {
-                                GoogleSignInButton { Task { await account.signInWithGoogle(linking: true) } }
-                                    .disabled(account.isBusy)
+                                unifiedGoogleButton(linking: true)
                             }
                             if account.providerIDs.contains("password") {
                                 Label("Email linked", systemImage: "checkmark")
@@ -283,8 +363,7 @@ private struct AccountManageView: View {
                             appleButton(deleting: true)
                         } else if account.providerIDs.contains("google.com") {
                             Text("Confirm with Google to delete your account.").font(.suit(.headline))
-                            GoogleSignInButton { Task { await account.deleteAccountWithGoogle() } }
-                                .disabled(account.isBusy)
+                            unifiedGoogleButton(deleting: true)
                         } else if account.providerIDs.contains("password") {
                             Button("Confirm with password") { emailFlow = .delete }
                                 .frame(minHeight: 44).disabled(account.isBusy)
@@ -299,14 +378,27 @@ private struct AccountManageView: View {
                         Text("Sign in to Offzone")
                             .font(.suit(.title2, weight: .bold))
                         Text("Sign in to manage your subscription and restore purchases across devices.")
-                        appleButton(deleting: false)
-                        if account.googleSignInConfigured {
-                            GoogleSignInButton { Task { await account.signInWithGoogle() } }
-                                .frame(minHeight: 56).disabled(account.isBusy)
-                        }
-                        Button("Continue with email") { emailFlow = .signIn }
-                            .roomSecondaryAction()
+                        VStack(spacing: 12) {
+                            appleButton(deleting: false)
+                            if account.googleSignInConfigured {
+                                unifiedGoogleButton()
+                            }
+                            Button {
+                                emailFlow = .signIn
+                            } label: {
+                                Label("Continue with email", systemImage: "envelope")
+                                    .font(.suit(.body, weight: .semibold))
+                                    .foregroundStyle(Color.roomInk)
+                                    .frame(maxWidth: .infinity, minHeight: 56, maxHeight: 56)
+                                    .background(Color.roomCard, in: RoundedRectangle(cornerRadius: 16))
+                                    .overlay {
+                                        RoundedRectangle(cornerRadius: 16)
+                                            .strokeBorder(Color.roomOutline, lineWidth: 1)
+                                    }
+                            }
+                            .buttonStyle(TactileButtonStyle())
                             .disabled(account.isBusy)
+                        }
                     } else {
                         Button("Sign in to Offzone") {
                             signInExpanded = true
@@ -324,7 +416,10 @@ private struct AccountManageView: View {
                    let message = account.statusMessage {
                     Text(message).font(.suit(.subheadline)).accessibilityAddTraits(.updatesFrequently)
                 }
-                if let error = account.errorMessage { Text(error).foregroundStyle(Color.roomWarning).font(.suit(.subheadline)) }
+                if let error = account.errorMessage,
+                   account.signInOutcome != .error(error) {
+                    Text(error).foregroundStyle(Color.roomWarning).font(.suit(.subheadline))
+                }
                 Divider().overlay(Color.roomLine)
                 if let terms = account.termsURL {
                     Link("Terms of use", destination: terms).foregroundStyle(Color.roomAccent).frame(minHeight: 44)
@@ -357,7 +452,38 @@ private struct AccountManageView: View {
         } onCompletion: { result in
             Task { await account.completeAppleSignIn(result) }
         }
-        .signInWithAppleButtonStyle(.whiteOutline).frame(height: 56)
+        .signInWithAppleButtonStyle(colorScheme == .dark ? .white : .black)
+        .frame(maxWidth: .infinity, minHeight: 56, maxHeight: 56)
+        .clipShape(RoundedRectangle(cornerRadius: 16))
+        .disabled(account.isBusy)
+    }
+
+    private func unifiedGoogleButton(deleting: Bool = false, linking: Bool = false) -> some View {
+        Button {
+            Task {
+                if deleting {
+                    await account.deleteAccountWithGoogle()
+                } else {
+                    await account.signInWithGoogle(linking: linking)
+                }
+            }
+        } label: {
+            HStack(spacing: 10) {
+                Image(systemName: "g.circle.fill")
+                    .font(.system(size: 19, weight: .semibold))
+                    .foregroundStyle(Color.roomInk)
+                Text(roomString("Sign in with Google"))
+                    .font(.suit(.body, weight: .semibold))
+                    .foregroundStyle(Color.roomInk)
+            }
+            .frame(maxWidth: .infinity, minHeight: 56, maxHeight: 56)
+            .background(Color.roomCard, in: RoundedRectangle(cornerRadius: 16))
+            .overlay {
+                RoundedRectangle(cornerRadius: 16)
+                    .strokeBorder(Color.roomOutline, lineWidth: 1)
+            }
+        }
+        .buttonStyle(TactileButtonStyle())
         .disabled(account.isBusy)
     }
 }
@@ -519,7 +645,6 @@ struct FeedbackView: View {
             }
         }
         .tint(Color.roomAction)
-        .preferredColorScheme(.light)
     }
 }
 
@@ -725,11 +850,14 @@ private struct RoomPrimaryActionStyle: ButtonStyle {
 
     func makeBody(configuration: SwiftUI.ButtonStyleConfiguration) -> some View {
         configuration.label.font(.suit(.body, weight: .semibold))
-            .foregroundStyle(isEnabled ? Color.roomCanvas : Color.roomDisabledText)
+            .foregroundStyle(isEnabled ? Color.roomOnAccent : Color.roomDisabledText)
             .padding(.horizontal, 24).padding(.vertical, 12)
             .frame(maxWidth: .infinity, minHeight: 56)
             .background(isEnabled ? Color.roomAccent : Color.roomDisabledFill, in: Capsule())
-            .contentShape(Capsule()).opacity(configuration.isPressed ? 0.8 : 1)
+            .contentShape(Capsule())
+            .scaleEffect(configuration.isPressed && isEnabled ? 0.97 : 1)
+            .opacity(configuration.isPressed ? 0.88 : 1)
+            .animation(OffzoneMotion.tactilePress, value: configuration.isPressed)
     }
 }
 
@@ -745,6 +873,9 @@ struct RoomSecondaryActionStyle: ButtonStyle {
             .frame(maxWidth: .infinity, minHeight: 56)
             .background(isEnabled ? Color.roomCard : Color.roomDisabledFill, in: Capsule())
             .overlay { if isEnabled { Capsule().strokeBorder(Color.roomOutline, lineWidth: 1) } }
-            .contentShape(Capsule()).opacity(configuration.isPressed ? 0.8 : 1)
+            .contentShape(Capsule())
+            .scaleEffect(configuration.isPressed && isEnabled ? 0.97 : 1)
+            .opacity(configuration.isPressed ? 0.86 : 1)
+            .animation(OffzoneMotion.tactilePress, value: configuration.isPressed)
     }
 }

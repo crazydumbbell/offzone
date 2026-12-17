@@ -3,6 +3,7 @@ package com.exchip.offzone
 import android.app.Activity
 import android.content.Context
 import androidx.annotation.StringRes
+import androidx.core.content.edit
 import androidx.core.net.toUri
 import androidx.credentials.ClearCredentialStateRequest
 import androidx.credentials.CredentialManager
@@ -29,6 +30,18 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.tasks.await
 import java.io.IOException
 
+enum class AuthOutcomeKind {
+    PRO_RESTORED,
+    SIGNED_IN_NO_PRO,
+    ERROR,
+}
+
+data class AuthOutcome(
+    val kind: AuthOutcomeKind,
+    val email: String = "",
+    val message: String? = null,
+)
+
 // Account services never own or disable local restrictions or free active-session recovery.
 data class AccountState(
     val configured: Boolean = false,
@@ -39,11 +52,14 @@ data class AccountState(
     val providers: Set<String> = emptySet(),
     val verified: Boolean = false,
     val busy: Boolean = false,
+    val loadingOfferings: Boolean = false,
     val error: String? = null,
     val notice: String? = null,
+    val lastAuthOutcome: AuthOutcome? = null,
     val savedGoal: String? = null,
     val pro: Boolean = false,
     val proExpiresAt: Long? = null,
+    val isLifetimePro: Boolean = false,
     val managementURL: String? = null,
     val purchasesConfigured: Boolean = false,
     val packages: List<Package> = emptyList(),
@@ -58,6 +74,53 @@ internal object AccountIdentity {
 
     fun proAccess(uid: String?, entitlementUID: String?, active: Boolean, expiresAt: Long?, now: Long) =
         uid != null && uid == entitlementUID && active && (expiresAt == null || expiresAt > now)
+
+    fun cachedProAccess(
+        cachedUID: String?,
+        currentUID: String?,
+        cachedPro: Boolean,
+        cachedExpiresAt: Long?,
+        now: Long,
+    ): Boolean = proAccess(currentUID, cachedUID, cachedPro, cachedExpiresAt, now)
+
+    fun effectiveEntitlementUID(
+        currentUID: String?,
+        livePurchaseUID: String?,
+        entitlementUID: String?,
+        cachedHydratedUID: String?,
+    ): String? {
+        if (currentUID == null || entitlementUID != currentUID) return null
+        if (livePurchaseUID == currentUID) return currentUID
+        if (livePurchaseUID == null && cachedHydratedUID == currentUID) return currentUID
+        return null
+    }
+
+    fun isLifetimeEntitlement(
+        expirationDateMillis: Long?,
+        isPromotional: Boolean,
+        productIdentifier: String?,
+    ): Boolean = expirationDateMillis == null ||
+        isPromotional ||
+        productIdentifier.orEmpty().contains("lifetime", ignoreCase = true)
+
+    fun classifyAuthOutcome(
+        signedIn: Boolean,
+        verified: Boolean,
+        hasPro: Boolean,
+        email: String,
+        error: String?,
+    ): AuthOutcome? = when {
+        error != null -> AuthOutcome(AuthOutcomeKind.ERROR, email, error)
+        signedIn && verified && hasPro -> AuthOutcome(AuthOutcomeKind.PRO_RESTORED, email)
+        signedIn && verified && !hasPro -> AuthOutcome(AuthOutcomeKind.SIGNED_IN_NO_PRO, email)
+        else -> null
+    }
+
+    fun isValidEmail(value: String): Boolean {
+        val trimmed = value.trim()
+        return trimmed.length in 3..254 &&
+            trimmed.matches(Regex("^[A-Za-z0-9+_.-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$"))
+    }
 
     fun entitlementActive(
         verificationFailed: Boolean,
@@ -107,9 +170,11 @@ class AccountStore(context: Context, firebaseApp: FirebaseApp? = null) {
     private val purchaseLock = Mutex()
     private val mutable = MutableStateFlow(AccountState())
     val state = mutable.asStateFlow()
+    private val entitlementPrefs = context.getSharedPreferences(ENTITLEMENT_CACHE_PREFS, Context.MODE_PRIVATE)
     private var generation = 0L
     private var purchaseUID: String? = null
     private var entitlementUID: String? = null
+    private var cachedEntitlementUID: String? = null
     private var identityJob: Job? = null
     private var expiryJob: Job? = null
     private val auth: FirebaseAuth?
@@ -119,8 +184,16 @@ class AccountStore(context: Context, firebaseApp: FirebaseApp? = null) {
     val googleConfigured get() = state.value.configured && BuildConfig.GOOGLE_WEB_CLIENT_ID.isNotBlank()
     val offersEnabled get() = BuildConfig.PRO_OFFER_READY && BuildConfig.PRO_ENTITLEMENT_ID.isNotBlank() &&
         BuildConfig.PRO_OFFERING_ID.isNotBlank() && https(BuildConfig.TERMS_URL) && https(BuildConfig.PRIVACY_URL)
-    val hasProAccess get() = AccountIdentity.proAccess(currentPurchaseUID(), entitlementUID,
-        state.value.pro, state.value.proExpiresAt, System.currentTimeMillis())
+    val hasProAccess: Boolean
+        get() {
+            val uid = AccountIdentity.effectiveEntitlementUID(
+                currentUID = auth?.currentUser?.uid?.takeIf { state.value.verified },
+                livePurchaseUID = currentPurchaseUID(),
+                entitlementUID = entitlementUID,
+                cachedHydratedUID = cachedEntitlementUID,
+            )
+            return AccountIdentity.proAccess(uid, entitlementUID, state.value.pro, state.value.proExpiresAt, System.currentTimeMillis())
+        }
 
     /** Effective Pro entitlement after applying any debug-only override in debug builds. */
     val hasProAccessEffective: Boolean
@@ -179,7 +252,83 @@ class AccountStore(context: Context, firebaseApp: FirebaseApp? = null) {
             }.getOrNull()
         }
         mutable.update { it.copy(configured = auth != null && db != null) }
+        hydrateCachedIdentity()
         auth?.addAuthStateListener(listener)
+    }
+
+    private fun hydrateCachedIdentity() {
+        val current = auth?.currentUser
+        if (current == null) {
+            if (purchasesAllowed) clearCachedEntitlement()
+            return
+        }
+        val providers = current.providerData.map { it.providerId }.toSet()
+        val verified = AccountIdentity.verified(providers, current.isEmailVerified)
+        var hydratedPro = false
+        var hydratedExpires: Long? = null
+        var hydratedLifetime = false
+        var hydratedManagementURL: String? = null
+        if (purchasesAllowed && verified) {
+            val cachedUid = entitlementPrefs.getString(KEY_CACHE_UID, null)
+            val cachedPro = entitlementPrefs.getBoolean(KEY_CACHE_PRO, false)
+            val rawExpires = entitlementPrefs.getLong(KEY_CACHE_EXPIRES, NO_EXPIRY_SENTINEL)
+            val expires = rawExpires.takeIf { it != NO_EXPIRY_SENTINEL }
+            val now = System.currentTimeMillis()
+            if (AccountIdentity.cachedProAccess(cachedUid, current.uid, cachedPro, expires, now)) {
+                hydratedPro = true
+                hydratedExpires = expires
+                hydratedLifetime = entitlementPrefs.getBoolean(KEY_CACHE_LIFETIME, false)
+                hydratedManagementURL = entitlementPrefs.getString(KEY_CACHE_MANAGEMENT_URL, null)?.takeIf(::https)
+                entitlementUID = current.uid
+                cachedEntitlementUID = current.uid
+            } else if (cachedUid != null) {
+                clearCachedEntitlement()
+            }
+        }
+        mutable.update {
+            it.copy(
+                uid = current.uid,
+                email = current.email.orEmpty(),
+                name = current.displayName ?: current.email.orEmpty(),
+                emailVerified = current.isEmailVerified,
+                providers = providers,
+                verified = verified,
+                pro = hydratedPro,
+                proExpiresAt = hydratedExpires,
+                isLifetimePro = hydratedLifetime,
+                managementURL = hydratedManagementURL,
+            )
+        }
+        if (hydratedPro && hydratedExpires != null) {
+            val uid = current.uid
+            val stamp = generation
+            expiryJob?.cancel()
+            expiryJob = scope.launch {
+                delay((hydratedExpires - System.currentTimeMillis()).coerceAtLeast(0))
+                if (same(uid, stamp)) {
+                    clearCachedEntitlement()
+                    mutable.update { it.copy(pro = false, isLifetimePro = false) }
+                    refresh(silent = true)
+                }
+            }
+        }
+    }
+
+    private fun writeCachedEntitlement(uid: String, pro: Boolean, expiresAt: Long?, isLifetime: Boolean, managementURL: String?) {
+        if (!purchasesAllowed) return
+        entitlementPrefs.edit {
+            putString(KEY_CACHE_UID, uid)
+            putBoolean(KEY_CACHE_PRO, pro)
+            putLong(KEY_CACHE_EXPIRES, expiresAt ?: NO_EXPIRY_SENTINEL)
+            putBoolean(KEY_CACHE_LIFETIME, isLifetime)
+            if (managementURL != null) putString(KEY_CACHE_MANAGEMENT_URL, managementURL)
+            else remove(KEY_CACHE_MANAGEMENT_URL)
+        }
+    }
+
+    private fun clearCachedEntitlement() {
+        cachedEntitlementUID = null
+        entitlementPrefs.edit { clear() }
     }
 
     private fun message(@StringRes id: Int) = context.getString(id)
@@ -210,8 +359,23 @@ class AccountStore(context: Context, firebaseApp: FirebaseApp? = null) {
             purchasesConfigured = state.value.purchasesConfigured,
             storeUserID = storeUserID,
         )
-        if (!keepingSameVerifiedIdentity) {
-            purchaseUID = null; entitlementUID = null; expiryJob?.cancel()
+        val keepingHydratedCache = user != null &&
+            verified &&
+            state.value.uid == user.uid &&
+            cachedEntitlementUID == user.uid &&
+            purchaseUID == null &&
+            !force
+        if (!keepingSameVerifiedIdentity && !keepingHydratedCache) {
+            if (user == null || !verified || user.uid != cachedEntitlementUID) {
+                if (purchasesAllowed) clearCachedEntitlement()
+            }
+            purchaseUID = null
+            if (cachedEntitlementUID == null || user?.uid != cachedEntitlementUID) {
+                entitlementUID = null
+                expiryJob?.cancel()
+            }
+            val keepCachedPro = purchasesAllowed && user != null && verified && cachedEntitlementUID == user.uid &&
+                AccountIdentity.proAccess(user.uid, entitlementUID, state.value.pro, state.value.proExpiresAt, System.currentTimeMillis())
             mutable.update {
                 AccountState(
                     configured = it.configured,
@@ -222,8 +386,14 @@ class AccountStore(context: Context, firebaseApp: FirebaseApp? = null) {
                     providers = providers,
                     verified = verified,
                     busy = it.busy,
+                    loadingOfferings = it.loadingOfferings,
                     error = it.error,
                     notice = it.notice,
+                    lastAuthOutcome = if (it.uid == user?.uid) it.lastAuthOutcome else null,
+                    pro = keepCachedPro,
+                    proExpiresAt = if (keepCachedPro) it.proExpiresAt else null,
+                    isLifetimePro = if (keepCachedPro) it.isLifetimePro else false,
+                    managementURL = if (keepCachedPro) it.managementURL else null,
                     purchasesConfigured = purchasesAllowed && Purchases.isConfigured,
                 )
             }
@@ -380,9 +550,13 @@ class AccountStore(context: Context, firebaseApp: FirebaseApp? = null) {
         }
     }
 
-    private fun authAction(block: suspend () -> Unit) {
+    private fun authAction(
+        recordSignInOutcome: Boolean = false,
+        onSuccess: (() -> Unit)? = null,
+        block: suspend () -> Unit,
+    ) {
         if (!state.value.configured || state.value.busy) return
-        mutable.update { it.copy(busy = true, error = null, notice = null) }
+        mutable.update { it.copy(busy = true, error = null, notice = null, lastAuthOutcome = if (recordSignInOutcome) null else it.lastAuthOutcome) }
         scope.launch {
             var succeeded = true
             try {
@@ -392,12 +566,46 @@ class AccountStore(context: Context, firebaseApp: FirebaseApp? = null) {
                 succeeded = false
                 report(e)
             } finally {
-                mutable.update { it.copy(busy = false) }
+                val outcome = if (recordSignInOutcome) {
+                    val user = auth?.currentUser
+                    val outcomeEmail = user?.email.orEmpty().ifBlank { user?.displayName.orEmpty() }
+                    val errorMsg = if (!succeeded) state.value.error else null
+                    AccountIdentity.classifyAuthOutcome(
+                        signedIn = user != null,
+                        verified = state.value.verified,
+                        hasPro = hasProAccess,
+                        email = outcomeEmail,
+                        error = errorMsg,
+                    )
+                } else {
+                    state.value.lastAuthOutcome
+                }
+                val outcomeNotice = when (outcome?.kind) {
+                    AuthOutcomeKind.PRO_RESTORED -> if (recordSignInOutcome) message(R.string.account_pro_restored) else null
+                    AuthOutcomeKind.SIGNED_IN_NO_PRO -> if (recordSignInOutcome) {
+                        context.getString(R.string.account_signed_in_no_pro, outcome.email)
+                    } else null
+                    else -> null
+                }
+                mutable.update {
+                    it.copy(
+                        busy = false,
+                        lastAuthOutcome = outcome,
+                        notice = outcomeNotice ?: it.notice,
+                    )
+                }
             }
-            if (succeeded && auth?.currentUser != null && state.value.verified) {
-                loadOfferings(silent = true)
+            if (succeeded) {
+                onSuccess?.invoke()
+                if (auth?.currentUser != null && state.value.verified) {
+                    loadOfferings(silent = true)
+                }
             }
         }
+    }
+
+    fun clearAuthOutcome() {
+        mutable.update { it.copy(lastAuthOutcome = null) }
     }
 
     /** Completes an in-flight provider redirect after Android recreates the process. */
@@ -414,7 +622,7 @@ class AccountStore(context: Context, firebaseApp: FirebaseApp? = null) {
 
     private fun password(value: String) { if (value.length !in 8..4096) fail(R.string.account_invalid_password) }
 
-    fun signIn(email: String, password: String) = authAction {
+    fun signIn(email: String, password: String) = authAction(recordSignInOutcome = true) {
         check(auth!!.currentUser == null); if (password.isEmpty()) fail(R.string.account_invalid_password)
         auth.signInWithEmailAndPassword(email(email), password).await()
     }
@@ -425,7 +633,7 @@ class AccountStore(context: Context, firebaseApp: FirebaseApp? = null) {
         notice(R.string.account_verification_sent)
     }
 
-    fun linkEmail(email: String, password: String) = authAction {
+    fun linkEmail(email: String, password: String, onSuccess: (() -> Unit)? = null) = authAction(onSuccess = onSuccess) {
         val user = verifiedUser(); val uid = user.uid; password(password)
         user.linkWithCredential(EmailAuthProvider.getCredential(email(email), password)).await()
         check(auth!!.currentUser?.uid == uid)
@@ -458,7 +666,8 @@ class AccountStore(context: Context, firebaseApp: FirebaseApp? = null) {
         return GoogleAuthProvider.getCredential(GoogleIdTokenCredential.createFrom(credential.data).idToken, null)
     }
 
-    fun google(activity: Activity, linking: Boolean = false, deleting: Boolean = false) = authAction {
+    fun google(activity: Activity, linking: Boolean = false, deleting: Boolean = false) =
+        authAction(recordSignInOutcome = !linking && !deleting) {
         val previous = auth!!.currentUser
         if (linking || deleting) verifiedUser() else check(previous == null)
         val credential = googleCredential(activity)
@@ -470,7 +679,8 @@ class AccountStore(context: Context, firebaseApp: FirebaseApp? = null) {
         }
     }
 
-    fun apple(activity: Activity, linking: Boolean = false, deleting: Boolean = false) = authAction {
+    fun apple(activity: Activity, linking: Boolean = false, deleting: Boolean = false) =
+        authAction(recordSignInOutcome = !linking && !deleting) {
         val previous = auth!!.currentUser
         if (linking) verifiedUser() else if (deleting) user() else check(previous == null)
         val provider = OAuthProvider.newBuilder("apple.com", auth).setScopes(listOf("email", "name")).build()
@@ -486,7 +696,7 @@ class AccountStore(context: Context, firebaseApp: FirebaseApp? = null) {
         } else if (linking) notice(R.string.account_linked)
     }
 
-    fun deleteWithPassword(password: String) = authAction {
+    fun deleteWithPassword(password: String, onSuccess: (() -> Unit)? = null) = authAction(onSuccess = onSuccess) {
         val user = user(); check("apple.com" !in state.value.providers)
         user.reauthenticate(EmailAuthProvider.getCredential(user.email ?: fail(R.string.account_identity_error), password)).await()
         delete(user)
@@ -497,10 +707,12 @@ class AccountStore(context: Context, firebaseApp: FirebaseApp? = null) {
         db!!.collection("users").document(user.uid).delete().await()
         check(auth.currentUser?.uid == user.uid)
         user.delete().await() // Existing Auth onDelete trigger removes the RevenueCat customer.
+        clearCachedEntitlement()
         runCatching { CredentialManager.create(context).clearCredentialState(ClearCredentialStateRequest()) }
     }
 
     fun signOut() = authAction {
+        clearCachedEntitlement()
         auth!!.signOut()
         runCatching { CredentialManager.create(context).clearCredentialState(ClearCredentialStateRequest()) }
     }
@@ -533,9 +745,15 @@ class AccountStore(context: Context, firebaseApp: FirebaseApp? = null) {
         clean.contact?.let { payload["contact"] = it }
         auth?.currentUser?.uid?.let { payload["uid"] = it }
         return try {
-            firestore.collection("userFeedback").add(payload).await()
+            withTimeout(FEEDBACK_TIMEOUT_MS) {
+                firestore.collection("userFeedback").add(payload).await()
+            }
             FunnelAnalytics.log(context, "feedback_submitted")
             null
+        } catch (_: TimeoutCancellationException) {
+            R.string.feedback_send_failed
+        } catch (e: CancellationException) {
+            throw e
         } catch (_: Exception) {
             R.string.feedback_send_failed
         }
@@ -543,12 +761,26 @@ class AccountStore(context: Context, firebaseApp: FirebaseApp? = null) {
 
     private fun notice(@StringRes id: Int) { mutable.update { it.copy(notice = message(id)) } }
 
+    private suspend fun reloadUnverifiedEmailIfNeeded(user: FirebaseUser): Boolean {
+        val providers = user.providerData.map { it.providerId }.toSet()
+        if (AccountIdentity.verified(providers, user.isEmailVerified) || "password" !in providers) return false
+        runCatching { user.reload().await() }
+        if (!user.isEmailVerified) return false
+        runCatching { user.getIdToken(true).await() }
+        identityChanged(force = true)
+        identityJob?.join()
+        return true
+    }
+
     fun refresh(silent: Boolean = false) {
         if (silent) {
             scope.launch {
                 identityJob?.join()
                 val user = auth?.currentUser ?: return@launch
-                if (!state.value.verified) return@launch
+                if (!state.value.verified) {
+                    reloadUnverifiedEmailIfNeeded(user)
+                    if (!state.value.verified) return@launch
+                }
                 val stamp = generation
                 purchaseLock.withLock {
                     if (!same(user.uid, stamp)) return@withLock
@@ -566,7 +798,10 @@ class AccountStore(context: Context, firebaseApp: FirebaseApp? = null) {
         action {
             identityJob?.join()
             val user = auth?.currentUser ?: return@action
-            if (!state.value.verified) return@action
+            if (!state.value.verified) {
+                reloadUnverifiedEmailIfNeeded(user)
+                if (!state.value.verified) return@action
+            }
             val stamp = generation
             purchaseLock.withLock {
                 if (!same(user.uid, stamp)) return@withLock
@@ -604,14 +839,19 @@ class AccountStore(context: Context, firebaseApp: FirebaseApp? = null) {
     /** Signed out: prices for display only (no purchase identity). Signed in: the same list, tied to the verified account. */
     private suspend fun loadOffersInternal() {
         if (!offersEnabled || !ensurePurchasesLocked()) return
-        val uid = currentPurchaseUID(); val stamp = generation
-        val offerings = Purchases.sharedInstance.awaitOfferings()
-        val plans = offerings[BuildConfig.PRO_OFFERING_ID]?.availablePackages.orEmpty().filter {
-            (it.packageType in setOf(PackageType.ANNUAL, PackageType.MONTHLY) && it.product.type == ProductType.SUBS) ||
-                (it.packageType == PackageType.LIFETIME && it.product.type == ProductType.INAPP)
+        mutable.update { it.copy(loadingOfferings = true) }
+        try {
+            val uid = currentPurchaseUID(); val stamp = generation
+            val offerings = Purchases.sharedInstance.awaitOfferings()
+            val plans = offerings[BuildConfig.PRO_OFFERING_ID]?.availablePackages.orEmpty().filter {
+                (it.packageType in setOf(PackageType.ANNUAL, PackageType.MONTHLY) && it.product.type == ProductType.SUBS) ||
+                    (it.packageType == PackageType.LIFETIME && it.product.type == ProductType.INAPP)
+            }
+            val current = if (uid != null) same(uid, stamp) else generation == stamp && currentPurchaseUID() == null
+            if (current) mutable.update { it.copy(packages = plans) }
+        } finally {
+            mutable.update { it.copy(loadingOfferings = false) }
         }
-        val current = if (uid != null) same(uid, stamp) else generation == stamp && currentPurchaseUID() == null
-        if (current) mutable.update { it.copy(packages = plans) }
     }
 
     fun purchase(activity: Activity, plan: Package) = action {
@@ -649,6 +889,7 @@ class AccountStore(context: Context, firebaseApp: FirebaseApp? = null) {
         if (!same(uid, stamp) || currentPurchaseUID() != uid) return
         val entitlement = info.entitlements.active[BuildConfig.PRO_ENTITLEMENT_ID]
         entitlementUID = uid
+        cachedEntitlementUID = null
         val active = AccountIdentity.entitlementActive(
             verificationFailed = info.entitlements.verification == VerificationResult.FAILED,
             hasEntitlement = entitlement != null,
@@ -657,12 +898,30 @@ class AccountStore(context: Context, firebaseApp: FirebaseApp? = null) {
             isPlayStore = entitlement?.store == Store.PLAY_STORE,
         )
         val expires = entitlement?.expirationDate?.time
-        mutable.update { it.copy(pro = AccountIdentity.proAccess(uid, uid, active, expires, System.currentTimeMillis()), proExpiresAt = expires,
-            managementURL = info.managementURL?.toString()?.takeIf(::https)) }
+        val proActive = AccountIdentity.proAccess(uid, uid, active, expires, System.currentTimeMillis())
+        val isLifetime = proActive && entitlement != null && AccountIdentity.isLifetimeEntitlement(
+            expirationDateMillis = expires,
+            isPromotional = entitlement.store == Store.PROMOTIONAL,
+            productIdentifier = entitlement.productIdentifier,
+        )
+        val managementUrl = info.managementURL?.toString()?.takeIf(::https)
+        writeCachedEntitlement(uid, proActive, expires, isLifetime, managementUrl)
+        mutable.update {
+            it.copy(
+                pro = proActive,
+                proExpiresAt = expires,
+                isLifetimePro = isLifetime,
+                managementURL = managementUrl,
+            )
+        }
         expiryJob?.cancel()
-        if (state.value.pro && expires != null) expiryJob = scope.launch {
+        if (proActive && expires != null) expiryJob = scope.launch {
             delay((expires - System.currentTimeMillis()).coerceAtLeast(0))
-            if (same(uid, stamp)) { mutable.update { it.copy(pro = false) }; refresh() }
+            if (same(uid, stamp)) {
+                clearCachedEntitlement()
+                mutable.update { it.copy(pro = false, isLifetimePro = false) }
+                refresh(silent = true)
+            }
         }
     }
 
@@ -677,6 +936,15 @@ class AccountStore(context: Context, firebaseApp: FirebaseApp? = null) {
     }
 
     companion object {
+        const val FEEDBACK_TIMEOUT_MS = 12_000L
+        private const val ENTITLEMENT_CACHE_PREFS = "account_entitlement_cache"
+        private const val KEY_CACHE_UID = "uid"
+        private const val KEY_CACHE_PRO = "pro"
+        private const val KEY_CACHE_EXPIRES = "pro_expires_at"
+        private const val KEY_CACHE_LIFETIME = "is_lifetime_pro"
+        private const val KEY_CACHE_MANAGEMENT_URL = "management_url"
+        private const val NO_EXPIRY_SENTINEL = -1L
+
         fun https(value: String) = runCatching { value.toUri().let { it.scheme == "https" && !it.host.isNullOrBlank() } }.getOrDefault(false)
     }
 }

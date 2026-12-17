@@ -25,7 +25,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -105,6 +104,8 @@ internal fun LockModeSelector(
     selected: FocusLockMode,
     onSelect: (FocusLockMode) -> Unit,
     isQuickFocus: Boolean = false,
+    hasFullAccess: Boolean = true,
+    onRequirePro: (() -> Unit)? = null,
 ) {
     val haptic = LocalHapticFeedback.current
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -116,6 +117,7 @@ internal fun LockModeSelector(
         )
         FocusLockMode.entries.forEach { mode ->
             val isSelected = selected == mode
+            val lockedByPro = !ProAccessGate.canUseLockMode(mode, hasFullAccess)
             val descRes = when (mode) {
                 FocusLockMode.DEEP_LOCK -> if (isQuickFocus) R.string.lock_mode_deep_desc_quick else R.string.lock_mode_deep_desc_android
                 FocusLockMode.COOLDOWN -> R.string.lock_mode_cooldown_desc
@@ -126,8 +128,11 @@ internal fun LockModeSelector(
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(18.dp))
                     .clickable {
-                        if (selected != mode) {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        if (lockedByPro) {
+                            haptic.segmentTick()
+                            onRequirePro?.invoke()
+                        } else if (selected != mode) {
+                            haptic.segmentTick()
                             onSelect(mode)
                         }
                     },
@@ -146,12 +151,27 @@ internal fun LockModeSelector(
                         colors = RadioButtonDefaults.colors(selectedColor = Pine, unselectedColor = InkMuted),
                     )
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(
-                            lockModeTitle(mode),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = Ink,
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Text(
+                                lockModeTitle(mode),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Ink,
+                            )
+                            if (lockedByPro) {
+                                Surface(color = SoftButter, shape = CircleShape) {
+                                    Text(
+                                        stringResource(R.string.lock_mode_pro_tag),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = Pine,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                                    )
+                                }
+                            }
+                        }
                         Text(
                             stringResource(descRes),
                             style = MaterialTheme.typography.bodyMedium,
@@ -160,6 +180,90 @@ internal fun LockModeSelector(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+internal fun LockModeCompactPill(
+    selected: FocusLockMode,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val haptic = LocalHapticFeedback.current
+    Surface(
+        modifier = modifier
+            .heightIn(min = 48.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .clickable {
+                haptic.segmentTick()
+                onClick()
+            },
+        color = WarmIvory,
+        shape = RoundedCornerShape(16.dp),
+        border = BorderStroke(1.dp, PineLine),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Icon(OffzoneIcons.Lock, contentDescription = null, tint = Pine, modifier = Modifier.size(18.dp))
+            Text(
+                lockModeTitle(selected),
+                style = MaterialTheme.typography.labelLarge,
+                color = Ink,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
+            )
+            Text("▾", style = MaterialTheme.typography.bodySmall, color = InkMuted)
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun LockModeBottomSheet(
+    selected: FocusLockMode,
+    isQuickFocus: Boolean,
+    hasFullAccess: Boolean,
+    onDismiss: () -> Unit,
+    onSelect: (FocusLockMode) -> Unit,
+    onRequirePro: () -> Unit,
+) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = Butter,
+        contentColor = Ink,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp)
+                .padding(bottom = 28.dp)
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Text(
+                stringResource(R.string.lock_mode_sheet_title),
+                style = MaterialTheme.typography.headlineSmall,
+                color = Ink,
+            )
+            LockModeSelector(
+                selected = selected,
+                onSelect = {
+                    onSelect(it)
+                    onDismiss()
+                },
+                isQuickFocus = isQuickFocus,
+                hasFullAccess = hasFullAccess,
+                onRequirePro = {
+                    onDismiss()
+                    onRequirePro()
+                },
+            )
         }
     }
 }
@@ -209,6 +313,8 @@ fun RuleEditorScreen(
     onSaved: (FocusRule) -> Unit,
     defaultEnd: Int = (defaultStart + 60) % 1440,
     template: SmartRuleTemplate? = null,
+    hasFullAccess: Boolean = true,
+    onRequirePro: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
@@ -255,12 +361,17 @@ fun RuleEditorScreen(
     var longitude by rememberSaveable(initialKey) { mutableStateOf(if (rule?.anywhere == false) rule.longitude else null) }
     var label by rememberSaveable(initialKey) { mutableStateOf(if (rule?.anywhere == false) rule.placeLabel else "") }
     var anywhere by rememberSaveable(initialKey) {
-        mutableStateOf(rule?.anywhere ?: template?.anywhereDefault ?: false)
+        mutableStateOf(
+            rule?.anywhere ?: if (!hasFullAccess) true else (template?.anywhereDefault ?: true),
+        )
     }
     var lockModeWire by rememberSaveable(initialKey) {
-        mutableStateOf((rule?.lockMode ?: template?.lockMode ?: FocusLockMode.DEEP_LOCK).wire)
+        mutableStateOf(
+            (rule?.lockMode ?: if (!hasFullAccess) FocusLockMode.FLEXIBLE else (template?.lockMode ?: FocusLockMode.FLEXIBLE)).wire,
+        )
     }
     val lockMode = FocusLockMode.fromWire(lockModeWire)
+    var lockSheetOpen by rememberSaveable(initialKey) { mutableStateOf(false) }
     var step by rememberSaveable(initialKey) { mutableIntStateOf(0) }
     var picker by remember { mutableStateOf(false) }
     var place by rememberSaveable(initialKey) { mutableStateOf(false) }
@@ -339,7 +450,7 @@ fun RuleEditorScreen(
                                 templateId = rule?.templateId ?: template?.id,
                             )
                             if (FocusController.ruleStore.save(draft)) {
-                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                haptic.confirm()
                                 onSaved(draft)
                             } else {
                                 failed = true
@@ -415,7 +526,7 @@ fun RuleEditorScreen(
                                     selected = kind == option,
                                     onClick = {
                                         if (kind != option) {
-                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            haptic.segmentTick()
                                             kindWire = option.wire
                                         }
                                     },
@@ -574,7 +685,7 @@ fun RuleEditorScreen(
                                             uncheckedBorderColor = PineLine,
                                         ),
                                         onCheckedChange = {
-                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            haptic.toggle(it)
                                             autoStart = it
                                         },
                                     )
@@ -592,7 +703,7 @@ fun RuleEditorScreen(
                                     OffzoneChip(
                                         selected = dailyLimitMinutes == presetMin,
                                         onClick = {
-                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            haptic.segmentTick()
                                             dailyLimitMinutes = presetMin
                                         },
                                     ) { Text(stringResource(R.string.minutes, presetMin)) }
@@ -605,7 +716,7 @@ fun RuleEditorScreen(
                             ) {
                                 OutlinedIconButton(
                                     onClick = {
-                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        haptic.segmentTick()
                                         dailyLimitMinutes = (dailyLimitMinutes - 5).coerceAtLeast(5)
                                     },
                                     enabled = dailyLimitMinutes > 5,
@@ -626,7 +737,7 @@ fun RuleEditorScreen(
                                 )
                                 OutlinedIconButton(
                                     onClick = {
-                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        haptic.segmentTick()
                                         dailyLimitMinutes = (dailyLimitMinutes + 5).coerceAtMost(720)
                                     },
                                     enabled = dailyLimitMinutes < 720,
@@ -693,8 +804,13 @@ fun RuleEditorScreen(
                                         uncheckedBorderColor = PineLine,
                                     ),
                                     onCheckedChange = { usePlace ->
-                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        anywhere = !usePlace
+                                        if (usePlace && !ProAccessGate.canUsePlaceCondition(hasFullAccess)) {
+                                            haptic.segmentTick()
+                                            onRequirePro?.invoke()
+                                        } else {
+                                            haptic.toggle(usePlace)
+                                            anywhere = !usePlace
+                                        }
                                     },
                                 )
                             }
@@ -718,7 +834,7 @@ fun RuleEditorScreen(
                                 }
                             } else {
                                 Text(
-                                    stringResource(R.string.editor_time_only_place),
+                                    stringResource(if (hasFullAccess) R.string.editor_time_only_place else R.string.place_pro_hint),
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = InkMuted,
                                 )
@@ -726,14 +842,41 @@ fun RuleEditorScreen(
                         }
                     }
                 }
-                LockModeSelector(
-                    selected = lockMode,
-                    onSelect = { lockModeWire = it.wire },
-                    isQuickFocus = false,
-                )
+                Surface(
+                    color = WarmIvory,
+                    shape = RoundedCornerShape(24.dp),
+                    border = BorderStroke(1.dp, PineHairline),
+                ) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Text(
+                            stringResource(R.string.lock_mode_section_title),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = Ink,
+                            modifier = Modifier.weight(1f),
+                        )
+                        LockModeCompactPill(
+                            selected = lockMode,
+                            onClick = { lockSheetOpen = true },
+                        )
+                    }
+                }
                 if (failed) Text(stringResource(R.string.save_error), color = MaterialTheme.colorScheme.error)
             }
         }
+    }
+    if (lockSheetOpen) {
+        LockModeBottomSheet(
+            selected = lockMode,
+            isQuickFocus = false,
+            hasFullAccess = hasFullAccess,
+            onDismiss = { lockSheetOpen = false },
+            onSelect = { lockModeWire = it.wire },
+            onRequirePro = { onRequirePro?.invoke() },
+        )
     }
     if (picker) {
         AppPicker(packages, onClose = { picker = false }) {

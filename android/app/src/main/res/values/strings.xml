@@ -107,4 +107,8 @@
     <string name="android_usage_fallback_hint">Using active tracking. Grant Usage Access for full-day history.</string>
     <string name="android_usage_allow_cta">Allow usage access</string>
     <string name="android_usage_granted">Usage access active</string>
+    <string name="access_partially_restored">Flexible sessions ended. Deep Lock remains active.</string>
+    <string name="lock_mode_sheet_title">Choose lock mode</string>
+    <string name="place_pro_hint">150 m place trigger requires Pro.</string>
+    <string name="free_basics_rule_limit">Free basics allows 1 active Flexible rule.</string>
 </resources>

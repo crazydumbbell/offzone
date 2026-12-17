@@ -303,4 +303,128 @@ class MultiRuleEngineTest {
         assertEquals("rule-flex", flexMatch?.ruleId)
         assertEquals(FocusLockMode.FLEXIBLE, flexMatch?.lockMode)
     }
+
+    @Test fun heroLockedUsesAnyPartialRestoreDetectsDeepLockAndLocationHysteresis() {
+        val now = 10_000L
+        val flexSession = FocusSession(setOf("example.social"), now, now + 60_000L, FocusLockMode.FLEXIBLE)
+        val cooldownSession = FocusSession(setOf("example.news"), now, now + 60_000L, FocusLockMode.COOLDOWN)
+        val deepSession = FocusSession(setOf("example.video"), now, now + 60_000L, FocusLockMode.DEEP_LOCK)
+
+        // BPR-03: Mixed FLEXIBLE + DEEP_LOCK must report heroLocked = true (.any, not .all).
+        val mixedState = FocusState(
+            connected = true,
+            session = flexSession,
+            activeRuleSessions = mapOf("flex" to flexSession, "deep" to deepSession),
+        )
+        assertTrue(FocusController.isHeroLocked(mixedState, storageError = false))
+        assertFalse(FocusController.isHeroLocked(mixedState, storageError = true))
+        assertFalse(FocusController.isHeroLocked(mixedState.copy(connected = false), storageError = false))
+
+        val nonDeepState = FocusState(
+            connected = true,
+            session = flexSession,
+            activeRuleSessions = mapOf("flex" to flexSession, "cd" to cooldownSession),
+        )
+        assertFalse(FocusController.isHeroLocked(nonDeepState, storageError = false))
+
+        // Partial restore check detects remaining Deep Lock session.
+        assertTrue(
+            FocusController.hasActiveDeepLockRemaining(
+                quick = null,
+                interval = null,
+                ruleSessions = mapOf("deep" to deepSession),
+                strictEnforcement = true,
+                nowElapsed = now + 5_000L,
+            ),
+        )
+        assertFalse(
+            FocusController.hasActiveDeepLockRemaining(
+                quick = null,
+                interval = null,
+                ruleSessions = mapOf("flex" to flexSession),
+                strictEnforcement = true,
+                nowElapsed = now + 5_000L,
+            ),
+        )
+        assertFalse(
+            FocusController.hasActiveDeepLockRemaining(
+                quick = null,
+                interval = null,
+                ruleSessions = mapOf("deep" to deepSession),
+                strictEnforcement = true,
+                nowElapsed = now + 65_000L,
+            ),
+        )
+
+        // PlaceMonitor 3-strike hysteresis prevents 1-shot indoor GPS accuracy >100m from killing a session.
+        val tracker = LocationFailureTracker(threshold = 3)
+        assertFalse(tracker.recordFailure())
+        assertFalse(tracker.recordFailure())
+        tracker.reset()
+        assertFalse(tracker.recordFailure())
+        assertFalse(tracker.recordFailure())
+        assertTrue(tracker.recordFailure())
+    }
+
+    @Test fun focusPersistenceRoundTripsAndRestoresAcrossProcessDeathAndReboot() {
+        val nowWall = 1_750_000_000_000L
+        val nowElapsed = 50_000L
+        val snapshot = PersistedFocusSnapshot(
+            quick = PersistedFocusSession(
+                packages = setOf("example.social"),
+                wallStartMs = nowWall - 5 * 60_000L,
+                wallEndMs = nowWall + 20 * 60_000L,
+                lockMode = FocusLockMode.DEEP_LOCK,
+            ),
+            interval = PersistedIntervalState(
+                cycleId = "cyc-1",
+                preset = IntervalPreset.POMO_25,
+                currentRound = 1,
+                totalRounds = 2,
+                phase = IntervalPhase.FOCUS,
+                wallPhaseStartMs = nowWall - 26 * 60_000L,
+                wallPhaseEndMs = nowWall - 1 * 60_000L,
+                packages = setOf("example.video"),
+                lockMode = FocusLockMode.DEEP_LOCK,
+            ),
+            ruleSessions = listOf(
+                PersistedRuleSession(
+                    ruleId = "r-deep",
+                    packages = setOf("example.news"),
+                    wallStartMs = nowWall - 10 * 60_000L,
+                    wallEndMs = nowWall + 50 * 60_000L,
+                    lockMode = FocusLockMode.DEEP_LOCK,
+                    dayKey = "2026-12-18",
+                    isPlace = false,
+                ),
+            ),
+            suppressedAutoStart = mapOf("r-auto" to 123_456L),
+            suppressedDailyLimit = mapOf("r-limit" to "2026-12-18"),
+        )
+        val roundTripped = FocusPersistence.decodeMap(FocusPersistence.encodeMap(snapshot))
+        assertEquals(snapshot, roundTripped)
+
+        // Quick Focus restores unexpired Deep Lock with exact remaining wall-clock duration.
+        val restoredQuick = FocusPersistence.restoreQuickSession(roundTripped.quick, nowElapsed, nowWall)
+        assertNotNull(restoredQuick)
+        assertEquals(FocusLockMode.DEEP_LOCK, restoredQuick!!.lockMode)
+        assertEquals(20 * 60_000L, restoredQuick.remaining(nowElapsed))
+
+        // Expired Quick Focus drops cleanly.
+        assertNull(FocusPersistence.restoreQuickSession(roundTripped.quick, nowElapsed, nowWall + 25 * 60_000L))
+
+        // Interval caught up after reboot during round 1 transitions into round 1 REST and emits completed round 1.
+        val (restoredInterval, completedRounds) = FocusPersistence.restoreIntervalState(roundTripped.interval, nowElapsed, nowWall)
+        assertNotNull(restoredInterval)
+        assertEquals(IntervalPhase.REST, restoredInterval!!.phase)
+        assertEquals(listOf(1), completedRounds)
+        assertEquals(4 * 60_000L, restoredInterval.remaining(nowElapsed))
+
+        // Rule session restores unexpired lock mode and drops once past wallEndMs.
+        val restoredRule = FocusPersistence.restoreRuleSession(roundTripped.ruleSessions.first(), nowElapsed, nowWall)
+        assertNotNull(restoredRule)
+        assertEquals(FocusLockMode.DEEP_LOCK, restoredRule!!.lockMode)
+        assertEquals(50 * 60_000L, restoredRule.remaining(nowElapsed))
+        assertNull(FocusPersistence.restoreRuleSession(roundTripped.ruleSessions.first(), nowElapsed, nowWall + 60 * 60_000L))
+    }
 }

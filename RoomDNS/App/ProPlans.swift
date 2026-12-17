@@ -60,7 +60,8 @@ enum ProPlanMath {
     }
 
     static func storeAction(verifiedAccount: Bool, restoring: Bool = false) -> ProStoreAction {
-        verifiedAccount ? (restoring ? .restore : .purchase) : .signIn
+        if restoring { return .restore }
+        return verifiedAccount ? .purchase : .signIn
     }
 
     static func days(_ period: SubscriptionPeriod, count: Int = 1) -> Int? {
@@ -128,12 +129,56 @@ enum ProPlanMath {
 
 enum ProStoreAction { case signIn, purchase, restore }
 
-/// Gates paid rule and focus actions while keeping active session restore unconditionally free.
+/// Enforces the Day 15+ Free Forever floor while gating Pro features and keeping recovery unconditionally free.
 enum ProAccessGate {
+    static let freeMaxActiveRules = 1
+    static let freeQuickDurationMinutes = 25
+
     static func canActivateRule(hasProAccess: Bool) -> Bool { hasProAccess }
     static func canStartFocus(hasProAccess: Bool) -> Bool { hasProAccess }
     static func canQuickFocus(hasProAccess: Bool) -> Bool { hasProAccess }
     static func canRestoreActiveSession(hasActiveSession: Bool) -> Bool { hasActiveSession }
+
+    static func canUseLockMode(_ lockMode: FocusLockMode, hasFullAccess: Bool) -> Bool {
+        hasFullAccess || lockMode == .flexible
+    }
+
+    static func canUsePlaceMode(hasFullAccess: Bool) -> Bool {
+        hasFullAccess
+    }
+
+    static func canWriteJournal(hasFullAccess: Bool) -> Bool {
+        hasFullAccess
+    }
+
+    static func canEnableRule(
+        hasFullAccess: Bool,
+        enabledCount: Int,
+        isAlreadyEnabled: Bool,
+        lockMode: FocusLockMode,
+        placeMode: PlaceMode
+    ) -> Bool {
+        if hasFullAccess { return true }
+        guard lockMode == .flexible, placeMode != .gps else { return false }
+        return isAlreadyEnabled || enabledCount < freeMaxActiveRules
+    }
+
+    static func canStartRuleFocus(
+        hasFullAccess: Bool,
+        lockMode: FocusLockMode,
+        placeMode: PlaceMode
+    ) -> Bool {
+        hasFullAccess || (lockMode == .flexible && placeMode != .gps)
+    }
+
+    static func canStartQuickFocus(
+        hasFullAccess: Bool,
+        isInterval: Bool,
+        minutes: Int,
+        lockMode: FocusLockMode
+    ) -> Bool {
+        hasFullAccess || (!isInterval && minutes == freeQuickDurationMinutes && lockMode == .flexible)
+    }
 }
 
 struct ProPurchaseOutcome {
