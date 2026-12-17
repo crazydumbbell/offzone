@@ -257,5 +257,50 @@ class MultiRuleEngineTest {
         fallback.onScreenOff(nowElapsedMs = 46_000L, today = today)
         assertEquals(20L, store.days[FocusStatsStore.dayKey(today)]?.get("example.video"))
         assertEquals(46L, fallback.todaySeconds(targets, nowElapsedMs = 100_000L, today = today))
+
+        // Sub-second remainder is preserved across periodic flushes on the same day.
+        fallback.onForegroundPackage("example.social", nowElapsedMs = 200_000L, today = today)
+        fallback.flushIfDue(nowElapsedMs = 215_900L, today = today) // commits 15s, keeps 900ms remainder
+        fallback.flushIfDue(nowElapsedMs = 231_200L, today = today) // elapsed since 215_000 = 16_200ms -> commits 16s (31s total)
+        assertEquals(26L + 31L, store.days[FocusStatsStore.dayKey(today)]?.get("example.social"))
+    }
+
+    @Test fun resolveBlockingMatchIncludesRuleIdAndPrimaryTieBreaking() {
+        val now = 10_000L
+        val flex = FocusRule(
+            id = "rule-flex",
+            name = "Flex",
+            packages = setOf("example.social"),
+            startMinutes = 540,
+            endMinutes = 1020,
+            latitude = 0.0,
+            longitude = 0.0,
+            anywhere = true,
+            lockMode = FocusLockMode.FLEXIBLE,
+        )
+        val cooldown = FocusRule(
+            id = "rule-cooldown",
+            name = "Cooldown",
+            packages = setOf("example.other"),
+            startMinutes = 540,
+            endMinutes = 1020,
+            latitude = 0.0,
+            longitude = 0.0,
+            anywhere = true,
+            lockMode = FocusLockMode.COOLDOWN,
+        )
+        val flexSession = FocusSession(flex.packages, now, now + 60_000L, FocusLockMode.FLEXIBLE)
+        val cooldownSession = FocusSession(cooldown.packages, now, now + 60_000L, FocusLockMode.COOLDOWN)
+        val flexMatch = FocusController.resolveBlockingMatch(
+            packageName = "example.social",
+            nowElapsed = now + 1_000L,
+            protectedPackages = emptySet(),
+            connected = true,
+            storageError = false,
+            quickOrInterval = null,
+            ruleSessions = listOf(flex to flexSession, cooldown to cooldownSession),
+        )
+        assertEquals("rule-flex", flexMatch?.ruleId)
+        assertEquals(FocusLockMode.FLEXIBLE, flexMatch?.lockMode)
     }
 }

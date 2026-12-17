@@ -52,7 +52,7 @@ fun AccountScreen(
         }
         previousUid = state.uid
         deleting = false; signInExpanded = false; password = ""; confirmation = ""; mode = "signin"
-        store.refresh()
+        if (state.uid != null) store.refresh(silent = true)
     }
     BackHandler(managingAccount && !initialManage) { managingAccount = false }
     val snackbar = remember { SnackbarHostState() }
@@ -120,13 +120,30 @@ fun AccountScreen(
                     Surface(color = WarmIvory, shape = RoundedCornerShape(24.dp), border = BorderStroke(1.dp, PineHairline)) {
                         Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                             Text(stringResource(R.string.account_free_space), style = MaterialTheme.typography.bodyLarge)
-                            when {
-                                state.purchasesConfigured -> PrimaryButton(
-                                    onClick = store::restorePurchases,
+                            if (onUpgrade != null) {
+                                PrimaryButton(
+                                    onClick = onUpgrade,
                                     enabled = !state.busy,
                                     modifier = Modifier.fillMaxWidth(),
-                                ) { Text(stringResource(R.string.account_restore)) }
-                                state.uid != null && "password" in state.providers && !state.emailVerified -> PrimaryButton(
+                                ) { Text(stringResource(R.string.pro_see_plans)) }
+                            }
+                            when {
+                                AccountIdentity.canAttemptStoreRestore(state.verified, store.offersEnabled, state.purchasesConfigured) -> {
+                                    if (onUpgrade != null) {
+                                        SecondaryButton(
+                                            onClick = store::restorePurchases,
+                                            enabled = !state.busy,
+                                            modifier = Modifier.fillMaxWidth(),
+                                        ) { Text(stringResource(R.string.account_restore)) }
+                                    } else {
+                                        PrimaryButton(
+                                            onClick = store::restorePurchases,
+                                            enabled = !state.busy,
+                                            modifier = Modifier.fillMaxWidth(),
+                                        ) { Text(stringResource(R.string.account_restore)) }
+                                    }
+                                }
+                                state.uid != null && "password" in state.providers && !state.emailVerified -> SecondaryButton(
                                     onClick = store::reloadVerification,
                                     enabled = !state.busy,
                                     modifier = Modifier.fillMaxWidth(),
@@ -234,7 +251,7 @@ fun AccountScreen(
                                     TextButton(onClick = { store.resetPassword(state.email) }, enabled = !state.busy) { Text(stringResource(R.string.account_reset)) }
                                 }
                             }
-                            if (state.purchasesConfigured) {
+                            if (AccountIdentity.canAttemptStoreRestore(state.verified, store.offersEnabled, state.purchasesConfigured)) {
                                 HorizontalDivider(color = PineHairline)
                                 TextButton(onClick = store::restorePurchases, enabled = !state.busy) { Text(stringResource(R.string.account_restore)) }
                             }
@@ -293,13 +310,14 @@ fun AccountScreen(
             }
         },
         confirmButton = {
+            val needsActivity = "apple.com" in state.providers || "google.com" in state.providers
             TextButton(onClick = {
                 when {
                     "apple.com" in state.providers -> activity?.let { store.apple(it, deleting = true) }
                     "google.com" in state.providers -> activity?.let { store.google(it, deleting = true) }
                     else -> { store.deleteWithPassword(password); password = "" }
                 }
-            }, enabled = !state.busy && activity != null) { Text(stringResource(R.string.account_confirm_delete)) }
+            }, enabled = !state.busy && (!needsActivity || activity != null)) { Text(stringResource(R.string.account_confirm_delete)) }
         },
         dismissButton = { TextButton(onClick = { deleting = false; password = "" }, enabled = !state.busy) { Text(stringResource(R.string.account_keep)) } },
     )
@@ -335,7 +353,6 @@ private fun AccountSignInCard(
                 onMismatch(hasMismatch)
                 if (!hasMismatch) {
                     if (mode == "create") store.createAccount(email, password) else store.signIn(email, password)
-                    onPassword(""); onConfirmation("")
                 }
             }, enabled = !state.busy, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(if (mode == "create") R.string.account_create else R.string.account_signin))

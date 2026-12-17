@@ -245,10 +245,19 @@ object UsageLimitTracker {
         fun flushIfDue(nowElapsedMs: Long, today: LocalDate) {
             val pkg = currentPackage ?: return
             val todayKey = FocusStatsStore.dayKey(today)
-            if (activeDayKey != todayKey || nowElapsedMs - lastFlushElapsedMs >= FLUSH_INTERVAL_MS) {
+            if (activeDayKey != todayKey) {
                 commitActiveSlice(nowElapsedMs, today)
                 currentPackage = pkg
                 startedElapsedMs = nowElapsedMs
+                lastFlushElapsedMs = nowElapsedMs
+                activeDayKey = todayKey
+                return
+            }
+            if (nowElapsedMs - lastFlushElapsedMs >= FLUSH_INTERVAL_MS) {
+                val committedSeconds = commitActiveSlice(nowElapsedMs, today)
+                currentPackage = pkg
+                // Preserve sub-second remainder across periodic flushes on the same day to avoid cumulative undercount.
+                startedElapsedMs += committedSeconds * 1000L
                 lastFlushElapsedMs = nowElapsedMs
                 activeDayKey = todayKey
             }
@@ -268,15 +277,16 @@ object UsageLimitTracker {
             return total.coerceAtLeast(0L)
         }
 
-        private fun commitActiveSlice(nowElapsedMs: Long, today: LocalDate) {
-            val pkg = currentPackage ?: return
+        private fun commitActiveSlice(nowElapsedMs: Long, today: LocalDate): Long {
+            val pkg = currentPackage ?: return 0L
             val dayKey = activeDayKey ?: FocusStatsStore.dayKey(today)
             val deltaSeconds = ((nowElapsedMs - startedElapsedMs).coerceIn(0L, MAX_CHUNK_MS)) / 1000L
-            if (deltaSeconds <= 0L) return
+            if (deltaSeconds <= 0L) return 0L
             val map = backing.readDayMap(dayKey)
             map[pkg] = (map[pkg] ?: 0L) + deltaSeconds
             val keepFrom = FocusStatsStore.dayKey(today.minusDays(MAX_RETENTION_DAYS))
             backing.writeDayMap(dayKey, map, keepFrom)
+            return deltaSeconds
         }
     }
 

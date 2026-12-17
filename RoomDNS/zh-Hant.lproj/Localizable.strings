@@ -464,3 +464,5 @@
 "insights_budgets_title" = "每日 App 上限";
 "shield_daily_limit_title" = "已達每日使用上限";
 "shield_daily_limit_subtitle" = "此規則的每日可用時間已用完，將於午夜後重新開放。";
+"action_pause" = "暫停";
+"rule_daily_limit_range_error" = "每日上限需在 5 到 720 分鐘之間。";

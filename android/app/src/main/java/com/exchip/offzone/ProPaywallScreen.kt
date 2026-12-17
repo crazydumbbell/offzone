@@ -144,9 +144,16 @@ fun ProPaywallScreen(
                 )
             store.offersEnabled && !loadedOnce && !effectivePro ->
                 ProLoading(
+                    busy = account.busy,
+                    showsSignIn = AccountIdentity.shouldShowSignInAction(account.uid),
                     showRestore = showRestore,
                     remainingMillis = remainingMillis,
                     onRestoreSession = onRestoreSession,
+                    onRestore = {
+                        if (account.verified) store.restorePurchases()
+                        else onOpenAccount("", false, true)
+                    },
+                    onSignIn = { onOpenAccount("", false, true) },
                     onOpenAccount = { onOpenAccount(null, false, account.uid != null) },
                 )
             else ->
@@ -222,6 +229,7 @@ private fun PaywallLinksRow(onOpenAccount: () -> Unit) {
 @Composable
 private fun PaywallSecondaryActions(
     busy: Boolean,
+    showsSignIn: Boolean = true,
     onRestore: () -> Unit,
     onSignIn: () -> Unit,
     onOpenAccount: () -> Unit,
@@ -233,12 +241,14 @@ private fun PaywallSecondaryActions(
             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 2.dp),
             modifier = Modifier.heightIn(min = 38.dp),
         ) { Text(stringResource(R.string.account_restore), style = MaterialTheme.typography.bodyMedium, color = Pine) }
-        TextButton(
-            onClick = onSignIn,
-            enabled = !busy,
-            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 2.dp),
-            modifier = Modifier.heightIn(min = 38.dp),
-        ) { Text(stringResource(R.string.onboarding_sign_in), style = MaterialTheme.typography.bodyMedium, color = Ink) }
+        if (showsSignIn) {
+            TextButton(
+                onClick = onSignIn,
+                enabled = !busy,
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 2.dp),
+                modifier = Modifier.heightIn(min = 38.dp),
+            ) { Text(stringResource(R.string.onboarding_sign_in), style = MaterialTheme.typography.bodyMedium, color = Ink) }
+        }
         PaywallLinksRow(onOpenAccount)
     }
 }
@@ -278,7 +288,7 @@ private fun ProFunnel(
     val step = if (done) Step.DONE else steps[index.coerceIn(0, steps.lastIndex)]
     fun go(to: Int) { index = to.coerceIn(0, steps.lastIndex) }
     fun restorePurchases() {
-        if (signedIn && account.purchasesConfigured) store.restorePurchases()
+        if (signedIn) store.restorePurchases()
         else onOpenAccount(selected.id, remind, true)
     }
     BackHandler(index > 0 && !done) { go(index - 1) }
@@ -338,8 +348,9 @@ private fun ProFunnel(
                             }
                             PaywallSecondaryActions(
                                 busy = account.busy,
+                                showsSignIn = AccountIdentity.shouldShowSignInAction(account.uid),
                                 onRestore = ::restorePurchases,
-                                onSignIn = { onOpenAccount(null, false, true) },
+                                onSignIn = { onOpenAccount("", remind, true) },
                                 onOpenAccount = { onOpenAccount(null, false, account.uid != null) },
                             )
                         },
@@ -741,6 +752,7 @@ private fun PlansStep(
         )
         PaywallSecondaryActions(
             busy = account.busy,
+            showsSignIn = AccountIdentity.shouldShowSignInAction(account.uid),
             onRestore = onRestore,
             onSignIn = onSignIn,
             onOpenAccount = onOpenAccount,
@@ -830,16 +842,26 @@ private fun Modifier.shimmer(progress: Animatable<Float, AnimationVector1D>) = d
 
 @Composable
 private fun ProLoading(
+    busy: Boolean,
+    showsSignIn: Boolean,
     showRestore: Boolean,
     remainingMillis: Long,
     onRestoreSession: () -> Unit,
+    onRestore: () -> Unit,
+    onSignIn: () -> Unit,
     onOpenAccount: () -> Unit,
 ) {
     Column(Modifier.fillMaxSize().background(Butter).safeDrawingPadding()) {
         if (showRestore) ActiveSessionRestoreCard(remainingMillis = remainingMillis, onRestore = onRestoreSession)
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Pine) }
         Box(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp)) {
-            PaywallLinksRow(onOpenAccount)
+            PaywallSecondaryActions(
+                busy = busy,
+                showsSignIn = showsSignIn,
+                onRestore = onRestore,
+                onSignIn = onSignIn,
+                onOpenAccount = onOpenAccount,
+            )
         }
     }
 }
@@ -858,8 +880,8 @@ private fun PaywallUnavailable(
     val context = LocalContext.current
     val heading = goalHeadline(OnboardingProfile.goal(context))
     fun restorePurchases() {
-        if (account.verified && account.purchasesConfigured) store.restorePurchases()
-        else onOpenAccount(null, false, true)
+        if (account.verified) store.restorePurchases()
+        else onOpenAccount("", false, true)
     }
     Column(Modifier.fillMaxSize().background(Butter).safeDrawingPadding()) {
         if (showRestore) ActiveSessionRestoreCard(remainingMillis = remainingMillis, onRestore = onRestoreSession)
@@ -879,11 +901,12 @@ private fun PaywallUnavailable(
                         onClick = { store.loadOfferings() },
                         enabled = !account.busy,
                         modifier = Modifier.fillMaxWidth(),
-                    ) { Text(stringResource(R.string.account_subscribe)) }
+                    ) { Text(stringResource(R.string.journal_again)) }
                     PaywallSecondaryActions(
                         busy = account.busy,
+                        showsSignIn = AccountIdentity.shouldShowSignInAction(account.uid),
                         onRestore = ::restorePurchases,
-                        onSignIn = { onOpenAccount(null, false, true) },
+                        onSignIn = { onOpenAccount("", false, true) },
                         onOpenAccount = { onOpenAccount(null, false, account.uid != null) },
                     )
                 } else {
@@ -892,12 +915,14 @@ private fun PaywallUnavailable(
                         enabled = !account.busy,
                         modifier = Modifier.fillMaxWidth(),
                     ) { Text(stringResource(R.string.account_restore)) }
-                    TextButton(
-                        onClick = { onOpenAccount(null, false, true) },
-                        enabled = !account.busy,
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 2.dp),
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                    ) { Text(stringResource(R.string.onboarding_sign_in), style = MaterialTheme.typography.bodyMedium, color = Ink) }
+                    if (AccountIdentity.shouldShowSignInAction(account.uid)) {
+                        TextButton(
+                            onClick = { onOpenAccount("", false, true) },
+                            enabled = !account.busy,
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 2.dp),
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                        ) { Text(stringResource(R.string.onboarding_sign_in), style = MaterialTheme.typography.bodyMedium, color = Ink) }
+                    }
                     PaywallLinksRow { onOpenAccount(null, false, account.uid != null) }
                 }
             },

@@ -250,13 +250,15 @@ struct ProJournalContent: View {
 
                     Button("Save weekly intention") {
                         focusedField = nil
+                        let trimmedIntention = intention.trimmingCharacters(in: .whitespacesAndNewlines)
                         perform(section: "plan") {
                             try store.setPlan(
-                                .init(intention: intention.trimmingCharacters(in: .whitespacesAndNewlines), context: context, weekdays: weekdays),
+                                .init(intention: trimmedIntention, context: context, weekdays: weekdays),
                                 week: week,
                                 hasAccess: account.hasAppAccess
                             )
-                            baseline.plan = planDraft
+                            intention = trimmedIntention
+                            baseline.plan = .init(intention: trimmedIntention, context: context, weekdays: weekdays)
                             RoomHaptics.success()
                         }
                     }
@@ -357,13 +359,15 @@ struct ProJournalContent: View {
                     let dayKey = ProJournalStore.key(reflectionDate)
                     let isNewEntry = store.data.reflections[dayKey] == nil
                     let positiveOutcome = outcome != ProJournalStore.outcomes[2]
+                    let trimmedNote = note.trimmingCharacters(in: .whitespacesAndNewlines)
                     perform(section: "reflection") {
                         try store.reflect(
-                            .init(note: note.trimmingCharacters(in: .whitespacesAndNewlines), outcome: outcome),
+                            .init(note: trimmedNote, outcome: outcome),
                             date: reflectionDate,
                             hasAccess: account.hasAppAccess
                         )
-                        baseline.reflection = reflectionDraft
+                        note = trimmedNote
+                        baseline.reflection = .init(note: trimmedNote, outcome: outcome)
                         RoomHaptics.success()
                         if isNewEntry && positiveOutcome && ReviewPromptPolicy.recordPositiveMoment() {
                             requestReview()

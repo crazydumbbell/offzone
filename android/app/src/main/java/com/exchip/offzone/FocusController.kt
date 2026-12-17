@@ -21,6 +21,7 @@ data class BlockingMatch(
     val remainingMillis: Long,
     val reason: BlockReason,
     val sourceLabel: String? = null,
+    val ruleId: String? = null,
 )
 
 data class FocusState(
@@ -44,6 +45,7 @@ data class FocusState(
     val intervalState: IntervalCycleState? = null,
     val dailyUsageSeconds: Map<String, Long> = emptyMap(),
     val hasUsageAccess: Boolean = false,
+    val primaryRuleId: String? = null,
 )
 
 object FocusController {
@@ -64,6 +66,7 @@ object FocusController {
     private var suppressedAutoStartOccurrences: MutableMap<String, Long> = mutableMapOf()
     private var suppressedDailyLimitDay: MutableMap<String, String> = mutableMapOf()
     private var lastUsagePollElapsed = Long.MIN_VALUE
+    private var lastUsageDayKey: String? = null
 
     private val mutableNotifications = MutableStateFlow(false)
     val notificationsEnabled = mutableNotifications.asStateFlow()
@@ -218,13 +221,16 @@ object FocusController {
         suppressedAutoStartOccurrences.remove(id)
         suppressedDailyLimitDay.remove(id)
 
-        val wasPlaceTarget = activePlaceRuleId == id || current.appliedRule?.id == id
+        val wasPlaceTarget = activePlaceRuleId == id
         var nextState = current.copy(
             enabledRules = updatedEnabled,
             appliedRule = updatedEnabled.firstOrNull(),
             ruleEnabled = updatedEnabled.isNotEmpty(),
             activeRuleSessions = nextRuleSessions,
             dailyUsageSeconds = current.dailyUsageSeconds - id,
+            timeOnlySession = nextRuleSessions.keys.any { rid ->
+                updatedEnabled.firstOrNull { it.id == rid }?.let { it.kind == RuleKind.SCHEDULE && it.anywhere } == true
+            },
             message = if (updatedEnabled.isEmpty()) R.string.engine_paused else current.message,
         )
         if (wasPlaceTarget && (current.placeSession || current.monitoringPlace || current.checkingPlace || current.timeOnlySession)) {
@@ -261,12 +267,15 @@ object FocusController {
         activeRuleDayKeys.remove(id)
         suppressedAutoStartOccurrences.remove(id)
         suppressedDailyLimitDay.remove(id)
-        val wasPlaceTarget = activePlaceRuleId == id || current.appliedRule?.id == id
+        val wasPlaceTarget = activePlaceRuleId == id
         var nextState = current.copy(
             enabledRules = updated,
             appliedRule = updated.firstOrNull(),
             ruleEnabled = updated.isNotEmpty(),
             activeRuleSessions = nextRuleSessions,
+            timeOnlySession = nextRuleSessions.keys.any { rid ->
+                updated.firstOrNull { it.id == rid }?.let { it.kind == RuleKind.SCHEDULE && it.anywhere } == true
+            },
             message = R.string.engine_rule_ready,
         )
         if (wasPlaceTarget) {
@@ -409,7 +418,10 @@ object FocusController {
     }
 
     fun skipIntervalBreak(): Boolean {
-        val cycle = state.value.intervalState ?: return false
+        val current = state.value
+        val storageOk = !::ruleStore.isInitialized || !ruleStore.error.value
+        if (!current.connected || !storageOk) return false
+        val cycle = current.intervalState ?: return false
         if (cycle.phase != IntervalPhase.REST) return false
         val now = SystemClock.elapsedRealtime()
         val next = cycle.skipBreak(now)
@@ -471,6 +483,49 @@ object FocusController {
 
     fun stop(message: Int = R.string.access_restored) {
         stopInternal(message)
+    }
+
+    /** Restores only Quick Focus when it is not under strict Deep Lock, leaving concurrent rules untouched. */
+    fun restoreQuickFocusByUser(): Boolean {
+        val current = state.value
+        val quick = quickFocusSession ?: return false
+        val storageOk = !::ruleStore.isInitialized || !ruleStore.error.value
+        if (current.connected && storageOk && quick.lockMode == FocusLockMode.DEEP_LOCK) return false
+        context?.let {
+            FocusStatsStore.recordEarlyExit(it)
+            refreshStats(it)
+        }
+        quickFocusSession = null
+        val nowElapsed = SystemClock.elapsedRealtime()
+        mutableState.value = projectSessionState(
+            current.copy(quickSession = false, message = R.string.access_restored),
+            nowElapsed,
+        )
+        onChange?.invoke()
+        notify(R.string.engine_ended)
+        return true
+    }
+
+    /** Handles PlaceMonitor notification action without disrupting unrelated Deep Lock or Cooldown sessions. */
+    fun stopPlaceMonitoringFromNotification() {
+        val current = state.value
+        val placeRuleId = activePlaceRuleId
+        val placeSession = placeRuleId?.let { current.activeRuleSessions[it] }
+        val storageOk = !::ruleStore.isInitialized || !ruleStore.error.value
+        val strictEnforcement = current.connected && storageOk
+        val canEndPlaceSession = placeSession != null && !(strictEnforcement && placeSession.lockMode != FocusLockMode.FLEXIBLE)
+        if (canEndPlaceSession && placeRuleId != null) {
+            restoreRuleByUser(placeRuleId)
+            return
+        }
+        invalidateChecks()
+        context?.stopService(Intent(context, PlaceMonitor::class.java))
+        mutableState.value = current.copy(
+            checkingPlace = false,
+            monitoringPlace = false,
+            message = if (placeSession != null) current.message else R.string.engine_monitor_stopped,
+        )
+        onChange?.invoke()
     }
 
     /** Restores user access from non-Deep-Lock blockers and records one early exit when an active focus session stops. */
@@ -546,7 +601,9 @@ object FocusController {
             placeSession = if (placeStopped) false else current.placeSession,
             monitoringPlace = if (placeStopped) false else current.monitoringPlace,
             checkingPlace = if (placeStopped) false else current.checkingPlace,
-            timeOnlySession = if (nextRuleSessions.isEmpty()) false else current.timeOnlySession,
+            timeOnlySession = nextRuleSessions.keys.any { id ->
+                current.enabledRules.firstOrNull { it.id == id }?.let { it.kind == RuleKind.SCHEDULE && it.anywhere } == true
+            },
             insidePlace = if (placeStopped) false else current.insidePlace,
             observedAt = if (placeStopped) null else current.observedAt,
             distanceMeters = if (placeStopped) null else current.distanceMeters,
@@ -675,7 +732,7 @@ object FocusController {
             mutableState.value = current.copy(message = R.string.engine_storage_error)
             return
         }
-        if (rule.id in current.activeRuleSessions) return
+        if (rule.id in current.activeRuleSessions || quickFocusSession != null || current.intervalState != null) return
         if (!current.ruleEnabled || !current.connected) {
             mutableState.value = current.copy(message = R.string.engine_setup_needed)
             return
@@ -736,6 +793,7 @@ object FocusController {
         }
         val targetRule = ruleId?.let { id -> current.enabledRules.firstOrNull { it.id == id } } ?: current.appliedRule
         if (current.checkingPlace || (targetRule != null && targetRule.id in current.activeRuleSessions) || current.placeSession) return
+        if (start && (quickFocusSession != null || current.intervalState != null)) return
         if (targetRule?.anywhere == true) return
         if (!current.ruleEnabled || targetRule == null || (start && !current.connected)) {
             mutableState.value = current.copy(message = R.string.engine_setup_needed)
@@ -922,10 +980,14 @@ object FocusController {
         val limitRules = state.value.enabledRules.filter { it.kind == RuleKind.DAILY_LIMIT }
         if (limitRules.isEmpty()) return emptyMap()
         val usageAccess = UsageLimitTracker.hasUsageAccess(ctx)
-        if (!force && usageAccess && nowElapsed - lastUsagePollElapsed < 2_000L && state.value.dailyUsageSeconds.isNotEmpty()) {
+        val todayKey = FocusStatsStore.dayKey(wallNow.toLocalDate())
+        if (!force && usageAccess && lastUsageDayKey == todayKey &&
+            nowElapsed - lastUsagePollElapsed < 2_000L && state.value.dailyUsageSeconds.isNotEmpty()
+        ) {
             return state.value.dailyUsageSeconds
         }
         lastUsagePollElapsed = nowElapsed
+        lastUsageDayKey = todayKey
         val computed = limitRules.associate { rule ->
             rule.id to UsageLimitTracker.measureTodaySeconds(ctx, rule.packages, nowElapsed, wallNow)
         }
@@ -1041,6 +1103,7 @@ object FocusController {
 
         // 4. Advance Interval Focus state machine.
         var nextInterval = current.intervalState
+        var intervalEndedNaturally = false
         if (nextInterval != null) {
             val prevPhase = nextInterval.phase
             val (advanced, completedRounds) = nextInterval.advance(nowElapsed)
@@ -1056,6 +1119,7 @@ object FocusController {
             if (completedRounds.isNotEmpty() && ctx != null) refreshStats(ctx)
             if (advanced == null) {
                 sessionEndedNaturally = true
+                intervalEndedNaturally = true
                 anyNotificationNeeded = true
                 notify(R.string.session_finished)
             } else if (prevPhase != advanced.phase) {
@@ -1067,7 +1131,7 @@ object FocusController {
 
         if (sessionEndedNaturally) {
             latestMessage = R.string.session_finished
-            if (nextInterval == null) notify(R.string.engine_ended)
+            if (nextInterval == null && !intervalEndedNaturally) notify(R.string.engine_ended)
         }
 
         if (placeCompleted) {
@@ -1096,9 +1160,13 @@ object FocusController {
     }
 
     private fun projectSessionState(base: FocusState, nowElapsed: Long): FocusState {
-        val projectedSession: FocusSession? = quickFocusSession
-            ?: base.intervalState?.toFocusSession()
-            ?: pickPrimaryRuleSession(base.activeRuleSessions, base.appliedRule?.id, nowElapsed)
+        val quickOrInterval = quickFocusSession ?: base.intervalState?.toFocusSession()
+        val primaryRule = if (quickOrInterval == null) {
+            pickPrimaryRuleEntry(base.activeRuleSessions, base.appliedRule?.id, nowElapsed)
+        } else {
+            null
+        }
+        val projectedSession: FocusSession? = quickOrInterval ?: primaryRule?.second
 
         val projectedRemaining: Long = when {
             quickFocusSession != null -> quickFocusSession!!.remaining(nowElapsed)
@@ -1110,21 +1178,23 @@ object FocusController {
         return base.copy(
             session = projectedSession,
             remaining = projectedRemaining,
+            primaryRuleId = primaryRule?.first,
         )
     }
 
-    private fun pickPrimaryRuleSession(
+    private fun pickPrimaryRuleEntry(
         ruleSessions: Map<String, FocusSession>,
         preferredId: String?,
         nowElapsed: Long,
-    ): FocusSession? {
+    ): Pair<String, FocusSession>? {
         if (ruleSessions.isEmpty()) return null
         preferredId?.let { id ->
-            ruleSessions[id]?.takeIf { it.remaining(nowElapsed) > 0L }?.let { return it }
+            ruleSessions[id]?.takeIf { it.remaining(nowElapsed) > 0L }?.let { return id to it }
         }
-        return ruleSessions.values
-            .filter { it.remaining(nowElapsed) > 0L }
-            .maxWithOrNull(compareBy<FocusSession> { lockPriority(it.lockMode) }.thenBy { it.remaining(nowElapsed) })
+        return ruleSessions.entries
+            .filter { it.value.remaining(nowElapsed) > 0L }
+            .maxWithOrNull(compareBy<Map.Entry<String, FocusSession>> { lockPriority(it.value.lockMode) }.thenBy { it.value.remaining(nowElapsed) })
+            ?.let { it.key to it.value }
     }
 
     private fun recordCompletedSession(
@@ -1197,6 +1267,7 @@ object FocusController {
                         remainingMillis = session.remaining(nowElapsed),
                         reason = if (rule?.kind == RuleKind.DAILY_LIMIT) BlockReason.DAILY_LIMIT else BlockReason.FOCUS_SESSION,
                         sourceLabel = rule?.name,
+                        ruleId = rule?.id,
                     ),
                 )
             }

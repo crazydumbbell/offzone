@@ -22,9 +22,10 @@ class RuleStore(context: Context) {
         preferences.registerOnSharedPreferenceChangeListener(listener)
     }
 
+    @Synchronized
     private fun reload() {
         runCatching {
-            val array = JSONArray(preferences.getString(KEY_SAVED, "[]"))
+            val array = JSONArray(preferences.getString(KEY_SAVED, "[]") ?: "[]")
             val read = (0 until array.length()).map { decode(array.getJSONObject(it)) }
             require(read.map { it.id }.distinct().size == read.size)
             mutableRules.value = read
@@ -32,6 +33,7 @@ class RuleStore(context: Context) {
         }.onFailure { mutableError.value = true }
     }
 
+    @Synchronized
     fun save(rule: FocusRule): Boolean {
         if (!rule.valid() || error.value) return false
         val copy = rule.copy(packages = rule.packages.toSet())
@@ -43,11 +45,18 @@ class RuleStore(context: Context) {
         return write(updated)
     }
 
+    @Synchronized
     fun delete(id: String): Boolean {
         if (error.value) return false
         if (FocusController.isRuleLocked(id)) return false
-        FocusController.disableRule(id)
-        return write(rules.value.filterNot { it.id == id })
+        val previous = rules.value
+        val updated = previous.filterNot { it.id == id }
+        if (!write(updated)) return false
+        if (FocusController.state.value.enabledRules.any { it.id == id } && !FocusController.disableRule(id)) {
+            write(previous)
+            return false
+        }
+        return true
     }
 
     fun hasUnappliedChanges(id: String): Boolean =
@@ -63,6 +72,7 @@ class RuleStore(context: Context) {
         return rules.value.firstOrNull { it.id == id }?.let { it != enabled } == true
     }
 
+    @Synchronized
     private fun write(rules: List<FocusRule>): Boolean {
         val editor = preferences.edit()
         if (!preferences.contains(KEY_ORIGINAL)) {
@@ -97,7 +107,11 @@ class RuleStore(context: Context) {
                 val array = JSONArray(raw)
                 (0 until array.length()).map { jsonToMap(array.getJSONObject(it)) }
             }
-            val legacyMap = preferences.getString(KEY_APPLIED_LEGACY, null)?.let { jsonToMap(JSONObject(it)) }
+            val legacyMap = if (listMaps == null) {
+                preferences.getString(KEY_APPLIED_LEGACY, null)?.let { jsonToMap(JSONObject(it)) }
+            } else {
+                null
+            }
             return resolveAppliedListFromMaps(listMaps, legacyMap)
         }
 
@@ -190,12 +204,12 @@ class RuleStore(context: Context) {
                 put("latitude", value.getDouble("latitude"))
                 put("longitude", value.getDouble("longitude"))
                 put("placeLabel", value.optString("placeLabel"))
-                if (value.has("days")) put("days", value.getInt("days"))
-                if (value.has("anywhere")) put("anywhere", value.getBoolean("anywhere"))
-                if (value.has("lockMode")) put("lockMode", value.getString("lockMode"))
-                if (value.has("kind")) put("kind", value.getString("kind"))
-                if (value.has("dailyLimitMinutes")) put("dailyLimitMinutes", value.getInt("dailyLimitMinutes"))
-                if (value.has("autoStart")) put("autoStart", value.getBoolean("autoStart"))
+                if (value.has("days") && !value.isNull("days")) put("days", value.getInt("days"))
+                if (value.has("anywhere") && !value.isNull("anywhere")) put("anywhere", value.getBoolean("anywhere"))
+                if (value.has("lockMode") && !value.isNull("lockMode")) put("lockMode", value.getString("lockMode"))
+                if (value.has("kind") && !value.isNull("kind")) put("kind", value.getString("kind"))
+                if (value.has("dailyLimitMinutes") && !value.isNull("dailyLimitMinutes")) put("dailyLimitMinutes", value.getInt("dailyLimitMinutes"))
+                if (value.has("autoStart") && !value.isNull("autoStart")) put("autoStart", value.getBoolean("autoStart"))
                 val tpl = value.optString("templateId", "").takeIf { it.isNotBlank() }
                 if (tpl != null) put("templateId", tpl)
             }

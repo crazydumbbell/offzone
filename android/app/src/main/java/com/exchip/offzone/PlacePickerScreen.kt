@@ -75,16 +75,25 @@ fun PlacePickerScreen(initialLat: Double?, initialLon: Double?, initialLabel: St
     var error by remember { mutableStateOf(false) }
     var web by remember { mutableStateOf<WebView?>(null) }
     var cancelFix by remember { mutableStateOf<(() -> Unit)?>(null) }
+    var locateRequestId by remember { mutableIntStateOf(0) }
+    var suppressCenterEvents by remember { mutableIntStateOf(0) }
 
     fun select(a: Double, b: Double, title: String) {
         if (!a.isFinite() || !b.isFinite() || a !in -90.0..90.0 || b !in -180.0..180.0) return
+        cancelFix?.invoke()
+        cancelFix = null
+        locateRequestId++
         lat = a; lon = b; label = title
+        suppressCenterEvents++
         web?.evaluateJavascript("center($a,$b)", null)
     }
 
     fun runSearch() {
         val term = query.trim()
         if (term.isEmpty() || busy) return
+        cancelFix?.invoke()
+        cancelFix = null
+        locateRequestId++
         keyboard?.hide()
         busy = true; error = false
         scope.launch {
@@ -101,13 +110,19 @@ fun PlacePickerScreen(initialLat: Double?, initialLon: Double?, initialLabel: St
     }
 
     fun locate() {
-        cancelFix?.invoke(); busy = true; error = false
+        cancelFix?.invoke()
+        val requestId = ++locateRequestId
+        busy = true; error = false
         cancelFix = PlaceMonitor.requestFix(context, { location ->
+            if (requestId != locateRequestId) return@requestFix
             val pickedLat = location.latitude
             val pickedLon = location.longitude
-            select(pickedLat, pickedLon, "")
+            lat = pickedLat; lon = pickedLon; label = ""
+            suppressCenterEvents++
+            web?.evaluateJavascript("center($pickedLat,$pickedLon)", null)
             scope.launch {
                 val resolved = reverseGeocode(context, locale, pickedLat, pickedLon)
+                if (requestId != locateRequestId) return@launch
                 if (resolved.isNotBlank() && lat != null && lon != null &&
                     abs(lat!! - pickedLat) < 0.0001 && abs(lon!! - pickedLon) < 0.0001
                 ) {
@@ -115,7 +130,10 @@ fun PlacePickerScreen(initialLat: Double?, initialLon: Double?, initialLabel: St
                 }
                 busy = false
             }
-        }, { busy = false; error = true })
+        }, {
+            if (requestId != locateRequestId) return@requestFix
+            busy = false; error = true
+        })
     }
 
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
@@ -188,7 +206,16 @@ fun PlacePickerScreen(initialLat: Double?, initialLon: Double?, initialLabel: St
                         settings.userAgentString = "OffzoneAndroid/${BuildConfig.VERSION_NAME} (+${BuildConfig.PRIVACY_URL}) " + settings.userAgentString
                         addJavascriptInterface(OffzoneMapBridge { a, b ->
                             if (a.isFinite() && b.isFinite() && a in -90.0..90.0 && b in -180.0..180.0) post {
-                                if (lat == null || lon == null || abs(lat!! - a) > 0.000001 || abs(lon!! - b) > 0.000001) label = ""
+                                if (suppressCenterEvents > 0) {
+                                    suppressCenterEvents--
+                                    if (lat != null && lon != null && abs(lat!! - a) < 0.0001 && abs(lon!! - b) < 0.0001) {
+                                        return@post
+                                    }
+                                }
+                                cancelFix?.invoke()
+                                cancelFix = null
+                                locateRequestId++
+                                if (lat == null || lon == null || abs(lat!! - a) > 0.00001 || abs(lon!! - b) > 0.00001) label = ""
                                 lat = a; lon = b
                             }
                         }, "OffzoneMap")
@@ -215,7 +242,10 @@ fun PlacePickerScreen(initialLat: Double?, initialLon: Double?, initialLabel: St
                             }
 
                             override fun onPageFinished(view: WebView, url: String) {
-                                if (lat != null && lon != null) view.evaluateJavascript("center($lat,$lon)", null)
+                                if (lat != null && lon != null) {
+                                    suppressCenterEvents++
+                                    view.evaluateJavascript("center($lat,$lon)", null)
+                                }
                             }
                         }
                         loadUrl("https://appassets.androidplatform.net/map/index.html?lat=${lat ?: 20.0}&lon=${lon ?: 0.0}&zoom=${if (lat != null && lon != null) 16 else 2}")

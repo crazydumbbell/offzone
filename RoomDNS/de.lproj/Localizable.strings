@@ -464,3 +464,5 @@
 "insights_budgets_title" = "Tagesbudgets";
 "shield_daily_limit_title" = "Tageslimit erreicht";
 "shield_daily_limit_subtitle" = "Dein Tagesbudget für diese Regel ist verbraucht. Um Mitternacht wird zurückgesetzt.";
+"action_pause" = "Pausieren";
+"rule_daily_limit_range_error" = "Wähle ein Tageslimit zwischen 5 und 720 Minuten.";

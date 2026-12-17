@@ -32,6 +32,7 @@ class ProPaywallGateUiTest {
         val rules = context.getSharedPreferences("rules", Context.MODE_PRIVATE)
         val originalOnboarding = onboarding.all.toMap()
         val originalRules = rules.all.toMap()
+        val originalStarterOverride = StarterAccess.debugExpiredOverride
         fun visible(selector: BySelector): Boolean {
             if (Build.VERSION.SDK_INT >= 33) {
                 instrumentation.getUiAutomation(androidx.test.uiautomator.Configurator.getInstance().uiAutomationFlags).clearCache()
@@ -72,6 +73,7 @@ class ProPaywallGateUiTest {
                 anywhere = true,
             )
             instrumentation.runOnMainSync {
+                StarterAccess.debugExpiredOverride = true
                 FocusController.pauseRule()
                 assertTrue(rules.edit().clear().commit())
                 assertTrue(OnboardingProfile.complete(context))
@@ -101,6 +103,7 @@ class ProPaywallGateUiTest {
             assertFalse("Stopping session without Pro must remain on paywall", visible(By.text(context.getString(R.string.home_your_space))))
         } finally {
             ProAccessGate.debugProOverride = null
+            StarterAccess.debugExpiredOverride = originalStarterOverride
             instrumentation.runOnMainSync {
                 ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED)
                     .toList().forEach { it.finish() }

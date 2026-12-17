@@ -38,7 +38,12 @@ object EngineNotifications {
         it.createNotificationChannel(NotificationChannel("focus_events", context.getString(R.string.engine_event_channel), NotificationManager.IMPORTANCE_DEFAULT))
     }
 
-    private fun open(context: Context) = PendingIntent.getActivity(context, 0, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+    private fun open(context: Context) = PendingIntent.getActivity(
+        context,
+        0,
+        Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+    )
 
     fun monitor(context: Context): Notification {
         val localized = localizedContext(context)

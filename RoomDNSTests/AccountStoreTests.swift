@@ -162,6 +162,60 @@ final class AccountStoreTests: XCTestCase {
         XCTAssertTrue(AccountViewPolicy.showsJournalLink(hasProAccess: true, hasLocalJournalFile: false))
         XCTAssertTrue(AccountViewPolicy.showsJournalLink(hasProAccess: false, hasLocalJournalFile: true))
         XCTAssertFalse(AccountViewPolicy.showsJournalLink(hasProAccess: false, hasLocalJournalFile: false))
+
+        // Post-trial-expiry (starterRemainingDays == 0) overview must keep Upgrade and Sign in reachable.
+        XCTAssertTrue(AccountViewPolicy.showsUpgradeOnOverview(hasProAccess: false, starterRemainingDays: 0))
+        XCTAssertTrue(AccountViewPolicy.showsUpgradeOnOverview(hasProAccess: false, starterRemainingDays: 5))
+        XCTAssertFalse(AccountViewPolicy.showsUpgradeOnOverview(hasProAccess: true, starterRemainingDays: 0))
+        XCTAssertTrue(AccountViewPolicy.showsSignInButtonOnOverview(isSignedIn: false, isConfigured: true, hasProAccess: false))
+        XCTAssertFalse(AccountViewPolicy.showsSignInButtonOnOverview(isSignedIn: true, isConfigured: true, hasProAccess: false))
+        XCTAssertFalse(AccountViewPolicy.showsSignInButtonOnOverview(isSignedIn: false, isConfigured: false, hasProAccess: false))
+        XCTAssertFalse(AccountViewPolicy.showsSignInButtonOnOverview(isSignedIn: false, isConfigured: true, hasProAccess: true))
+
+        // Verified users keep Restore reachable even before RevenueCat finishes configuring/logging in.
+        XCTAssertTrue(AccountViewPolicy.showsRestorePurchases(needsEmailVerification: false, offersEnabled: true, purchasesConfigured: false))
+        XCTAssertTrue(AccountViewPolicy.showsRestorePurchases(needsEmailVerification: false, offersEnabled: false, purchasesConfigured: true))
+        XCTAssertFalse(AccountViewPolicy.showsRestorePurchases(needsEmailVerification: true, offersEnabled: true, purchasesConfigured: true))
+        XCTAssertFalse(AccountViewPolicy.showsRestorePurchases(needsEmailVerification: false, offersEnabled: false, purchasesConfigured: false))
+
+        // Paywall Account sheet auto-dismisses only when opened specifically for sign-in/manage flow.
+        XCTAssertTrue(AccountViewPolicy.shouldAutoDismissAccountSheet(canMakeStorePurchase: true, startedInManage: true))
+        XCTAssertFalse(AccountViewPolicy.shouldAutoDismissAccountSheet(canMakeStorePurchase: true, startedInManage: false))
+        XCTAssertFalse(AccountViewPolicy.shouldAutoDismissAccountSheet(canMakeStorePurchase: false, startedInManage: true))
+    }
+
+    @MainActor
+    func testCachedCustomerInfoDoesNotSkewClockAndIdentityPreservationMatchesUID() {
+        let now = Date(timeIntervalSince1970: 1_700_000_000 + 15 * 86_400)
+        let staleCacheDate = Date(timeIntervalSince1970: 1_700_000_000)
+        XCTAssertNil(AccountStore.resolvedClockOffset(requestDate: staleCacheDate, now: now, isCached: true))
+        XCTAssertEqual(AccountStore.resolvedClockOffset(requestDate: now.addingTimeInterval(2), now: now, isCached: false), 0)
+        let freshSkew = AccountStore.resolvedClockOffset(requestDate: now.addingTimeInterval(-120), now: now, isCached: false)
+        XCTAssertEqual(freshSkew ?? 0, -120, accuracy: 0.001)
+
+        XCTAssertTrue(AccountStore.shouldPreserveIdentity(
+            displayedUID: "u1", purchaseUID: "u1", nextUID: "u1",
+            isVerified: true, purchasesConfigured: true, storeUserID: "u1"
+        ))
+        XCTAssertFalse(AccountStore.shouldPreserveIdentity(
+            displayedUID: "u1", purchaseUID: "u1", nextUID: "u2",
+            isVerified: true, purchasesConfigured: true, storeUserID: "u1"
+        ))
+        XCTAssertFalse(AccountStore.shouldPreserveIdentity(
+            displayedUID: "u1", purchaseUID: "u1", nextUID: "u1",
+            isVerified: false, purchasesConfigured: true, storeUserID: "u1"
+        ))
+        XCTAssertFalse(AccountStore.shouldPreserveIdentity(
+            displayedUID: "u1", purchaseUID: "u1", nextUID: "u1",
+            isVerified: true, purchasesConfigured: true, storeUserID: "anon"
+        ))
+        XCTAssertFalse(AccountStore.shouldPreserveIdentity(
+            displayedUID: "u1", purchaseUID: nil, nextUID: "u1",
+            isVerified: true, purchasesConfigured: true, storeUserID: "u1"
+        ))
+        XCTAssertTrue(AccountStore.canRetryStoreAction(canMakeStorePurchase: false, hasVerifiedAccount: true))
+        XCTAssertTrue(AccountStore.canRetryStoreAction(canMakeStorePurchase: true, hasVerifiedAccount: false))
+        XCTAssertFalse(AccountStore.canRetryStoreAction(canMakeStorePurchase: false, hasVerifiedAccount: false))
     }
 
     func testJournalSummaryPolicyHidesZeroTilesWhenEmpty() {

@@ -9,9 +9,11 @@ import androidx.credentials.CredentialManager
 import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
 import androidx.credentials.exceptions.GetCredentialCancellationException
+import androidx.credentials.exceptions.GetCredentialException
 import androidx.credentials.exceptions.NoCredentialException
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
+import com.google.android.libraries.identity.googleid.GoogleIdTokenParsingException
 import com.google.firebase.FirebaseApp
 import com.google.firebase.FirebaseNetworkException
 import com.google.firebase.FirebaseOptions
@@ -69,6 +71,28 @@ internal object AccountIdentity {
 
     fun hasCompleteFirebaseOptions(apiKey: String?, applicationId: String?, projectId: String?): Boolean =
         !apiKey.isNullOrBlank() && !applicationId.isNullOrBlank() && !projectId.isNullOrBlank()
+
+    fun shouldPreserveIdentity(
+        currentUID: String?,
+        purchaseUID: String?,
+        nextUID: String?,
+        verified: Boolean,
+        purchasesConfigured: Boolean,
+        storeUserID: String?,
+    ): Boolean = nextUID != null &&
+        currentUID == nextUID &&
+        purchaseUID == nextUID &&
+        verified &&
+        purchasesConfigured &&
+        storeUserID == nextUID
+
+    fun canAttemptStoreRestore(verified: Boolean, offersEnabled: Boolean, purchasesConfigured: Boolean): Boolean =
+        verified && (purchasesConfigured || offersEnabled)
+
+    fun shouldShowSignInAction(uid: String?): Boolean = uid == null
+
+    fun shouldAutoReturnToPaywall(accountReturnRoute: String, resumePlanId: String?, verified: Boolean): Boolean =
+        accountReturnRoute == HardPaywallFlow.ROUTE_PAYWALL && resumePlanId != null && verified
 
     val goals = setOf("work", "rest", "presence", "personal")
 }
@@ -177,38 +201,118 @@ class AccountStore(context: Context, firebaseApp: FirebaseApp? = null) {
         val verified = AccountIdentity.verified(providers, user?.isEmailVerified == true)
         if (!force && identityJob != null && state.value.uid == user?.uid && state.value.verified == verified && state.value.providers == providers) return
         val stamp = ++generation
-        purchaseUID = null; entitlementUID = null; expiryJob?.cancel()
-        mutable.update { AccountState(configured = it.configured, uid = user?.uid, email = user?.email.orEmpty(),
-            name = user?.displayName ?: user?.email.orEmpty(), emailVerified = user?.isEmailVerified == true, providers = providers, verified = verified,
-            busy = it.busy, error = it.error, notice = it.notice) }
-        identityJob = scope.launch {
-            purchaseLock.withLock {
-                if (generation != stamp) return@withLock
-                try {
-                    if (user != null && verified) {
-                        val uid = user.uid
-                        if (purchasesAllowed && !Purchases.isConfigured && BuildConfig.REVENUECAT_PUBLIC_KEY.startsWith("goog_")) {
-                            Purchases.configure(PurchasesConfiguration.Builder(context, BuildConfig.REVENUECAT_PUBLIC_KEY)
-                                .appUserID(uid).entitlementVerificationMode(EntitlementVerificationMode.INFORMATIONAL).build())
-                        }
-                        if (purchasesAllowed && Purchases.isConfigured) {
-                            val info = Purchases.sharedInstance.awaitLogIn(uid).customerInfo
-                            if (!same(uid, stamp)) return@withLock
-                            purchaseUID = uid
-                            mutable.update { it.copy(purchasesConfigured = true) }
-                            applyInfo(info, uid, stamp)
-                            // Listener events are only invalidations: their buffered value can belong to an old identity.
-                            Purchases.sharedInstance.updatedCustomerInfoListener = com.revenuecat.purchases.interfaces.UpdatedCustomerInfoListener { refresh() }
-                        }
-                        val profile = db!!.collection("users").document(uid).get(Source.SERVER).await()
-                        if (same(uid, stamp)) mutable.update { it.copy(savedGoal = profile.getString("goal")?.takeIf(AccountIdentity.goals::contains)) }
-                    } else if (purchasesAllowed && Purchases.isConfigured && !Purchases.sharedInstance.isAnonymous) {
-                        Purchases.sharedInstance.updatedCustomerInfoListener = null
-                        Purchases.sharedInstance.awaitLogOut()
-                    }
-                } catch (e: Exception) { if (generation == stamp) report(e) }
+        val storeUserID = if (purchasesAllowed && Purchases.isConfigured) Purchases.sharedInstance.appUserID else null
+        val keepingSameVerifiedIdentity = AccountIdentity.shouldPreserveIdentity(
+            currentUID = state.value.uid,
+            purchaseUID = purchaseUID,
+            nextUID = user?.uid,
+            verified = verified,
+            purchasesConfigured = state.value.purchasesConfigured,
+            storeUserID = storeUserID,
+        )
+        if (!keepingSameVerifiedIdentity) {
+            purchaseUID = null; entitlementUID = null; expiryJob?.cancel()
+            mutable.update {
+                AccountState(
+                    configured = it.configured,
+                    uid = user?.uid,
+                    email = user?.email.orEmpty(),
+                    name = user?.displayName ?: user?.email.orEmpty(),
+                    emailVerified = user?.isEmailVerified == true,
+                    providers = providers,
+                    verified = verified,
+                    busy = it.busy,
+                    error = it.error,
+                    notice = it.notice,
+                    purchasesConfigured = purchasesAllowed && Purchases.isConfigured,
+                )
+            }
+        } else {
+            mutable.update {
+                it.copy(
+                    email = user?.email.orEmpty(),
+                    name = user?.displayName ?: user?.email.orEmpty(),
+                    emailVerified = user?.isEmailVerified == true,
+                    providers = providers,
+                    verified = verified,
+                )
             }
         }
+        identityJob = scope.launch {
+            if (user != null && verified) {
+                val uid = user.uid
+                purchaseLock.withLock {
+                    if (generation != stamp) return@withLock
+                    try {
+                        ensurePurchaseIdentityLocked(uid, stamp, fallbackToCache = true)
+                    } catch (e: Exception) {
+                        if (generation == stamp && !hasProAccess) report(e)
+                    }
+                }
+                // Load optional Firestore goal best-effort outside purchaseLock and error surface,
+                // bounded by a short timeout so offline outages never stall login while online reads stay deterministic.
+                val profile = withTimeoutOrNull(4_000L) {
+                    runCatching {
+                        db?.collection("users")?.document(uid)?.get(Source.SERVER)?.await()
+                    }.getOrNull()
+                }
+                if (profile != null && same(uid, stamp)) {
+                    mutable.update { it.copy(savedGoal = profile.getString("goal")?.takeIf(AccountIdentity.goals::contains)) }
+                }
+            } else {
+                purchaseLock.withLock {
+                    if (generation != stamp) return@withLock
+                    try {
+                        if (purchasesAllowed && Purchases.isConfigured && !Purchases.sharedInstance.isAnonymous) {
+                            Purchases.sharedInstance.updatedCustomerInfoListener = null
+                            Purchases.sharedInstance.awaitLogOut()
+                        }
+                    } catch (_: Exception) { }
+                }
+            }
+        }
+    }
+
+    private suspend fun ensurePurchaseIdentityLocked(uid: String, stamp: Long, fallbackToCache: Boolean): Boolean {
+        if (!purchasesAllowed || !BuildConfig.REVENUECAT_PUBLIC_KEY.startsWith("goog_")) return false
+        if (!Purchases.isConfigured) {
+            Purchases.configure(
+                PurchasesConfiguration.Builder(context, BuildConfig.REVENUECAT_PUBLIC_KEY)
+                    .appUserID(uid)
+                    .entitlementVerificationMode(EntitlementVerificationMode.INFORMATIONAL)
+                    .build(),
+            )
+        }
+        if (!same(uid, stamp)) return false
+        mutable.update { it.copy(purchasesConfigured = true) }
+        val info = try {
+            if (purchaseUID == uid && Purchases.sharedInstance.appUserID == uid) {
+                Purchases.sharedInstance.awaitCustomerInfo(CacheFetchPolicy.FETCH_CURRENT)
+            } else {
+                Purchases.sharedInstance.awaitLogIn(uid).customerInfo
+            }
+        } catch (e: Exception) {
+            if (fallbackToCache && same(uid, stamp) && Purchases.sharedInstance.appUserID == uid) {
+                val cached = runCatching {
+                    Purchases.sharedInstance.awaitCustomerInfo(CacheFetchPolicy.CACHE_ONLY)
+                }.getOrNull()
+                if (cached != null) {
+                    purchaseUID = uid
+                    applyInfo(cached, uid, stamp)
+                    Purchases.sharedInstance.updatedCustomerInfoListener =
+                        com.revenuecat.purchases.interfaces.UpdatedCustomerInfoListener { refresh(silent = true) }
+                    return true
+                }
+            }
+            throw e
+        }
+        if (!same(uid, stamp)) return false
+        purchaseUID = uid
+        applyInfo(info, uid, stamp)
+        // Listener events are only invalidations: their buffered value can belong to an old identity.
+        Purchases.sharedInstance.updatedCustomerInfoListener =
+            com.revenuecat.purchases.interfaces.UpdatedCustomerInfoListener { refresh(silent = true) }
+        return true
     }
 
     @StringRes
@@ -250,6 +354,9 @@ class AccountStore(context: Context, firebaseApp: FirebaseApp? = null) {
             FirebaseFirestoreException.Code.DEADLINE_EXCEEDED -> R.string.account_error_network
             else -> R.string.account_unavailable
         }
+        is NoCredentialException -> R.string.account_google_credential_missing
+        is GetCredentialException,
+        is GoogleIdTokenParsingException -> R.string.account_identity_error
         is IOException -> R.string.account_error_network
         else -> R.string.account_unavailable
     }
@@ -273,9 +380,32 @@ class AccountStore(context: Context, firebaseApp: FirebaseApp? = null) {
         }
     }
 
-    private fun authAction(block: suspend () -> Unit) = action {
-        try { block() } finally { identityChanged(force = true); identityJob?.join() }
-        loadOffersInternal()
+    private fun authAction(block: suspend () -> Unit) {
+        if (!state.value.configured || state.value.busy) return
+        mutable.update { it.copy(busy = true, error = null, notice = null) }
+        scope.launch {
+            var succeeded = true
+            try {
+                auth?.useAppLanguage()
+                try { block() } finally { identityChanged(force = true); identityJob?.join() }
+            } catch (e: Exception) {
+                succeeded = false
+                report(e)
+            } finally {
+                mutable.update { it.copy(busy = false) }
+            }
+            if (succeeded && auth?.currentUser != null && state.value.verified) {
+                loadOfferings(silent = true)
+            }
+        }
+    }
+
+    /** Completes an in-flight provider redirect after Android recreates the process. */
+    fun checkPendingAuthResult() {
+        val firebaseAuth = auth ?: return
+        if (!state.value.configured || state.value.busy) return
+        val pending = firebaseAuth.pendingAuthResult ?: return
+        authAction { pending.await() }
     }
 
     private fun email(value: String): String = value.trim().also {
@@ -371,7 +501,7 @@ class AccountStore(context: Context, firebaseApp: FirebaseApp? = null) {
     }
 
     fun signOut() = authAction {
-        auth!!.signOut(); identityChanged()
+        auth!!.signOut()
         runCatching { CredentialManager.create(context).clearCredentialState(ClearCredentialStateRequest()) }
     }
 
@@ -413,30 +543,67 @@ class AccountStore(context: Context, firebaseApp: FirebaseApp? = null) {
 
     private fun notice(@StringRes id: Int) { mutable.update { it.copy(notice = message(id)) } }
 
-    fun refresh() = action {
-        identityJob?.join()
-        val uid = currentPurchaseUID() ?: return@action; val stamp = generation
-        purchaseLock.withLock { applyInfo(Purchases.sharedInstance.awaitCustomerInfo(CacheFetchPolicy.FETCH_CURRENT), uid, stamp) }
-        loadOffersInternal()
+    fun refresh(silent: Boolean = false) {
+        if (silent) {
+            scope.launch {
+                identityJob?.join()
+                val user = auth?.currentUser ?: return@launch
+                if (!state.value.verified) return@launch
+                val stamp = generation
+                purchaseLock.withLock {
+                    if (!same(user.uid, stamp)) return@withLock
+                    runCatching {
+                        if (currentPurchaseUID() == null) {
+                            ensurePurchaseIdentityLocked(user.uid, stamp, fallbackToCache = true)
+                        } else {
+                            applyInfo(Purchases.sharedInstance.awaitCustomerInfo(CacheFetchPolicy.FETCH_CURRENT), user.uid, stamp)
+                        }
+                    }
+                }
+            }
+            return
+        }
+        action {
+            identityJob?.join()
+            val user = auth?.currentUser ?: return@action
+            if (!state.value.verified) return@action
+            val stamp = generation
+            purchaseLock.withLock {
+                if (!same(user.uid, stamp)) return@withLock
+                if (currentPurchaseUID() == null) {
+                    ensurePurchaseIdentityLocked(user.uid, stamp, fallbackToCache = false)
+                } else {
+                    applyInfo(Purchases.sharedInstance.awaitCustomerInfo(CacheFetchPolicy.FETCH_CURRENT), user.uid, stamp)
+                }
+            }
+            loadOffersInternal()
+        }
     }
 
     /** Prices are public, so this skips the busy flag: the first-run funnel must not wait on, or be dropped by, another action (D-50). */
-    fun loadOfferings(): Job = scope.launch {
+    fun loadOfferings(silent: Boolean = false): Job = scope.launch {
         identityJob?.join()
-        try { loadOffersInternal() } catch (e: Exception) { report(e) }
+        try { loadOffersInternal() } catch (e: Exception) { if (!silent) report(e) }
     }
 
     /** Purchases is configured without an identity until someone signs in; `logIn` later moves it onto the account (D-50). */
-    private fun ensurePurchases(): Boolean {
+    private suspend fun ensurePurchasesLocked(): Boolean {
         if (!purchasesAllowed || !BuildConfig.REVENUECAT_PUBLIC_KEY.startsWith("goog_")) return false
-        if (!Purchases.isConfigured) Purchases.configure(PurchasesConfiguration.Builder(context, BuildConfig.REVENUECAT_PUBLIC_KEY)
-            .entitlementVerificationMode(EntitlementVerificationMode.INFORMATIONAL).build())
-        return true
+        return purchaseLock.withLock {
+            if (!Purchases.isConfigured) {
+                Purchases.configure(
+                    PurchasesConfiguration.Builder(context, BuildConfig.REVENUECAT_PUBLIC_KEY)
+                        .entitlementVerificationMode(EntitlementVerificationMode.INFORMATIONAL)
+                        .build(),
+                )
+            }
+            true
+        }
     }
 
     /** Signed out: prices for display only (no purchase identity). Signed in: the same list, tied to the verified account. */
     private suspend fun loadOffersInternal() {
-        if (!offersEnabled || !ensurePurchases()) return
+        if (!offersEnabled || !ensurePurchasesLocked()) return
         val uid = currentPurchaseUID(); val stamp = generation
         val offerings = Purchases.sharedInstance.awaitOfferings()
         val plans = offerings[BuildConfig.PRO_OFFERING_ID]?.availablePackages.orEmpty().filter {
@@ -448,21 +615,34 @@ class AccountStore(context: Context, firebaseApp: FirebaseApp? = null) {
     }
 
     fun purchase(activity: Activity, plan: Package) = action {
-        val uid = currentPurchaseUID() ?: fail(R.string.account_verify_required); val stamp = generation
+        identityJob?.join()
+        val user = auth?.currentUser?.takeIf { state.value.verified } ?: fail(R.string.account_verify_required)
+        val stamp = generation
         check(offersEnabled && !hasProAccess && state.value.packages.any { it === plan })
         purchaseLock.withLock {
-            check(same(uid, stamp) && currentPurchaseUID() == uid)
+            if (currentPurchaseUID() == null) {
+                ensurePurchaseIdentityLocked(user.uid, stamp, fallbackToCache = false)
+            }
+            val uid = currentPurchaseUID() ?: fail(R.string.account_unavailable)
+            if (hasProAccess) return@withLock
+            check(same(uid, stamp))
             applyInfo(Purchases.sharedInstance.awaitPurchase(PurchaseParams.Builder(activity, plan).build()).customerInfo, uid, stamp)
         }
     }
 
     fun restorePurchases() = action {
-        identityJob?.join(); val uid = currentPurchaseUID() ?: fail(R.string.account_verify_required); val stamp = generation
+        identityJob?.join()
+        val user = auth?.currentUser?.takeIf { state.value.verified } ?: fail(R.string.account_verify_required)
+        val stamp = generation
         purchaseLock.withLock {
-            check(same(uid, stamp) && currentPurchaseUID() == uid)
+            if (currentPurchaseUID() == null) {
+                ensurePurchaseIdentityLocked(user.uid, stamp, fallbackToCache = false)
+            }
+            val uid = currentPurchaseUID() ?: fail(R.string.account_unavailable)
+            check(same(uid, stamp))
             applyInfo(Purchases.sharedInstance.awaitRestore(), uid, stamp)
         }
-        if (same(uid, stamp)) notice(if (hasProAccess) R.string.account_pro_active else R.string.account_no_purchase)
+        if (same(user.uid, stamp)) notice(if (hasProAccess) R.string.account_pro_active else R.string.account_no_purchase)
     }
 
     private fun applyInfo(info: CustomerInfo, uid: String, stamp: Long) {

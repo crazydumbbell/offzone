@@ -1290,5 +1290,127 @@ final class RestrictionPolicyTests: XCTestCase {
         XCTAssertEqual(model.insightsSnapshot.completedSessions, 0)
         XCTAssertEqual(model.insightsSnapshot.earlyExitCount, beforeEarlyExits + 1)
     }
+
+    @MainActor
+    func testBG2RuntimeRegressionGuards() async throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try XCTUnwrap(TimeZone(identifier: "America/New_York"))
+
+        // 1. nextScheduleStart does not skip US spring-forward DST day when startMinutes is 02:30.
+        let beforeDST = try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: 3, day: 8, hour: 1, minute: 0)))
+        var dstRule = sampleRule(mode: .anywhere)
+        dstRule.startMinutes = 2 * 60 + 30
+        dstRule.endMinutes = 4 * 60
+        dstRule.days = RestrictionPolicy.everyDay
+        let dstStart = try XCTUnwrap(RestrictionPolicy.nextScheduleStart(after: beforeDST, rule: dstRule, calendar: calendar))
+        XCTAssertEqual(calendar.component(.day, from: dstStart), 8)
+
+        // 2. Mid-day intervalDidStart replay must not wipe same-day budget or safety release.
+        let today = Date.now
+        let tomorrow = try XCTUnwrap(Calendar.current.date(byAdding: .day, value: 1, to: today))
+        var daily = sampleRule(mode: .anywhere)
+        daily.kind = .dailyLimit
+        daily.dailyLimitMinutes = 30
+        daily.days = RestrictionPolicy.everyDay
+        let dailyEntry = try SharedState.enableRule(daily)
+        SharedState.handleDailyThresholdEvent(slot: dailyEntry.slot, quarter: nil, at: today)
+        try SharedState.pauseRuleFocus(daily.id, at: today)
+        let pausedBeforeReplay = try XCTUnwrap(SharedState.activeRules.first { $0.rule.id == daily.id })
+        XCTAssertNotNil(pausedBeforeReplay.safetyReleaseUntil)
+        XCTAssertEqual(pausedBeforeReplay.budgetUsedMinutesToday, 30)
+        SharedState.handleDailySlotIntervalStart(slot: dailyEntry.slot, at: today)
+        let afterReplay = try XCTUnwrap(SharedState.activeRules.first { $0.rule.id == daily.id })
+        XCTAssertEqual(afterReplay.budgetUsedMinutesToday, 30)
+        XCTAssertNotNil(afterReplay.safetyReleaseUntil)
+        XCTAssertEqual(afterReplay.budgetReachedDayKey, FocusStatsStore.dayKey(for: today))
+        // Next calendar day resets cleanly.
+        SharedState.handleDailySlotIntervalStart(slot: dailyEntry.slot, at: tomorrow)
+        let afterMidnight = try XCTUnwrap(SharedState.activeRules.first { $0.rule.id == daily.id })
+        XCTAssertEqual(afterMidnight.budgetUsedMinutesToday, 0)
+        XCTAssertNil(afterMidnight.budgetReachedDayKey)
+        XCTAssertNil(afterMidnight.safetyReleaseUntil)
+        try SharedState.disableRule(daily.id)
+
+        // 3. Inactive weekday ignores quarter milestone progress.
+        let todayBit = RestrictionPolicy.dayBit(today)
+        var weekendOnly = sampleRule(mode: .anywhere)
+        weekendOnly.kind = .dailyLimit
+        weekendOnly.dailyLimitMinutes = 30
+        weekendOnly.days = RestrictionPolicy.everyDay ^ todayBit
+        let weekendEntry = try SharedState.enableRule(weekendOnly)
+        SharedState.handleDailyThresholdEvent(slot: weekendEntry.slot, quarter: 2, at: today)
+        let afterInactiveMilestone = try XCTUnwrap(SharedState.activeRules.first { $0.rule.id == weekendOnly.id })
+        XCTAssertNil(afterInactiveMilestone.budgetUsedMinutesToday)
+        try SharedState.disableRule(weekendOnly.id)
+
+        // 4. restoreAccess(pause: false) does not suppress an inactive future schedule rule.
+        let nowMin = AppModel.minutes(from: .now)
+        var activeNow = sampleRule(mode: .anywhere)
+        activeNow.name = "ActiveNow"
+        activeNow.startMinutes = (nowMin - 30 + 1440) % 1440
+        activeNow.endMinutes = (nowMin + 30) % 1440
+        activeNow.autoStart = true
+        var futureRule = sampleRule(mode: .anywhere)
+        futureRule.name = "FutureLater"
+        futureRule.startMinutes = (nowMin + 120) % 1440
+        futureRule.endMinutes = (nowMin + 180) % 1440
+        futureRule.autoStart = true
+        _ = try SharedState.enableRule(activeNow)
+        _ = try SharedState.enableRule(futureRule)
+        try SharedState.restoreAccess(pause: false, at: .now)
+        let activeAfterRestore = try XCTUnwrap(SharedState.activeRules.first { $0.rule.id == activeNow.id })
+        let futureAfterRestore = try XCTUnwrap(SharedState.activeRules.first { $0.rule.id == futureRule.id })
+        XCTAssertNotNil(activeAfterRestore.safetyReleaseUntil)
+        XCTAssertNil(futureAfterRestore.safetyReleaseUntil)
+        try SharedState.deactivate()
+
+        // 5. applyTemplate keeps preventAppRemoval false so switching lockMode never leaks app deletion lock.
+        let model = AppModel()
+        _ = await model.requestScreenTimeAuthorization()
+        _ = model.applyTemplate(SmartRuleTemplate.template(for: .deepWork))
+        XCTAssertEqual(model.lockMode, .deepLock)
+        XCTAssertFalse(model.preventAppRemoval)
+        model.lockMode = .flexible
+        model.requestTargetSelection()
+        model.startTime = .now.addingTimeInterval(-60)
+        model.endTime = .now.addingTimeInterval(60 * 60)
+        XCTAssertTrue(model.saveRule(placeMode: .anywhere))
+        let savedFlex = try XCTUnwrap(model.rules.first { $0.id == model.editingRuleID })
+        XCTAssertFalse(savedFlex.enforcesAppRemoval)
+
+        // 6. Out-of-range dailyLimitMinutes uses daily limit error message, not 15m schedule copy.
+        model.ruleKind = .dailyLimit
+        model.dailyLimitMinutes = 2
+        XCTAssertFalse(model.saveRule(placeMode: .anywhere))
+        XCTAssertEqual(model.errorMessage, roomString("rule_daily_limit_range_error"))
+
+        // 7. activateRule refuses to overwrite an active Deep Lock rule.
+        model.beginNewRuleDraft()
+        model.requestTargetSelection()
+        model.ruleName = "DeepLock"
+        model.startTime = .now.addingTimeInterval(-60)
+        model.endTime = .now.addingTimeInterval(60 * 60)
+        model.lockMode = .deepLock
+        model.autoStart = true
+        XCTAssertTrue(model.saveRule(placeMode: .anywhere))
+        let deepID = try XCTUnwrap(model.editingRuleID)
+        XCTAssertTrue(model.setRuleEnabled(deepID, enabled: true))
+        XCTAssertTrue(model.isActiveDeepLock)
+        XCTAssertFalse(model.activateRule(savedFlex.id))
+        XCTAssertEqual(model.enabledRuleIDs, [deepID])
+        model.safetyRelease(forcePause: true)
+
+        // 8. Pomodoro Deep Lock stays Deep Lock during .rest break.
+        model.requestQuickSelection()
+        XCTAssertTrue(model.startIntervalFocus(preset: .pomo25, rounds: 2, lockMode: .deepLock))
+        let restNow = try XCTUnwrap(QuickFocus.intervalState?.phaseEndsAt).addingTimeInterval(1)
+        QuickFocus.reconcile(at: restNow)
+        model.refresh()
+        XCTAssertEqual(model.intervalState?.phase, .rest)
+        XCTAssertNil(model.quickEndsAt)
+        XCTAssertEqual(model.activeSessionLockMode, .deepLock)
+        XCTAssertTrue(model.isActiveDeepLock)
+        model.safetyRelease(forcePause: true)
+    }
 #endif
 }

@@ -34,6 +34,22 @@ object StarterAccess {
 
     fun isActive(firstLaunchMs: Long, nowMs: Long): Boolean = remainingDays(firstLaunchMs, nowMs) > 0
 
+    fun nextTransitionDelayMs(firstLaunchMs: Long, nowMs: Long): Long? {
+        val remaining = remainingDays(firstLaunchMs, nowMs)
+        if (remaining <= 0) return null
+        val elapsed = (nowMs - firstLaunchMs).coerceAtLeast(0L)
+        val totalRemaining = DURATION_MS - elapsed
+        if (totalRemaining <= 0L) return 1_000L
+        val lowerBoundForCurrentDay = (remaining - 1).toLong() * DAY_MS
+        return (totalRemaining - lowerBoundForCurrentDay + 1_000L).coerceAtLeast(1_000L)
+    }
+
+    fun nextTransitionDelayMs(context: Context, nowMs: Long = System.currentTimeMillis()): Long? {
+        if (BuildConfig.DEBUG && debugExpiredOverride == true) return null
+        val started = ensureStarted(context, nowMs)
+        return nextTransitionDelayMs(started, nowMs)
+    }
+
     fun remainingDays(context: Context, nowMs: Long = System.currentTimeMillis()): Int {
         if (BuildConfig.DEBUG && debugExpiredOverride == true) return 0
         val started = ensureStarted(context, nowMs)

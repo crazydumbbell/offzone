@@ -148,7 +148,17 @@ internal fun rememberJournalUiState(
     var reflectionDirty by rememberSaveable { mutableStateOf(false) }
 
     val ui = remember(context, scope, snackbar) {
-        JournalUiState(context, scope, snackbar, accessState, savedState)
+        JournalUiState(context, scope, snackbar, accessState, savedState).apply {
+            this.week = week
+            this.date = date
+            this.intention = intention
+            this.goal = goal
+            this.days = days
+            this.note = note
+            this.outcome = outcome
+            this.planDirty = planDirty
+            this.reflectionDirty = reflectionDirty
+        }
     }
     // Keep saveable drafts synchronized so recreation restores drafts before async IO load finishes.
     SideEffect {
@@ -163,15 +173,6 @@ internal fun rememberJournalUiState(
         if (ui.reflectionDirty != reflectionDirty) reflectionDirty = ui.reflectionDirty
     }
     LaunchedEffect(Unit) {
-        ui.week = week
-        ui.date = date
-        ui.intention = intention
-        ui.goal = goal
-        ui.days = days
-        ui.note = note
-        ui.outcome = outcome
-        ui.planDirty = planDirty
-        ui.reflectionDirty = reflectionDirty
         ui.store = withContext(Dispatchers.IO) { JournalStore(context) { accessState.value() } }
     }
     LaunchedEffect(ui.message) {
@@ -483,7 +484,7 @@ internal fun LazyListScope.journalItems(
                 }
             }
         }
-        if (hasPro) {
+        if (hasPro && ui.week <= JournalStore.week(LocalDate.now())) {
             item {
                 val locale = LocalConfiguration.current.locales[0]
                 val today = LocalDate.now()

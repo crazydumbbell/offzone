@@ -464,3 +464,5 @@
 "insights_budgets_title" = "Limiti giornalieri";
 "shield_daily_limit_title" = "Limite giornaliero raggiunto";
 "shield_daily_limit_subtitle" = "Hai esaurito il tempo giornaliero per questa regola. L’accesso riprende a mezzanotte.";
+"action_pause" = "Metti in pausa";
+"rule_daily_limit_range_error" = "Scegli un limite giornaliero tra 5 e 720 minuti.";

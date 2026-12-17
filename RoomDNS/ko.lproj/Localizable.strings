@@ -464,3 +464,5 @@
 "insights_budgets_title" = "하루 앱 한도";
 "shield_daily_limit_title" = "하루 사용 한도에 도달했어요";
 "shield_daily_limit_subtitle" = "설정한 하루 사용 시간을 모두 썼어요. 자정이 지나면 다시 열려요.";
+"action_pause" = "일시 중지하기";
+"rule_daily_limit_range_error" = "하루 한도는 5분에서 720분 사이로 정해 주세요.";

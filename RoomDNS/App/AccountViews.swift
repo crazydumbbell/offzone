@@ -18,7 +18,19 @@ enum AccountViewPolicy {
     }
 
     static func showsUpgradeOnOverview(hasProAccess: Bool, starterRemainingDays: Int) -> Bool {
-        !hasProAccess && starterRemainingDays > 0
+        !hasProAccess
+    }
+
+    static func showsSignInButtonOnOverview(isSignedIn: Bool, isConfigured: Bool, hasProAccess: Bool) -> Bool {
+        !isSignedIn && isConfigured && !hasProAccess
+    }
+
+    static func showsRestorePurchases(needsEmailVerification: Bool, offersEnabled: Bool, purchasesConfigured: Bool) -> Bool {
+        !needsEmailVerification && (purchasesConfigured || offersEnabled)
+    }
+
+    static func shouldAutoDismissAccountSheet(canMakeStorePurchase: Bool, startedInManage: Bool) -> Bool {
+        canMakeStorePurchase && startedInManage
     }
 
     static func subscriptionStatusKey(hasProAccess: Bool, isLifetimePro: Bool = false) -> String {
@@ -114,6 +126,25 @@ struct RoomAccountView: View {
                             .roomPrimaryAction()
                             .accessibilityIdentifier("account.seeProPlans")
                     }
+                    if AccountViewPolicy.showsSignInButtonOnOverview(
+                        isSignedIn: account.isSignedIn,
+                        isConfigured: account.isConfigured,
+                        hasProAccess: account.hasProAccess
+                    ) {
+                        if onUpgrade == nil {
+                            Button(roomString("Sign in to Offzone")) {
+                                path.append(.manage)
+                            }
+                            .roomPrimaryAction()
+                            .accessibilityIdentifier("account.overviewSignIn")
+                        } else {
+                            Button(roomString("Sign in to Offzone")) {
+                                path.append(.manage)
+                            }
+                            .roomSecondaryAction()
+                            .accessibilityIdentifier("account.overviewSignIn")
+                        }
+                    }
                     Button {
                         feedbackPresented = true
                     } label: {
@@ -166,7 +197,7 @@ private struct AccountManageView: View {
     @State private var emailFlow: EmailAccountFlow?
 
     private var restoreStatusMessage: String? {
-        guard account.isSignedIn, account.purchasesConfigured, restored else { return nil }
+        guard account.isSignedIn, !account.needsEmailVerification, restored else { return nil }
         return account.hasProAccess
             ? roomString(AccountViewPolicy.subscriptionStatusKey(hasProAccess: true, isLifetimePro: account.isLifetimePro))
             : roomString("No active Pro subscription was found.")
@@ -193,7 +224,11 @@ private struct AccountManageView: View {
                 if account.isSignedIn {
                     Label(account.accountName, systemImage: "person.crop.circle.fill")
                         .font(.suit(.headline))
-                    if account.purchasesConfigured {
+                    if AccountViewPolicy.showsRestorePurchases(
+                        needsEmailVerification: account.needsEmailVerification,
+                        offersEnabled: account.offersEnabled,
+                        purchasesConfigured: account.purchasesConfigured
+                    ) {
                         Button("Restore purchases") {
                             Task { await account.restorePurchases(); restored = account.errorMessage == nil }
                         }.frame(minHeight: 44).disabled(account.isBusy)
@@ -311,9 +346,8 @@ private struct AccountManageView: View {
             }
             .presentationCornerRadius(24)
         }
-        .onChange(of: account.isSignedIn) { _, signedIn in
+        .onChange(of: account.isSignedIn) { _, _ in
             deleting = false; restored = false; signInExpanded = false
-            if signedIn { Task { await account.loadOfferings() } }
         }
     }
 
@@ -552,8 +586,13 @@ private struct EmailAccountView: View {
                             case .link: succeeded = await account.linkEmailAccount(email: email, password: password)
                             case .delete: succeeded = await account.deleteAccountWithPassword(password)
                             }
-                            password = ""; confirmation = ""
-                            if succeeded { dismiss() }
+                            if succeeded {
+                                password = ""; confirmation = ""
+                                dismiss()
+                            } else if mode == .create && account.isSignedIn {
+                                password = ""; confirmation = ""
+                                dismiss()
+                            }
                         }
                     }
                     .frame(minHeight: 44).disabled(account.isBusy)

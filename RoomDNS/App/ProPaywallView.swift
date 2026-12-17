@@ -67,7 +67,7 @@ struct RoomPaywallView: View {
                     } footer: {
                         PaywallSecondaryActions(
                             showsSignIn: !account.isSignedIn,
-                            busy: true,
+                            busy: account.isBusy,
                             restore: restoreFromFallback,
                             signIn: { openAccount(manage: true) }
                         )
@@ -157,7 +157,10 @@ struct RoomPaywallView: View {
         }
         .task(id: account.isSignedIn) { loadMissingOffer() }
         .onChange(of: account.canMakeStorePurchase) { _, ready in
-            if ready && preview == nil && accountPresented { accountPresented = false }
+            if preview == nil && accountPresented &&
+                AccountViewPolicy.shouldAutoDismissAccountSheet(canMakeStorePurchase: ready, startedInManage: accountStartInManage) {
+                accountPresented = false
+            }
         }
         .onChange(of: account.isBusy) { _, busy in
             if !busy {
@@ -179,7 +182,11 @@ struct RoomPaywallView: View {
     }
 
     private func restoreFromFallback() {
-        guard account.canMakeStorePurchase else { openAccount(manage: true); return }
+        guard !account.isBusy else { return }
+        guard AccountStore.canRetryStoreAction(canMakeStorePurchase: account.canMakeStorePurchase, hasVerifiedAccount: account.hasVerifiedAccount) else {
+            openAccount(manage: true)
+            return
+        }
         Task {
             await account.restorePurchases()
             restored = account.errorMessage == nil
@@ -432,10 +439,11 @@ private struct ProFunnelView: View {
 #if DEBUG
         if preview { return ProPaywallPreview.variant != "signedout" }
 #endif
-        return account.canMakeStorePurchase
+        return AccountStore.canRetryStoreAction(canMakeStorePurchase: account.canMakeStorePurchase, hasVerifiedAccount: account.hasVerifiedAccount)
     }
 
     private func purchase() {
+        guard preview || !account.isBusy else { return }
         guard ProPlanMath.storeAction(verifiedAccount: verifiedForStoreAction) == .purchase else { signIn(); return }
 #if DEBUG
         if preview {
@@ -467,6 +475,7 @@ private struct ProFunnelView: View {
         }
     }
     private func restore() {
+        guard preview || !account.isBusy else { return }
         guard ProPlanMath.storeAction(verifiedAccount: verifiedForStoreAction, restoring: true) == .restore else { signIn(); return }
         guard !preview else { return }
         onHoldDone(true)

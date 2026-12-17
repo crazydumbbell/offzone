@@ -61,7 +61,7 @@ android {
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
         debug {
-        applicationIdSuffix = ".debug"
+        // Explicit applicationId is set below to match registered Firebase debug app com.exchip.offzone.debug.
         resValue("string", "google_app_id", "1:842668693484:android:b484e4679cd99a9ef212c9")
         buildConfigField("String", "FIREBASE_APP_ID", "\"1:842668693484:android:b484e4679cd99a9ef212c9\"")
     } }

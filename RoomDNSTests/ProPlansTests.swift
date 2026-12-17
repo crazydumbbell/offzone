@@ -219,6 +219,15 @@ final class ProPlansTests: XCTestCase {
 
         // Clock skew backward does not exceed 14 days.
         XCTAssertEqual(StarterAccessPolicy.remainingDays(firstLaunchAt: day0, now: day0.addingTimeInterval(-3600)), 14)
+
+        // Transition delay wakes at the next day step and stops once expired.
+        let suiteName = "com.exchip.roomdns.starter-delay-test.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        _ = StarterAccessPolicy.ensureStarted(defaults: defaults, now: day0)
+        XCTAssertEqual(try XCTUnwrap(StarterAccessPolicy.nextTransitionDelay(defaults: defaults, now: day0)), 86_401, accuracy: 0.01)
+        XCTAssertEqual(try XCTUnwrap(StarterAccessPolicy.nextTransitionDelay(defaults: defaults, now: day0.addingTimeInterval(13 * 86_400 + 86_300))), 101, accuracy: 0.01)
+        XCTAssertNil(StarterAccessPolicy.nextTransitionDelay(defaults: defaults, now: day14))
     }
 
     func testHardPaywallPolicyUnlocksDuringActiveStarterThenGatesAfterExpiry() {

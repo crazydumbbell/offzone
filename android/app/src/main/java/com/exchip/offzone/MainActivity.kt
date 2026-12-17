@@ -113,7 +113,10 @@ class MainActivity : ComponentActivity() {
         FocusController.tick()
         FocusController.refreshUsageAccess()
         EngineNotifications.refreshChannels(this)
-        if (::account.isInitialized) account.refresh()
+        if (::account.isInitialized) {
+            account.checkPendingAuthResult()
+            account.refresh(silent = true)
+        }
         if (BuildConfig.DEBUG) debugProVersion++
     }
 
@@ -142,12 +145,34 @@ class MainActivity : ComponentActivity() {
         val deepLockHealthy = FocusController.isActiveDeepLock() && !storageError
         var cooldownRestorePresented by remember { mutableStateOf(false) }
         var cooldownTargetRuleId by remember { mutableStateOf<String?>(null) }
-        var cooldownDisableAfter by remember { mutableStateOf(false) }
+        var cooldownAction by remember { mutableStateOf(0) } // 0=restore, 1=disable, 2=delete, 3=apply
+        LaunchedEffect(state.session == null, state.intervalState == null, state.activeRuleSessions, cooldownTargetRuleId) {
+            if (cooldownRestorePresented) {
+                val targetId = cooldownTargetRuleId
+                val stillActive = if (targetId != null) {
+                    targetId in state.activeRuleSessions
+                } else {
+                    state.session != null || state.intervalState?.isBlocking == true
+                }
+                if (!stillActive) {
+                    cooldownRestorePresented = false
+                    cooldownTargetRuleId = null
+                    cooldownAction = 0
+                }
+            }
+        }
 
+        var starterClockVersion by remember { mutableIntStateOf(0) }
         val hasProAccess = remember(identity, debugProVersion) { account.hasProAccessEffective }
-        val starterRemainingDays = remember(identity, debugProVersion, foreground) { account.starterRemainingDays }
+        val starterRemainingDays = remember(identity, debugProVersion, foreground, starterClockVersion) { account.starterRemainingDays }
         val starterAccessActive = !hasProAccess && starterRemainingDays > 0
         val hasAppAccess = hasProAccess || starterAccessActive
+        LaunchedEffect(hasProAccess, starterRemainingDays, foreground, starterClockVersion) {
+            if (!foreground || hasProAccess || starterRemainingDays <= 0) return@LaunchedEffect
+            val delayMs = StarterAccess.nextTransitionDelayMs(this@MainActivity) ?: return@LaunchedEffect
+            delay(delayMs)
+            starterClockVersion++
+        }
         val previewPaywall = remember(intentVersion) { ProPreview.variant(intent) }
         var onboardingCompleted by rememberSaveable { mutableStateOf(OnboardingProfile.completed(this)) }
         var currentTab by rememberSaveable { mutableStateOf(HomeTab.FOCUS) }
@@ -234,18 +259,22 @@ class MainActivity : ComponentActivity() {
                 state.activeRuleSessions.values.all { it.lockMode == FocusLockMode.DEEP_LOCK }
         }
 
-        fun requestRestoreSession(ruleId: String? = null, disableAfter: Boolean = false) {
+        fun requestRestoreSession(ruleId: String? = null, action: Int = 0) {
             error = null
             if (ruleId != null) {
                 if (FocusController.isRuleLocked(ruleId)) return
                 val ruleSession = state.activeRuleSessions[ruleId]
                 if (ruleSession?.lockMode == FocusLockMode.COOLDOWN && state.connected && !storageError) {
                     cooldownTargetRuleId = ruleId
-                    cooldownDisableAfter = disableAfter
+                    cooldownAction = action
                     cooldownRestorePresented = true
                 } else {
-                    FocusController.restoreRuleByUser(ruleId)
-                    if (disableAfter) FocusController.disableRule(ruleId)
+                    when (action) {
+                        1 -> if (!FocusController.disableRule(ruleId)) error = R.string.save_error
+                        2 -> if (!FocusController.ruleStore.delete(ruleId)) error = R.string.save_error
+                        3 -> if (!FocusController.applyRuleChanges(ruleId)) error = R.string.save_error
+                        else -> FocusController.restoreRuleByUser(ruleId)
+                    }
                 }
                 return
             }
@@ -257,10 +286,14 @@ class MainActivity : ComponentActivity() {
             }
             if (hasCooldown && state.connected && !storageError) {
                 cooldownTargetRuleId = null
-                cooldownDisableAfter = false
+                cooldownAction = 0
                 cooldownRestorePresented = true
             } else {
-                FocusController.restoreByUser()
+                when {
+                    state.intervalState != null -> FocusController.endIntervalCycle()
+                    state.quickSession -> FocusController.restoreQuickFocusByUser()
+                    else -> FocusController.restoreByUser()
+                }
             }
         }
 
@@ -389,8 +422,8 @@ class MainActivity : ComponentActivity() {
         }
 
         LaunchedEffect(identity.verified, activeRoute) {
-            if (activeRoute == HardPaywallFlow.ROUTE_ACCOUNT && accountReturnRoute == HardPaywallFlow.ROUTE_PAYWALL &&
-                paywallResumePlan != null && identity.verified
+            if (activeRoute == HardPaywallFlow.ROUTE_ACCOUNT &&
+                AccountIdentity.shouldAutoReturnToPaywall(accountReturnRoute, paywallResumePlan, identity.verified)
             ) {
                 route = HardPaywallFlow.ROUTE_PAYWALL
             }
@@ -569,10 +602,14 @@ class MainActivity : ComponentActivity() {
                         else FocusController.setNotificationsEnabled(enabled)
                     },
                     onToggleMonitor = {
+                        val firstPlaceRuleId = state.enabledRules.firstOrNull { it.kind == RuleKind.SCHEDULE && !it.anywhere }?.id
                         if (state.monitoringPlace) FocusController.stopPlaceMonitoring()
-                        else requestPlace(2)
+                        else requestPlace(2, firstPlaceRuleId)
                     },
-                    onCheckArrival = { requestPlace(0) },
+                    onCheckArrival = {
+                        val firstPlaceRuleId = state.enabledRules.firstOrNull { it.kind == RuleKind.SCHEDULE && !it.anywhere }?.id
+                        requestPlace(0, firstPlaceRuleId)
+                    },
                     onOpenAppSettings = {
                         runCatching { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, "package:$packageName".toUri())) }
                     },
@@ -681,17 +718,32 @@ class MainActivity : ComponentActivity() {
                                                 state.activeRuleSessions[rule.id]?.lockMode == FocusLockMode.COOLDOWN &&
                                                 state.connected && !storageError
                                             ) {
-                                                requestRestoreSession(ruleId = rule.id, disableAfter = true)
+                                                requestRestoreSession(ruleId = rule.id, action = 1)
                                             } else if (!FocusController.disableRule(rule.id)) {
                                                 error = R.string.save_error
                                             }
                                         }
                                     },
                                     onApplyChanges = { ruleId ->
-                                        if (!FocusController.applyRuleChanges(ruleId)) error = R.string.save_error
+                                        if (ruleId in state.activeRuleSessions &&
+                                            state.activeRuleSessions[ruleId]?.lockMode == FocusLockMode.COOLDOWN &&
+                                            state.connected && !storageError
+                                        ) {
+                                            requestRestoreSession(ruleId = ruleId, action = 3)
+                                        } else if (!FocusController.applyRuleChanges(ruleId)) {
+                                            error = R.string.save_error
+                                        }
                                     },
                                     onDeleteRule = { ruleId ->
-                                        if (!FocusController.ruleStore.delete(ruleId)) error = R.string.save_error
+                                        slotsFullNotice = false
+                                        if (ruleId in state.activeRuleSessions &&
+                                            state.activeRuleSessions[ruleId]?.lockMode == FocusLockMode.COOLDOWN &&
+                                            state.connected && !storageError
+                                        ) {
+                                            requestRestoreSession(ruleId = ruleId, action = 2)
+                                        } else if (!FocusController.ruleStore.delete(ruleId)) {
+                                            error = R.string.save_error
+                                        }
                                     },
                                 )
                                 HomeTab.INSIGHTS -> InsightsTab(
@@ -802,19 +854,34 @@ class MainActivity : ComponentActivity() {
                 onKeepFocusing = {
                     cooldownRestorePresented = false
                     cooldownTargetRuleId = null
-                    cooldownDisableAfter = false
+                    cooldownAction = 0
                 },
                 onRestoreNow = {
                     val targetId = cooldownTargetRuleId
-                    val disableAfter = cooldownDisableAfter
+                    val action = cooldownAction
                     cooldownRestorePresented = false
                     cooldownTargetRuleId = null
-                    cooldownDisableAfter = false
+                    cooldownAction = 0
                     if (targetId != null) {
-                        FocusController.restoreRuleByUser(targetId)
-                        if (disableAfter) FocusController.disableRule(targetId)
+                        when (action) {
+                            1 -> {
+                                FocusController.restoreRuleByUser(targetId)
+                                FocusController.disableRule(targetId)
+                            }
+                            2 -> {
+                                FocusController.restoreRuleByUser(targetId)
+                                FocusController.ruleStore.delete(targetId)
+                                slotsFullNotice = false
+                            }
+                            3 -> FocusController.applyRuleChanges(targetId)
+                            else -> FocusController.restoreRuleByUser(targetId)
+                        }
                     } else {
-                        FocusController.restoreByUser()
+                        when {
+                            state.intervalState != null -> FocusController.endIntervalCycle()
+                            state.quickSession -> FocusController.restoreQuickFocusByUser()
+                            else -> FocusController.restoreByUser()
+                        }
                     }
                     error = null
                 },
@@ -988,7 +1055,9 @@ private fun FocusTab(
             val sessionLabel = when {
                 interval != null -> "${interval.preset.focusMinutes} / ${interval.preset.breakMinutes} ${stringResource(R.string.interval_round_status, interval.currentRound, interval.totalRounds)}"
                 focused && state.quickSession -> stringResource(R.string.m_quick)
-                focused -> state.enabledRules.firstOrNull { it.id in state.activeRuleSessions }?.name ?: active?.name
+                focused -> state.enabledRules.firstOrNull { it.id == state.primaryRuleId }?.name
+                    ?: state.enabledRules.firstOrNull { it.id in state.activeRuleSessions }?.name
+                    ?: active?.name
                 else -> active?.name
             }
 
@@ -1817,6 +1886,7 @@ private fun InsightsTab(
                                         )
                                         val weekdayShort = point.date.dayOfWeek.getDisplayName(TextStyle.NARROW, locale)
                                         val weekdayFull = point.date.dayOfWeek.getDisplayName(TextStyle.FULL, locale)
+                                        val weekdayMinutesText = stringResource(R.string.minutes, point.minutes)
                                         val columnMod = (if (scrollable) Modifier.width(48.dp) else Modifier.weight(1f).widthIn(min = 48.dp))
                                             .heightIn(min = 120.dp)
                                             .clip(RoundedCornerShape(14.dp))
@@ -1826,7 +1896,7 @@ private fun InsightsTab(
                                             }
                                             .semantics {
                                                 selected = isSelected
-                                                contentDescription = "$weekdayFull, ${point.minutes} min"
+                                                contentDescription = "$weekdayFull, $weekdayMinutesText"
                                             }
                                             .padding(vertical = 6.dp)
                                         Column(

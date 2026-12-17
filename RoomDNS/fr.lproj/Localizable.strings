@@ -464,3 +464,5 @@
 "insights_budgets_title" = "Limites du jour";
 "shield_daily_limit_title" = "Limite quotidienne atteinte";
 "shield_daily_limit_subtitle" = "Votre temps quotidien pour cette règle est épuisé. Réinitialisation à minuit.";
+"action_pause" = "Mettre en pause";
+"rule_daily_limit_range_error" = "Choisissez une limite quotidienne entre 5 et 720 minutes.";

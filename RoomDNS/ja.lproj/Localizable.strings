@@ -464,3 +464,5 @@
 "insights_budgets_title" = "1日の利用上限";
 "shield_daily_limit_title" = "1日の上限に達しました";
 "shield_daily_limit_subtitle" = "設定した1日の利用時間を使い切りました。午前0時にリセットされます。";
+"action_pause" = "一時停止";
+"rule_daily_limit_range_error" = "1日の上限は5分から720分の間で設定してください。";

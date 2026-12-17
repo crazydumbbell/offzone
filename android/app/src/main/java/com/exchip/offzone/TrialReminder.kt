@@ -44,7 +44,12 @@ object TrialReminder {
         val localized = EngineNotifications.localizedContext(context)
         val manager = localized.getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(NotificationChannel("trial_reminder", localized.getString(R.string.trial_reminder_channel), NotificationManager.IMPORTANCE_DEFAULT))
-        val open = PendingIntent.getActivity(context, 2, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val open = PendingIntent.getActivity(
+            context,
+            2,
+            Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
         runCatching {
             manager.notify(412, Notification.Builder(localized, "trial_reminder").setSmallIcon(android.R.drawable.ic_lock_idle_lock)
                 .setContentTitle(localized.getString(R.string.pro_banner_title)).setContentText(localized.getString(R.string.trial_reminder_body))

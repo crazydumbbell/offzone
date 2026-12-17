@@ -178,7 +178,10 @@ struct ContentView: View {
     @State private var intervalPreset: IntervalPreset = .pomo25
     @State private var intervalRounds = IntervalPreset.pomo25.defaultRounds
     @State private var selectedInsightDayKey: String?
+    private enum PendingReleaseAction { case pause, disable, delete, applyChanges }
     @State private var pendingReleaseRuleID: UUID?
+    @State private var pendingReleaseAction: PendingReleaseAction = .pause
+    @State private var preserveSpanOnNextCenter = false
     @State private var reviewPromptPending = false
     @State private var permissionDestination: RoomScreen = .targets
     @State private var setupIncludesPermission = false
@@ -346,23 +349,34 @@ struct ContentView: View {
         )
         .sheet(isPresented: $safetyReleasePresented, onDismiss: {
             pendingReleaseRuleID = nil
+            pendingReleaseAction = .pause
         }) {
             let targetRuleID = pendingReleaseRuleID
+            let releaseAction = pendingReleaseAction
             let cooldown: Int = {
                 if let targetRuleID {
-                    guard !homeNeedsAction,
+                    guard !needsRecovery,
                           let entry = model.runtime(for: targetRuleID),
                           entry.rule.effectiveLockMode == .cooldown else { return 0 }
                     return FocusLockMode.cooldownSeconds
                 }
-                return !homeNeedsAction && rootGate == .unlocked ? model.activeCooldownSeconds : 0
+                return !needsRecovery && rootGate == .unlocked ? model.activeCooldownSeconds : 0
             }()
             SafetyReleaseView(
-                detail: (targetRuleID != nil || model.quickEndsAt != nil) ? nil : model.safetyReleaseDescription,
+                detail: (targetRuleID != nil || model.quickEndsAt != nil || model.intervalState != nil) ? nil : model.safetyReleaseDescription,
                 cooldownSeconds: cooldown
             ) {
                 if let targetRuleID {
-                    model.pauseRuleFocus(targetRuleID)
+                    switch releaseAction {
+                    case .pause:
+                        model.pauseRuleFocus(targetRuleID)
+                    case .disable:
+                        _ = model.setRuleEnabled(targetRuleID, enabled: false)
+                    case .delete:
+                        _ = model.deleteRule(targetRuleID)
+                    case .applyChanges:
+                        _ = model.applyRuleChanges(targetRuleID)
+                    }
                 } else {
                     model.safetyRelease(forcePause: !account.hasAppAccess)
                 }
@@ -422,10 +436,13 @@ struct ContentView: View {
             presenting: ruleToDelete
         ) { rule in
             Button("Delete rule", role: .destructive) {
-                let isShieldingThisRule = model.runtime(for: rule.id).map { model.isRuntimeEntryShielding($0) } ?? false
+                let runtimeEntry = model.runtime(for: rule.id)
+                let isShieldingThisRule = runtimeEntry.map { model.isRuntimeEntryShielding($0) } ?? false
+                let activeLock = runtimeEntry?.rule.effectiveLockMode ?? rule.effectiveLockMode
                 ruleToDelete = nil
-                if isShieldingThisRule && rule.effectiveLockMode == .cooldown && !homeNeedsAction {
+                if isShieldingThisRule && activeLock == .cooldown && !needsRecovery {
                     pendingReleaseRuleID = rule.id
+                    pendingReleaseAction = .delete
                     DispatchQueue.main.async { safetyReleasePresented = true }
                 } else {
                     model.deleteRule(rule.id)
@@ -546,7 +563,12 @@ struct ContentView: View {
             }
         }
         .onChange(of: model.intervalState) { oldInterval, newInterval in
-            if oldInterval != nil && newInterval == nil && rootGate == .unlocked {
+            if let oldInterval,
+               newInterval == nil,
+               oldInterval.currentRound == oldInterval.totalRounds,
+               oldInterval.phase == .focus,
+               Date.now >= oldInterval.phaseEndsAt.addingTimeInterval(-1),
+               rootGate == .unlocked {
                 RoomHaptics.success()
                 roomieReaction = .finished
                 if ReviewPromptPolicy.recordPositiveMoment(markPrompted: false) {
@@ -595,7 +617,7 @@ struct ContentView: View {
     }
 
     private func hasTopBarSessionControl(onHomeFocusTab: Bool) -> Bool {
-        let deepLockHealthy = model.isActiveDeepLock && !homeNeedsAction
+        let deepLockHealthy = model.isActiveDeepLock && !needsRecovery
         if HomeViewPolicy.showsTopBarRestoreAccess(
             onHomeScreen: onHomeFocusTab,
             hasActiveSession: isActiveSession,
@@ -611,7 +633,7 @@ struct ContentView: View {
 
     @ViewBuilder
     private func topSessionBadgeOrRestore(onHomeFocusTab: Bool) -> some View {
-        let deepLockHealthy = model.isActiveDeepLock && !homeNeedsAction
+        let deepLockHealthy = model.isActiveDeepLock && !needsRecovery
         if HomeViewPolicy.showsTopBarRestoreAccess(
             onHomeScreen: onHomeFocusTab,
             hasActiveSession: isActiveSession,
@@ -622,6 +644,7 @@ struct ContentView: View {
         ) {
             Button {
                 pendingReleaseRuleID = nil
+                pendingReleaseAction = .pause
                 safetyReleasePresented = true
             } label: {
                 Label(roomString("Restore access"), systemImage: "arrow.counterclockwise")
@@ -929,15 +952,16 @@ struct ContentView: View {
                         .frame(maxWidth: .infinity, minHeight: 44)
                     }
                 }
-            } else if interval.lockMode == .deepLock && !homeNeedsAction {
+            } else if interval.lockMode == .deepLock && !needsRecovery {
                 Label(roomString("lock_quick_active_footer", interval.phaseEndsAt.formatted(date: .omitted, time: .shortened)), systemImage: "lock.fill")
                     .font(.suit(.subheadline, weight: .medium))
                     .opacity(0.88)
                     .fixedSize(horizontal: false, vertical: true)
             } else {
                 primaryButton(roomString("Restore access"), inverted: true) {
-                    if interval.lockMode == .cooldown && !homeNeedsAction {
+                    if interval.lockMode == .cooldown && !needsRecovery {
                         pendingReleaseRuleID = nil
+                        pendingReleaseAction = .pause
                         safetyReleasePresented = true
                     } else {
                         model.endIntervalCycle()
@@ -947,15 +971,16 @@ struct ContentView: View {
             }
         } else if let end = model.quickEndsAt {
             let lockMode = QuickFocus.lockMode
-            if lockMode == .deepLock && !homeNeedsAction {
+            if lockMode == .deepLock && !needsRecovery {
                 Label(roomString("lock_quick_active_footer", end.formatted(date: .omitted, time: .shortened)), systemImage: "lock.fill")
                     .font(.suit(.subheadline, weight: .medium))
                     .opacity(0.88)
                     .fixedSize(horizontal: false, vertical: true)
             } else {
                 primaryButton(roomString("Restore access"), inverted: true) {
-                    if lockMode == .cooldown && !homeNeedsAction {
+                    if lockMode == .cooldown && !needsRecovery {
                         pendingReleaseRuleID = nil
+                        pendingReleaseAction = .pause
                         safetyReleasePresented = true
                     } else {
                         model.endQuickFocus()
@@ -964,7 +989,7 @@ struct ContentView: View {
                 }
             }
         } else if model.isFocused {
-            if model.isActiveDeepLock {
+            if model.isActiveDeepLock && !needsRecovery {
                 Label(roomString("lock_active_footer"), systemImage: "lock.fill")
                     .font(.suit(.subheadline, weight: .medium))
                     .opacity(0.88)
@@ -972,6 +997,7 @@ struct ContentView: View {
             } else {
                 primaryButton(roomString("Restore access"), inverted: true) {
                     pendingReleaseRuleID = nil
+                    pendingReleaseAction = .pause
                     safetyReleasePresented = true
                 }
             }
@@ -1077,14 +1103,15 @@ struct ContentView: View {
                     .accessibilityLabel(roomString("lock_mode_deep_title"))
             } else if shielding {
                 Button {
-                    if rule.effectiveLockMode == .cooldown && !homeNeedsAction {
+                    if entry.rule.effectiveLockMode == .cooldown && !needsRecovery {
                         pendingReleaseRuleID = rule.id
+                        pendingReleaseAction = .pause
                         safetyReleasePresented = true
                     } else {
                         model.pauseRuleFocus(rule.id)
                     }
                 } label: {
-                    Text(roomString("Paused"))
+                    Text(roomString("action_pause"))
                         .font(.suit(.subheadline, weight: .semibold))
                         .foregroundStyle(Color.roomAccent)
                         .padding(.horizontal, 12)
@@ -1116,6 +1143,9 @@ struct ContentView: View {
 
     private func armedRuleStatusText(_ entry: AppliedRuleRuntime, shielding: Bool) -> String {
         let rule = entry.rule
+        if let until = entry.safetyReleaseUntil, until > .now {
+            return roomString("Access restored")
+        }
         if rule.effectiveKind == .dailyLimit {
             return shielding
                 ? roomString("rule_limit_reached_today")
@@ -1123,9 +1153,6 @@ struct ContentView: View {
         }
         if shielding {
             return roomString("Until %@", AppModel.date(minutes: rule.endMinutes).formatted(date: .omitted, time: .shortened))
-        }
-        if let until = entry.safetyReleaseUntil, until > .now {
-            return roomString("Access restored")
         }
         if !RestrictionPolicy.isScheduleActive(at: .now, rule: rule) {
             if let next = RestrictionPolicy.nextScheduleStart(after: .now, rule: rule) {
@@ -1641,8 +1668,9 @@ struct ContentView: View {
             ForEach(Array(model.dailyLimitRules.enumerated()), id: \.element.id) { idx, rule in
                 if idx > 0 { Divider().overlay(Color.roomLine) }
                 let entry = model.runtime(for: rule.id)
+                let todayKey = FocusStatsStore.dayKey(for: .now)
                 let reached = entry?.isDailyLimitReached(at: .now) == true
-                let used = entry?.budgetUsedMinutesToday ?? 0
+                let used = entry?.budgetDayKey == todayKey ? (entry?.budgetUsedMinutesToday ?? 0) : 0
                 let limit = rule.effectiveDailyLimitMinutes
                 let fraction: Double = reached
                     ? 1.0
@@ -1908,6 +1936,7 @@ struct ContentView: View {
                 .simultaneousGesture(
                     SpatialTapGesture().onEnded { value in
                         guard let coordinate = proxy.convert(value.location, from: .local) else { return }
+                        preserveSpanOnNextCenter = true
                         model.selectPlace(coordinate)
                         centerMap(on: coordinate, preserveSpan: true)
                     }
@@ -1942,7 +1971,8 @@ struct ContentView: View {
         }
         .onChange(of: draftPlaceCoordinateSignature) {
             if let coordinate = model.draftPlaceCoordinate {
-                centerMap(on: coordinate)
+                centerMap(on: coordinate, preserveSpan: preserveSpanOnNextCenter)
+                preserveSpanOnNextCenter = false
             }
         }
     }
@@ -2126,6 +2156,11 @@ struct ContentView: View {
             }
 
             LockModePicker(selection: $model.lockMode, includeAppDeletionNote: true)
+                .onChange(of: model.lockMode) { oldMode, newMode in
+                    if oldMode == .deepLock && newMode != .deepLock {
+                        model.preventAppRemoval = false
+                    }
+                }
 
             if model.lockMode != .deepLock {
                 VStack(alignment: .leading, spacing: 10) {
@@ -2385,7 +2420,16 @@ struct ContentView: View {
                                 }
                                 _ = model.setRuleEnabled(rule.id, enabled: true)
                             } else {
-                                _ = model.setRuleEnabled(rule.id, enabled: false)
+                                if let runtimeEntry = model.runtime(for: rule.id),
+                                   model.isRuntimeEntryShielding(runtimeEntry),
+                                   runtimeEntry.rule.effectiveLockMode == .cooldown,
+                                   !needsRecovery {
+                                    pendingReleaseRuleID = rule.id
+                                    pendingReleaseAction = .disable
+                                    safetyReleasePresented = true
+                                } else {
+                                    _ = model.setRuleEnabled(rule.id, enabled: false)
+                                }
                             }
                         }
                     )) {
@@ -2398,7 +2442,7 @@ struct ContentView: View {
                 }
             }
 
-            if !isLocked && (hasChanges || !isEnabled || true) {
+            if !isLocked {
                 HStack(spacing: 16) {
                     if hasChanges {
                         Button {
@@ -2407,7 +2451,16 @@ struct ContentView: View {
                                 upgradePaywallPresented = true
                                 return
                             }
-                            _ = model.applyRuleChanges(rule.id)
+                            if let runtimeEntry = model.runtime(for: rule.id),
+                               model.isRuntimeEntryShielding(runtimeEntry),
+                               runtimeEntry.rule.effectiveLockMode == .cooldown,
+                               !needsRecovery {
+                                pendingReleaseRuleID = rule.id
+                                pendingReleaseAction = .applyChanges
+                                safetyReleasePresented = true
+                            } else {
+                                _ = model.applyRuleChanges(rule.id)
+                            }
                         } label: {
                             Text(rule.placeMode == .nfc ? roomString("Choose a place") : roomString("Apply changes"))
                                 .fixedSize(horizontal: false, vertical: true)
@@ -2417,6 +2470,11 @@ struct ContentView: View {
                         .frame(minWidth: 44, minHeight: 44)
                     } else if isPaused {
                         Button {
+                            guard ProAccessGate.canActivateRule(hasProAccess: account.hasAppAccess) else {
+                                account.refreshStarterAccess()
+                                upgradePaywallPresented = true
+                                return
+                            }
                             _ = model.applyRuleChanges(rule.id)
                         } label: {
                             Text(roomString("Resume rule"))
@@ -2634,8 +2692,8 @@ struct ContentView: View {
         ) >= 15 && model.days != 0
     }
 
-    private var homeNeedsAction: Bool {
-        if model.errorMessage != nil || SharedState.rulesStorageError { return true }
+    private var needsRecovery: Bool {
+        if SharedState.rulesStorageError { return true }
         let hasGPSActive = model.activeRuntimes.contains { $0.rule.placeMode == .gps }
             || model.activeRule?.placeMode == .gps
         guard hasGPSActive else { return !model.screenTimeAuthorized }
@@ -2643,6 +2701,10 @@ struct ContentView: View {
             || model.locationStatus == .denied
             || model.locationStatus == .restricted
             || model.placeMonitoringNeedsAttention
+    }
+
+    private var homeNeedsAction: Bool {
+        model.errorMessage != nil || needsRecovery
     }
 
     private var setupSpiritState: RoomSpiritState {
@@ -2879,6 +2941,7 @@ private struct SafetyReleaseView: View {
     let cooldownSeconds: Int
     let release: () -> Void
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var remaining: Int
@@ -2977,14 +3040,28 @@ private struct SafetyReleaseView: View {
                 if !reduceMotion { inhale = true }
             }
         }
-        .task(id: cooldownSeconds) {
-            guard cooldownSeconds > 0 else { return }
+        .task(id: "\(cooldownSeconds)-\(scenePhase == .active)") {
+            if cooldownSeconds == 0 {
+                remaining = 0
+                return
+            }
+            if remaining > cooldownSeconds {
+                remaining = cooldownSeconds
+            }
+            guard scenePhase == .active else { return }
             while remaining > 0 {
                 do { try await Task.sleep(for: .seconds(1)) }
                 catch { return }
                 remaining = max(0, remaining - 1)
             }
             RoomHaptics.selection()
+        }
+        .onChange(of: cooldownSeconds) { oldValue, newValue in
+            if newValue > oldValue {
+                remaining = newValue
+            } else if newValue == 0 {
+                remaining = 0
+            }
         }
     }
 }
@@ -3135,6 +3212,12 @@ private struct ZoneNotificationSettingsView: View {
                        let settingsURL = URL(string: UIApplication.openNotificationSettingsURLString) {
                         Link("Open Notification Settings", destination: settingsURL)
                             .foregroundStyle(Color.roomAccent).frame(minHeight: 44)
+                    }
+                    if let error = model.errorMessage {
+                        Text(error)
+                            .font(.suit(.subheadline))
+                            .foregroundStyle(Color.roomWarning)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                 }
                 .listRowBackground(Color.roomCard)

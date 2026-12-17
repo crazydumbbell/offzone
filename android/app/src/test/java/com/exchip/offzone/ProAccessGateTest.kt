@@ -262,6 +262,9 @@ class ProAccessGateTest {
         val day14 = day0 + 14 * StarterAccess.DAY_MS
         assertEquals(0, StarterAccess.remainingDays(day0, day14))
         assertFalse(StarterAccess.isActive(day0, day14))
+        assertEquals(StarterAccess.DAY_MS + 1_000L, StarterAccess.nextTransitionDelayMs(day0, day0))
+        assertEquals(101_000L, StarterAccess.nextTransitionDelayMs(day0, day0 + 13 * StarterAccess.DAY_MS + StarterAccess.DAY_MS - 100_000L))
+        assertNull(StarterAccess.nextTransitionDelayMs(day0, day14))
 
         // Fresh user during active starter sees Welcome first, then can reach Home/Edit/Quick/Journal without paywall.
         assertEquals(

@@ -464,3 +464,5 @@
 "insights_budgets_title" = "每日应用限额";
 "shield_daily_limit_title" = "已达每日使用上限";
 "shield_daily_limit_subtitle" = "此规则的每日可用时长已用完，将在午夜后恢复。";
+"action_pause" = "暂停";
+"rule_daily_limit_range_error" = "每日限额需在 5 到 720 分钟之间。";

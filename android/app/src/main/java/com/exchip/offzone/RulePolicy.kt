@@ -249,12 +249,36 @@ object FocusStatsStore {
     fun dayKey(date: LocalDate): String =
         "%04d-%02d-%02d".format(date.year, date.monthValue, date.dayOfMonth)
 
+    @Synchronized
     fun recordCompletedSession(
         context: Context,
         sessionKey: String,
         minutes: Int,
         endedDate: LocalDate = LocalDate.now(),
-    ) = recordCompletedSession(storage(context), sessionKey, minutes, endedDate)
+    ) {
+        val clamped = minutes.coerceIn(0, 24 * 60)
+        if (clamped <= 0 || sessionKey.isBlank()) return
+        val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val arr = runCatching { JSONArray(prefs.getString(KEY_RECORDED, "[]") ?: "[]") }.getOrDefault(JSONArray())
+        val recorded = (0 until arr.length()).mapTo(mutableListOf()) { arr.optString(it) }
+        if (sessionKey in recorded) return
+        recorded.add(sessionKey)
+        val trimmed = if (recorded.size > 96) recorded.takeLast(96) else recorded
+
+        val key = dayKey(endedDate)
+        val dailyMinutes = readIntMap(prefs.getString(KEY_DAILY, "{}")).toMutableMap()
+        dailyMinutes[key] = (dailyMinutes[key] ?: 0) + clamped
+        val dailySessions = readIntMap(prefs.getString(KEY_DAILY_SESSIONS, "{}")).toMutableMap()
+        dailySessions[key] = (dailySessions[key] ?: 0) + 1
+        val nextTotal = prefs.getInt(KEY_SESSIONS, 0).coerceAtLeast(0) + 1
+
+        prefs.edit()
+            .putString(KEY_RECORDED, JSONArray(trimmed).toString())
+            .putString(KEY_DAILY, JSONObject(dailyMinutes).toString())
+            .putString(KEY_DAILY_SESSIONS, JSONObject(dailySessions).toString())
+            .putInt(KEY_SESSIONS, nextTotal)
+            .apply()
+    }
 
     internal fun recordCompletedSession(
         store: StatsStorage,
@@ -283,6 +307,7 @@ object FocusStatsStore {
     }
 
     /** Records a user-initiated early exit from an active focus session. */
+    @Synchronized
     fun recordEarlyExit(context: Context) = recordEarlyExit(storage(context))
 
     internal fun recordEarlyExit(store: StatsStorage) {

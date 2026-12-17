@@ -43,10 +43,39 @@ final class AccountStore: ObservableObject {
     var googleSignInConfigured: Bool {
         isConfigured && !(FirebaseApp.app()?.options.clientID ?? "").isEmpty
     }
+    var hasVerifiedAccount: Bool {
+        isConfigured && isSignedIn && !needsEmailVerification
+    }
 
     static func identityIsVerified(providerIDs: Set<String>, emailVerified: Bool) -> Bool {
         providerIDs.contains("apple.com") || providerIDs.contains("google.com") ||
             (providerIDs.contains("password") && emailVerified)
+    }
+
+    static func resolvedClockOffset(requestDate: Date, now: Date, isCached: Bool) -> TimeInterval? {
+        guard !isCached else { return nil }
+        let offset = requestDate.timeIntervalSince(now)
+        return abs(offset) > 5 ? offset : 0
+    }
+
+    static func shouldPreserveIdentity(
+        displayedUID: String?,
+        purchaseUID: String?,
+        nextUID: String?,
+        isVerified: Bool,
+        purchasesConfigured: Bool,
+        storeUserID: String
+    ) -> Bool {
+        guard let nextUID else { return false }
+        return displayedUID == nextUID
+            && purchaseUID == nextUID
+            && isVerified
+            && purchasesConfigured
+            && storeUserID == nextUID
+    }
+
+    static func canRetryStoreAction(canMakeStorePurchase: Bool, hasVerifiedAccount: Bool) -> Bool {
+        canMakeStorePurchase || hasVerifiedAccount
     }
 
     let proBenefits: [String]
@@ -87,6 +116,7 @@ final class AccountStore: ObservableObject {
     private let offeringID: String
     private let unlockProductID: String
     private static let lifetimeProductID = "com.exchip.roomdns.pro.lifetime"
+    private static var didConfigureFirestoreSettings = false
     private var authListener: AuthStateDidChangeListenerHandle?
     private var identityTask: Task<Void, Never>?
     private var nonce: String?
@@ -147,9 +177,15 @@ final class AccountStore: ObservableObject {
               !(options.apiKey ?? "").isEmpty, !(options.projectID ?? "").isEmpty else { return }
         if FirebaseApp.app() == nil { FirebaseApp.configure(options: options) }
         isConfigured = true
-        let settings = Firestore.firestore().settings
-        settings.cacheSettings = MemoryCacheSettings()
-        Firestore.firestore().settings = settings
+        if let clientID = FirebaseApp.app()?.options.clientID, !clientID.isEmpty {
+            GIDSignIn.sharedInstance.configuration = GIDConfiguration(clientID: clientID)
+        }
+        if !Self.didConfigureFirestoreSettings {
+            let settings = Firestore.firestore().settings
+            settings.cacheSettings = MemoryCacheSettings()
+            Firestore.firestore().settings = settings
+            Self.didConfigureFirestoreSettings = true
+        }
         // Hydrate Keychain-cached Firebase identity & RevenueCat CustomerInfo synchronously before frame 1
         // so returning paid/Lifetime users never flash the paywall or get locked out offline after Day 14.
         if let currentUser = Auth.auth().currentUser {
@@ -191,7 +227,7 @@ final class AccountStore: ObservableObject {
             if Purchases.shared.appUserID == user.uid {
                 purchaseUID = user.uid
                 if let cached = Purchases.shared.cachedCustomerInfo {
-                    apply(cached)
+                    apply(cached, isCached: true)
                 }
             }
         }
@@ -255,8 +291,12 @@ final class AccountStore: ObservableObject {
             if (error as? ASAuthorizationError)?.code != .canceled { reportAuthError(error) }
         }
         isBusy = false
-        // The view's sign-in observer can fire while authentication is still busy.
-        if isSignedIn { await loadOfferings() }
+        // Refresh offerings without blocking sign-in completion or clobbering auth/login errors.
+        if isSignedIn && !needsEmailVerification {
+            Task { [weak self] in
+                await self?.loadOfferings(clearError: false, silentError: true)
+            }
+        }
     }
 
     @discardableResult
@@ -391,9 +431,14 @@ final class AccountStore: ObservableObject {
     }
 
     private func googleCredential() async throws -> AuthCredential {
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        let scene = scenes.first(where: { $0.activationState == .foregroundActive })
+            ?? scenes.first(where: { $0.activationState == .foregroundInactive })
+        let window = scene?.windows.first(where: \.isKeyWindow)
+            ?? scene?.windows.first(where: { !$0.isHidden && $0.rootViewController != nil })
+            ?? scene?.windows.first(where: { $0.rootViewController != nil })
         guard let clientID = FirebaseApp.app()?.options.clientID, !clientID.isEmpty,
-              let scene = UIApplication.shared.connectedScenes.first(where: { $0.activationState == .foregroundActive }) as? UIWindowScene,
-              var presenter = scene.windows.first(where: \.isKeyWindow)?.rootViewController else {
+              var presenter = window?.rootViewController else {
             throw AccountError.unavailable
         }
         while let presented = presenter.presentedViewController { presenter = presented }
@@ -430,13 +475,18 @@ final class AccountStore: ObservableObject {
         identityChanged(Auth.auth().currentUser, retry: true)
         await identityTask?.value
         isBusy = false
-        if isSignedIn && !needsEmailVerification { await loadOfferings() }
+        if isSignedIn && !needsEmailVerification {
+            Task { [weak self] in
+                await self?.loadOfferings(clearError: false, silentError: true)
+            }
+        }
         return succeeded
     }
 
     private func reportAuthError(_ error: Error) {
         let nsError = error as NSError
         if nsError.domain == kGIDSignInErrorDomain && nsError.code == GIDSignInError.canceled.rawValue { return }
+        if nsError.domain == AuthErrorDomain && AuthErrorCode(rawValue: nsError.code) == .webContextCancelled { return }
         errorMessage = Self.localizedAuthError(error)
     }
 
@@ -517,7 +567,7 @@ final class AccountStore: ObservableObject {
         }
     }
 
-    func loadOfferings(forPaywall: Bool = false) async {
+    func loadOfferings(forPaywall: Bool = false, clearError: Bool = true, silentError: Bool = false) async {
         guard offersEnabled, !isLoadingOfferings else { return }
         isLoadingOfferings = true
         defer { isLoadingOfferings = false }
@@ -539,7 +589,7 @@ final class AccountStore: ObservableObject {
         let generation = purchaseGeneration
         let storeID = Purchases.shared.appUserID
         let authUID = isConfigured ? Auth.auth().currentUser?.uid : nil
-        errorMessage = nil
+        if clearError { errorMessage = nil }
         do {
             let offerings = try await Purchases.shared.offerings()
             guard let offering = offerings.offering(identifier: offeringID) else { throw AccountError.unavailable }
@@ -564,7 +614,8 @@ final class AccountStore: ObservableObject {
             packages = plans
             eligibility = eligible
         } catch {
-            if purchaseGeneration == generation, Purchases.shared.appUserID == storeID,
+            if !silentError,
+               purchaseGeneration == generation, Purchases.shared.appUserID == storeID,
                (isConfigured ? Auth.auth().currentUser?.uid : nil) == authUID {
                 errorMessage = Self.localizedStoreError(error)
             }
@@ -572,11 +623,19 @@ final class AccountStore: ObservableObject {
     }
 
     func purchase(_ package: Package) async -> ProPurchaseOutcome? {
-        guard !isBusy, !hasProAccess, let uid = currentPurchaseUID else { return nil }
+        guard !isBusy, !hasProAccess, Self.canRetryStoreAction(canMakeStorePurchase: canMakeStorePurchase, hasVerifiedAccount: hasVerifiedAccount) else { return nil }
+        isBusy = true
+        errorMessage = nil
+        defer { isBusy = false }
+        await preparePurchaseIdentity()
+        guard let uid = currentPurchaseUID else {
+            if errorMessage == nil { errorMessage = AccountError.unavailable.localizedDescription }
+            return nil
+        }
         if !canShowOffer || !packages.contains(where: {
             $0.identifier == package.identifier && $0.storeProduct.productIdentifier == package.storeProduct.productIdentifier
         }) {
-            await loadOfferings(forPaywall: true)
+            await loadOfferings(forPaywall: true, clearError: false)
         }
         guard canShowOffer,
               let resolvedPackage = packages.first(where: {
@@ -585,9 +644,6 @@ final class AccountStore: ObservableObject {
             if errorMessage == nil { errorMessage = AccountError.unavailable.localizedDescription }
             return nil
         }
-        isBusy = true
-        errorMessage = nil
-        defer { isBusy = false }
         do {
             let result = try await Purchases.shared.purchase(package: resolvedPackage)
             guard currentPurchaseUID == uid, !result.userCancelled else { return nil }
@@ -750,7 +806,10 @@ final class AccountStore: ObservableObject {
         errorMessage = nil
         defer { isBusy = false }
         await preparePurchaseIdentity()
-        guard let uid = currentPurchaseUID else { errorMessage = AccountError.unavailable.localizedDescription; return }
+        guard let uid = currentPurchaseUID else {
+            if errorMessage == nil { errorMessage = AccountError.unavailable.localizedDescription }
+            return
+        }
         do {
             let info = try await Purchases.shared.restorePurchases()
             if currentPurchaseUID == uid {
@@ -790,7 +849,7 @@ final class AccountStore: ObservableObject {
             _ = try? await Purchases.shared.logOut()
         }
         if currentPurchaseUID == nil, isConfigured, sdkKey.hasPrefix("appl_"),
-           let user = Auth.auth().currentUser {
+           let user = Auth.auth().currentUser, verifiedIdentity(user) {
             identityChanged(user, retry: true)
             await identityTask?.value
         }
@@ -813,12 +872,14 @@ final class AccountStore: ObservableObject {
         guard retry || displayedUID != user?.uid || identityTask == nil else { return }
         let uid = user?.uid
         let isVerifiedUser = user.map(verifiedIdentity) ?? false
-        let keepingSameVerifiedIdentity = uid != nil
-            && displayedUID == uid
-            && purchaseUID == uid
-            && isVerifiedUser
-            && purchasesConfigured
-            && Purchases.shared.appUserID == uid
+        let keepingSameVerifiedIdentity = Self.shouldPreserveIdentity(
+            displayedUID: displayedUID,
+            purchaseUID: purchaseUID,
+            nextUID: uid,
+            isVerified: isVerifiedUser,
+            purchasesConfigured: purchasesConfigured,
+            storeUserID: Purchases.isConfigured ? Purchases.shared.appUserID : ""
+        )
         displayedUID = uid
         isSignedIn = user != nil
         accountName = user == nil ? "" : (user?.displayName ?? user?.email ?? NSLocalizedString("Account", comment: ""))
@@ -903,12 +964,13 @@ final class AccountStore: ObservableObject {
         }
     }
 
-    private func apply(_ info: CustomerInfo) {
+    private func apply(_ info: CustomerInfo, isCached: Bool = false) {
         guard let uid = currentPurchaseUID else { return }
         proExpiryTask?.cancel()
-        // Track server clock offset so local device clock skew (e.g. QA testing) does not reject active entitlements.
-        let offset = info.requestDate.timeIntervalSinceNow
-        serverClockOffset = abs(offset) > 5 ? offset : 0
+        // Only fresh network responses adjust clock skew; stale cached requestDate must never extend expired trials.
+        if let offset = Self.resolvedClockOffset(requestDate: info.requestDate, now: Date(), isCached: isCached) {
+            serverClockOffset = offset
+        }
         // Not activeInCurrentEnvironment: RevenueCat guesses sandbox from the receipt path, which recent iOS
         // releases no longer expose, so App Review's sandbox purchases were filtered out (2.1 rejection).
         let entitlement = info.entitlements.active[entitlementID]

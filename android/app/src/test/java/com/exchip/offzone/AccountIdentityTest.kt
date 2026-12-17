@@ -72,4 +72,26 @@ class AccountIdentityTest {
         assertFalse(AccountIdentity.hasCompleteFirebaseOptions("api-key", "", "roomdns-exchip"))
         assertTrue(AccountIdentity.hasCompleteFirebaseOptions("api-key", "1:123:android:abc", "roomdns-exchip"))
     }
+
+    @Test fun identityPreservationRestoreAndPaywallReturnPolicies() {
+        assertTrue(AccountIdentity.shouldPreserveIdentity("u1", "u1", "u1", true, true, "u1"))
+        assertFalse(AccountIdentity.shouldPreserveIdentity("u1", "u1", "u2", true, true, "u1"))
+        assertFalse(AccountIdentity.shouldPreserveIdentity("u1", "u1", "u1", false, true, "u1"))
+        assertFalse(AccountIdentity.shouldPreserveIdentity("u1", "u1", "u1", true, true, "anon"))
+        assertFalse(AccountIdentity.shouldPreserveIdentity("u1", null, "u1", true, true, "u1"))
+
+        assertTrue(AccountIdentity.canAttemptStoreRestore(verified = true, offersEnabled = true, purchasesConfigured = false))
+        assertTrue(AccountIdentity.canAttemptStoreRestore(verified = true, offersEnabled = false, purchasesConfigured = true))
+        assertFalse(AccountIdentity.canAttemptStoreRestore(verified = false, offersEnabled = true, purchasesConfigured = true))
+        assertFalse(AccountIdentity.canAttemptStoreRestore(verified = true, offersEnabled = false, purchasesConfigured = false))
+
+        assertTrue(AccountIdentity.shouldShowSignInAction(null))
+        assertFalse(AccountIdentity.shouldShowSignInAction("u1"))
+
+        assertTrue(AccountIdentity.shouldAutoReturnToPaywall(HardPaywallFlow.ROUTE_PAYWALL, "", true))
+        assertTrue(AccountIdentity.shouldAutoReturnToPaywall(HardPaywallFlow.ROUTE_PAYWALL, "monthly", true))
+        assertFalse(AccountIdentity.shouldAutoReturnToPaywall(HardPaywallFlow.ROUTE_PAYWALL, null, true))
+        assertFalse(AccountIdentity.shouldAutoReturnToPaywall(HardPaywallFlow.ROUTE_PAYWALL, "monthly", false))
+        assertFalse(AccountIdentity.shouldAutoReturnToPaywall(HardPaywallFlow.ROUTE_HOME, "monthly", true))
+    }
 }

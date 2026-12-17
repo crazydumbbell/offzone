@@ -829,8 +829,7 @@ enum RestrictionPolicy {
         for offset in 0...7 {
             guard let day = calendar.date(byAdding: .day, value: offset, to: today),
                   rule.activeDays & dayBit(day, calendar: calendar) != 0,
-                  let start = calendar.date(bySettingHour: rule.startMinutes / 60, minute: rule.startMinutes % 60,
-                                            second: 0, of: day),
+                  let start = wallClockDate(minutes: rule.startMinutes, onDay: day, calendar: calendar),
                   start > date else { continue }
             return start
         }
@@ -1167,7 +1166,12 @@ enum SharedState {
         let descriptor = open(lockURL.path, O_CREAT | O_RDWR, S_IRUSR | S_IWUSR)
         guard descriptor >= 0 else { throw StorageError.unavailable }
         if !lockExists {
-            try FileManager.default.setAttributes([.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication], ofItemAtPath: lockURL.path)
+            do {
+                try FileManager.default.setAttributes([.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication], ofItemAtPath: lockURL.path)
+            } catch {
+                close(descriptor)
+                throw error
+            }
         }
         var locked = false
         for _ in 0..<20 {
@@ -1208,10 +1212,6 @@ enum SharedState {
                 let emergencyPause = defaults.bool(forKey: emergencyClearedPauseKey)
                 applyEmergencyClear(to: &state, pause: emergencyPause, at: emergencyAt)
                 consumedEmergencyTombstone = true
-                if write {
-                    defaults.removeObject(forKey: emergencyClearedAtKey)
-                    defaults.removeObject(forKey: emergencyClearedPauseKey)
-                }
             }
             let previousSnapshots = Dictionary(
                 uniqueKeysWithValues: (state.activeRules ?? []).compactMap { entry in
@@ -1289,17 +1289,24 @@ enum SharedState {
             return
         }
         for idx in list.indices {
+            let entry = list[idx]
+            let wasActiveDaily = entry.rule.effectiveKind == .dailyLimit && entry.isDailyLimitReached(at: now)
+            let wasActiveSchedule = entry.rule.effectiveKind == .schedule
+                && RestrictionPolicy.isScheduleActive(at: now, rule: entry.rule)
+                && (entry.focusOccurrenceStart != nil || entry.rule.isAutoStart || entry.insidePlace)
             list[idx].generation = UUID()
             list[idx].insidePlace = false
             list[idx].confirmedInsidePlace = nil
             list[idx].placeObservedAt = nil
             list[idx].focusOccurrenceStart = nil
-            if list[idx].rule.effectiveKind == .dailyLimit {
+            if wasActiveDaily {
                 list[idx].safetyReleaseUntil = RestrictionPolicy.nextMidnight(after: now)
-            } else {
+            } else if wasActiveSchedule {
                 list[idx].safetyReleaseUntil = RestrictionPolicy.nextScheduleEnd(
-                    after: now, endMinutes: list[idx].rule.endMinutes
+                    after: now, endMinutes: entry.rule.endMinutes
                 )
+            } else {
+                list[idx].safetyReleaseUntil = nil
             }
         }
         state.activeRules = list
@@ -1416,8 +1423,7 @@ enum SharedState {
 
     @discardableResult
     static func enableRule(_ rule: FocusRule) throws -> AppliedRuleRuntime {
-        clearEmergencyTombstone()
-        return try accessRuntime(write: true) { state in
+        try accessRuntime(write: true) { state in
             guard rule.placeMode == .anywhere || (rule.placeMode == .gps && rule.hasPlace) else {
                 throw StorageError.placeNotReady
             }
@@ -1470,7 +1476,6 @@ enum SharedState {
     }
 
     static func disableRule(_ id: UUID, at now: Date = .now) throws {
-        clearEmergencyTombstone()
         try accessRuntime(write: true) { state in
             var list = state.activeRules ?? []
             if let existing = list.first(where: { $0.rule.id == id }) {
@@ -1491,7 +1496,6 @@ enum SharedState {
     }
 
     static func activate(_ rule: FocusRule) throws {
-        clearEmergencyTombstone()
         try accessRuntime(write: true) { state in
             guard rule.placeMode == .anywhere || (rule.placeMode == .gps && rule.hasPlace) else {
                 throw StorageError.placeNotReady
@@ -1516,7 +1520,6 @@ enum SharedState {
     }
 
     static func deactivate() throws {
-        clearEmergencyTombstone()
         try accessRuntime(write: true) { state in
             for slot in 0..<maxConcurrentRules {
                 ManagedSettingsStore(named: .ruleSlot(slot)).clearAllSettings()
@@ -1663,7 +1666,8 @@ enum SharedState {
                 let todayKey = FocusStatsStore.dayKey(for: now, calendar: calendar)
                 if let index = list.firstIndex(where: { $0.slot == slot }),
                    list[index].rule.effectiveKind == .dailyLimit {
-                    if list[index].budgetDayKey != todayKey || list[index].budgetReachedDayKey != nil {
+                    // Only reset on a genuine calendar day rollover; mid-day monitor replays must not clear usage or safety release.
+                    if list[index].budgetDayKey != todayKey {
                         list[index].budgetDayKey = todayKey
                         list[index].budgetUsedMinutesToday = 0
                         list[index].budgetReachedDayKey = nil
@@ -1694,15 +1698,18 @@ enum SharedState {
                 }
                 list[index].budgetDayKey = todayKey
                 let limit = list[index].rule.effectiveDailyLimitMinutes
+                let dayOn = list[index].rule.activeDays & RestrictionPolicy.dayBit(now, calendar: calendar) != 0
+                guard dayOn else {
+                    state.activeRules = list
+                    state.syncLegacyProjection()
+                    return
+                }
                 if let quarter {
                     let milestoneMinutes = max(1, (limit * quarter) / 4)
                     list[index].budgetUsedMinutesToday = max(list[index].budgetUsedMinutesToday ?? 0, milestoneMinutes)
                 } else {
-                    let dayOn = list[index].rule.activeDays & RestrictionPolicy.dayBit(now, calendar: calendar) != 0
-                    if dayOn {
-                        list[index].budgetReachedDayKey = todayKey
-                        list[index].budgetUsedMinutesToday = limit
-                    }
+                    list[index].budgetReachedDayKey = todayKey
+                    list[index].budgetUsedMinutesToday = limit
                 }
                 state.activeRules = list
                 state.syncLegacyProjection()
@@ -1769,6 +1776,12 @@ enum SharedState {
                             )
                         }
                         list[idx].focusOccurrenceStart = nil
+                        // Coalesced early intervalDidEnd on an autoStart rule must release the shield for the remaining seconds.
+                        if endingImminently && rule.isAutoStart {
+                            list[idx].safetyReleaseUntil = RestrictionPolicy.nextScheduleEnd(
+                                after: now, endMinutes: rule.endMinutes
+                            )
+                        }
                     }
                 }
                 state.activeRules = list
@@ -1818,12 +1831,28 @@ enum SharedState {
                 return lhs.lockMode.precedenceRank < rhs.lockMode.precedenceRank
             }
             // Prefer "focus" if both a focus session and a daily limit tie at the exact same lock strength.
-            return lhs.kind == "dailyLimit" && rhs.kind != "dailyLimit"
+            if (lhs.kind == "dailyLimit") != (rhs.kind == "dailyLimit") {
+                return lhs.kind == "dailyLimit"
+            }
+            return (lhs.endsAt ?? .distantPast) < (rhs.endsAt ?? .distantPast)
         }
     }
 
+    /// Reads the atomically persisted runtime snapshot without acquiring runtime.lock or mutating disk.
+    private static func readRuntimeSnapshotForMetadata() -> RuntimeState? {
+        guard let url = runtimeURL,
+              let data = try? Data(contentsOf: url),
+              var decoded = try? JSONDecoder().decode(RuntimeState.self, from: data),
+              decoded.schemaVersion == 1 || decoded.schemaVersion == 2 else {
+            return nil
+        }
+        decoded.normalizeLegacyIfNeeded()
+        return decoded
+    }
+
     static func syncShieldMetadata(runtimeState: RuntimeState? = nil, at now: Date = .now) {
-        if let resolved = strictestShieldMetadata(runtimeState: runtimeState, at: now) {
+        let state = runtimeState ?? readRuntimeSnapshotForMetadata()
+        if let resolved = strictestShieldMetadata(runtimeState: state, at: now) {
             setShieldMetadata(lockMode: resolved.lockMode, endsAt: resolved.endsAt, kind: resolved.kind)
         } else {
             setShieldMetadata(lockMode: nil, endsAt: nil, kind: nil)

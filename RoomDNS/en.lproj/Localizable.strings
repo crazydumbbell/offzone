@@ -464,3 +464,5 @@
 "insights_budgets_title" = "Daily budgets";
 "shield_daily_limit_title" = "Daily limit reached";
 "shield_daily_limit_subtitle" = "Your daily budget for this rule is used up. Access resets at midnight.";
+"action_pause" = "Pause";
+"rule_daily_limit_range_error" = "Choose a daily limit between 5 and 720 minutes.";

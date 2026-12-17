@@ -30,7 +30,10 @@ class PlaceMonitor : Service() {
     }
     private val ticker = object : Runnable {
         override fun run() {
-            if (token != FocusController.generation) return
+            if (token != FocusController.generation) {
+                stopSelf()
+                return
+            }
             if (FocusController.state.value.checkingPlace && SystemClock.elapsedRealtime() - checkStartedAt >= 15_000) FocusController.locationFailure(token)
             FocusController.tick()
             if (!awaitingStart && !FocusController.state.value.placeSession && !FocusController.state.value.monitoringPlace) { stopSelf(); return }
@@ -40,14 +43,24 @@ class PlaceMonitor : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == "restore") {
-            FocusController.stop(); stopSelf(); return START_NOT_STICKY
+            FocusController.stopPlaceMonitoringFromNotification()
+            stopSelf()
+            return START_NOT_STICKY
         }
+        // Satisfy Android's foreground-service contract before any early stopSelf() exit.
+        val notificationStarted = runCatching {
+            startForeground(EngineNotifications.MONITOR_ID, EngineNotifications.monitor(this))
+        }.isSuccess
         token = intent?.getLongExtra("generation", -1L) ?: -1L
         if (token != FocusController.generation || !FocusController.state.value.checkingPlace) {
-            stopSelf(); return START_NOT_STICKY
+            if (notificationStarted) stopForeground(STOP_FOREGROUND_REMOVE)
+            stopSelf()
+            return START_NOT_STICKY
         }
         try {
-            startForeground(EngineNotifications.MONITOR_ID, EngineNotifications.monitor(this))
+            if (!notificationStarted) {
+                startForeground(EngineNotifications.MONITOR_ID, EngineNotifications.monitor(this))
+            }
             if (!permissionReady(this)) throw SecurityException("Location unavailable")
             manager.removeUpdates(listener)
             val providers = providers(manager)

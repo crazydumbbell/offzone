@@ -22,6 +22,7 @@ import android.view.View
 import android.view.WindowInsets
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
+import android.view.inputmethod.InputMethodManager
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -100,7 +101,10 @@ class FocusAccessibilityService : AccessibilityService() {
         // Overlay events use our package too. Only the actual activity means the user opened Offzone.
         if (packageName == this.packageName && event.className?.toString() != MainActivity::class.java.name) return
         val nowElapsed = SystemClock.elapsedRealtime()
-        if (isUnlockedAndInteractive()) {
+        val isIme = runCatching {
+            getSystemService(InputMethodManager::class.java)?.enabledInputMethodList?.any { it.packageName == packageName } == true
+        }.getOrDefault(false)
+        if (isUnlockedAndInteractive() && !isIme) {
             UsageLimitTracker.FallbackAccumulator.onForegroundPackage(this, packageName, nowElapsed)
         }
         FocusController.tick()
@@ -203,7 +207,15 @@ class FocusAccessibilityService : AccessibilityService() {
             }
         }
         if (lockMode == FocusLockMode.FLEXIBLE) {
-            button(R.string.restore, primary = false) { FocusController.restoreByUser() }
+            button(R.string.restore, primary = false) {
+                val restored = match.ruleId?.let { FocusController.restoreRuleByUser(it) }
+                    ?: FocusController.restoreQuickFocusByUser()
+                if (!restored && FocusController.state.value.intervalState?.isBlocking == true &&
+                    FocusController.state.value.intervalState?.lockMode == FocusLockMode.FLEXIBLE
+                ) {
+                    FocusController.endIntervalCycle()
+                }
+            }
         }
         val scroll = ScrollView(this).apply {
             isFillViewport = true
