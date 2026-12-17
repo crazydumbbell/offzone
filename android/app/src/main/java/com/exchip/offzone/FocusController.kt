@@ -1272,23 +1272,21 @@ object FocusController {
             changed = true
         }
 
-        if (!changed) {
-            // Allow restoring non-Deep-Lock OPEN_LIMIT rules from the Focus tab or global restore.
-            val ctx = context
-            if (ctx != null) {
-                val effectiveNow = OpenCountTracker.effectiveNowMs(ctx, wallNow.toInstant().toEpochMilli())
-                val protected = AppSelection.protectedPackages(ctx)
-                for (rule in current.enabledRules) {
-                    if (rule.kind != RuleKind.OPEN_LIMIT) continue
-                    if (deepLockProtected && rule.lockMode == FocusLockMode.DEEP_LOCK) continue
-                    if (!RulePolicy.dayOn(rule.days, wallNow.dayOfWeek)) continue
-                    val snaps = OpenCountTracker.snapshotsForRule(ctx, rule, current.enabledRules, wallNow.toInstant().toEpochMilli(), wallNow.dayOfWeek, protected)
-                    snaps.forEach { (pkg, snap) ->
-                        if (snap.locked) {
-                            suppressedOpenLimitUntil[rule.id to pkg] = snap.nextResetAtWallMs ?: (effectiveNow + OpenCountTracker.WINDOW_MS)
-                            activeOpenLimitBlocks.remove(pkg)
-                            changed = true
-                        }
+        // Allow restoring non-Deep-Lock OPEN_LIMIT rules alongside any other flexible sessions.
+        val ctx = context
+        if (ctx != null) {
+            val effectiveNow = OpenCountTracker.effectiveNowMs(ctx, wallNow.toInstant().toEpochMilli())
+            val protected = AppSelection.protectedPackages(ctx)
+            for (rule in current.enabledRules) {
+                if (rule.kind != RuleKind.OPEN_LIMIT) continue
+                if (deepLockProtected && rule.lockMode == FocusLockMode.DEEP_LOCK) continue
+                if (!RulePolicy.dayOn(rule.days, wallNow.dayOfWeek)) continue
+                val snaps = OpenCountTracker.snapshotsForRule(ctx, rule, current.enabledRules, wallNow.toInstant().toEpochMilli(), wallNow.dayOfWeek, protected)
+                snaps.forEach { (pkg, snap) ->
+                    if (snap.locked) {
+                        suppressedOpenLimitUntil[rule.id to pkg] = snap.nextResetAtWallMs ?: (effectiveNow + OpenCountTracker.WINDOW_MS)
+                        activeOpenLimitBlocks.remove(pkg)
+                        changed = true
                     }
                 }
             }
@@ -1308,7 +1306,7 @@ object FocusController {
             ruleSessions = nextRuleSessions,
             strictEnforcement = deepLockProtected,
             nowElapsed = nowElapsed,
-        )
+        ) || (deepLockProtected && current.enabledRules.any { isOpenLimitRuleDeepLocked(it, current.enabledRules, wallNow, nowElapsed) })
         val nextState = current.copy(
             intervalState = nextInterval,
             activeRuleSessions = nextRuleSessions,

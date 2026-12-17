@@ -442,9 +442,13 @@ enum OpenCountLedger {
     static func syncSnapshot(
         _ snapshot: OpenCountSnapshot,
         at now: Date = .now,
-        directory: URL? = nil
+        calendar: Calendar = .current,
+        directory: URL? = nil,
+        mutateStores: Bool = true
     ) -> Set<String> {
         guard let dir = directory ?? defaultStorageDirectory else { return [] }
+        var expiredKeys: [String] = []
+        var activeRulesForReshield: [OpenCountRuleSnapshot] = []
         let activeKeys = withLock(directory: dir) { () -> Set<String> in
             writeSnapshotLocked(snapshot, in: dir)
             var ledger = readLedgerLocked(in: dir)
@@ -453,13 +457,22 @@ enum OpenCountLedger {
             if ledger.maxObservedAt == nil || effectiveNow > ledger.maxObservedAt! {
                 ledger.maxObservedAt = effectiveNow
             }
-            _ = pruneLedger(&ledger, at: effectiveNow)
+            expiredKeys = pruneLedger(&ledger, at: effectiveNow)
+            activeRulesForReshield = snapshot.rules.filter { $0.isActive(at: effectiveNow, calendar: calendar) }
             if ledger != previousLedger {
                 writeLedgerLocked(ledger, in: dir)
             }
             return Set(ledger.activePasses.compactMap { key, expiry in
                 expiry > effectiveNow ? key : nil
             })
+        }
+        if mutateStores && !expiredKeys.isEmpty {
+            for key in expiredKeys {
+                guard let token = decodeApplicationToken(from: key) else { continue }
+                for rule in activeRulesForReshield where rule.covers(tokenKey: key) {
+                    reshieldToken(token, inSlot: rule.slot)
+                }
+            }
         }
         return activeKeys ?? []
     }
@@ -512,6 +525,8 @@ enum OpenCountLedger {
         var earliestExpiryToSchedule: Date?
         var effectiveNowForSchedule: Date = now
         var slotsToUnshield: [Int] = []
+        var expiredKeysToReshield: [String] = []
+        var activeRulesForReshield: [OpenCountRuleSnapshot] = []
 
         let result = withLock(directory: dir) { () -> OpenCountConsumeResult in
             let snapshot = readSnapshotLocked(in: dir)
@@ -521,7 +536,8 @@ enum OpenCountLedger {
             if ledger.maxObservedAt == nil || effectiveNow > ledger.maxObservedAt! {
                 ledger.maxObservedAt = effectiveNow
             }
-            _ = pruneLedger(&ledger, at: effectiveNow)
+            expiredKeysToReshield = pruneLedger(&ledger, at: effectiveNow)
+            activeRulesForReshield = snapshot.rules.filter { $0.isActive(at: effectiveNow, calendar: calendar) }
 
             let currentStatus = evaluateStatus(
                 tokenKey: tokenKey,
@@ -570,6 +586,14 @@ enum OpenCountLedger {
             return OpenCountConsumeResult(granted: true, status: updatedStatus, passExpiresAt: passExpiry)
         } ?? OpenCountConsumeResult(granted: false, status: fallbackStatus, passExpiresAt: nil)
 
+        if mutateStores && !expiredKeysToReshield.isEmpty {
+            for key in expiredKeysToReshield where !(result.granted && key == tokenKey) {
+                guard let token = decodeApplicationToken(from: key) else { continue }
+                for rule in activeRulesForReshield where rule.covers(tokenKey: key) {
+                    reshieldToken(token, inSlot: rule.slot)
+                }
+            }
+        }
         if result.granted && mutateStores {
             if let token = decodeApplicationToken(from: tokenKey) {
                 for slot in slotsToUnshield {

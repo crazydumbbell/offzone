@@ -60,7 +60,7 @@
     "RoomDNS/App/ProJournalView.swift": "0b1997e0de88a6cea651b89b983842792a571b5e036467980e1fe94b9697d103",
     "android/app/src/main/java/com/exchip/offzone/MainActivity.kt": "fff0d1593bad26d96048cf5b71fbf2c97b7b85b8fe54bd70dd406a943afefdd9",
     "android/app/src/main/java/com/exchip/offzone/AppSelection.kt": "592cbeb6ad5bd3cc9170807a5e05b562af5a97f1fb1c4b84d95d40c5c51afa93",
-    "android/app/src/main/java/com/exchip/offzone/FocusController.kt": "f152aea2663b114c7100112f8ebdd0d7353ca5f923a4b885aae90e13276172af",
+    "android/app/src/main/java/com/exchip/offzone/FocusController.kt": "cad3ec5e399af48efc8ec298ef1adbb0c698bd06dd873db87de68b03880b5d21",
     "android/app/src/main/java/com/exchip/offzone/FocusSession.kt": "768287a2bcc95948940f3240bcced8d546fa1021a6fa55b892b08687c1659073",
     "android/app/src/main/java/com/exchip/offzone/FocusAccessibilityService.kt": "25e4eb1a299523cb68f28f6821b6a71ce7dfe2fe30f34bc25b43cd56c93ce49b",
     "android/app/src/main/java/com/exchip/offzone/RuleStore.kt": "b171fb7c968969461b414cecd808651fb26a710bfbb3b0ec4c7812dee17eb54d",
