@@ -82,6 +82,22 @@ internal object SettingsTamperDetector {
     }
 }
 
+/** Pure policy determining when screen/unlock broadcasts and resolved foreground packages should be evaluated. */
+internal object ForegroundUnlockPolicy {
+    fun shouldEvaluateImmediately(action: String?, unlockedAndInteractive: Boolean): Boolean =
+        unlockedAndInteractive && (action == Intent.ACTION_USER_PRESENT || action == Intent.ACTION_SCREEN_ON)
+
+    fun shouldScheduleDelayedUnlockCheck(action: String?, unlockedAndInteractive: Boolean): Boolean =
+        action == Intent.ACTION_USER_PRESENT ||
+            (action == Intent.ACTION_SCREEN_ON && unlockedAndInteractive)
+
+    fun shouldDispatchResolvedForeground(
+        unlockedAndInteractive: Boolean,
+        resolvedPackage: String?,
+        currentForeground: String?,
+    ): Boolean = unlockedAndInteractive && !resolvedPackage.isNullOrBlank() && resolvedPackage != currentForeground
+}
+
 class FocusAccessibilityService : AccessibilityService() {
     private val handler = Handler(Looper.getMainLooper())
     private var overlay: View? = null
@@ -101,24 +117,72 @@ class FocusAccessibilityService : AccessibilityService() {
     private var settingsTamperDetected = false
     private val windows by lazy { getSystemService(WindowManager::class.java) }
 
+    private val userPresentCheckRunnable = Runnable {
+        evaluateCurrentForegroundOnUnlock()
+    }
+
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             val nowElapsed = SystemClock.elapsedRealtime()
-            if (intent?.action == Intent.ACTION_SCREEN_OFF) {
+            val action = intent?.action
+            if (action == Intent.ACTION_SCREEN_OFF) {
                 UsageLimitTracker.FallbackAccumulator.onScreenOff(this@FocusAccessibilityService, nowElapsed)
                 FocusController.onScreenOff()
             }
-            // Never leave an overlay over the lock screen; wait for the next app event on unlock.
+            handler.removeCallbacks(userPresentCheckRunnable)
+            // Never leave an overlay over the lock screen; evaluate foreground immediately on unlock.
             settingsTamperDetected = false
             foreground = null
             foregroundClass = null
             hideOverlay()
             FocusController.tick()
-            if (intent?.action != Intent.ACTION_SCREEN_OFF && FocusController.needsBackgroundTicker()) {
+            val unlocked = isUnlockedAndInteractive()
+            if (ForegroundUnlockPolicy.shouldEvaluateImmediately(action, unlocked)) {
+                evaluateCurrentForegroundOnUnlock()
+            }
+            if (ForegroundUnlockPolicy.shouldScheduleDelayedUnlockCheck(action, unlocked)) {
+                handler.postDelayed(userPresentCheckRunnable, USER_PRESENT_RECHECK_DELAY_MS)
+            }
+            if (action != Intent.ACTION_SCREEN_OFF && FocusController.needsBackgroundTicker()) {
                 handler.removeCallbacks(ticker)
                 handler.post(ticker)
             }
         }
+    }
+
+    private fun evaluateCurrentForegroundOnUnlock() {
+        val unlocked = isUnlockedAndInteractive()
+        if (!unlocked) return
+        val nowElapsed = SystemClock.elapsedRealtime()
+        val imePackages = currentImePackages(nowElapsed)
+        val resolved = resolveActiveForegroundPackage(imePackages)
+        if (ForegroundUnlockPolicy.shouldDispatchResolvedForeground(unlocked, resolved, foreground)) {
+            dispatchForegroundPackage(resolved!!, null, nowElapsed, imePackages)
+            return
+        }
+        if (resolved != null &&
+            SettingsTamperDetector.isSettingsPackage(resolved) &&
+            FocusController.isActiveDeepLock() &&
+            !settingsTamperDetected
+        ) {
+            settingsTamperDetected = inspectSettingsTamper(resolved, foregroundClass)
+            reconcile()
+        }
+    }
+
+    private fun syncOwnAppForeground() {
+        val sync = Runnable {
+            if (!receiverRegistered) return@Runnable
+            val nowElapsed = SystemClock.elapsedRealtime()
+            if (isUnlockedAndInteractive()) {
+                UsageLimitTracker.FallbackAccumulator.onForegroundPackage(this, packageName, nowElapsed)
+            }
+            settingsTamperDetected = false
+            foreground = packageName
+            foregroundClass = MainActivity::class.java.name
+            reconcile()
+        }
+        if (Looper.myLooper() == Looper.getMainLooper()) sync.run() else handler.post(sync)
     }
 
     private val ticker = object : Runnable {
@@ -149,6 +213,9 @@ class FocusAccessibilityService : AccessibilityService() {
             handler.removeCallbacks(ticker)
             reconcile()
             if (FocusController.needsBackgroundTicker()) handler.post(ticker)
+        }
+        FocusController.onOwnAppForeground = {
+            syncOwnAppForeground()
         }
         val filter = IntentFilter().apply {
             addAction(Intent.ACTION_SCREEN_OFF)
@@ -242,7 +309,9 @@ class FocusAccessibilityService : AccessibilityService() {
     }
 
     @Suppress("DEPRECATION")
-    private fun resolveActiveForegroundPackage(imePackages: Set<String>): String? {
+    private fun resolveActiveForegroundPackage(
+        imePackages: Set<String> = currentImePackages(SystemClock.elapsedRealtime()),
+    ): String? {
         val appWindows = runCatching { getWindows() }.getOrNull().orEmpty()
             .filter { w ->
                 w.type == AccessibilityWindowInfo.TYPE_APPLICATION && (w.isActive || w.isFocused)
@@ -567,6 +636,7 @@ class FocusAccessibilityService : AccessibilityService() {
         const val TAG = "FocusA11yService"
         const val MAX_OVERLAY_RETRIES = 3
         const val OVERLAY_RETRY_BASE_MS = 250L
+        const val USER_PRESENT_RECHECK_DELAY_MS = 200L
         const val TAMPER_SCAN_THROTTLE_MS = 120L
         const val WINDOW_RESOLVE_THROTTLE_MS = 150L
         const val IME_CACHE_TTL_MS = 30_000L

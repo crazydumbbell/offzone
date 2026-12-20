@@ -281,12 +281,13 @@ class OpenLimitUiAndLockTest {
                 FocusController.onOwnAppForegrounded(SystemClock.elapsedRealtime(), liveNow.plusSeconds(1))
             }
             awaitSelector(By.textContains(context.getString(R.string.rule_open_limit_used, 1, 3)), "1/3 on FocusTab")
+            awaitSelector(By.textContains(context.getString(R.string.rule_open_limit_summary, 3)), "Hero 3 opens / 24h on FocusTab")
 
             // Switch to Rules tab and verify live 1/3 there too.
             device.findObject(By.text(context.getString(R.string.tab_rules)))!!.click()
             awaitSelector(By.textContains(context.getString(R.string.rule_open_limit_used, 1, 3)), "1/3 on RulesTab")
 
-            // Reach 3/3 and verify Locked state appears on RulesTab and FocusTab.
+            // Reach 3/3 and verify Locked state appears on RulesTab and FocusTab Hero card.
             instrumentation.runOnMainSync {
                 FocusController.onForegroundPackage(ig, emptySet(), SystemClock.elapsedRealtime(), liveNow.plusSeconds(2))
                 FocusController.onOwnAppForegrounded(SystemClock.elapsedRealtime(), liveNow.plusSeconds(3))
@@ -296,6 +297,9 @@ class OpenLimitUiAndLockTest {
             awaitSelector(By.textContains("3/3"), "Locked 3/3 on RulesTab")
             device.findObject(By.text(context.getString(R.string.tab_focus)))!!.click()
             awaitSelector(By.textContains("3/3"), "Locked 3/3 on FocusTab")
+            awaitSelector(By.text(context.getString(R.string.home_in_focus)), "Hero In focus on locked OPEN_LIMIT")
+            awaitSelector(By.text(context.getString(R.string.shield_deep_lock_title)), "Hero Deep Lock badge/footer on locked OPEN_LIMIT")
+            awaitSelector(By.textContains(context.getString(R.string.focus_targets_paused, 1)), "Hero 1 blocked count")
         } finally {
             ProAccessGate.debugProOverride = null
             instrumentation.runOnMainSync {
@@ -426,6 +430,230 @@ class OpenLimitUiAndLockTest {
         } finally {
             instrumentation.runOnMainSync {
                 restorePrefs(rulesPrefs, originalRules)
+            }
+        }
+    }
+
+    @Test fun openLimitCooldownDialogStaysOpenAndCompletesRestoreDisableDeleteAndApply() {
+        assumeTrue("Isolated emulator only", Build.MODEL.contains("sdk") || Build.FINGERPRINT.contains("generic"))
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val device = UiDevice.getInstance(instrumentation)
+        val installed = AppSelection.load(context)
+        val targetPkg = installed.firstOrNull { it.packageName == "com.android.chrome" }?.packageName
+            ?: installed.firstOrNull()?.packageName
+            ?: "com.instagram.android"
+        val rulesPrefs = context.getSharedPreferences("rules", Context.MODE_PRIVATE)
+        val openPrefs = context.getSharedPreferences(OpenCountTracker.PREFS_NAME, Context.MODE_PRIVATE)
+        val onboardingPrefs = context.getSharedPreferences("onboarding", Context.MODE_PRIVATE)
+        val originalRules = rulesPrefs.all.toMap()
+        val originalOpen = openPrefs.all.toMap()
+        val originalOnboarding = onboardingPrefs.all.toMap()
+        val originalProvider = FocusController.fullAccessProvider
+        fun visible(selector: BySelector): Boolean {
+            if (Build.VERSION.SDK_INT >= 33) {
+                instrumentation.getUiAutomation(Configurator.getInstance().uiAutomationFlags).clearCache()
+            }
+            return device.hasObject(selector)
+        }
+        fun awaitSelector(selector: BySelector, label: String, timeoutMs: Long = 10_000L) {
+            val deadline = SystemClock.elapsedRealtime() + timeoutMs
+            while (SystemClock.elapsedRealtime() < deadline) {
+                if (visible(selector)) return
+                SystemClock.sleep(150)
+            }
+            assertTrue("Missing $label", visible(selector))
+        }
+        fun scrollToSelector(selector: BySelector, label: String) {
+            repeat(5) {
+                if (visible(selector)) return
+                device.swipe(
+                    device.displayWidth / 2,
+                    device.displayHeight * 3 / 4,
+                    device.displayWidth / 2,
+                    device.displayHeight / 3,
+                    25,
+                )
+                SystemClock.sleep(250)
+            }
+            awaitSelector(selector, label)
+        }
+        fun assertCooldownDialogPersists() {
+            val title = By.text(context.getString(R.string.cooldown_title))
+            awaitSelector(title, "CooldownReleaseDialog title")
+            awaitSelector(By.text(context.getString(R.string.cooldown_keep_focusing)), "Keep focusing button")
+            // Stay open across multiple frames / 1s tick ticks (regression check against 1-frame self-dismissal).
+            SystemClock.sleep(1_600)
+            assertTrue("CooldownReleaseDialog must stay open for locked OPEN_LIMIT + COOLDOWN", visible(title))
+        }
+        fun lockRuleToThreeOpens(rule: FocusRule) {
+            val liveNow = ZonedDateTime.now()
+            instrumentation.runOnMainSync {
+                OpenCountTracker.resetForTest(context)
+                FocusController.stop()
+                FocusController.pauseRule()
+                rulesPrefs.edit().clear().commit()
+                OnboardingProfile.complete(context)
+                FocusController.connect()
+                assertTrue(FocusController.ruleStore.save(rule))
+                assertTrue(FocusController.enableRule(rule.id))
+                repeat(3) { idx ->
+                    val t = liveNow.plusSeconds((idx * 2).toLong())
+                    FocusController.onForegroundPackage(targetPkg, emptySet(), SystemClock.elapsedRealtime() + idx * 100L, t)
+                    FocusController.onOwnAppForegrounded(SystemClock.elapsedRealtime() + idx * 100L + 50L, t.plusSeconds(1))
+                }
+                assertTrue(FocusController.isOpenLimitRuleLocked(rule.id))
+                assertFalse(FocusController.isRuleLocked(rule.id))
+                assertFalse(FocusController.isHeroLocked(FocusController.state.value, storageError = false))
+            }
+        }
+        try {
+            val rule = FocusRule(
+                id = "open-cooldown-ui",
+                name = "Cooldown Open Limit",
+                packages = setOf(targetPkg),
+                startMinutes = 0,
+                endMinutes = 1439,
+                latitude = 0.0,
+                longitude = 0.0,
+                days = RulePolicy.EVERY_DAY,
+                anywhere = true,
+                lockMode = FocusLockMode.COOLDOWN,
+                kind = RuleKind.OPEN_LIMIT,
+                dailyOpenLimit = 3,
+                perAppOpenLimits = emptyMap(),
+            )
+            instrumentation.runOnMainSync {
+                FocusController.initialize(context)
+                FocusController.fullAccessProvider = { true }
+            }
+            lockRuleToThreeOpens(rule)
+
+            context.startActivity(
+                android.content.Intent(context, MainActivity::class.java)
+                    .putExtra(ProAccessGate.EXTRA_DEBUG_PRO, true)
+                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK),
+            )
+
+            // FocusTab Hero shows locked COOLDOWN state (In focus + 45s delay + 1 blocked + Locked · 3/3 + Restore CTA).
+            awaitSelector(By.text(context.getString(R.string.home_in_focus)), "Hero In focus")
+            awaitSelector(By.text(context.getString(R.string.lock_mode_cooldown_title)), "Cooldown badge")
+            awaitSelector(By.textContains(context.getString(R.string.focus_targets_paused, 1)), "1 blocked")
+            awaitSelector(By.textContains("3/3"), "3/3 locked subtitle")
+            val restoreLabel = context.getString(R.string.restore)
+            awaitSelector(By.text(restoreLabel), "Restore access CTA")
+
+            // 1) Hero Restore (ruleId = null) -> CooldownReleaseDialog must remain open!
+            device.findObjects(By.text(restoreLabel)).first().click()
+            assertCooldownDialogPersists()
+            device.findObject(By.text(context.getString(R.string.cooldown_keep_focusing))).click()
+            device.waitForIdle(1_000)
+            assertTrue(FocusController.isOpenLimitRuleLocked(rule.id))
+
+            // 2) Armed rule Restore (ruleId != null, action = 0) -> CooldownReleaseDialog must remain open!
+            device.findObjects(By.text(restoreLabel)).last().click()
+            assertCooldownDialogPersists()
+            device.findObject(By.text(context.getString(R.string.cooldown_keep_focusing))).click()
+            device.waitForIdle(1_000)
+
+            // 3) RulesTab OFF toggle (action = 1) -> CooldownReleaseDialog must remain open!
+            device.findObject(By.text(context.getString(R.string.tab_rules))).click()
+            awaitSelector(By.text(rule.name), "Rule card on RulesTab")
+            val enabledSwitch = By.checkable(true).checked(true)
+            scrollToSelector(enabledSwitch, "Enabled rule Switch")
+            device.findObject(enabledSwitch).click()
+            assertCooldownDialogPersists()
+            device.findObject(By.text(context.getString(R.string.cooldown_keep_focusing))).click()
+            device.waitForIdle(1_000)
+            assertEquals(1, FocusController.state.value.enabledRules.size)
+
+            // 4) RulesTab Delete (action = 2) -> CooldownReleaseDialog must remain open!
+            scrollToSelector(By.text(context.getString(R.string.m_delete)), "Delete button")
+            device.findObject(By.text(context.getString(R.string.m_delete))).click()
+            awaitSelector(By.text(context.getString(R.string.m_delete_note, rule.name)), "Delete confirm dialog")
+            device.findObjects(By.text(context.getString(R.string.m_delete))).last().click()
+            assertCooldownDialogPersists()
+            device.findObject(By.text(context.getString(R.string.cooldown_keep_focusing))).click()
+            device.waitForIdle(1_000)
+            assertEquals(1, FocusController.state.value.enabledRules.size)
+
+            // 5) RuleEditor Save (action = 3) -> raise limit 3 -> 5, Save -> CooldownReleaseDialog must remain open!
+            scrollToSelector(By.text(context.getString(R.string.m_edit)), "Edit button")
+            device.findObject(By.text(context.getString(R.string.m_edit))).click()
+            awaitSelector(By.text(context.getString(R.string.onboarding_continue)), "Editor next")
+            device.findObject(By.text(context.getString(R.string.onboarding_continue))).click()
+            awaitSelector(By.text(context.getString(R.string.editor_open_limit_title)), "Open limit editor step")
+            device.findObject(By.text("5")).click()
+            device.findObject(By.text(context.getString(R.string.m_save_rule))).click()
+            assertCooldownDialogPersists()
+            device.findObject(By.text(context.getString(R.string.cooldown_keep_focusing))).click()
+            device.waitForIdle(1_000)
+
+            // 6) RulesTab Apply (action = 3) -> complete full 45s wait -> Restore access now applies changes cleanly!
+            device.findObject(By.text(context.getString(R.string.tab_rules))).click()
+            scrollToSelector(By.text(context.getString(R.string.m_apply)), "Apply button")
+            device.findObject(By.text(context.getString(R.string.m_apply))).click()
+            assertCooldownDialogPersists()
+            val restoreNowBtn = By.text(context.getString(R.string.cooldown_restore_now))
+            awaitSelector(restoreNowBtn, "Enabled Restore access now after 45s", timeoutMs = 52_000L)
+            device.waitForIdle(500)
+            device.findObject(restoreNowBtn).click()
+            val applyDeadline = SystemClock.elapsedRealtime() + 5_000L
+            while (FocusController.ruleStore.hasUnappliedChanges(rule.id) && SystemClock.elapsedRealtime() < applyDeadline) {
+                SystemClock.sleep(100)
+            }
+            assertFalse("Apply changes must complete after cooldown", FocusController.ruleStore.hasUnappliedChanges(rule.id))
+            val appliedAfter = FocusController.state.value.enabledRules.firstOrNull { it.id == rule.id }
+            val snapsAfter = FocusController.state.value.openCountSnapshots[rule.id]
+            assertFalse(
+                "Rule limit raised to 5 must unlock 3/5 (applied=$appliedAfter, snaps=$snapsAfter)",
+                FocusController.isOpenLimitRuleLocked(rule.id),
+            )
+
+            // Verify all remaining completion paths (restoreRuleByUser, restoreByUser, disableRule, delete) on locked COOLDOWN.
+            lockRuleToThreeOpens(rule)
+            instrumentation.runOnMainSync {
+                assertTrue(FocusController.restoreRuleByUser(rule.id))
+                assertFalse(FocusController.isOpenLimitRuleLocked(rule.id))
+            }
+            lockRuleToThreeOpens(rule)
+            instrumentation.runOnMainSync {
+                assertTrue(FocusController.restoreByUser())
+                assertFalse(FocusController.isOpenLimitRuleLocked(rule.id))
+                assertTrue(FocusController.disableRule(rule.id))
+                assertTrue(FocusController.state.value.enabledRules.isEmpty())
+            }
+            lockRuleToThreeOpens(rule)
+            instrumentation.runOnMainSync {
+                assertTrue(FocusController.ruleStore.delete(rule.id))
+                assertTrue(FocusController.state.value.enabledRules.isEmpty())
+            }
+
+            // Verify onOwnAppForeground callback fires on onOwnAppForegrounded and clears on disconnect().
+            var syncedCount = 0
+            instrumentation.runOnMainSync {
+                val prev = FocusController.onOwnAppForeground
+                FocusController.onOwnAppForeground = { syncedCount++ }
+                FocusController.onOwnAppForegrounded()
+                assertEquals(1, syncedCount)
+                FocusController.disconnect()
+                assertNull(FocusController.onOwnAppForeground)
+                FocusController.onOwnAppForeground = prev
+            }
+        } finally {
+            ProAccessGate.debugProOverride = null
+            instrumentation.runOnMainSync {
+                androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry.getInstance()
+                    .getActivitiesInStage(androidx.test.runner.lifecycle.Stage.RESUMED)
+                    .toList().forEach { it.finish() }
+                FocusController.fullAccessProvider = originalProvider
+                OpenCountTracker.resetForTest(context)
+                FocusController.stop()
+                FocusController.pauseRule()
+                restorePrefs(rulesPrefs, originalRules)
+                restorePrefs(openPrefs, originalOpen)
+                restorePrefs(onboardingPrefs, originalOnboarding)
+                OpenCountTracker.reload(context)
             }
         }
     }

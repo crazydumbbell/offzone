@@ -161,19 +161,27 @@ class MainActivity : ComponentActivity() {
         var cooldownRestorePresented by remember { mutableStateOf(false) }
         var cooldownTargetRuleId by remember { mutableStateOf<String?>(null) }
         var cooldownAction by remember { mutableStateOf(0) } // 0=restore, 1=disable, 2=delete, 3=apply
-        LaunchedEffect(state.session == null, state.intervalState == null, state.activeRuleSessions, cooldownTargetRuleId) {
-            if (cooldownRestorePresented) {
-                val targetId = cooldownTargetRuleId
-                val stillActive = if (targetId != null) {
-                    targetId in state.activeRuleSessions
-                } else {
-                    state.session != null || state.intervalState?.isBlocking == true
-                }
-                if (!stillActive) {
-                    cooldownRestorePresented = false
-                    cooldownTargetRuleId = null
-                    cooldownAction = 0
-                }
+        fun isCooldownTargetActive(targetId: String?): Boolean = if (targetId != null) {
+            targetId in state.activeRuleSessions || FocusController.isOpenLimitRuleLocked(targetId)
+        } else {
+            state.session != null ||
+                state.intervalState?.isBlocking == true ||
+                state.enabledRules.any { FocusController.isOpenLimitRuleLocked(it.id) }
+        }
+        LaunchedEffect(
+            cooldownRestorePresented,
+            state.session == null,
+            state.intervalState == null,
+            state.activeRuleSessions,
+            state.enabledRules,
+            state.openCountSnapshots,
+            state.openCountVersion,
+            cooldownTargetRuleId,
+        ) {
+            if (cooldownRestorePresented && !isCooldownTargetActive(cooldownTargetRuleId)) {
+                cooldownRestorePresented = false
+                cooldownTargetRuleId = null
+                cooldownAction = 0
             }
         }
 
@@ -279,16 +287,20 @@ class MainActivity : ComponentActivity() {
 
         fun isHeroLocked(): Boolean = FocusController.isHeroLocked(state, storageError)
 
+        fun hasActiveCooldownForRule(ruleId: String): Boolean {
+            val ruleSession = state.activeRuleSessions[ruleId]
+            if (ruleSession != null) return ruleSession.lockMode == FocusLockMode.COOLDOWN
+            val armed = state.enabledRules.firstOrNull { it.id == ruleId } ?: return false
+            return armed.kind == RuleKind.OPEN_LIMIT &&
+                armed.lockMode == FocusLockMode.COOLDOWN &&
+                FocusController.isOpenLimitRuleLocked(ruleId)
+        }
+
         fun requestRestoreSession(ruleId: String? = null, action: Int = 0) {
             error = null
             if (ruleId != null) {
                 if (FocusController.isRuleLocked(ruleId)) return
-                val ruleSession = state.activeRuleSessions[ruleId]
-                val openCooldownLocked = ruleSession == null &&
-                    state.enabledRules.firstOrNull { it.id == ruleId }?.let {
-                        it.kind == RuleKind.OPEN_LIMIT && it.lockMode == FocusLockMode.COOLDOWN && FocusController.isOpenLimitRuleLocked(ruleId)
-                    } == true
-                if ((ruleSession?.lockMode == FocusLockMode.COOLDOWN || openCooldownLocked) && state.connected && !storageError) {
+                if (hasActiveCooldownForRule(ruleId) && state.connected && !storageError) {
                     cooldownTargetRuleId = ruleId
                     cooldownAction = action
                     cooldownRestorePresented = true
@@ -306,7 +318,12 @@ class MainActivity : ComponentActivity() {
             val hasCooldown = when {
                 state.intervalState != null -> state.intervalState?.let { it.isBlocking && it.lockMode == FocusLockMode.COOLDOWN } == true
                 state.quickSession -> state.session?.lockMode == FocusLockMode.COOLDOWN
-                else -> state.activeRuleSessions.values.any { it.lockMode == FocusLockMode.COOLDOWN }
+                else -> state.activeRuleSessions.values.any { it.lockMode == FocusLockMode.COOLDOWN } ||
+                    state.enabledRules.any {
+                        it.kind == RuleKind.OPEN_LIMIT &&
+                            it.lockMode == FocusLockMode.COOLDOWN &&
+                            FocusController.isOpenLimitRuleLocked(it.id)
+                    }
             }
             if (hasCooldown && state.connected && !storageError) {
                 cooldownTargetRuleId = null
@@ -595,12 +612,7 @@ class MainActivity : ComponentActivity() {
                         val isNewRule = editing == null
                         val wasEnabled = state.enabledRules.any { it.id == saved.id }
                         if (wasEnabled) {
-                            val cooldownActive = (saved.id in state.activeRuleSessions &&
-                                state.activeRuleSessions[saved.id]?.lockMode == FocusLockMode.COOLDOWN) ||
-                                (saved.kind == RuleKind.OPEN_LIMIT &&
-                                    saved.lockMode == FocusLockMode.COOLDOWN &&
-                                    FocusController.isOpenLimitRuleLocked(saved.id))
-                            if (cooldownActive && state.connected && !storageError) {
+                            if (hasActiveCooldownForRule(saved.id) && state.connected && !storageError) {
                                 requestRestoreSession(ruleId = saved.id, action = 3)
                             } else if (!FocusController.applyRuleChanges(saved.id)) {
                                 error = R.string.save_error
@@ -723,7 +735,7 @@ class MainActivity : ComponentActivity() {
                     onOpenAppSettings = {
                         runCatching { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, "package:$packageName".toUri())) }
                     },
-                    canRestore = state.session != null && !isHeroLocked(),
+                    canRestore = (state.session != null || state.enabledRules.any { FocusController.isOpenLimitRuleLocked(it.id) }) && !isHeroLocked(),
                     onRestore = { requestRestoreSession() },
                 )
                 else -> {
@@ -839,10 +851,7 @@ class MainActivity : ComponentActivity() {
                                                 FunnelAnalytics.log(this@MainActivity, "rule_activated")
                                             }
                                         } else {
-                                            val cooldownActive = (rule.id in state.activeRuleSessions &&
-                                                state.activeRuleSessions[rule.id]?.lockMode == FocusLockMode.COOLDOWN) ||
-                                                (rule.kind == RuleKind.OPEN_LIMIT && rule.lockMode == FocusLockMode.COOLDOWN && FocusController.isOpenLimitRuleLocked(rule.id))
-                                            if (cooldownActive && state.connected && !storageError) {
+                                            if (hasActiveCooldownForRule(rule.id) && state.connected && !storageError) {
                                                 requestRestoreSession(ruleId = rule.id, action = 1)
                                             } else if (!FocusController.disableRule(rule.id)) {
                                                 error = R.string.save_error
@@ -850,12 +859,7 @@ class MainActivity : ComponentActivity() {
                                         }
                                     },
                                     onApplyChanges = { ruleId ->
-                                        val cooldownActive = (ruleId in state.activeRuleSessions &&
-                                            state.activeRuleSessions[ruleId]?.lockMode == FocusLockMode.COOLDOWN) ||
-                                            state.enabledRules.firstOrNull { it.id == ruleId }?.let {
-                                                it.kind == RuleKind.OPEN_LIMIT && it.lockMode == FocusLockMode.COOLDOWN && FocusController.isOpenLimitRuleLocked(ruleId)
-                                            } == true
-                                        if (cooldownActive && state.connected && !storageError) {
+                                        if (hasActiveCooldownForRule(ruleId) && state.connected && !storageError) {
                                             requestRestoreSession(ruleId = ruleId, action = 3)
                                         } else if (!FocusController.applyRuleChanges(ruleId)) {
                                             error = R.string.save_error
@@ -863,12 +867,7 @@ class MainActivity : ComponentActivity() {
                                     },
                                     onDeleteRule = { ruleId ->
                                         slotsFullNotice = false
-                                        val cooldownActive = (ruleId in state.activeRuleSessions &&
-                                            state.activeRuleSessions[ruleId]?.lockMode == FocusLockMode.COOLDOWN) ||
-                                            state.enabledRules.firstOrNull { it.id == ruleId }?.let {
-                                                it.kind == RuleKind.OPEN_LIMIT && it.lockMode == FocusLockMode.COOLDOWN && FocusController.isOpenLimitRuleLocked(ruleId)
-                                            } == true
-                                        if (cooldownActive && state.connected && !storageError) {
+                                        if (hasActiveCooldownForRule(ruleId) && state.connected && !storageError) {
                                             requestRestoreSession(ruleId = ruleId, action = 2)
                                         } else if (!FocusController.ruleStore.delete(ruleId)) {
                                             error = R.string.save_error
@@ -982,7 +981,7 @@ class MainActivity : ComponentActivity() {
             }
             }
         }
-        if (cooldownRestorePresented && (state.session != null || cooldownTargetRuleId != null)) {
+        if (cooldownRestorePresented && isCooldownTargetActive(cooldownTargetRuleId)) {
             CooldownReleaseDialog(
                 onKeepFocusing = {
                     cooldownRestorePresented = false
@@ -995,18 +994,19 @@ class MainActivity : ComponentActivity() {
                     cooldownRestorePresented = false
                     cooldownTargetRuleId = null
                     cooldownAction = 0
+                    error = null
                     if (targetId != null) {
                         when (action) {
                             1 -> {
                                 FocusController.restoreRuleByUser(targetId)
-                                FocusController.disableRule(targetId)
+                                if (!FocusController.disableRule(targetId)) error = R.string.save_error
                             }
                             2 -> {
                                 FocusController.restoreRuleByUser(targetId)
-                                FocusController.ruleStore.delete(targetId)
-                                slotsFullNotice = false
+                                if (!FocusController.ruleStore.delete(targetId)) error = R.string.save_error
+                                else slotsFullNotice = false
                             }
-                            3 -> FocusController.applyRuleChanges(targetId)
+                            3 -> if (!FocusController.applyRuleChanges(targetId)) error = R.string.save_error
                             else -> FocusController.restoreRuleByUser(targetId)
                         }
                     } else {
@@ -1016,7 +1016,6 @@ class MainActivity : ComponentActivity() {
                             else -> FocusController.restoreByUser()
                         }
                     }
-                    error = null
                 },
             )
         }
@@ -1100,9 +1099,30 @@ private fun FocusTab(
     val locale = LocalConfiguration.current.locales[0]
     val compactLayout = LocalConfiguration.current.fontScale < 1.35f
 
+    val needsAction = storageError || !state.connected
     val interval = state.intervalState
-    val focused = state.session != null
+    val activeSession = state.session
+    val isRest = interval?.phase == IntervalPhase.REST
     val active = state.appliedRule
+    val lockedOpenEntry = if (!needsAction && activeSession == null && interval == null) {
+        state.enabledRules
+            .filter { it.kind == RuleKind.OPEN_LIMIT && FocusController.isOpenLimitRuleLocked(it.id) }
+            .mapNotNull { rule ->
+                val lockedSnaps = state.openCountSnapshots[rule.id].orEmpty().values.filter { it.locked }
+                val primarySnap = lockedSnaps.minByOrNull { it.nextResetAtWallMs ?: Long.MAX_VALUE } ?: return@mapNotNull null
+                Triple(rule, lockedSnaps.size, primarySnap)
+            }
+            .maxWithOrNull(
+                compareBy<Triple<FocusRule, Int, OpenCountSnapshot>> { FocusController.lockPriority(it.first.lockMode) }
+                    .thenByDescending { it.second },
+            )
+    } else {
+        null
+    }
+    val lockedOpenRule = lockedOpenEntry?.first
+    val lockedOpenCount = lockedOpenEntry?.second ?: 0
+    val lockedOpenSnap = lockedOpenEntry?.third
+    val focused = activeSession != null || lockedOpenRule != null
     val hasActiveHero = focused || interval != null
     val openLimitPackages = remember(state.enabledRules) {
         state.enabledRules.filter { it.kind == RuleKind.OPEN_LIMIT }.flatMap { it.packages }.toSet()
@@ -1190,8 +1210,9 @@ private fun FocusTab(
             }
         }
         item {
-            val needsAction = storageError || !state.connected
-            val isRest = interval?.phase == IntervalPhase.REST
+            val nowWallMs = remember(homeClock, openCountRefreshVersion, state.openCountVersion) {
+                OpenCountTracker.effectiveNowMs(context, System.currentTimeMillis())
+            }
             val scheduled = remember(homeClock, state.ruleEnabled, active) {
                 state.ruleEnabled && active != null && active.kind == RuleKind.SCHEDULE && !RulePolicy.scheduleActive(active)
             }
@@ -1222,13 +1243,15 @@ private fun FocusTab(
             val sessionLabel = when {
                 interval != null -> "${interval.preset.focusMinutes} / ${interval.preset.breakMinutes} ${stringResource(R.string.interval_round_status, interval.currentRound, interval.totalRounds)}"
                 focused && state.quickSession -> stringResource(R.string.m_quick)
+                lockedOpenRule != null -> lockedOpenRule.name
                 focused -> state.enabledRules.firstOrNull { it.id == state.primaryRuleId }?.name
                     ?: state.enabledRules.firstOrNull { it.id in state.activeRuleSessions }?.name
                     ?: active?.name
                 else -> active?.name
             }
 
-            val activeSession = state.session
+            val heroLockMode = activeSession?.lockMode ?: lockedOpenRule?.lockMode
+            val heroBlockedCount = activeSession?.packages?.size ?: lockedOpenCount
             Surface(
                 color = cardColor,
                 contentColor = foreground,
@@ -1245,7 +1268,7 @@ private fun FocusTab(
                         )
                     }
                     Column(Modifier.fillMaxWidth().padding(22.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                        if (activeSession != null) {
+                        if (heroLockMode != null) {
                             Row(
                                 Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically,
@@ -1253,13 +1276,13 @@ private fun FocusTab(
                             ) {
                                 Surface(color = OnFocusSanctuary.copy(alpha = 0.16f), contentColor = OnFocusSanctuary, shape = CircleShape) {
                                     Text(
-                                        lockModeTitle(activeSession.lockMode),
+                                        lockModeTitle(heroLockMode),
                                         style = MaterialTheme.typography.labelLarge,
                                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
                                     )
                                 }
                                 Text(
-                                    stringResource(R.string.focus_targets_paused, activeSession.packages.size),
+                                    stringResource(R.string.focus_targets_paused, heroBlockedCount),
                                     style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
                                     color = OnFocusSanctuary.copy(alpha = 0.84f),
                                 )
@@ -1283,7 +1306,13 @@ private fun FocusTab(
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 if (hasActiveHero) {
-                                    sessionLabel?.let { Text(it, style = MaterialTheme.typography.bodyLarge) }
+                                    sessionLabel?.let {
+                                        Text(
+                                            it,
+                                            style = MaterialTheme.typography.bodyLarge,
+                                            color = if (focused) OnFocusSanctuary.copy(alpha = 0.86f) else Ink,
+                                        )
+                                    }
                                 } else if (state.ruleEnabled && active != null) {
                                     Text(
                                         active.name,
@@ -1294,12 +1323,24 @@ private fun FocusTab(
                                     )
                                 }
                                 Text(stringResource(titleRes), style = MaterialTheme.typography.headlineMedium)
-                                if (focused || isRest) {
+                                if (activeSession != null || isRest) {
                                     val remainingMs = interval?.remaining(homeClock) ?: state.remaining
                                     val seconds = (remainingMs + 999L) / 1000L
                                     Text(
                                         formatCountdown(seconds),
                                         style = HeroTimerTextStyle,
+                                    )
+                                } else if (lockedOpenRule != null && lockedOpenSnap != null) {
+                                    val rem = ((lockedOpenSnap.nextResetAtWallMs ?: nowWallMs) - nowWallMs).coerceAtLeast(60_000L)
+                                    Text(
+                                        stringResource(
+                                            R.string.rule_open_limit_locked,
+                                            lockedOpenSnap.used,
+                                            lockedOpenSnap.limit,
+                                            formatOpenLimitDuration(context, rem),
+                                        ),
+                                        style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
+                                        color = OnFocusSanctuary.copy(alpha = 0.88f),
                                     )
                                 } else if (scheduled && active != null) {
                                     RulePolicy.nextStart(active)?.let { next ->
@@ -1311,6 +1352,19 @@ private fun FocusTab(
                                             color = InkMuted,
                                         )
                                     }
+                                } else if (!needsAction && state.ruleEnabled && active?.kind == RuleKind.OPEN_LIMIT) {
+                                    val openPrimary = state.openCountSnapshots[active.id].orEmpty().values
+                                        .maxByOrNull { it.used.toFloat() / it.limit.coerceAtLeast(1) }
+                                    val openSummary = if (openPrimary != null) {
+                                        "${stringResource(R.string.rule_open_limit_summary, openPrimary.limit)} · ${stringResource(R.string.rule_open_limit_used, openPrimary.used, openPrimary.limit)}"
+                                    } else {
+                                        stringResource(R.string.rule_open_limit_summary, active.effectiveDailyOpenLimit)
+                                    }
+                                    Text(
+                                        openSummary,
+                                        style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
+                                        color = InkMuted,
+                                    )
                                 }
                             }
                             if (LocalConfiguration.current.fontScale < 1.5f) {
@@ -1377,6 +1431,34 @@ private fun FocusTab(
                                         ),
                                     )
                                 }
+                            }
+                        } else if (lockedOpenRule != null) {
+                            if (lockedOpenRule.lockMode == FocusLockMode.DEEP_LOCK || heroLocked) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    Icon(
+                                        OffzoneIcons.Lock,
+                                        contentDescription = null,
+                                        tint = OnFocusSanctuary.copy(alpha = 0.88f),
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                    Text(
+                                        stringResource(R.string.shield_deep_lock_title),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = OnFocusSanctuary.copy(alpha = 0.88f),
+                                    )
+                                }
+                            } else {
+                                Button(
+                                    onClick = {
+                                        haptic.confirm()
+                                        onRestoreHero()
+                                    },
+                                    colors = ButtonDefaults.buttonColors(containerColor = OnFocusSanctuary, contentColor = FocusSanctuary),
+                                    modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+                                ) { Text(stringResource(R.string.restore)) }
                             }
                         } else {
                             val readyRule = active?.takeIf { canStartPrimary }
