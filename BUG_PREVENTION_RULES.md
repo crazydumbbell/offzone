@@ -96,7 +96,8 @@
 1. **Android 자사 앱 복귀·화면 꺼짐·창 전환 즉시 확정**: `OpenCountTracker.isTransientOverlay`가 `ownPackageName`을 임시 오버레이로 무시하면 제한 앱에서 Offzone으로 돌아와도 이탈이 기록되지 않아 재진입 집계와 홈 상태 표시가 어긋난다. `isTransientOverlay`에서 `ownPackageName`을 빼고, `onOwnAppForegrounded`와 `onScreenOff`로 Offzone 복귀·홈 런처·화면 꺼짐 시 0ms 즉시 이탈을 확정한다.
 2. **Android 창 전환 감지 및 원장 폴백**: `focus_accessibility.xml`에 `typeWindowsChanged`를 선언하고 `FocusAccessibilityService`가 `TYPE_WINDOWS_CHANGED`와 `ACTION_SCREEN_OFF`→`onScreenOff`를 처리한다. 메모리 캐시(`activeOpenLimitBlocks`)가 비어도 `FocusController.blockingMatchFor`가 `OpenCountTracker` 잠금 스냅샷(`openCountLockMatchFor` 등)을 폴백 조회해 서비스 재시작 직후 잠금 누락을 막는다.
 3. **iOS 네이티브 토큰 매칭·임계치 재잠금·실시간 UI 갱신**: `OpenCountShared.swift`가 문자열 키에만 의존하지 않고 네이티브 `ApplicationToken`/`ActivityCategoryToken` 집합(`coveredTokens`, `coveredCategories`)과 `DeviceActivityEvent` 패스 임계치 모니터링을 함께 관리한다. `DeviceActivityMonitorExtension.eventDidReachThreshold`가 임계치 도달 시 오픈 카운트 패스를 재잠금하고, 앱이 포그라운드로 돌아올 때 `reapplyActivePassesOnAppForeground`를 즉시 호출하며 `@Published openCountRevision`으로 UI를 바로 갱신한다.
-4. **신규 규칙 저장 시 자동 활성화**: Android `MainActivity.kt`의 `onSaved`와 iOS `ContentView.swift`의 `saveAndFinish`에서 `enableRule`을 호출해, 사용자가 새 실행 횟수·시간표·일일 한도 규칙을 저장한 직후 별도로 스위치를 켜지 않아 차단이 빠지는 혼선을 없앤다.
+4. **신규 규칙 저장 시 자동 활성화 및 Cooldown 비우회**: Android `MainActivity.kt`의 `onSaved`와 iOS `ContentView.swift`의 `saveAndFinish`에서 새 규칙을 자동 활성화(`enableRule` / `onRuleSaved`)하되, 활성 실딩 중인 45초 대기(`.cooldown`) 규칙을 편집·저장할 때는 즉시 적용하지 않고 45초 해제 확인 시트를 거친다. Android `CooldownReleaseDialog`의 `LaunchedEffect`는 `activeRuleSessions`뿐 아니라 `FocusController.isOpenLimitRuleLocked`를 함께 확인해 잠긴 `OPEN_LIMIT + COOLDOWN` 규칙에서 다이얼로그가 1프레임 만에 닫히지 않게 한다.
+5. **iOS 카테고리 실드 액션 패스 처리**: `ShieldActionExtension.swift`의 `handle(action:for category: ActivityCategoryToken)`도 개별 앱 핸들러와 동일하게 `OpenCountLedger`로 패스를 차감하고 `applicationCategories = .specific(categories, except:)` 예외를 반영한다.
 
 ### 2.7 빠른 집중(Quick Focus) 셋팅 UI 제거 고정 (`BPR-NO-QUICK-FOCUS-SETUP`)
 

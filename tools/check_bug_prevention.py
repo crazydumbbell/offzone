@@ -926,6 +926,10 @@ def check_invariants() -> List[InvariantResult]:
             and_blocking_match_body,
         )
     )
+    and_sync_cooldown_open_guard = bool(
+        re.search(r"isCooldownTargetActive[\s\S]{0,400}isOpenLimitRuleLocked", and_main_txt)
+        or re.search(r"LaunchedEffect\([\s\S]{0,600}cooldownTargetRuleId[\s\S]{0,500}isOpenLimitRuleLocked", and_main_txt)
+    )
     and_sync_ok = (
         and_sync_no_own_overlay
         and and_sync_own_fg_fn
@@ -936,6 +940,7 @@ def check_invariants() -> List[InvariantResult]:
         and and_sync_main_fg
         and and_sync_main_auto_enable
         and and_sync_fc_fallback
+        and and_sync_cooldown_open_guard
     )
 
     ios_monitor_txt = read(ios_monitor)
@@ -956,6 +961,13 @@ def check_invariants() -> List[InvariantResult]:
     ios_sync_ui_revision = "openCountRevision" in ios_ui_combo
     ios_save_finish_body = extract_brace_block(ios_content_txt, r"func saveAndFinish\s*\(") or ""
     ios_sync_auto_enable = bool(ios_save_finish_body) and bool(re.search(r"\benableRule\b", ios_save_finish_body))
+    ios_cat_action_body = extract_brace_block(ios_sa_txt, r"override func handle\s*\([\s\S]{0,120}for category\s*:\s*ActivityCategoryToken") or ""
+    ios_sync_cat_shield_action = bool(ios_cat_action_body) and bool(
+        re.search(r"OpenCountLedger\.(?:consumeOpenPass|status)|handleOpenCount", ios_cat_action_body)
+    )
+    ios_sync_save_cooldown_guard = bool(ios_save_finish_body) and bool(
+        re.search(r"requiresCooldownForActiveShielding|pendingReleaseAction\s*=\s*\.applyChanges|effectiveLockMode\s*==\s*\.cooldown", ios_save_finish_body)
+    )
     ios_sync_ok = (
         ios_sync_native_tokens
         and ios_sync_da_event
@@ -964,18 +976,21 @@ def check_invariants() -> List[InvariantResult]:
         and ios_sync_ui_reapply
         and ios_sync_ui_revision
         and ios_sync_auto_enable
+        and ios_sync_cat_shield_action
+        and ios_sync_save_cooldown_guard
     )
     results.append(InvariantResult(
         "BPR-OPEN-COUNT-SYNC",
-        "Per-App 24h Open-Count sync & immediate relock must exclude ownPackageName from Android transient overlays, handle windows/screen-off/foreground exits & ledger fallback, wire iOS native token sets/DeviceActivityEvent threshold/reapplyActivePassesOnAppForeground/openCountRevision, and auto-enable newly saved rules",
+        "Per-App 24h Open-Count sync & immediate relock must exclude ownPackageName from Android transient overlays, handle windows/screen-off/foreground exits & ledger fallback, wire iOS native token sets/category ShieldAction/DeviceActivityEvent threshold/reapplyActivePassesOnAppForeground/openCountRevision, guard Cooldown on save/dialog, and auto-enable newly saved rules",
         "iOS/Android",
         and_sync_ok and ios_sync_ok,
         f"Android(noOwnOverlay={and_sync_no_own_overlay}, ownFgFn={and_sync_own_fg_fn}, screenOffFn={and_sync_screen_off_fn}, "
         f"xmlWin={and_sync_xml_win}, fasWin={and_sync_fas_win}, fasScreenOff={and_sync_fas_screen_off}, "
-        f"mainFg={and_sync_main_fg}, mainAutoEnable={and_sync_main_auto_enable}, fcFallback={and_sync_fc_fallback}); "
+        f"mainFg={and_sync_main_fg}, mainAutoEnable={and_sync_main_auto_enable}, fcFallback={and_sync_fc_fallback}, "
+        f"cooldownGuard={and_sync_cooldown_open_guard}); "
         f"iOS(nativeTokens={ios_sync_native_tokens}, daEvent={ios_sync_da_event}, reapplyFgFn={ios_sync_reapply_fg_fn}, "
         f"monitorThreshold={ios_sync_monitor_threshold}, uiReapply={ios_sync_ui_reapply}, revision={ios_sync_ui_revision}, "
-        f"saveAutoEnable={ios_sync_auto_enable})",
+        f"saveAutoEnable={ios_sync_auto_enable}, catShieldAction={ios_sync_cat_shield_action}, saveCooldownGuard={ios_sync_save_cooldown_guard})",
         ["P3", "P4"],
     ))
 

@@ -26,8 +26,8 @@ android {
         applicationId = "com.exchip.roomdns"
         minSdk = 26
         targetSdk = 36
-        versionCode = 17
-        versionName = "3.1.0"
+        versionCode = 18
+        versionName = "3.1.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         val firebaseApiKey = providers.gradleProperty("FIREBASE_API_KEY").orElse("").get()
         val firebaseProjectId = providers.gradleProperty("FIREBASE_PROJECT_ID").orElse("roomdns-exchip").get()
