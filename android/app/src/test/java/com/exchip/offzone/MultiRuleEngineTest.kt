@@ -747,4 +747,107 @@ class MultiRuleEngineTest {
         assertNull(FocusController.resolveOpenCountLockMatch(ig, lockedSnap, openRule, nowWall, null, true, true, emptySet()))
         assertNull(FocusController.resolveOpenCountLockMatch(ig, lockedSnap, openRule, nowWall, null, true, false, setOf(ig)))
     }
+
+    @Test fun heroLockedIncludesLockedOpenLimitDeepLockOnly() {
+        val ig = "com.instagram.android"
+        val deepOpenRule = FocusRule(
+            id = "open-deep",
+            name = "Deep Open",
+            packages = setOf(ig),
+            startMinutes = 0,
+            endMinutes = 1439,
+            latitude = 0.0,
+            longitude = 0.0,
+            anywhere = true,
+            lockMode = FocusLockMode.DEEP_LOCK,
+            kind = RuleKind.OPEN_LIMIT,
+            dailyOpenLimit = 3,
+        )
+        val cooldownOpenRule = deepOpenRule.copy(id = "open-cd", lockMode = FocusLockMode.COOLDOWN)
+        val lockedSnap = mapOf(ig to OpenCountSnapshot(used = 3, limit = 3, nextResetAtWallMs = 2_000_000L, locked = true))
+        val unlockedSnap = mapOf(ig to OpenCountSnapshot(used = 2, limit = 3, nextResetAtWallMs = 2_000_000L, locked = false))
+
+        assertTrue(
+            FocusController.isHeroLocked(
+                FocusState(
+                    connected = true,
+                    enabledRules = listOf(deepOpenRule),
+                    openCountSnapshots = mapOf(deepOpenRule.id to lockedSnap),
+                ),
+                storageError = false,
+            ),
+        )
+        assertFalse(
+            FocusController.isHeroLocked(
+                FocusState(
+                    connected = true,
+                    enabledRules = listOf(deepOpenRule),
+                    openCountSnapshots = mapOf(deepOpenRule.id to lockedSnap),
+                ),
+                storageError = true,
+            ),
+        )
+        assertFalse(
+            FocusController.isHeroLocked(
+                FocusState(
+                    connected = true,
+                    enabledRules = listOf(deepOpenRule),
+                    openCountSnapshots = mapOf(deepOpenRule.id to unlockedSnap),
+                ),
+                storageError = false,
+            ),
+        )
+        assertFalse(
+            FocusController.isHeroLocked(
+                FocusState(
+                    connected = true,
+                    enabledRules = listOf(cooldownOpenRule),
+                    openCountSnapshots = mapOf(cooldownOpenRule.id to lockedSnap),
+                ),
+                storageError = false,
+            ),
+        )
+    }
+
+    @Test fun foregroundUnlockPolicyAndOwnAppForegroundCallbackWorkDeterministically() {
+        val ig = "com.instagram.android"
+        val own = "com.exchip.offzone"
+        val userPresent = android.content.Intent.ACTION_USER_PRESENT
+        val screenOn = android.content.Intent.ACTION_SCREEN_ON
+        val screenOff = android.content.Intent.ACTION_SCREEN_OFF
+
+        // ACTION_USER_PRESENT evaluates immediately when unlocked and always schedules a 1-shot recheck.
+        assertTrue(ForegroundUnlockPolicy.shouldEvaluateImmediately(userPresent, unlockedAndInteractive = true))
+        assertTrue(ForegroundUnlockPolicy.shouldScheduleDelayedUnlockCheck(userPresent, unlockedAndInteractive = true))
+        assertFalse(ForegroundUnlockPolicy.shouldEvaluateImmediately(userPresent, unlockedAndInteractive = false))
+        assertTrue(ForegroundUnlockPolicy.shouldScheduleDelayedUnlockCheck(userPresent, unlockedAndInteractive = false))
+
+        // ACTION_SCREEN_ON never evaluates on keyguard; evaluates only if already unlocked (no lock screen).
+        assertFalse(ForegroundUnlockPolicy.shouldEvaluateImmediately(screenOn, unlockedAndInteractive = false))
+        assertFalse(ForegroundUnlockPolicy.shouldScheduleDelayedUnlockCheck(screenOn, unlockedAndInteractive = false))
+        assertTrue(ForegroundUnlockPolicy.shouldEvaluateImmediately(screenOn, unlockedAndInteractive = true))
+        assertTrue(ForegroundUnlockPolicy.shouldScheduleDelayedUnlockCheck(screenOn, unlockedAndInteractive = true))
+
+        // ACTION_SCREEN_OFF never evaluates foreground.
+        assertFalse(ForegroundUnlockPolicy.shouldEvaluateImmediately(screenOff, unlockedAndInteractive = false))
+        assertFalse(ForegroundUnlockPolicy.shouldScheduleDelayedUnlockCheck(screenOff, unlockedAndInteractive = false))
+
+        // Static foreground package on unlock dispatches when foreground was cleared or points to own/other app.
+        assertTrue(ForegroundUnlockPolicy.shouldDispatchResolvedForeground(true, ig, null))
+        assertTrue(ForegroundUnlockPolicy.shouldDispatchResolvedForeground(true, ig, own))
+        assertFalse(ForegroundUnlockPolicy.shouldDispatchResolvedForeground(true, ig, ig))
+        assertFalse(ForegroundUnlockPolicy.shouldDispatchResolvedForeground(false, ig, null))
+        assertFalse(ForegroundUnlockPolicy.shouldDispatchResolvedForeground(true, null, null))
+
+        // FocusController.onOwnAppForegrounded notifies registered callback so service foreground stays synced.
+        val originalCallback = FocusController.onOwnAppForeground
+        var callbackCount = 0
+        try {
+            FocusController.onOwnAppForeground = { callbackCount++ }
+            FocusController.onOwnAppForegrounded(nowElapsed = 100L)
+            assertEquals(1, callbackCount)
+        } finally {
+            FocusController.onOwnAppForeground = originalCallback
+        }
+    }
 }

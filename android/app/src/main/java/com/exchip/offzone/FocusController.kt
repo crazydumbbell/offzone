@@ -74,6 +74,7 @@ object FocusController {
     var generation = 0L
         private set
     var onChange: (() -> Unit)? = null
+    var onOwnAppForeground: (() -> Unit)? = null
     private var cancelCheck: (() -> Unit)? = null
 
     private var quickFocusSession: FocusSession? = null
@@ -152,7 +153,12 @@ object FocusController {
         val interval = current.intervalState
         if (interval != null) return interval.isBlocking && interval.lockMode == FocusLockMode.DEEP_LOCK
         if (current.quickSession) return current.session?.lockMode == FocusLockMode.DEEP_LOCK
-        return current.activeRuleSessions.values.any { it.lockMode == FocusLockMode.DEEP_LOCK }
+        if (current.activeRuleSessions.values.any { it.lockMode == FocusLockMode.DEEP_LOCK }) return true
+        return current.enabledRules.any { rule ->
+            rule.kind == RuleKind.OPEN_LIMIT &&
+                rule.lockMode == FocusLockMode.DEEP_LOCK &&
+                current.openCountSnapshots[rule.id]?.values?.any { it.locked } == true
+        }
     }
 
     internal fun computePlanDowngrade(enabledRules: List<FocusRule>): Pair<List<FocusRule>, List<FocusRule>> {
@@ -700,13 +706,18 @@ object FocusController {
             SystemClock.elapsedRealtime(),
         )
         onChange = null
+        onOwnAppForeground = null
     }
 
     fun onOwnAppForegrounded(
         nowElapsed: Long = SystemClock.elapsedRealtime(),
         wallNow: ZonedDateTime = ZonedDateTime.now(),
     ) {
-        val ctx = context ?: return
+        val ctx = context
+        if (ctx == null) {
+            onOwnAppForeground?.invoke()
+            return
+        }
         val nowWallMs = wallNow.toInstant().toEpochMilli()
         OpenCountTracker.onOwnAppForegrounded(ctx, nowWallMs)
         activeOpenLimitBlocks.clear()
@@ -719,6 +730,7 @@ object FocusController {
             ),
             nowElapsed,
         )
+        onOwnAppForeground?.invoke()
     }
 
     fun onScreenOff(
@@ -781,15 +793,20 @@ object FocusController {
         suppressedAutoStartOccurrences.remove(id)
         suppressedDailyLimitDay.remove(id)
         suppressedOpenLimitUntil.keys.removeAll { it.first == id }
+        val wallNow = ZonedDateTime.now()
+        val nowElapsed = SystemClock.elapsedRealtime()
+        val openSnapshots = context?.let { computeOpenCountSnapshots(it, updated, wallNow) } ?: emptyMap()
         mutableState.value = state.value.copy(
             enabledRules = updated,
             appliedRule = updated.firstOrNull(),
             ruleEnabled = updated.isNotEmpty(),
+            openCountSnapshots = openSnapshots,
+            openCountVersion = state.value.openCountVersion + 1L,
             pausedByPlanLimitIds = pausedByPlanLimitIds.toSet(),
             message = R.string.engine_rule_ready,
         )
         lastUsagePollElapsed = Long.MIN_VALUE
-        reconcileRulesAndIntervals(SystemClock.elapsedRealtime(), ZonedDateTime.now())
+        reconcileRulesAndIntervals(nowElapsed, wallNow)
         onChange?.invoke()
         return true
     }
@@ -861,11 +878,16 @@ object FocusController {
         suppressedOpenLimitUntil.keys.removeAll { it.first == id }
         activeOpenLimitBlocks.entries.removeAll { it.value.match.ruleId == id }
         val wasPlaceTarget = activePlaceRuleId == id
+        val wallNow = ZonedDateTime.now()
+        val nowElapsed = SystemClock.elapsedRealtime()
+        val openSnapshots = context?.let { computeOpenCountSnapshots(it, updated, wallNow) } ?: emptyMap()
         var nextState = current.copy(
             enabledRules = updated,
             appliedRule = updated.firstOrNull(),
             ruleEnabled = updated.isNotEmpty(),
             activeRuleSessions = nextRuleSessions,
+            openCountSnapshots = openSnapshots,
+            openCountVersion = current.openCountVersion + 1L,
             timeOnlySession = nextRuleSessions.keys.any { rid ->
                 updated.firstOrNull { it.id == rid }?.let { it.kind == RuleKind.SCHEDULE && it.anywhere } == true
             },
@@ -886,10 +908,10 @@ object FocusController {
                 timeOnlySession = false,
             )
         }
-        mutableState.value = projectSessionState(nextState, SystemClock.elapsedRealtime())
-        persistCurrentSessions()
+        mutableState.value = projectSessionState(nextState, nowElapsed)
+        persistCurrentSessions(nowElapsed, wallNow.toInstant().toEpochMilli())
         lastUsagePollElapsed = Long.MIN_VALUE
-        reconcileRulesAndIntervals(SystemClock.elapsedRealtime(), ZonedDateTime.now())
+        reconcileRulesAndIntervals(nowElapsed, wallNow)
         onChange?.invoke()
         return true
     }
@@ -1349,6 +1371,7 @@ object FocusController {
 
         // Allow restoring non-Deep-Lock OPEN_LIMIT rules alongside any other flexible sessions.
         val ctx = context
+        var openLimitRestored = false
         if (ctx != null) {
             val effectiveNow = OpenCountTracker.effectiveNowMs(ctx, wallNow.toInstant().toEpochMilli())
             val protected = AppSelection.protectedPackages(ctx)
@@ -1362,6 +1385,7 @@ object FocusController {
                         suppressedOpenLimitUntil[rule.id to pkg] = snap.nextResetAtWallMs ?: (effectiveNow + OpenCountTracker.WINDOW_MS)
                         activeOpenLimitBlocks.remove(pkg)
                         changed = true
+                        openLimitRestored = true
                     }
                 }
             }
@@ -1373,7 +1397,7 @@ object FocusController {
             activePlaceRuleId = null
             activePlaceSnapshot = null
             restoredPlaceNeedsReconnect = false
-            context?.stopService(Intent(context, PlaceMonitor::class.java))
+            ctx?.stopService(Intent(ctx, PlaceMonitor::class.java))
         }
         val deepLockRemains = hasActiveDeepLockRemaining(
             quick = quickFocusSession,
@@ -1385,6 +1409,7 @@ object FocusController {
         val nextState = current.copy(
             intervalState = nextInterval,
             activeRuleSessions = nextRuleSessions,
+            openCountVersion = if (openLimitRestored) current.openCountVersion + 1L else current.openCountVersion,
             quickSession = quickFocusSession != null,
             placeSession = if (placeStopped) false else current.placeSession,
             monitoringPlace = if (placeStopped) false else current.monitoringPlace,
@@ -1436,6 +1461,7 @@ object FocusController {
             mutableState.value = projectSessionState(
                 current.copy(
                     openCountSnapshots = computeOpenCountSnapshots(ctx, current.enabledRules, wallNow),
+                    openCountVersion = current.openCountVersion + 1L,
                     message = if (deepLockRemains) R.string.access_partially_restored else R.string.access_restored,
                 ),
                 nowElapsed,

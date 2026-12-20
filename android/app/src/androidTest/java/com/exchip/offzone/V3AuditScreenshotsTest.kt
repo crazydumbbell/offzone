@@ -61,7 +61,7 @@ class V3AuditScreenshotsTest {
             device.waitForIdle(2_000)
             SystemClock.sleep(600)
         }
-        fun seedV4OpenLimitRule() {
+        fun seedV4OpenLimitRule(chromeOpens: Int = 1, youtubeOpens: Int = 0) {
             val installed = AppSelection.load(context)
             val chrome = installed.firstOrNull { it.packageName == "com.android.chrome" }?.packageName ?: "com.android.chrome"
             val youtube = installed.firstOrNull { it.packageName == "com.google.android.youtube" }?.packageName ?: "com.google.android.youtube"
@@ -106,27 +106,42 @@ class V3AuditScreenshotsTest {
                 assertTrue(FocusController.ruleStore.save(schedRule))
                 assertTrue(FocusController.enableRule(openRule.id))
                 val now = ZonedDateTime.now()
-                FocusController.onForegroundPackage(chrome, emptySet(), SystemClock.elapsedRealtime(), now)
-                FocusController.onOwnAppForegrounded(SystemClock.elapsedRealtime(), now.plusSeconds(1))
+                var step = 0L
+                repeat(chromeOpens) {
+                    val t = now.plusSeconds(step * 2L)
+                    FocusController.onForegroundPackage(chrome, emptySet(), SystemClock.elapsedRealtime() + step * 100L, t)
+                    FocusController.onOwnAppForegrounded(SystemClock.elapsedRealtime() + step * 100L + 50L, t.plusSeconds(1))
+                    step++
+                }
+                repeat(youtubeOpens) {
+                    val t = now.plusSeconds(step * 2L)
+                    FocusController.onForegroundPackage(youtube, emptySet(), SystemClock.elapsedRealtime() + step * 100L, t)
+                    FocusController.onOwnAppForegrounded(SystemClock.elapsedRealtime() + step * 100L + 50L, t.plusSeconds(1))
+                    step++
+                }
             }
         }
         try {
             if (targetMode == "v4") {
-                // 1. Focus tab light mode with active Open Count rule card (1/3) and zero Quick Focus UI
+                // 1. Focus tab light mode with active Open Count rule card (1/3 Ready) and zero Quick Focus UI
                 device.executeShellCommand("cmd uimode night no")
-                seedV4OpenLimitRule()
+                seedV4OpenLimitRule(chromeOpens = 1, youtubeOpens = 0)
                 launch(Intent(context, MainActivity::class.java).putExtra(ProAccessGate.EXTRA_DEBUG_PRO, true))
+                awaitText(context.getString(R.string.home_ready))
                 awaitText(context.getString(R.string.focus_armed_rules_title))
                 saveShot("and_01_focus_clean_light.png")
 
-                // 2. Focus tab dark mode (Night Sanctuary)
+                // 2. Focus tab dark mode (Night Sanctuary) with locked 3/3 OPEN_LIMIT Hero card
                 device.executeShellCommand("cmd uimode night yes")
+                seedV4OpenLimitRule(chromeOpens = 3, youtubeOpens = 1)
                 launch(Intent(context, MainActivity::class.java).putExtra(ProAccessGate.EXTRA_DEBUG_PRO, true))
+                awaitText(context.getString(R.string.home_in_focus))
                 awaitText(context.getString(R.string.focus_armed_rules_title))
                 saveShot("and_02_focus_clean_dark.png")
                 device.executeShellCommand("cmd uimode night no")
 
                 // 3. Rules tab showing real-time open counts
+                seedV4OpenLimitRule(chromeOpens = 1, youtubeOpens = 0)
                 launch(Intent(context, MainActivity::class.java).putExtra(ProAccessGate.EXTRA_DEBUG_PRO, true))
                 awaitText(context.getString(R.string.tab_rules))
                 device.findObject(By.text(context.getString(R.string.tab_rules)))!!.click()
