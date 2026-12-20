@@ -40,7 +40,7 @@
     <string name="onboarding_continue">계속</string>
     <string name="nook_description">집중을 함께하는 누크 고양이</string>
     <string name="onboarding_chip_deep_lock">완전 잠금</string>
-    <string name="onboarding_chip_no_vpn">무VPN · 뽀모도로</string>
+    <string name="onboarding_chip_no_vpn">VPN 없음 · 횟수 제한</string>
     <string name="onboarding_chip_free_trial">14일 무료 · 무카드</string>
     <string name="nook_tap_hint">누크를 탭해 인사하기</string>
 </resources>

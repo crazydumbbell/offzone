@@ -7,9 +7,12 @@ import java.time.DayOfWeek
 class OpenCountTrackerTest {
     private val ig = "com.instagram.android"
     private val yt = "com.google.android.youtube"
+    private val chrome = "com.android.chrome"
     private val launcher = "com.google.android.apps.nexuslauncher"
+    private val ownPkg = "com.exchip.offzone"
     private val ime = "com.google.android.inputmethod.latin"
     private val baseWall = 1_750_000_000_000L
+    private val launchers = setOf(launcher)
 
     private fun openRule(
         id: String = "open-1",
@@ -121,17 +124,19 @@ class OpenCountTrackerTest {
         assertEquals(5, ytBlocked.limit)
     }
 
-    @Test fun transientOverlaysAndThreeSecondDebouncePreventDoubleCounting() {
+    @Test fun transientOverlaysAndNonLauncherDebouncePreventDoubleCounting() {
         val store = OpenCountEngine.InMemoryBackingStore()
-        val engine = OpenCountEngine(store)
+        val engine = OpenCountEngine(store, ownPackageName = ownPkg)
         val rules = listOf(openRule(perApp = mapOf(ig to 3)))
         val day = DayOfWeek.WEDNESDAY
         val imeSet = setOf(ime)
 
-        // Enter IG (count = 1)
-        assertEquals(1, engine.evaluateForeground(ig, rules, baseWall, day, imePackages = imeSet).used)
+        assertFalse("Own package must NOT be treated as a transient overlay", engine.isTransientOverlay(ownPkg, imeSet))
 
-        // Pull down notification shade, open keyboard, system dialog, permission controller, Offzone itself
+        // Enter IG (count = 1)
+        assertEquals(1, engine.evaluateForeground(ig, rules, baseWall, day, imePackages = imeSet, homeLauncherPackages = launchers).used)
+
+        // Pull down notification shade, open keyboard, system dialog, permission controller
         val transients = listOf(
             "com.android.systemui",
             ime,
@@ -139,29 +144,109 @@ class OpenCountTrackerTest {
             "com.google.android.permissioncontroller",
             "android",
             "com.android.intentresolver",
-            "com.exchip.offzone",
         )
         transients.forEachIndexed { idx, pkg ->
-            val res = engine.evaluateForeground(pkg, rules, baseWall + (idx + 1) * 5_000L, day, imePackages = imeSet)
+            assertTrue("Expected $pkg to be transient overlay", engine.isTransientOverlay(pkg, imeSet))
+            val res = engine.evaluateForeground(pkg, rules, baseWall + (idx + 1) * 5_000L, day, imePackages = imeSet, homeLauncherPackages = launchers)
             assertEquals(OpenEntryDecisionKind.UNTRACKED, res.kind)
-            val back = engine.evaluateForeground(ig, rules, baseWall + (idx + 1) * 5_000L + 1_000L, day, imePackages = imeSet)
+            val back = engine.evaluateForeground(ig, rules, baseWall + (idx + 1) * 5_000L + 1_000L, day, imePackages = imeSet, homeLauncherPackages = launchers)
             assertEquals(OpenEntryDecisionKind.ALLOWED, back.kind)
             assertEquals("Overlay $pkg must not increment open count", 1, back.used)
         }
 
-        // Bounce to launcher and return within 3_000ms -> still count = 1.
+        // Bounce to a non-launcher, non-own app (e.g., Chrome) and return within 3_000ms -> still count = 1.
         val exit1 = baseWall + 100_000L
-        engine.evaluateForeground(launcher, rules, exit1, day, imePackages = imeSet)
-        val quickReturn = engine.evaluateForeground(ig, rules, exit1 + OpenCountTracker.EXIT_DEBOUNCE_MS, day, imePackages = imeSet)
+        engine.evaluateForeground(chrome, rules, exit1, day, imePackages = imeSet, homeLauncherPackages = launchers)
+        val quickReturn = engine.evaluateForeground(ig, rules, exit1 + OpenCountTracker.EXIT_DEBOUNCE_MS, day, imePackages = imeSet, homeLauncherPackages = launchers)
         assertEquals(OpenEntryDecisionKind.ALLOWED, quickReturn.kind)
         assertEquals(1, quickReturn.used)
 
-        // Leave to launcher and return after 3_001ms -> counts as open #2.
+        // Leave to Chrome and return after 3_001ms -> counts as open #2.
         val exit2 = baseWall + 200_000L
-        engine.evaluateForeground(launcher, rules, exit2, day, imePackages = imeSet)
-        val realReopen = engine.evaluateForeground(ig, rules, exit2 + OpenCountTracker.EXIT_DEBOUNCE_MS + 1L, day, imePackages = imeSet)
+        engine.evaluateForeground(chrome, rules, exit2, day, imePackages = imeSet, homeLauncherPackages = launchers)
+        val realReopen = engine.evaluateForeground(ig, rules, exit2 + OpenCountTracker.EXIT_DEBOUNCE_MS + 1L, day, imePackages = imeSet, homeLauncherPackages = launchers)
         assertEquals(OpenEntryDecisionKind.ALLOWED, realReopen.kind)
         assertEquals(2, realReopen.used)
+    }
+
+    @Test fun switchingBetweenInstagramAndOffzoneCountsEveryVisitAndBlocksAtLimit() {
+        val store = OpenCountEngine.InMemoryBackingStore()
+        val engine = OpenCountEngine(store, ownPackageName = ownPkg)
+        val rules = listOf(openRule(perApp = mapOf(ig to 3)))
+        val day = DayOfWeek.FRIDAY
+
+        // Open 1: IG -> Offzone (via foreground event) within 500ms -> IG
+        val d1 = engine.evaluateForeground(ig, rules, baseWall, day, homeLauncherPackages = launchers)
+        assertEquals(OpenEntryDecisionKind.ALLOWED, d1.kind)
+        assertEquals(1, d1.used)
+        assertEquals(ig, engine.currentActivePackage())
+
+        val off1 = engine.evaluateForeground(ownPkg, rules, baseWall + 200L, day, homeLauncherPackages = launchers)
+        assertEquals(OpenEntryDecisionKind.UNTRACKED, off1.kind)
+        assertNull(engine.currentActivePackage())
+
+        // Open 2 (just 500ms after Offzone): must count as 2/3, never debounced!
+        val d2 = engine.evaluateForeground(ig, rules, baseWall + 500L, day, homeLauncherPackages = launchers)
+        assertEquals(OpenEntryDecisionKind.ALLOWED, d2.kind)
+        assertEquals(2, d2.used)
+
+        // Return to Offzone via onOwnAppForegrounded() API (MainActivity.onResume)
+        engine.onOwnAppForegrounded(baseWall + 800L)
+        assertNull(engine.currentActivePackage())
+
+        // Open 3 (400ms later): must count as 3/3!
+        val d3 = engine.evaluateForeground(ig, rules, baseWall + 1_200L, day, homeLauncherPackages = launchers)
+        assertEquals(OpenEntryDecisionKind.ALLOWED, d3.kind)
+        assertEquals(3, d3.used)
+        assertTrue(engine.snapshot(ig, 3, baseWall + 1_200L).locked)
+
+        // Return to Offzone -> Open 4 -> BLOCKED immediately!
+        engine.onOwnAppForegrounded(baseWall + 1_500L)
+        val d4 = engine.evaluateForeground(ig, rules, baseWall + 1_800L, day, homeLauncherPackages = launchers)
+        assertEquals(OpenEntryDecisionKind.BLOCKED, d4.kind)
+        assertEquals(3, d4.used)
+        assertEquals(3, d4.limit)
+        assertNull(engine.currentActivePackage())
+    }
+
+    @Test fun homeLauncherAndScreenOffCommitExitInZeroMillisEvenUnderThreeSeconds() {
+        val store = OpenCountEngine.InMemoryBackingStore()
+        val engine = OpenCountEngine(store, ownPackageName = ownPkg)
+        val rules = listOf(openRule(perApp = mapOf(ig to 3)))
+        val day = DayOfWeek.SATURDAY
+
+        // Open 1: IG -> Home Launcher -> IG all within 500ms -> Open 2!
+        assertEquals(1, engine.evaluateForeground(ig, rules, baseWall, day, homeLauncherPackages = launchers).used)
+        assertEquals(
+            OpenEntryDecisionKind.UNTRACKED,
+            engine.evaluateForeground(launcher, rules, baseWall + 250L, day, homeLauncherPackages = launchers).kind,
+        )
+        assertNull(engine.currentActivePackage())
+
+        val d2 = engine.evaluateForeground(ig, rules, baseWall + 500L, day, homeLauncherPackages = launchers)
+        assertEquals(OpenEntryDecisionKind.ALLOWED, d2.kind)
+        assertEquals(2, d2.used)
+
+        // Screen off -> immediate exit -> re-enter IG 500ms later -> Open 3!
+        engine.onScreenOff(baseWall + 750L)
+        assertNull(engine.currentActivePackage())
+        val d3 = engine.evaluateForeground(ig, rules, baseWall + 1_000L, day, homeLauncherPackages = launchers)
+        assertEquals(OpenEntryDecisionKind.ALLOWED, d3.kind)
+        assertEquals(3, d3.used)
+
+        // Home launcher -> IG 400ms later -> BLOCKED!
+        engine.evaluateForeground(launcher, rules, baseWall + 1_200L, day, homeLauncherPackages = launchers)
+        val d4 = engine.evaluateForeground(ig, rules, baseWall + 1_400L, day, homeLauncherPackages = launchers)
+        assertEquals(OpenEntryDecisionKind.BLOCKED, d4.kind)
+        assertEquals(3, d4.used)
+        assertEquals(3, d4.limit)
+
+        // Screen off while blocked still keeps it blocked on next evaluation (and activePackage stays null).
+        engine.onScreenOff(baseWall + 2_000L)
+        assertNull(engine.currentActivePackage())
+        val snap = engine.snapshot(ig, 3, baseWall + 2_100L)
+        assertTrue(snap.locked)
+        assertEquals(OpenEntryDecisionKind.BLOCKED, engine.evaluateForeground(ig, rules, baseWall + 2_100L, day, homeLauncherPackages = launchers).kind)
     }
 
     @Test fun clockRollbackDefensePersistenceRestartAndRetryWork() {

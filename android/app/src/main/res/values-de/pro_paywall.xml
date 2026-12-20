@@ -5,7 +5,7 @@
     <string name="pro_headline_personal">Behalte deine Zeit für das Wichtige.</string>
     <string name="pro_benefit_plan">Deep Lock über Erzwingen-Stopp &amp; Neustart</string>
     <string name="pro_benefit_journal">Bis zu 10 Regeln gleichzeitig, Tageslimits &amp; 150-m-Zone</string>
-    <string name="pro_benefit_review">15–90 Min. Fokus &amp; Pomodoro für iOS &amp; Android</string>
+    <string name="pro_benefit_review">24-Std.-Öffnungslimits pro App, 45-Sek.-Pause &amp; Journal (iOS &amp; Android)</string>
     <string name="pro_tomorrow">Morgen</string>
     <plurals name="pro_days">
         <item quantity="one">%d Tag</item>

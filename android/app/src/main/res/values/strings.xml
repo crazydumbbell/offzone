@@ -115,9 +115,8 @@
     <string name="a11y_off_deep_lock_title">Accessibility is turned off — re-enable Offzone to restore Deep Lock protection.</string>
     <string name="a11y_off_open_settings">Open settings</string>
     <string name="rule_paused_plan_limit">Paused on free basics · Pro required</string>
-    <string name="setup_start_25m_now">Start 25 min focus now</string>
     <string name="setup_create_rule">Create a schedule rule</string>
-    <string name="pro_free_basics_row">1 Flexible rule · 25 min timer · Always free</string>
+    <string name="pro_free_basics_row">1 Flexible rule · 7-day summary · Always free</string>
     <string name="pro_lifetime_ratio">3× annual, pay once</string>
     <string name="account_check_failed_title">Signed in, couldn\'t verify Pro</string>
     <string name="account_retry_pro_check">Retry</string>

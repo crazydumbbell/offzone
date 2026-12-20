@@ -40,7 +40,7 @@
     <string name="onboarding_continue">Continuer</string>
     <string name="nook_description">Nook Cat, votre compagnon de concentration</string>
     <string name="onboarding_chip_deep_lock">Deep Lock</string>
-    <string name="onboarding_chip_no_vpn">Sans VPN · Pomodoro</string>
+    <string name="onboarding_chip_no_vpn">Sans VPN · Limite d\'ouvertures</string>
     <string name="onboarding_chip_free_trial">14 j gratuits · Sans carte</string>
     <string name="nook_tap_hint">Touchez Nook pour dire bonjour</string>
 </resources>

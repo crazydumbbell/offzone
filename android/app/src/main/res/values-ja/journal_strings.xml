@@ -41,7 +41,7 @@
     <string name="onboarding_continue">続ける</string>
     <string name="nook_description">あなたの集中パートナー、ヌーク猫</string>
     <string name="onboarding_chip_deep_lock">ディープロック</string>
-    <string name="onboarding_chip_no_vpn">VPN不要・ポモドーロ</string>
+    <string name="onboarding_chip_no_vpn">VPN不要 · 回数制限</string>
     <string name="onboarding_chip_free_trial">14日間無料・カード不要</string>
     <string name="nook_tap_hint">Nookをタップしてあいさつ</string>
 </resources>

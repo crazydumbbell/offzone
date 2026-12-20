@@ -5,6 +5,8 @@ import android.content.Intent
 import android.content.SharedPreferences
 import android.os.Build
 import android.os.SystemClock
+import androidx.activity.compose.setContent
+import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
@@ -16,8 +18,9 @@ import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
+import java.time.ZonedDateTime
 
-/** Runs only with -e v3Screenshots true to capture the 6 visual audit screenshots. */
+/** Runs only with -e v3Screenshots true to capture visual audit screenshots. */
 @RunWith(AndroidJUnit4::class)
 class V3AuditScreenshotsTest {
     @Test fun captureSixAuditScreens() {
@@ -30,11 +33,14 @@ class V3AuditScreenshotsTest {
         val onboarding = context.getSharedPreferences("onboarding", Context.MODE_PRIVATE)
         val rules = context.getSharedPreferences("rules", Context.MODE_PRIVATE)
         val focus = AppSelection.preferences(context)
+        val openPrefs = context.getSharedPreferences(OpenCountTracker.PREFS_NAME, Context.MODE_PRIVATE)
         val starter = context.getSharedPreferences("starter_access", Context.MODE_PRIVATE)
         val originalOnboarding = onboarding.all.toMap()
         val originalRules = rules.all.toMap()
         val originalFocus = focus.all.toMap()
+        val originalOpen = openPrefs.all.toMap()
         val originalStarter = starter.all.toMap()
+        val originalProvider = FocusController.fullAccessProvider
         val targetMode = InstrumentationRegistry.getArguments().getString("mode") ?: "all"
 
         fun awaitText(text: String, timeout: Long = 10_000L) {
@@ -55,7 +61,125 @@ class V3AuditScreenshotsTest {
             device.waitForIdle(2_000)
             SystemClock.sleep(600)
         }
+        fun seedV4OpenLimitRule() {
+            val installed = AppSelection.load(context)
+            val chrome = installed.firstOrNull { it.packageName == "com.android.chrome" }?.packageName ?: "com.android.chrome"
+            val youtube = installed.firstOrNull { it.packageName == "com.google.android.youtube" }?.packageName ?: "com.google.android.youtube"
+            val openRule = FocusRule(
+                id = "v4-open-limit",
+                name = "Social Open Limit",
+                packages = setOf(chrome, youtube),
+                startMinutes = 0,
+                endMinutes = 1439,
+                latitude = 0.0,
+                longitude = 0.0,
+                days = RulePolicy.EVERY_DAY,
+                anywhere = true,
+                lockMode = FocusLockMode.DEEP_LOCK,
+                kind = RuleKind.OPEN_LIMIT,
+                dailyOpenLimit = 3,
+                perAppOpenLimits = mapOf(chrome to 3, youtube to 5),
+            )
+            val schedRule = FocusRule(
+                id = "v4-deep-work",
+                name = "Deep Work",
+                packages = setOf(chrome),
+                startMinutes = 9 * 60,
+                endMinutes = 12 * 60,
+                latitude = 0.0,
+                longitude = 0.0,
+                days = RulePolicy.WEEKDAYS,
+                anywhere = true,
+                lockMode = FocusLockMode.DEEP_LOCK,
+                kind = RuleKind.SCHEDULE,
+            )
+            instrumentation.runOnMainSync {
+                FocusController.initialize(context)
+                FocusController.fullAccessProvider = { true }
+                OpenCountTracker.resetForTest(context)
+                FocusController.stop()
+                FocusController.pauseRule()
+                rules.edit().clear().commit()
+                OnboardingProfile.complete(context)
+                FocusController.connect()
+                assertTrue(FocusController.ruleStore.save(openRule))
+                assertTrue(FocusController.ruleStore.save(schedRule))
+                assertTrue(FocusController.enableRule(openRule.id))
+                val now = ZonedDateTime.now()
+                FocusController.onForegroundPackage(chrome, emptySet(), SystemClock.elapsedRealtime(), now)
+                FocusController.onOwnAppForegrounded(SystemClock.elapsedRealtime(), now.plusSeconds(1))
+            }
+        }
         try {
+            if (targetMode == "v4") {
+                // 1. Focus tab light mode with active Open Count rule card (1/3) and zero Quick Focus UI
+                device.executeShellCommand("cmd uimode night no")
+                seedV4OpenLimitRule()
+                launch(Intent(context, MainActivity::class.java).putExtra(ProAccessGate.EXTRA_DEBUG_PRO, true))
+                awaitText(context.getString(R.string.focus_armed_rules_title))
+                saveShot("and_01_focus_clean_light.png")
+
+                // 2. Focus tab dark mode (Night Sanctuary)
+                device.executeShellCommand("cmd uimode night yes")
+                launch(Intent(context, MainActivity::class.java).putExtra(ProAccessGate.EXTRA_DEBUG_PRO, true))
+                awaitText(context.getString(R.string.focus_armed_rules_title))
+                saveShot("and_02_focus_clean_dark.png")
+                device.executeShellCommand("cmd uimode night no")
+
+                // 3. Rules tab showing real-time open counts
+                launch(Intent(context, MainActivity::class.java).putExtra(ProAccessGate.EXTRA_DEBUG_PRO, true))
+                awaitText(context.getString(R.string.tab_rules))
+                device.findObject(By.text(context.getString(R.string.tab_rules)))!!.click()
+                awaitText(context.getString(R.string.template_section_title))
+                saveShot("and_03_rules_open_count.png")
+
+                // 4. Open Count rule editor
+                val installed = AppSelection.load(context)
+                val chrome = installed.firstOrNull { it.packageName == "com.android.chrome" }?.packageName ?: "com.android.chrome"
+                val youtube = installed.firstOrNull { it.packageName == "com.google.android.youtube" }?.packageName ?: "com.google.android.youtube"
+                val editorRule = FocusRule(
+                    id = "v4-editor-shot",
+                    name = "Social Open Limit",
+                    packages = setOf(chrome, youtube),
+                    startMinutes = 0,
+                    endMinutes = 1439,
+                    latitude = 0.0,
+                    longitude = 0.0,
+                    days = RulePolicy.EVERY_DAY,
+                    anywhere = true,
+                    lockMode = FocusLockMode.DEEP_LOCK,
+                    kind = RuleKind.OPEN_LIMIT,
+                    dailyOpenLimit = 3,
+                    perAppOpenLimits = mapOf(chrome to 3, youtube to 5),
+                )
+                ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+                    scenario.onActivity { activity ->
+                        activity.setContent {
+                            OffzoneTheme {
+                                RuleEditorScreen(
+                                    rule = editorRule,
+                                    defaultStart = 9 * 60,
+                                    onBack = {},
+                                    onSaved = {},
+                                )
+                            }
+                        }
+                    }
+                    awaitText(context.getString(R.string.onboarding_continue))
+                    device.findObject(By.text(context.getString(R.string.onboarding_continue)))!!.click()
+                    awaitText(context.getString(R.string.editor_open_limit_title))
+                    saveShot("and_04_editor_open_count.png")
+                }
+
+                // 5. Paywall v3.1.1 (updated pro_benefit_review + pro_free_basics_row)
+                launch(
+                    Intent(context, MainActivity::class.java)
+                        .putExtra("offzone_preview_paywall", "expired")
+                        .putExtra(ProAccessGate.EXTRA_DEBUG_PRO, false),
+                )
+                awaitText(context.getString(R.string.pro_benefit_review))
+                saveShot("and_05_paywall_v311.png")
+            }
             if (targetMode == "welcome_en" || targetMode == "all") {
                 device.executeShellCommand("cmd uimode night no")
                 instrumentation.runOnMainSync {
@@ -157,10 +281,16 @@ class V3AuditScreenshotsTest {
             instrumentation.runOnMainSync {
                 ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED)
                     .toList().forEach { it.finish() }
+                FocusController.fullAccessProvider = originalProvider
+                OpenCountTracker.resetForTest(context)
+                FocusController.stop()
+                FocusController.pauseRule()
                 restorePrefs(onboarding, originalOnboarding)
                 restorePrefs(rules, originalRules)
                 restorePrefs(focus, originalFocus)
+                restorePrefs(openPrefs, originalOpen)
                 restorePrefs(starter, originalStarter)
+                OpenCountTracker.reload(context)
             }
         }
     }

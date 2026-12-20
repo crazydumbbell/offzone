@@ -115,9 +115,8 @@
     <string name="a11y_off_deep_lock_title">La accesibilidad está desactivada — reactiva Offzone para restaurar Deep Lock.</string>
     <string name="a11y_off_open_settings">Abrir ajustes</string>
     <string name="rule_paused_plan_limit">En pausa en básico gratis · Requiere Pro</string>
-    <string name="setup_start_25m_now">Iniciar 25 min de enfoque</string>
     <string name="setup_create_rule">Crear regla de horario</string>
-    <string name="pro_free_basics_row">1 regla Flexible · Temporizador 25 min · Siempre gratis</string>
+    <string name="pro_free_basics_row">1 regla flexible · Resumen de 7 días · Siempre gratis</string>
     <string name="pro_lifetime_ratio">3× anual, pago único</string>
     <string name="account_check_failed_title">Sesión iniciada, no se pudo verificar Pro</string>
     <string name="account_retry_pro_check">Reintentar</string>

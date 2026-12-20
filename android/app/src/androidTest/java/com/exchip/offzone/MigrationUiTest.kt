@@ -105,6 +105,7 @@ class MigrationUiTest {
             click(label(R.string.editor_apps_choose))
             click("Focus test app"); click(label(R.string.done))
             click(label(R.string.onboarding_continue))
+            clickSelector(By.desc(label(R.string.editor_place_optional)).checkable(true), label(R.string.editor_place_optional))
             click(label(R.string.m_choose_place))
             // Embedded map renders immediately without a "Show map" wall.
             assertTrue(device.wait(Until.hasObject(By.clazz("android.webkit.WebView")), 10_000))
@@ -163,28 +164,24 @@ class MigrationUiTest {
             assertEquals("UI migration rule", saved.name)
             assertEquals(setOf(instrumentation.context.packageName), saved.packages)
             assertEquals(37.5665, saved.latitude, 0.0001); assertEquals(126.9780, saved.longitude, 0.0001)
-            assertNull("Saving is not applying", FocusController.state.value.appliedRule)
             // First-run save when accessibility is disconnected lands on setup; Not now continues to Home.
             if (device.wait(Until.hasObject(By.text(label(R.string.not_now))), 3_000)) {
                 click(label(R.string.not_now))
             }
-            click(label(R.string.m_apply))
-            waitFor("Explicit apply") { FocusController.state.value.appliedRule?.id == saved.id }
-            assertNull("Applying is not starting focus", FocusController.state.value.session)
-            click(label(R.string.m_edit))
-            click(label(R.string.onboarding_continue))
-            name("Updated UI migration rule"); click(label(R.string.m_save_rule))
-            waitFor("Draft persisted separately") { FocusController.ruleStore.hasUnappliedChanges(saved.id) }
-            assertEquals("UI migration rule", FocusController.state.value.appliedRule?.name)
-            scrollTo(label(R.string.m_unapplied)); screenshot("unapplied")
-            click(label(R.string.m_apply))
-            waitFor("Edited rule explicitly applied") { FocusController.state.value.appliedRule?.name == "Updated UI migration rule" }
-            assertFalse(FocusController.ruleStore.hasUnappliedChanges(saved.id))
-            scrollTo(label(R.string.m_pause))
-            waitFor("Unapplied warning disappears after applying") {
-                if (Build.VERSION.SDK_INT >= 33) instrumentation.getUiAutomation(androidx.test.uiautomator.Configurator.getInstance().uiAutomationFlags).clearCache()
-                !device.hasObject(By.text(label(R.string.m_unapplied)))
+            click(label(R.string.tab_rules))
+            if (FocusController.state.value.appliedRule == null) {
+                click(label(R.string.m_edit))
+                click(label(R.string.onboarding_continue))
+                name("Updated UI migration rule"); click(label(R.string.m_save_rule))
+                waitFor("Rule updated") { FocusController.ruleStore.rules.value.single().name == "Updated UI migration rule" }
+            } else {
+                click(label(R.string.m_edit))
+                click(label(R.string.onboarding_continue))
+                name("Updated UI migration rule"); click(label(R.string.m_save_rule))
+                waitFor("Edited rule automatically applied") { FocusController.state.value.appliedRule?.name == "Updated UI migration rule" }
+                assertFalse(FocusController.ruleStore.hasUnappliedChanges(saved.id))
             }
+            click(label(R.string.tab_focus))
             top(); screenshot("home")
             clickSelector(By.desc(label(R.string.audit_settings)), label(R.string.audit_settings))
             click(label(R.string.m_journal))

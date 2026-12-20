@@ -35,8 +35,11 @@ class AuditHomeUiTest {
         val originalState = FocusController.state.value
         val onboarding = context.getSharedPreferences("onboarding", Context.MODE_PRIVATE)
         val rules = context.getSharedPreferences("rules", Context.MODE_PRIVATE)
+        val starter = context.getSharedPreferences("starter_access", Context.MODE_PRIVATE)
         val originalOnboarding = onboarding.all.toMap()
         val originalRules = rules.all.toMap()
+        val originalStarter = starter.all.toMap()
+        val originalStarterOverride = StarterAccess.debugExpiredOverride
         val originalFontScale = Settings.System.getString(context.contentResolver, "font_scale")?.toFloatOrNull()
         var changedFontScale = false
         fun visible(selector: BySelector): Boolean {
@@ -81,9 +84,11 @@ class AuditHomeUiTest {
         }
         try {
             instrumentation.runOnMainSync {
+                StarterAccess.debugExpiredOverride = true
                 FocusController.pauseRule()
                 assertTrue(rules.edit().clear().commit())
                 assertTrue(onboarding.edit().clear().commit())
+                assertTrue(starter.edit().putBoolean("free_basics_accepted", false).commit())
             }
             openApp(debugPro = false)
             awaitText(R.string.onboarding_title)
@@ -151,9 +156,12 @@ class AuditHomeUiTest {
             click(R.string.not_now)
             assertEquals(generation, FocusController.generation)
             assertNull(FocusController.state.value.session)
-            // Quick focus remains directly accessible alongside a configured place rule.
-            click(R.string.m_quick)
-            awaitText(R.string.choose_apps)
+            // Rule-centric FocusTab hides Quick Focus settings and shows armed rules alongside 2.0x text scaling.
+            assertFalse("Quick focus mode UI must be removed", visible(R.string.focus_mode_single))
+            assertFalse("Intervals mode UI must be removed", visible(R.string.focus_mode_intervals))
+            awaitText(R.string.focus_armed_rules_title)
+            click(R.string.tab_rules)
+            awaitText(R.string.home_new_rule)
             // Exercise actual system text scaling and Activity recreation, without a UI test override.
             changedFontScale = true
             device.executeShellCommand("settings put system font_scale 2.0")
@@ -162,9 +170,9 @@ class AuditHomeUiTest {
                 SystemClock.sleep(200)
             }
             assertEquals(2f, context.resources.configuration.fontScale, 0.01f)
-            awaitText(R.string.m_quick)
-            screenshot("quick-large-font")
-            device.pressBack()
+            awaitText(R.string.tab_focus)
+            screenshot("rules-large-font")
+            click(R.string.tab_focus)
             awaitText(R.string.home_your_space)
             screenshot("home-large-font")
             clickSelector(By.desc(context.getString(R.string.audit_settings)), context.getString(R.string.audit_settings))
@@ -172,12 +180,14 @@ class AuditHomeUiTest {
             screenshot("settings-large-font")
         } finally {
             ProAccessGate.debugProOverride = null
+            StarterAccess.debugExpiredOverride = originalStarterOverride
             try { instrumentation.runOnMainSync {
                 ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED)
                     .toList().forEach { it.finish() }
                 FocusController.pauseRule()
                 restore(onboarding, originalOnboarding)
                 restore(rules, originalRules)
+                restore(starter, originalStarter)
                 originalState.appliedRule?.let {
                     // Restore the exact applied snapshot, including saved-but-unapplied edits.
                     assertTrue(FocusController.ruleStore.save(it))

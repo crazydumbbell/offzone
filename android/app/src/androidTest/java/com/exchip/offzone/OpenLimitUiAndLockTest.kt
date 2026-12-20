@@ -149,6 +149,171 @@ class OpenLimitUiAndLockTest {
         }
     }
 
+    @Test fun openCountSyncsAcrossOffzoneLauncherAndScreenOffAndUpdatesTabs() {
+        assumeTrue("Isolated emulator only", Build.MODEL.contains("sdk") || Build.FINGERPRINT.contains("generic"))
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val device = UiDevice.getInstance(instrumentation)
+        val ig = "com.instagram.android"
+        val rulesPrefs = context.getSharedPreferences("rules", Context.MODE_PRIVATE)
+        val openPrefs = context.getSharedPreferences(OpenCountTracker.PREFS_NAME, Context.MODE_PRIVATE)
+        val onboardingPrefs = context.getSharedPreferences("onboarding", Context.MODE_PRIVATE)
+        val originalRules = rulesPrefs.all.toMap()
+        val originalOpen = openPrefs.all.toMap()
+        val originalOnboarding = onboardingPrefs.all.toMap()
+        val originalProvider = FocusController.fullAccessProvider
+        val baseWall = ZonedDateTime.now().withHour(11).withMinute(0).withSecond(0).withNano(0)
+        fun visible(selector: BySelector): Boolean {
+            if (Build.VERSION.SDK_INT >= 33) {
+                instrumentation.getUiAutomation(Configurator.getInstance().uiAutomationFlags).clearCache()
+            }
+            return device.hasObject(selector)
+        }
+        fun awaitSelector(selector: BySelector, label: String, timeoutMs: Long = 12_000L) {
+            val deadline = SystemClock.elapsedRealtime() + timeoutMs
+            while (SystemClock.elapsedRealtime() < deadline) {
+                if (visible(selector)) return
+                SystemClock.sleep(150)
+            }
+            assertTrue("Missing $label", visible(selector))
+        }
+        try {
+            val rule = FocusRule(
+                id = "open-sync-regression",
+                name = "Instagram Limit",
+                packages = setOf(ig),
+                startMinutes = 0,
+                endMinutes = 1439,
+                latitude = 0.0,
+                longitude = 0.0,
+                days = RulePolicy.EVERY_DAY,
+                anywhere = true,
+                lockMode = FocusLockMode.DEEP_LOCK,
+                kind = RuleKind.OPEN_LIMIT,
+                dailyOpenLimit = 3,
+                perAppOpenLimits = mapOf(ig to 3),
+            )
+            instrumentation.runOnMainSync {
+                FocusController.initialize(context)
+                FocusController.fullAccessProvider = { true }
+                OpenCountTracker.resetForTest(context)
+                FocusController.stop()
+                FocusController.pauseRule()
+                FocusController.disconnect()
+                assertTrue(rulesPrefs.edit().clear().commit())
+                assertTrue(OnboardingProfile.complete(context))
+
+                // Bug #5: saving while disconnected marks pending auto-enable; connect() auto-arms it!
+                assertTrue(FocusController.ruleStore.save(rule))
+                assertFalse(FocusController.onRuleSaved(rule, isNew = true))
+                assertTrue(FocusController.state.value.enabledRules.isEmpty())
+                FocusController.connect()
+                assertEquals(listOf(rule.id), FocusController.state.value.enabledRules.map { it.id })
+
+                // Bug #1 & #2: IG -> Offzone -> IG -> Home Launcher -> IG -> onScreenOff -> IG within <500ms increments 1 -> 2 -> 3 -> BLOCKED
+                val launchers = OpenCountTracker.homeLauncherPackages(context)
+                assertTrue("Expected resolved home launcher packages", launchers.isNotEmpty())
+                val launcher = launchers.first()
+
+                assertNull(FocusController.onForegroundPackage(ig, emptySet(), 1_000L, baseWall))
+                assertEquals(1, OpenCountTracker.snapshot(context, ig, 3, baseWall.toInstant().toEpochMilli()).used)
+
+                // Switch to Offzone (own package) and back in 300ms -> 2/3
+                assertNull(FocusController.onForegroundPackage(context.packageName, emptySet(), 1_150L, baseWall.plusNanos(150_000_000)))
+                assertNull(FocusController.onForegroundPackage(ig, emptySet(), 1_300L, baseWall.plusNanos(300_000_000)))
+                assertEquals(2, OpenCountTracker.snapshot(context, ig, 3, baseWall.plusSeconds(1).toInstant().toEpochMilli()).used)
+
+                // Switch to Home Launcher and back in 300ms -> 3/3
+                assertNull(FocusController.onForegroundPackage(launcher, emptySet(), 1_450L, baseWall.plusNanos(450_000_000)))
+                assertNull(FocusController.onForegroundPackage(ig, emptySet(), 1_600L, baseWall.plusNanos(600_000_000)))
+                assertEquals(3, OpenCountTracker.snapshot(context, ig, 3, baseWall.plusSeconds(2).toInstant().toEpochMilli()).used)
+
+                // onScreenOff() ends the 3rd visit AND clears activeOpenLimitBlocks cache;
+                // Bug #4: blockingMatchFor() STILL blocks via openCountLockMatchFor fallback!
+                FocusController.onScreenOff(1_800L, baseWall.plusSeconds(3))
+                val fallbackMatch = FocusController.blockingMatchFor(ig, 1_900L)
+                assertNotNull("Expected fallback OPEN_LIMIT block after screen-off cache clear", fallbackMatch)
+                assertEquals(BlockReason.OPEN_LIMIT, fallbackMatch!!.reason)
+                assertEquals(3, fallbackMatch.openUsed)
+                assertEquals(3, fallbackMatch.openLimit)
+
+                // Bug #1 via MainActivity onOwnAppForegrounded + 4th foreground attempt -> BLOCKED
+                FocusController.onOwnAppForegrounded(2_000L, baseWall.plusSeconds(4))
+                val fourth = FocusController.onForegroundPackage(ig, emptySet(), 2_200L, baseWall.plusSeconds(5))
+                assertNotNull(fourth)
+                assertEquals(BlockReason.OPEN_LIMIT, fourth!!.reason)
+
+                // Also verify saving a new rule while connected auto-enables immediately.
+                OpenCountTracker.resetForTest(context)
+                val secondRule = rule.copy(id = "open-sync-2", name = "Second Rule", packages = setOf("com.google.android.youtube"))
+                assertTrue(FocusController.ruleStore.save(secondRule))
+                assertTrue(FocusController.onRuleSaved(secondRule, isNew = true))
+                assertTrue(FocusController.state.value.enabledRules.any { it.id == secondRule.id })
+                // Editing an already enabled rule applies immediately without leaving unapplied warning.
+                val edited = secondRule.copy(dailyOpenLimit = 5)
+                assertTrue(FocusController.ruleStore.save(edited))
+                assertTrue(FocusController.onRuleSaved(edited, isNew = false))
+                assertFalse(FocusController.ruleStore.hasUnappliedChanges(edited.id))
+                assertTrue(FocusController.disableRule(edited.id))
+                assertTrue(FocusController.ruleStore.delete(edited.id))
+            }
+
+            // UI Verification on MainActivity: Quick Focus UI absent, live 0/3 -> 1/3 -> Locked 3/3 sync on FocusTab & RulesTab.
+            instrumentation.runOnMainSync {
+                OpenCountTracker.resetForTest(context)
+                FocusController.onOwnAppForegrounded()
+            }
+            context.startActivity(
+                android.content.Intent(context, MainActivity::class.java)
+                    .putExtra(ProAccessGate.EXTRA_DEBUG_PRO, true)
+                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK),
+            )
+            device.waitForIdle(2_000)
+            awaitSelector(By.text(context.getString(R.string.focus_armed_rules_title)), "armed rules header")
+            assertFalse("Quick focus mode toggle must be removed", visible(By.text(context.getString(R.string.focus_mode_single))))
+            assertFalse("Intervals mode toggle must be removed", visible(By.text(context.getString(R.string.focus_mode_intervals))))
+            awaitSelector(By.textContains(context.getString(R.string.rule_open_limit_used, 0, 3)), "0/3 on FocusTab")
+
+            // Record 1 open on Instagram, then return via onOwnAppForegrounded / onResume -> 1/3 visible immediately.
+            val liveNow = ZonedDateTime.now()
+            instrumentation.runOnMainSync {
+                FocusController.onForegroundPackage(ig, emptySet(), SystemClock.elapsedRealtime(), liveNow)
+                FocusController.onOwnAppForegrounded(SystemClock.elapsedRealtime(), liveNow.plusSeconds(1))
+            }
+            awaitSelector(By.textContains(context.getString(R.string.rule_open_limit_used, 1, 3)), "1/3 on FocusTab")
+
+            // Switch to Rules tab and verify live 1/3 there too.
+            device.findObject(By.text(context.getString(R.string.tab_rules)))!!.click()
+            awaitSelector(By.textContains(context.getString(R.string.rule_open_limit_used, 1, 3)), "1/3 on RulesTab")
+
+            // Reach 3/3 and verify Locked state appears on RulesTab and FocusTab.
+            instrumentation.runOnMainSync {
+                FocusController.onForegroundPackage(ig, emptySet(), SystemClock.elapsedRealtime(), liveNow.plusSeconds(2))
+                FocusController.onOwnAppForegrounded(SystemClock.elapsedRealtime(), liveNow.plusSeconds(3))
+                FocusController.onForegroundPackage(ig, emptySet(), SystemClock.elapsedRealtime(), liveNow.plusSeconds(4))
+                FocusController.onOwnAppForegrounded(SystemClock.elapsedRealtime(), liveNow.plusSeconds(5))
+            }
+            awaitSelector(By.textContains("3/3"), "Locked 3/3 on RulesTab")
+            device.findObject(By.text(context.getString(R.string.tab_focus)))!!.click()
+            awaitSelector(By.textContains("3/3"), "Locked 3/3 on FocusTab")
+        } finally {
+            ProAccessGate.debugProOverride = null
+            instrumentation.runOnMainSync {
+                androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry.getInstance()
+                    .getActivitiesInStage(androidx.test.runner.lifecycle.Stage.RESUMED)
+                    .toList().forEach { it.finish() }
+                FocusController.fullAccessProvider = originalProvider
+                OpenCountTracker.resetForTest(context)
+                FocusController.stop()
+                FocusController.pauseRule()
+                restorePrefs(rulesPrefs, originalRules)
+                restorePrefs(openPrefs, originalOpen)
+                restorePrefs(onboardingPrefs, originalOnboarding)
+                OpenCountTracker.reload(context)
+            }
+        }
+    }
+
     @Test fun openLimitEditorDisplaysPerAppCountersSavesAndCapturesScreenshot() {
         assumeTrue("Isolated emulator only", Build.MODEL.contains("sdk") || Build.FINGERPRINT.contains("generic"))
         val instrumentation = InstrumentationRegistry.getInstrumentation()

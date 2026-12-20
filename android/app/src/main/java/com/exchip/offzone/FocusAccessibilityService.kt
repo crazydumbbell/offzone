@@ -25,6 +25,7 @@ import android.view.WindowInsets
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
+import android.view.accessibility.AccessibilityWindowInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.Button
 import android.widget.LinearLayout
@@ -94,6 +95,9 @@ class FocusAccessibilityService : AccessibilityService() {
     private var overlayRetryCount = 0
     private var overlayRetryScheduled = false
     private var lastTamperScanMs = 0L
+    private var lastWindowResolveMs = 0L
+    private var lastImeRefreshMs = Long.MIN_VALUE
+    private var cachedImePackages: Set<String> = emptySet()
     private var settingsTamperDetected = false
     private val windows by lazy { getSystemService(WindowManager::class.java) }
 
@@ -102,6 +106,7 @@ class FocusAccessibilityService : AccessibilityService() {
             val nowElapsed = SystemClock.elapsedRealtime()
             if (intent?.action == Intent.ACTION_SCREEN_OFF) {
                 UsageLimitTracker.FallbackAccumulator.onScreenOff(this@FocusAccessibilityService, nowElapsed)
+                FocusController.onScreenOff()
             }
             // Never leave an overlay over the lock screen; wait for the next app event on unlock.
             settingsTamperDetected = false
@@ -164,30 +169,126 @@ class FocusAccessibilityService : AccessibilityService() {
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         val type = event?.eventType ?: return
         if (type != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
+            type != AccessibilityEvent.TYPE_WINDOWS_CHANGED &&
             type != AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED
         ) return
-        val packageName = event.packageName?.toString() ?: return
-        if (type == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED) {
-            if (!SettingsTamperDetector.isSettingsPackage(packageName) || !FocusController.isActiveDeepLock()) return
-            val nowMs = SystemClock.elapsedRealtime()
-            if (nowMs - lastTamperScanMs < 120L) return
-            lastTamperScanMs = nowMs
-            foreground = packageName
-            foregroundClass = event.className?.toString() ?: foregroundClass
-            settingsTamperDetected = inspectSettingsTamper(packageName, foregroundClass)
-            reconcile()
+        val nowElapsed = SystemClock.elapsedRealtime()
+        val eventPackage = event.packageName?.toString()
+        val imePackages = currentImePackages(nowElapsed)
+
+        if (type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+            val packageName = eventPackage ?: return
+            // Overlay events use our package too. Only the actual activity means the user opened Offzone.
+            if (packageName == this.packageName && event.className?.toString() != MainActivity::class.java.name) return
+            dispatchForegroundPackage(packageName, event.className?.toString(), nowElapsed, imePackages)
             return
         }
-        // Overlay events use our package too. Only the actual activity means the user opened Offzone.
-        if (packageName == this.packageName && event.className?.toString() != MainActivity::class.java.name) return
-        val nowElapsed = SystemClock.elapsedRealtime()
+
+        if (type == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED) {
+            val shouldThrottle = eventPackage == null ||
+                eventPackage == foreground ||
+                eventPackage == this.packageName ||
+                eventPackage in imePackages ||
+                eventPackage in OpenCountTracker.TRANSIENT_OVERLAY_PACKAGES
+            if (shouldThrottle && nowElapsed - lastWindowResolveMs < WINDOW_RESOLVE_THROTTLE_MS) {
+                if (eventPackage != null &&
+                    SettingsTamperDetector.isSettingsPackage(eventPackage) &&
+                    FocusController.isActiveDeepLock() &&
+                    nowElapsed - lastTamperScanMs >= TAMPER_SCAN_THROTTLE_MS
+                ) {
+                    lastTamperScanMs = nowElapsed
+                    foreground = eventPackage
+                    foregroundClass = event.className?.toString() ?: foregroundClass
+                    settingsTamperDetected = inspectSettingsTamper(eventPackage, foregroundClass)
+                    reconcile()
+                }
+                return
+            }
+            lastWindowResolveMs = nowElapsed
+        }
+
+        val resolved = resolveActiveForegroundPackage(imePackages) ?: return
+        if (resolved != foreground) {
+            val className = if (resolved == eventPackage) event.className?.toString() else null
+            dispatchForegroundPackage(resolved, className, nowElapsed, imePackages)
+            return
+        }
+        if (type == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED &&
+            SettingsTamperDetector.isSettingsPackage(resolved) &&
+            FocusController.isActiveDeepLock() &&
+            nowElapsed - lastTamperScanMs >= TAMPER_SCAN_THROTTLE_MS
+        ) {
+            lastTamperScanMs = nowElapsed
+            foregroundClass = (if (resolved == eventPackage) event.className?.toString() else null) ?: foregroundClass
+            settingsTamperDetected = inspectSettingsTamper(resolved, foregroundClass)
+            reconcile()
+        }
+    }
+
+    private fun currentImePackages(nowElapsed: Long): Set<String> {
+        if (nowElapsed - lastImeRefreshMs in 0..IME_CACHE_TTL_MS && cachedImePackages.isNotEmpty()) {
+            return cachedImePackages
+        }
         val imm = runCatching { getSystemService(InputMethodManager::class.java) }.getOrNull()
-        val imePackages = runCatching {
+        val resolved = runCatching {
             buildSet {
                 imm?.enabledInputMethodList?.forEach { add(it.packageName) }
                 imm?.inputMethodList?.forEach { add(it.packageName) }
             }
         }.getOrDefault(emptySet())
+        cachedImePackages = resolved
+        lastImeRefreshMs = nowElapsed
+        return resolved
+    }
+
+    @Suppress("DEPRECATION")
+    private fun resolveActiveForegroundPackage(imePackages: Set<String>): String? {
+        val appWindows = runCatching { getWindows() }.getOrNull().orEmpty()
+            .filter { w ->
+                w.type == AccessibilityWindowInfo.TYPE_APPLICATION && (w.isActive || w.isFocused)
+            }
+            .sortedWith(
+                compareByDescending<AccessibilityWindowInfo> { it.isActive }
+                    .thenByDescending { it.isFocused }
+                    .thenByDescending { it.layer },
+            )
+        for (window in appWindows) {
+            val root = runCatching { window.root }.getOrNull() ?: continue
+            val pkg = try {
+                root.packageName?.toString()
+            } finally {
+                if (Build.VERSION.SDK_INT < 33) runCatching { root.recycle() }
+            }
+            if (!pkg.isNullOrBlank() &&
+                pkg !in imePackages &&
+                pkg !in OpenCountTracker.TRANSIENT_OVERLAY_PACKAGES
+            ) {
+                return pkg
+            }
+        }
+        val activeRoot = runCatching { rootInActiveWindow }.getOrNull() ?: return null
+        return try {
+            val windowType = runCatching { activeRoot.window?.type }.getOrNull()
+            if (windowType != null && windowType != AccessibilityWindowInfo.TYPE_APPLICATION) {
+                return null
+            }
+            val pkg = activeRoot.packageName?.toString() ?: return null
+            when {
+                pkg in imePackages || pkg in OpenCountTracker.TRANSIENT_OVERLAY_PACKAGES -> null
+                pkg == this.packageName && overlay != null && windowType == null -> null
+                else -> pkg
+            }
+        } finally {
+            if (Build.VERSION.SDK_INT < 33) runCatching { activeRoot.recycle() }
+        }
+    }
+
+    private fun dispatchForegroundPackage(
+        packageName: String,
+        className: String?,
+        nowElapsed: Long,
+        imePackages: Set<String>,
+    ) {
         val isIme = packageName in imePackages
         val unlocked = isUnlockedAndInteractive()
         if (unlocked && !isIme) {
@@ -197,12 +298,14 @@ class FocusAccessibilityService : AccessibilityService() {
         if (unlocked) {
             FocusController.onForegroundPackage(packageName, imePackages, nowElapsed)
         }
-        foreground = packageName
-        foregroundClass = event.className?.toString()
-        settingsTamperDetected = if (SettingsTamperDetector.isSettingsPackage(packageName) && FocusController.isActiveDeepLock()) {
-            inspectSettingsTamper(packageName, foregroundClass)
-        } else {
-            false
+        if (!isIme) {
+            foreground = packageName
+            foregroundClass = className
+            settingsTamperDetected = if (SettingsTamperDetector.isSettingsPackage(packageName) && FocusController.isActiveDeepLock()) {
+                inspectSettingsTamper(packageName, foregroundClass)
+            } else {
+                false
+            }
         }
         reconcile()
     }
@@ -464,6 +567,9 @@ class FocusAccessibilityService : AccessibilityService() {
         const val TAG = "FocusA11yService"
         const val MAX_OVERLAY_RETRIES = 3
         const val OVERLAY_RETRY_BASE_MS = 250L
+        const val TAMPER_SCAN_THROTTLE_MS = 120L
+        const val WINDOW_RESOLVE_THROTTLE_MS = 150L
+        const val IME_CACHE_TTL_MS = 30_000L
         // Same Light/Night Sanctuary palette as OffzoneTheme.kt; this overlay is plain Views, outside Compose.
         val BUTTER = Color.rgb(247, 240, 199)
         val IVORY = Color.rgb(250, 247, 232)
@@ -494,6 +600,7 @@ class FocusAccessibilityService : AccessibilityService() {
 
     private fun cleanUp() {
         UsageLimitTracker.FallbackAccumulator.onScreenOff(this, SystemClock.elapsedRealtime())
+        FocusController.onScreenOff()
         handler.removeCallbacksAndMessages(null)
         hideOverlay()
         settingsTamperDetected = false

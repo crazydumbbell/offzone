@@ -6,7 +6,7 @@
     <string name="pro_headline_personal">自分の大切な時間を守ろう。</string>
     <string name="pro_benefit_plan">強制停止・再起動でも維持されるディープロック</string>
     <string name="pro_benefit_journal">最大10件の同時ルール・1日制限・150mエリア</string>
-    <string name="pro_benefit_review">iOS・Android共通で15〜90分集中＆ポモドーロ</string>
+    <string name="pro_benefit_review">アプリ別24時間回数制限・45秒待機・ジャーナル（iOS・Android）</string>
     <string name="pro_tomorrow">明日</string>
     <plurals name="pro_days">
         <item quantity="other">%d日</item>

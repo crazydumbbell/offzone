@@ -116,9 +116,8 @@
     <string name="a11y_off_deep_lock_title">无障碍服务已关闭 — 重新开启 Offzone 以恢复深度锁定保护。</string>
     <string name="a11y_off_open_settings">打开设置</string>
     <string name="rule_paused_plan_limit">免费基础版已暂停 · 需要 Pro</string>
-    <string name="setup_start_25m_now">立即开始 25 分钟专注</string>
     <string name="setup_create_rule">创建日程规则</string>
-    <string name="pro_free_basics_row">1 条灵活规则 · 25 分钟计时 · 永久免费</string>
+    <string name="pro_free_basics_row">1 条灵活规则 · 7 天摘要 · 永久免费</string>
     <string name="pro_lifetime_ratio">年费的 3 倍，一次买断</string>
     <string name="account_check_failed_title">已登录，但未能验证 Pro</string>
     <string name="account_retry_pro_check">重试</string>
