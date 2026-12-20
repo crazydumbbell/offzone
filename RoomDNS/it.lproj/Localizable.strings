@@ -269,7 +269,7 @@
 "pro_headline_personal" = "Tieni le distrazioni fuori dal tuo tempo libero.";
 "pro_benefit_plan" = "Deep Lock + protezione dalla rimozione su iOS.";
 "pro_benefit_journal" = "Fino a 10 regole attive, limiti giornalieri e zone opzionali da 150 m.";
-"pro_benefit_review" = "Focus 15–90 min e intervalli Pomodoro su iOS e Android.";
+"pro_benefit_review" = "Limiti di apertura 24 h per app, attesa di 45 s e diario privato su iOS e Android.";
 "pro_day" = "%d giorno";
 "pro_days" = "%d giorni";
 "pro_tomorrow" = "Domani";
@@ -294,7 +294,7 @@
 "pro_how_free_body" = "Sei ancora nella prova gratuita.";
 "pro_how_end_body" = "Il tuo piano inizia, a meno che non annulli prima.";
 "pro_plans_title" = "Scegli il tuo piano.";
-"pro_plans_sub" = "Regole di concentrazione, concentrazione rapida, pianificazione settimanale e diario privato.";
+"pro_plans_sub" = "Regole di concentrazione, limiti di apertura, pianificazione settimanale e diario privato.";
 "pro_yearly" = "Annuale";
 "pro_monthly" = "Mensile";
 "pro_best_value" = "Più conveniente";
@@ -479,7 +479,7 @@
 "goal_chip_personal" = "Personale";
 "onboarding_start_25_now" = "Avvia subito 25 min di focus";
 "onboarding_create_rule" = "Crea una regola pianificata";
-"paywall_free_basics_row" = "Base gratis: 1 regola flessibile · timer 25 min · sempre gratis";
+"paywall_free_basics_row" = "Base gratis: 1 regola flessibile · riepilogo 7 giorni · sempre gratis";
 "pro_lifetime_plan_sub" = "3× annuale, pagamento unico";
 "starter_expired_empty_summary" = "Nessuna sessione completata negli ultimi 14 giorni.";
 "rule_editor_step_basics" = "Base";
@@ -502,3 +502,4 @@
 "open_limit_duration_m" = "%d min";
 "rule_open_limit_decrease" = "Riduci limite";
 "rule_open_limit_increase" = "Aumenta limite";
+"rule_save_free_limit_notice" = "Salvata. Il piano gratuito consente 1 regola flessibile attiva: disattiva quella attuale o passa a Pro.";

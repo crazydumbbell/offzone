@@ -8,8 +8,10 @@ final class OffzonePersonaUITests: XCTestCase {
         app = XCUIApplication()
     }
 
-    private func launchApp(extraArguments: [String]) {
-        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"] + extraArguments
+    private func launchApp(extraArguments: [String], resetState: Bool = true) {
+        let baseArgs = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        let resetArg = resetState ? ["-offzoneResetDebugState"] : []
+        app.launchArguments = baseArgs + resetArg + extraArguments
         app.launch()
     }
 
@@ -54,6 +56,9 @@ final class OffzonePersonaUITests: XCTestCase {
         XCTAssertTrue(app.buttons["pro.lifetime"].label.contains("3× annual"), "Lifetime comparison copy should be visible")
 
         XCTAssertTrue(app.staticTexts["pro.freeBasicsRow"].exists, "Free basics comparison row should exist")
+        let freeBasicsLabel = app.staticTexts["pro.freeBasicsRow"].label
+        XCTAssertTrue(freeBasicsLabel.contains("7-day summary"), "Free basics row should reflect 7-day summary")
+        XCTAssertFalse(freeBasicsLabel.contains("25 min timer"), "Free basics row must not reference removed 25 min timer")
 
         let deepLockBenefit = app.staticTexts.matching(
             NSPredicate(format: "label CONTAINS[c] %@", "Deep Lock")
@@ -61,13 +66,21 @@ final class OffzonePersonaUITests: XCTestCase {
         let rulesBenefit = app.staticTexts.matching(
             NSPredicate(format: "label CONTAINS[c] %@", "10 concurrent rules")
         ).firstMatch
-        let pomodoroBenefit = app.staticTexts.matching(
+        let openLimitBenefit = app.staticTexts.matching(
+            NSPredicate(format: "label CONTAINS[c] %@", "24h open limits")
+        ).firstMatch
+        let stalePomodoro = app.staticTexts.matching(
             NSPredicate(format: "label CONTAINS[c] %@", "Pomodoro")
+        ).firstMatch
+        let staleDuration = app.staticTexts.matching(
+            NSPredicate(format: "label CONTAINS[c] %@", "15–90")
         ).firstMatch
 
         XCTAssertTrue(deepLockBenefit.exists, "Paywall should list Deep Lock benefit")
         XCTAssertTrue(rulesBenefit.exists, "Paywall should list 10 concurrent rules benefit")
-        XCTAssertTrue(pomodoroBenefit.exists, "Paywall should list Pomodoro benefit")
+        XCTAssertTrue(openLimitBenefit.exists, "Paywall should list 24h open limits benefit")
+        XCTAssertFalse(stalePomodoro.exists, "Paywall must not mention removed Pomodoro")
+        XCTAssertFalse(staleDuration.exists, "Paywall must not mention removed 15–90 min quick focus")
 
         let continueFree = app.buttons["pro.continueFree"]
         XCTAssertTrue(continueFree.waitForExistence(timeout: 5), "Continue with free basics button should exist")
@@ -97,9 +110,10 @@ final class OffzonePersonaUITests: XCTestCase {
         let continueFree = app.buttons["pro.continueFree"]
         XCTAssertTrue(continueFree.waitForExistence(timeout: 5), "Continue with free basics button should exist")
         continueFree.tap()
-        XCTAssertTrue(app.buttons["Start 25 min focus now"].waitForExistence(timeout: 5)
-            || app.navigationBars["Focus"].waitForExistence(timeout: 5),
-            "Continue with free basics should exit real expired paywall into free basics flow")
+        XCTAssertTrue(app.navigationBars["Focus"].waitForExistence(timeout: 5),
+            "Continue with free basics should exit real expired paywall into Focus home")
+        XCTAssertFalse(app.buttons["Start 25 min focus now"].exists,
+            "Quick 25 min focus CTA must not exist after removing Quick Focus UI")
     }
 
     func testAccountManageShowsAppleGoogleAndEmailSignIn() {
@@ -216,5 +230,97 @@ final class OffzonePersonaUITests: XCTestCase {
         app.buttons["ruleEditor.nextStep"].tap()
         XCTAssertEqual(app.staticTexts["ruleEditor.title"].label, "Lock & place")
         XCTAssertFalse(app.switches["Trigger at a place (optional)"].exists, "Place trigger should be hidden for Open count rules")
+    }
+
+    func testQuickFocusSettingsCompletelyRemovedFromFocusAndOnboarding() {
+        launchApp(extraArguments: [
+            "-offzoneDebugPro",
+            "-offzonePreviewAuthorized",
+            "-onboarding.completed", "YES"
+        ])
+
+        XCTAssertTrue(app.navigationBars["Focus"].waitForExistence(timeout: 10), "Focus screen should load cleanly")
+        let forbiddenLabels = [
+            "Single",
+            "Intervals",
+            "15 min",
+            "25 min",
+            "50 min",
+            "90 min",
+            "Start 25 min focus now"
+        ]
+        for label in forbiddenLabels {
+            XCTAssertFalse(app.buttons[label].exists, "Quick Focus button '\(label)' must not exist on Focus tab")
+            XCTAssertFalse(app.staticTexts[label].exists, "Quick Focus text '\(label)' must not exist on Focus tab")
+        }
+
+        // Verify onboarding permission screen no longer shows "Start 25 min focus now" and auto-activates saved rule.
+        app.terminate()
+        launchApp(extraArguments: [
+            "-offzoneDebugPro"
+        ])
+
+        XCTAssertTrue(app.staticTexts["Connect Screen Time"].waitForExistence(timeout: 8), "Permission screen should appear")
+        XCTAssertFalse(app.buttons["Start 25 min focus now"].exists, "Onboarding permission screen must not show Start 25 min focus now")
+        XCTAssertFalse(app.staticTexts["Start 25 min focus now"].exists)
+
+        // Walk through rule creation and verify saving automatically enables the new Open count rule on Focus tab.
+        app.buttons["Choose apps"].tap()
+        XCTAssertTrue(app.staticTexts["Choose apps to put aside"].waitForExistence(timeout: 8))
+        let chooseTargetsCard = app.buttons["targets.chooseApps"]
+        XCTAssertTrue(chooseTargetsCard.waitForExistence(timeout: 5))
+        chooseTargetsCard.tap()
+        let continueButton = app.buttons["Continue"]
+        XCTAssertTrue(continueButton.waitForExistence(timeout: 5))
+        continueButton.tap()
+
+        let openCountTab = app.buttons["Open count"]
+        XCTAssertTrue(openCountTab.waitForExistence(timeout: 8))
+        openCountTab.tap()
+        app.buttons["ruleEditor.nextStep"].tap()
+        app.buttons["ruleEditor.saveRule"].tap()
+
+        XCTAssertTrue(app.navigationBars["Focus"].waitForExistence(timeout: 8), "Saving rule should land on Focus tab")
+        let armedSummary = app.staticTexts.matching(
+            NSPredicate(format: "label CONTAINS[c] %@", "0/3 used")
+        ).firstMatch
+        XCTAssertTrue(armedSummary.waitForExistence(timeout: 8), "Newly saved Open count rule should auto-activate and display 0/3 used on Focus tab")
+    }
+
+    func testOpenLimitRulesDisplayLiveCountsOnFocusAndRulesTabs() {
+        launchApp(extraArguments: [
+            "-offzoneDebugPro",
+            "-onboarding.completed", "YES",
+            "-offzonePreviewOpenLimitActive"
+        ])
+
+        XCTAssertTrue(app.navigationBars["Focus"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["Single"].exists)
+        XCTAssertFalse(app.buttons["25 min"].exists)
+
+        let instagramLabel = app.staticTexts["Instagram"]
+        XCTAssertTrue(instagramLabel.waitForExistence(timeout: 8), "Active Open Count rule should appear on Focus tab without scrolling")
+        let usedOneOfThree = app.staticTexts.matching(
+            NSPredicate(format: "label CONTAINS[c] %@", "1/3 used")
+        ).firstMatch
+        XCTAssertTrue(usedOneOfThree.exists, "Focus tab should display live 1/3 open count")
+
+        app.tabBars.firstMatch.buttons["Rules"].tap()
+        XCTAssertTrue(app.navigationBars["Rules"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] %@", "1/3 used")).firstMatch.exists)
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] %@", "2/5 used")).firstMatch.exists)
+
+        // Locked state (3/3) displays Locked countdown on Focus tab.
+        app.terminate()
+        launchApp(extraArguments: [
+            "-offzoneDebugPro",
+            "-onboarding.completed", "YES",
+            "-offzonePreviewOpenLimitLocked"
+        ])
+        XCTAssertTrue(app.navigationBars["Focus"].waitForExistence(timeout: 10))
+        let lockedText = app.staticTexts.matching(
+            NSPredicate(format: "label CONTAINS[c] %@", "Locked · 3/3")
+        ).firstMatch
+        XCTAssertTrue(lockedText.waitForExistence(timeout: 8), "Locked 3/3 open count rule should appear on Focus tab")
     }
 }

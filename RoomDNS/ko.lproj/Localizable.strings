@@ -269,7 +269,7 @@
 "pro_headline_personal" = "나만의 시간을 방해 없이 지켜요.";
 "pro_benefit_plan" = "완전 잠금과 iOS 앱 삭제 방지.";
 "pro_benefit_journal" = "동시 규칙 최대 10개, 일일 한도, 선택형 150m 장소 구역.";
-"pro_benefit_review" = "iOS·Android 통합 15~90분 집중과 뽀모도로 인터벌.";
+"pro_benefit_review" = "앱별 24시간 실행 횟수 제한, 45초 대기 해제, 개인 저널 (iOS·Android 통합).";
 "pro_day" = "%d일";
 "pro_days" = "%d일";
 "pro_tomorrow" = "내일";
@@ -294,7 +294,7 @@
 "pro_how_free_body" = "무료 체험 기간이 이어져요.";
 "pro_how_end_body" = "그 전에 해지하지 않으면 플랜이 시작돼요.";
 "pro_plans_title" = "플랜을 골라 주세요.";
-"pro_plans_sub" = "집중 규칙, 바로 집중, 주간 계획과 회고 저널이 열려요.";
+"pro_plans_sub" = "집중 규칙, 실행 횟수 제한, 주간 계획과 회고 저널이 열려요.";
 "pro_yearly" = "연간";
 "pro_monthly" = "월간";
 "pro_best_value" = "가장 알뜰해요";
@@ -479,7 +479,7 @@
 "goal_chip_personal" = "나";
 "onboarding_start_25_now" = "25분 바로 집중 시작";
 "onboarding_create_rule" = "일정 규칙 만들기";
-"paywall_free_basics_row" = "무료 기본: 유연 잠금 규칙 1개 · 25분 타이머 · 계속 무료";
+"paywall_free_basics_row" = "무료 기본: 유연 잠금 규칙 1개 · 7일 요약 · 계속 무료";
 "pro_lifetime_plan_sub" = "연간의 3배, 한 번 결제";
 "starter_expired_empty_summary" = "지난 14일 동안 완료된 집중 기록이 없어요.";
 "rule_editor_step_basics" = "기본";
@@ -502,3 +502,4 @@
 "open_limit_duration_m" = "%d분";
 "rule_open_limit_decrease" = "횟수 줄이기";
 "rule_open_limit_increase" = "횟수 늘리기";
+"rule_save_free_limit_notice" = "저장했어요. 무료 기본에서는 유연 잠금 규칙 1개만 켤 수 있어요. 기존 규칙을 끄거나 Pro를 써 보세요.";

@@ -18,10 +18,24 @@ final class RoomDNSAppDelegate: NSObject, UIApplicationDelegate {
 @main
 struct RoomDNSApp: App {
     @UIApplicationDelegateAdaptor(RoomDNSAppDelegate.self) private var appDelegate
-    @StateObject private var model = AppModel.shared
-    @StateObject private var account = AccountStore()
+    @StateObject private var model: AppModel
+    @StateObject private var account: AccountStore
 
     init() {
+#if DEBUG && targetEnvironment(simulator)
+        if ProcessInfo.processInfo.arguments.contains("-offzoneResetDebugState") {
+            SharedState.defaults.removePersistentDomain(forName: SharedState.appGroupIdentifier)
+            if let url = SharedState.runtimeURL, FileManager.default.fileExists(atPath: url.path) {
+                try? FileManager.default.removeItem(at: url)
+            }
+            OpenCountLedger.resetAll()
+            UserDefaults.standard.removeObject(forKey: OnboardingProfile.completedKey)
+            UserDefaults.standard.removeObject(forKey: OnboardingProfile.goalKey)
+            UserDefaults.standard.removeObject(forKey: "starter.expiredNoticeShown")
+        }
+#endif
+        _model = StateObject(wrappedValue: AppModel.shared)
+        _account = StateObject(wrappedValue: AccountStore())
         let ink = UIColor { traits in
             let hex: UInt32 = traits.userInterfaceStyle == .dark ? 0xF2EFE4 : 0x1F2A22
             return UIColor(

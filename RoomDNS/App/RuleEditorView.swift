@@ -431,7 +431,7 @@ struct RuleEditorView: View {
         let passPresets = [3, 5, 10, 15]
         let appEntries: [(key: String, token: ApplicationToken)] = model.selection.applicationTokens
             .compactMap { token in
-                let key = OpenCountLedger.tokenKey(for: token)
+                let key = OpenCountLedger.canonicalTokenKey(for: token)
                 return key.isEmpty ? nil : (key: key, token: token)
             }
             .sorted { $0.key < $1.key }

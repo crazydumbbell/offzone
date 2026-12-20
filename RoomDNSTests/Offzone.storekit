@@ -39,7 +39,7 @@
           "introductoryOffer": null,
           "localizations": [
             {
-              "description": "Deep Lock, 10 concurrent rules, Pomodoro & daily limits.",
+              "description": "Deep Lock, 10 concurrent rules, 24h open limits & daily limits.",
               "displayName": "Offzone Pro Monthly",
               "locale": "en_US"
             }
@@ -60,7 +60,7 @@
           "introductoryOffer": null,
           "localizations": [
             {
-              "description": "Deep Lock, 10 concurrent rules, Pomodoro & daily limits.",
+              "description": "Deep Lock, 10 concurrent rules, 24h open limits & daily limits.",
               "displayName": "Offzone Pro Annual",
               "locale": "en_US"
             }

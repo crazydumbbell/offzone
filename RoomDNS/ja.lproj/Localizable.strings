@@ -269,7 +269,7 @@
 "pro_headline_personal" = "自分の時間を邪魔から守る。";
 "pro_benefit_plan" = "Deep Lock と iOS アプリ削除保護。";
 "pro_benefit_journal" = "最大10個の同時ルール、1日の上限、任意の150m場所ゾーン。";
-"pro_benefit_review" = "iOS・Android対応の15〜90分集中とポモドーロ間隔。";
+"pro_benefit_review" = "アプリ別24時間起動回数制限・45秒待機解除・日記（iOS・Android対応）。";
 "pro_day" = "%d日";
 "pro_days" = "%d日";
 "pro_tomorrow" = "明日";
@@ -294,7 +294,7 @@
 "pro_how_free_body" = "無料トライアル期間が続きます。";
 "pro_how_end_body" = "事前に解約しない限り、プランが開始されます。";
 "pro_plans_title" = "プランを選択";
-"pro_plans_sub" = "集中ルール、クイック集中、週間計画、プライベートジャーナルがすべて使えます。";
+"pro_plans_sub" = "集中ルール、回数制限、週間計画、プライベートジャーナルが使えます。";
 "pro_yearly" = "年額";
 "pro_monthly" = "月額";
 "pro_best_value" = "一番お得";
@@ -479,7 +479,7 @@
 "goal_chip_personal" = "自分";
 "onboarding_start_25_now" = "今すぐ25分集中を開始";
 "onboarding_create_rule" = "スケジュールルールを作成";
-"paywall_free_basics_row" = "無料基本：柔軟ロック1件・25分タイマー・ずっと無料";
+"paywall_free_basics_row" = "無料基本：柔軟ロック1件・7日間サマリー・ずっと無料";
 "pro_lifetime_plan_sub" = "年額の3倍・買い切り";
 "starter_expired_empty_summary" = "過去14日間に完了した集中記録はありません。";
 "rule_editor_step_basics" = "基本";
@@ -502,3 +502,4 @@
 "open_limit_duration_m" = "%d分";
 "rule_open_limit_decrease" = "回数を減らす";
 "rule_open_limit_increase" = "回数を増やす";
+"rule_save_free_limit_notice" = "保存しました。無料プランで有効にできる柔軟ロックは1件までです。現在のルールをオフにするか Pro にアップグレードしてください。";

@@ -269,7 +269,7 @@
 "pro_headline_personal" = "Keep distractions out of your personal time.";
 "pro_benefit_plan" = "Deep Lock + iOS app-removal protection.";
 "pro_benefit_journal" = "Up to 10 concurrent rules, daily limits, and optional 150m zones.";
-"pro_benefit_review" = "15–90 min focus & Pomodoro intervals across iOS & Android.";
+"pro_benefit_review" = "Per-app 24h open limits, 45s unlock delay, and private journal across iOS & Android.";
 "pro_day" = "%d day";
 "pro_days" = "%d days";
 "pro_tomorrow" = "Tomorrow";
@@ -294,7 +294,7 @@
 "pro_how_free_body" = "Still in your free trial.";
 "pro_how_end_body" = "Your plan starts unless you cancel first.";
 "pro_plans_title" = "Choose your plan.";
-"pro_plans_sub" = "Focus rules, quick focus, weekly planning, and a private journal.";
+"pro_plans_sub" = "Focus rules, open limits, weekly planning, and a private journal.";
 "pro_yearly" = "Yearly";
 "pro_monthly" = "Monthly";
 "pro_best_value" = "Best value";
@@ -479,7 +479,7 @@
 "goal_chip_personal" = "Personal";
 "onboarding_start_25_now" = "Start 25 min focus now";
 "onboarding_create_rule" = "Create a schedule rule";
-"paywall_free_basics_row" = "Free basics: 1 Flexible rule · 25 min timer · Always free";
+"paywall_free_basics_row" = "Free basics: 1 Flexible rule · 7-day summary · Always free";
 "pro_lifetime_plan_sub" = "3× annual, pay once";
 "starter_expired_empty_summary" = "No completed focus sessions recorded in the past 14 days.";
 "rule_editor_step_basics" = "Basics";
@@ -502,3 +502,4 @@
 "open_limit_duration_m" = "%dm";
 "rule_open_limit_decrease" = "Decrease open limit";
 "rule_open_limit_increase" = "Increase open limit";
+"rule_save_free_limit_notice" = "Saved. Free basics allow 1 active Flexible rule—turn off the current rule or upgrade to Pro.";

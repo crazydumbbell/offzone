@@ -269,7 +269,7 @@
 "pro_headline_personal" = "Cuida tu tiempo personal sin interrupciones.";
 "pro_benefit_plan" = "Deep Lock y protección contra borrado en iOS.";
 "pro_benefit_journal" = "Hasta 10 reglas simultáneas, límites diarios y zonas opcionales de 150 m.";
-"pro_benefit_review" = "Sesiones de 15–90 min e intervalos Pomodoro en iOS y Android.";
+"pro_benefit_review" = "Límites de apertura de 24 h por app, espera de 45 s y diario privado en iOS y Android.";
 "pro_day" = "%d día";
 "pro_days" = "%d días";
 "pro_tomorrow" = "Mañana";
@@ -294,7 +294,7 @@
 "pro_how_free_body" = "Sigues en tu prueba gratis.";
 "pro_how_end_body" = "Tu plan comienza salvo que canceles antes.";
 "pro_plans_title" = "Elige tu plan.";
-"pro_plans_sub" = "Reglas de concentración, concentración rápida, planificación semanal y diario privado.";
+"pro_plans_sub" = "Reglas de concentración, límites de apertura, planificación semanal y diario privado.";
 "pro_yearly" = "Anual";
 "pro_monthly" = "Mensual";
 "pro_best_value" = "Mejor opción";
@@ -479,7 +479,7 @@
 "goal_chip_personal" = "Personal";
 "onboarding_start_25_now" = "Iniciar 25 min de enfoque";
 "onboarding_create_rule" = "Crear regla programada";
-"paywall_free_basics_row" = "Básico gratis: 1 regla flexible · temporizador de 25 min · siempre gratis";
+"paywall_free_basics_row" = "Básico gratis: 1 regla flexible · resumen de 7 días · siempre gratis";
 "pro_lifetime_plan_sub" = "3× anual, pago único";
 "starter_expired_empty_summary" = "No hay sesiones completadas en los últimos 14 días.";
 "rule_editor_step_basics" = "Básico";
@@ -502,3 +502,4 @@
 "open_limit_duration_m" = "%d min";
 "rule_open_limit_decrease" = "Reducir límite";
 "rule_open_limit_increase" = "Aumentar límite";
+"rule_save_free_limit_notice" = "Guardada. El plan gratuito permite 1 regla flexible activa; desactiva la actual o pasa a Pro.";

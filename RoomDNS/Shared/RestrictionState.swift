@@ -2045,41 +2045,53 @@ enum SharedState {
         return decoded
     }
 
-    @discardableResult
-    static func syncOpenCountSnapshot(
-        runtimeState: RuntimeState? = nil,
-        at now: Date = .now,
-        calendar: Calendar = .current
-    ) -> (activePassKeys: Set<String>, strictlyBlockedTokenKeys: Set<String>) {
-        let state = runtimeState ?? readRuntimeSnapshotForMetadata()
+    private static func buildOpenCountSnapshot(
+        runtimeState: RuntimeState?,
+        at now: Date,
+        calendar: Calendar
+    ) -> OpenCountSnapshot {
         var strictlyBlockedTokenKeys: Set<String> = []
         var strictlyBlockedCategoryKeys: Set<String> = []
+        var strictlyBlockedTokens: Set<ApplicationToken> = []
+        var strictlyBlockedCategories: Set<ActivityCategoryToken> = []
 
         if QuickFocus.endsAt != nil {
             let qSel = QuickFocus.selection
             for token in qSel.applicationTokens {
+                strictlyBlockedTokens.insert(token)
                 let key = OpenCountLedger.tokenKey(for: token)
                 if !key.isEmpty { strictlyBlockedTokenKeys.insert(key) }
             }
             for cat in qSel.categoryTokens {
+                strictlyBlockedCategories.insert(cat)
                 let key = OpenCountLedger.categoryKey(for: cat)
                 if !key.isEmpty { strictlyBlockedCategoryKeys.insert(key) }
             }
         }
 
         var openLimitRuleSnapshots: [OpenCountRuleSnapshot] = []
-        for entry in state?.effectiveRules ?? [] {
+        for entry in runtimeState?.effectiveRules ?? [] {
             let rule = entry.rule
             if rule.effectiveKind == .openLimit {
-                guard entry.hasTokens,
+#if targetEnvironment(simulator)
+                let hasSelection = entry.hasTokens || rule.targetCount > 0
+#else
+                let hasSelection = entry.hasTokens
+#endif
+                guard hasSelection,
                       !(entry.safetyReleaseUntil.map { $0 > now } ?? false) else {
                     continue
                 }
-                let coveredTokens = Set(rule.selection.applicationTokens.compactMap { token -> String? in
+                var coveredTokenKeys = Set(rule.selection.applicationTokens.compactMap { token -> String? in
                     let key = OpenCountLedger.tokenKey(for: token)
                     return key.isEmpty ? nil : key
                 })
-                let coveredCats = Set(rule.selection.categoryTokens.compactMap { cat -> String? in
+#if targetEnvironment(simulator)
+                if coveredTokenKeys.isEmpty, let perApp = rule.perAppOpenLimits {
+                    coveredTokenKeys.formUnion(perApp.keys.filter { !$0.isEmpty })
+                }
+#endif
+                let coveredCategoryKeys = Set(rule.selection.categoryTokens.compactMap { cat -> String? in
                     let key = OpenCountLedger.categoryKey(for: cat)
                     return key.isEmpty ? nil : key
                 })
@@ -2091,28 +2103,44 @@ enum SharedState {
                     defaultLimit: rule.effectiveDailyOpenLimit,
                     passMinutes: rule.effectiveOpenPassMinutes,
                     perAppLimits: rule.perAppOpenLimits ?? [:],
-                    coveredTokenKeys: coveredTokens,
-                    coveredCategoryKeys: coveredCats
+                    coveredTokenKeys: coveredTokenKeys,
+                    coveredCategoryKeys: coveredCategoryKeys,
+                    coveredTokens: rule.selection.applicationTokens,
+                    coveredCategories: rule.selection.categoryTokens
                 ))
             } else if entry.shouldShield(at: now, calendar: calendar) {
                 for token in rule.selection.applicationTokens {
+                    strictlyBlockedTokens.insert(token)
                     let key = OpenCountLedger.tokenKey(for: token)
                     if !key.isEmpty { strictlyBlockedTokenKeys.insert(key) }
                 }
                 for cat in rule.selection.categoryTokens {
+                    strictlyBlockedCategories.insert(cat)
                     let key = OpenCountLedger.categoryKey(for: cat)
                     if !key.isEmpty { strictlyBlockedCategoryKeys.insert(key) }
                 }
             }
         }
 
-        let snapshot = OpenCountSnapshot(
+        return OpenCountSnapshot(
             strictlyBlockedTokenKeys: strictlyBlockedTokenKeys,
             strictlyBlockedCategoryKeys: strictlyBlockedCategoryKeys,
+            strictlyBlockedTokens: strictlyBlockedTokens,
+            strictlyBlockedCategories: strictlyBlockedCategories,
             rules: openLimitRuleSnapshots
         )
-        let activePassKeys = OpenCountLedger.syncSnapshot(snapshot, at: now)
-        return (activePassKeys, strictlyBlockedTokenKeys)
+    }
+
+    @discardableResult
+    static func syncOpenCountSnapshot(
+        runtimeState: RuntimeState? = nil,
+        at now: Date = .now,
+        calendar: Calendar = .current
+    ) -> (activePassKeys: Set<String>, strictlyBlockedTokenKeys: Set<String>) {
+        let state = runtimeState ?? readRuntimeSnapshotForMetadata()
+        let snapshot = buildOpenCountSnapshot(runtimeState: state, at: now, calendar: calendar)
+        let activePassKeys = OpenCountLedger.syncSnapshot(snapshot, at: now, calendar: calendar)
+        return (activePassKeys, snapshot.strictlyBlockedTokenKeys)
     }
 
     static func syncShieldMetadata(runtimeState: RuntimeState? = nil, at now: Date = .now) {
@@ -2150,9 +2178,8 @@ enum SharedState {
 
     private static func apply(_ state: RuntimeState, at now: Date) {
         ManagedSettingsStore(named: .roomDNS).clearAllSettings()
-        let synced = syncOpenCountSnapshot(runtimeState: state, at: now)
-        let activePassKeys = synced.activePassKeys
-        let strictlyBlockedKeys = synced.strictlyBlockedTokenKeys
+        let snapshot = buildOpenCountSnapshot(runtimeState: state, at: now, calendar: .current)
+        _ = OpenCountLedger.syncSnapshot(snapshot, at: now)
         let bySlot = Dictionary(uniqueKeysWithValues: (state.activeRules ?? []).map { ($0.slot, $0) })
         for slot in 0..<maxConcurrentRules {
             let store = ManagedSettingsStore(named: .ruleSlot(slot))
@@ -2164,10 +2191,34 @@ enum SharedState {
             store.application.denyAppRemoval = entry.rule.enforcesAppRemoval ? true : nil
             let value = entry.rule.selection
             if entry.rule.effectiveKind == .openLimit {
-                let exceptTokens = Set(value.applicationTokens.filter { token in
-                    let key = OpenCountLedger.tokenKey(for: token)
-                    return activePassKeys.contains(key) && !strictlyBlockedKeys.contains(key)
-                })
+                let ruleSnapshot = snapshot.rules.first(where: { $0.ruleID == entry.rule.id })
+                    ?? OpenCountRuleSnapshot(
+                        ruleID: entry.rule.id,
+                        slot: entry.slot,
+                        lockModeRaw: entry.rule.effectiveLockMode.rawValue,
+                        activeDays: entry.rule.activeDays,
+                        defaultLimit: entry.rule.effectiveDailyOpenLimit,
+                        passMinutes: entry.rule.effectiveOpenPassMinutes,
+                        perAppLimits: entry.rule.perAppOpenLimits ?? [:],
+                        coveredTokenKeys: Set(value.applicationTokens.compactMap {
+                            let k = OpenCountLedger.tokenKey(for: $0)
+                            return k.isEmpty ? nil : k
+                        }),
+                        coveredCategoryKeys: Set(value.categoryTokens.compactMap {
+                            let k = OpenCountLedger.categoryKey(for: $0)
+                            return k.isEmpty ? nil : k
+                        }),
+                        coveredTokens: value.applicationTokens,
+                        coveredCategories: value.categoryTokens
+                    )
+                let exceptTokens = OpenCountLedger.activePassTokens(
+                    coveredBy: ruleSnapshot,
+                    strictlyBlockedTokens: snapshot.strictlyBlockedTokens,
+                    strictlyBlockedTokenKeys: snapshot.strictlyBlockedTokenKeys,
+                    strictlyBlockedCategories: snapshot.strictlyBlockedCategories,
+                    strictlyBlockedCategoryKeys: snapshot.strictlyBlockedCategoryKeys,
+                    at: now
+                )
                 let shieldedApps = value.applicationTokens.subtracting(exceptTokens)
                 store.shield.applications = shieldedApps.isEmpty ? nil : shieldedApps
                 if value.categoryTokens.isEmpty {

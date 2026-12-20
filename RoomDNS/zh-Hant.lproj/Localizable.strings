@@ -269,7 +269,7 @@
 "pro_headline_personal" = "留住不受打擾的個人時間。";
 "pro_benefit_plan" = "Deep Lock 與 iOS App 防刪除保護。";
 "pro_benefit_journal" = "最多10條並行規則、每日限額與可選150公尺地點區域。";
-"pro_benefit_review" = "跨 iOS 與 Android 的15–90分鐘專注與番茄鐘。";
+"pro_benefit_review" = "依 App 設定24小時開啟次數限制、45秒解鎖等待與私密日誌（跨 iOS 與 Android）。";
 "pro_day" = "%d 天";
 "pro_days" = "%d 天";
 "pro_tomorrow" = "明天";
@@ -294,7 +294,7 @@
 "pro_how_free_body" = "仍處於免費試用期間。";
 "pro_how_end_body" = "除非提前取消，否則訂閱方案將自動開始。";
 "pro_plans_title" = "選擇你的方案";
-"pro_plans_sub" = "解鎖專注規則、快速專注、每週計畫與私密日誌。";
+"pro_plans_sub" = "解鎖專注規則、開啟次數限制、每週計畫與私密日誌。";
 "pro_yearly" = "年繳";
 "pro_monthly" = "月繳";
 "pro_best_value" = "最超值";
@@ -479,7 +479,7 @@
 "goal_chip_personal" = "個人";
 "onboarding_start_25_now" = "立即開始25分鐘專注";
 "onboarding_create_rule" = "建立排程規則";
-"paywall_free_basics_row" = "免費基礎：1條彈性規則 · 25分鐘計時器 · 永久免費";
+"paywall_free_basics_row" = "免費基礎：1條彈性規則 · 7天摘要 · 永久免費";
 "pro_lifetime_plan_sub" = "年費3倍，一次買斷";
 "starter_expired_empty_summary" = "過去14天沒有已完成的專注紀錄。";
 "rule_editor_step_basics" = "基本";
@@ -502,3 +502,4 @@
 "open_limit_duration_m" = "%d分鐘";
 "rule_open_limit_decrease" = "減少次數";
 "rule_open_limit_increase" = "增加次數";
+"rule_save_free_limit_notice" = "已儲存。免費版僅支援啟用 1 條彈性規則，請關閉目前規則或升級 Pro。";

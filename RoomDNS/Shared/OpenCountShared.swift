@@ -5,6 +5,19 @@ import ManagedSettings
 
 extension DeviceActivityName {
     static let openLimitReapply = Self("offzone.open-limit-reapply")
+    static let openLimitPass = Self("offzone.open-limit-pass")
+}
+
+extension DeviceActivityEvent.Name {
+    static let openLimitPassPrefix = "offzone.open-pass."
+
+    static func openLimitPassThreshold(id: String) -> Self {
+        Self("\(openLimitPassPrefix)\(id)")
+    }
+
+    static func isOpenLimitPassEvent(_ name: DeviceActivityEvent.Name) -> Bool {
+        name.rawValue.hasPrefix(openLimitPassPrefix)
+    }
 }
 
 struct OpenCountRuleSnapshot: Codable, Equatable {
@@ -17,6 +30,55 @@ struct OpenCountRuleSnapshot: Codable, Equatable {
     let perAppLimits: [String: Int]
     let coveredTokenKeys: Set<String>
     let coveredCategoryKeys: Set<String>
+    let coveredTokens: Set<ApplicationToken>
+    let coveredCategories: Set<ActivityCategoryToken>
+
+    enum CodingKeys: String, CodingKey {
+        case ruleID, slot, lockModeRaw, activeDays, defaultLimit, passMinutes
+        case perAppLimits, coveredTokenKeys, coveredCategoryKeys
+        case coveredTokens, coveredCategories
+    }
+
+    init(
+        ruleID: UUID,
+        slot: Int,
+        lockModeRaw: String,
+        activeDays: Int,
+        defaultLimit: Int,
+        passMinutes: Int,
+        perAppLimits: [String: Int],
+        coveredTokenKeys: Set<String>,
+        coveredCategoryKeys: Set<String>,
+        coveredTokens: Set<ApplicationToken> = [],
+        coveredCategories: Set<ActivityCategoryToken> = []
+    ) {
+        self.ruleID = ruleID
+        self.slot = slot
+        self.lockModeRaw = lockModeRaw
+        self.activeDays = activeDays
+        self.defaultLimit = defaultLimit
+        self.passMinutes = passMinutes
+        self.perAppLimits = perAppLimits
+        self.coveredTokenKeys = coveredTokenKeys
+        self.coveredCategoryKeys = coveredCategoryKeys
+        self.coveredTokens = coveredTokens
+        self.coveredCategories = coveredCategories
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        ruleID = try c.decode(UUID.self, forKey: .ruleID)
+        slot = try c.decode(Int.self, forKey: .slot)
+        lockModeRaw = try c.decode(String.self, forKey: .lockModeRaw)
+        activeDays = try c.decode(Int.self, forKey: .activeDays)
+        defaultLimit = try c.decode(Int.self, forKey: .defaultLimit)
+        passMinutes = try c.decode(Int.self, forKey: .passMinutes)
+        perAppLimits = try c.decodeIfPresent([String: Int].self, forKey: .perAppLimits) ?? [:]
+        coveredTokenKeys = try c.decodeIfPresent(Set<String>.self, forKey: .coveredTokenKeys) ?? []
+        coveredCategoryKeys = try c.decodeIfPresent(Set<String>.self, forKey: .coveredCategoryKeys) ?? []
+        coveredTokens = try c.decodeIfPresent(Set<ApplicationToken>.self, forKey: .coveredTokens) ?? []
+        coveredCategories = try c.decodeIfPresent(Set<ActivityCategoryToken>.self, forKey: .coveredCategories) ?? []
+    }
 
     var lockPrecedenceRank: Int {
         switch lockModeRaw {
@@ -26,8 +88,18 @@ struct OpenCountRuleSnapshot: Codable, Equatable {
         }
     }
 
-    func limit(for tokenKey: String) -> Int {
-        min(max(perAppLimits[tokenKey] ?? defaultLimit, OpenCountLedger.minLimit), OpenCountLedger.maxLimit)
+    func limit(for tokenKey: String, token: ApplicationToken? = nil) -> Int {
+        if let explicit = perAppLimits[tokenKey] {
+            return min(max(explicit, OpenCountLedger.minLimit), OpenCountLedger.maxLimit)
+        }
+        if let token {
+            for (candidateKey, value) in perAppLimits {
+                if let decoded = OpenCountLedger.decodeApplicationToken(from: candidateKey), decoded == token {
+                    return min(max(value, OpenCountLedger.minLimit), OpenCountLedger.maxLimit)
+                }
+            }
+        }
+        return min(max(defaultLimit, OpenCountLedger.minLimit), OpenCountLedger.maxLimit)
     }
 
     func isActive(at date: Date, calendar: Calendar = .current) -> Bool {
@@ -36,8 +108,52 @@ struct OpenCountRuleSnapshot: Codable, Equatable {
         return activeDays & bit != 0
     }
 
+    func coversCategory(categoryToken: ActivityCategoryToken? = nil, categoryKey: String? = nil) -> Bool {
+        if let categoryToken, coveredCategories.contains(categoryToken) {
+            return true
+        }
+        guard let categoryKey, !categoryKey.isEmpty else { return false }
+        if coveredCategoryKeys.contains(categoryKey) {
+            return true
+        }
+        if let decoded = OpenCountLedger.decodeCategoryToken(from: categoryKey), coveredCategories.contains(decoded) {
+            return true
+        }
+        return false
+    }
+
     func covers(tokenKey: String) -> Bool {
-        coveredTokenKeys.contains(tokenKey)
+        covers(token: nil, tokenKey: tokenKey, categoryToken: nil, categoryKey: nil, observedCategoryKey: nil, observedTokenKeys: [])
+    }
+
+    func covers(
+        token: ApplicationToken? = nil,
+        tokenKey: String,
+        categoryToken: ActivityCategoryToken? = nil,
+        categoryKey: String? = nil,
+        observedCategoryKey: String? = nil,
+        observedTokenKeys: Set<String> = []
+    ) -> Bool {
+        if let token, coveredTokens.contains(token) {
+            return true
+        }
+        if !tokenKey.isEmpty && (coveredTokenKeys.contains(tokenKey) || observedTokenKeys.contains(tokenKey)) {
+            return true
+        }
+        if let token {
+            for candidateKey in coveredTokenKeys {
+                if let decoded = OpenCountLedger.decodeApplicationToken(from: candidateKey), decoded == token {
+                    return true
+                }
+            }
+        }
+        if coversCategory(categoryToken: categoryToken, categoryKey: categoryKey) {
+            return true
+        }
+        if let observedCategoryKey, coversCategory(categoryToken: nil, categoryKey: observedCategoryKey) {
+            return true
+        }
+        return false
     }
 }
 
@@ -45,7 +161,40 @@ struct OpenCountSnapshot: Codable, Equatable {
     var schemaVersion: Int = 1
     var strictlyBlockedTokenKeys: Set<String> = []
     var strictlyBlockedCategoryKeys: Set<String> = []
+    var strictlyBlockedTokens: Set<ApplicationToken> = []
+    var strictlyBlockedCategories: Set<ActivityCategoryToken> = []
     var rules: [OpenCountRuleSnapshot] = []
+
+    enum CodingKeys: String, CodingKey {
+        case schemaVersion, strictlyBlockedTokenKeys, strictlyBlockedCategoryKeys
+        case strictlyBlockedTokens, strictlyBlockedCategories, rules
+    }
+
+    init(
+        schemaVersion: Int = 1,
+        strictlyBlockedTokenKeys: Set<String> = [],
+        strictlyBlockedCategoryKeys: Set<String> = [],
+        strictlyBlockedTokens: Set<ApplicationToken> = [],
+        strictlyBlockedCategories: Set<ActivityCategoryToken> = [],
+        rules: [OpenCountRuleSnapshot] = []
+    ) {
+        self.schemaVersion = schemaVersion
+        self.strictlyBlockedTokenKeys = strictlyBlockedTokenKeys
+        self.strictlyBlockedCategoryKeys = strictlyBlockedCategoryKeys
+        self.strictlyBlockedTokens = strictlyBlockedTokens
+        self.strictlyBlockedCategories = strictlyBlockedCategories
+        self.rules = rules
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        schemaVersion = try c.decodeIfPresent(Int.self, forKey: .schemaVersion) ?? 1
+        strictlyBlockedTokenKeys = try c.decodeIfPresent(Set<String>.self, forKey: .strictlyBlockedTokenKeys) ?? []
+        strictlyBlockedCategoryKeys = try c.decodeIfPresent(Set<String>.self, forKey: .strictlyBlockedCategoryKeys) ?? []
+        strictlyBlockedTokens = try c.decodeIfPresent(Set<ApplicationToken>.self, forKey: .strictlyBlockedTokens) ?? []
+        strictlyBlockedCategories = try c.decodeIfPresent(Set<ActivityCategoryToken>.self, forKey: .strictlyBlockedCategories) ?? []
+        rules = try c.decodeIfPresent([OpenCountRuleSnapshot].self, forKey: .rules) ?? []
+    }
 }
 
 struct OpenCountLedgerState: Codable, Equatable {
@@ -53,6 +202,49 @@ struct OpenCountLedgerState: Codable, Equatable {
     var maxObservedAt: Date? = nil
     var opensByToken: [String: [Date]] = [:]
     var activePasses: [String: Date] = [:]
+    var observedCategoryByTokenKey: [String: String] = [:]
+    var observedTokensByRuleID: [String: Set<String>] = [:]
+    var passEventTokenKeys: [String: String] = [:]
+
+    enum CodingKeys: String, CodingKey {
+        case schemaVersion, maxObservedAt, opensByToken, activePasses
+        case observedCategoryByTokenKey, observedTokensByRuleID, passEventTokenKeys
+    }
+
+    init(
+        schemaVersion: Int = 1,
+        maxObservedAt: Date? = nil,
+        opensByToken: [String: [Date]] = [:],
+        activePasses: [String: Date] = [:],
+        observedCategoryByTokenKey: [String: String] = [:],
+        observedTokensByRuleID: [String: Set<String>] = [:],
+        passEventTokenKeys: [String: String] = [:]
+    ) {
+        self.schemaVersion = schemaVersion
+        self.maxObservedAt = maxObservedAt
+        self.opensByToken = opensByToken
+        self.activePasses = activePasses
+        self.observedCategoryByTokenKey = observedCategoryByTokenKey
+        self.observedTokensByRuleID = observedTokensByRuleID
+        self.passEventTokenKeys = passEventTokenKeys
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        schemaVersion = try c.decodeIfPresent(Int.self, forKey: .schemaVersion) ?? 1
+        maxObservedAt = try c.decodeIfPresent(Date.self, forKey: .maxObservedAt)
+        opensByToken = try c.decodeIfPresent([String: [Date]].self, forKey: .opensByToken) ?? [:]
+        activePasses = try c.decodeIfPresent([String: Date].self, forKey: .activePasses) ?? [:]
+        observedCategoryByTokenKey = try c.decodeIfPresent([String: String].self, forKey: .observedCategoryByTokenKey) ?? [:]
+        observedTokensByRuleID = try c.decodeIfPresent([String: Set<String>].self, forKey: .observedTokensByRuleID) ?? [:]
+        passEventTokenKeys = try c.decodeIfPresent([String: String].self, forKey: .passEventTokenKeys) ?? [:]
+    }
+}
+
+struct OpenCountPassMonitorSpec: Equatable {
+    let eventName: DeviceActivityEvent.Name
+    let tokenKey: String
+    let thresholdMinutes: Int
 }
 
 struct OpenCountStatus: Equatable {
@@ -133,6 +325,11 @@ enum OpenCountLedger {
         return try? JSONDecoder().decode(ApplicationToken.self, from: data)
     }
 
+    static func decodeCategoryToken(from key: String) -> ActivityCategoryToken? {
+        guard let data = Data(base64Encoded: key) else { return nil }
+        return try? JSONDecoder().decode(ActivityCategoryToken.self, from: data)
+    }
+
     static func clampLimit(_ value: Int) -> Int {
         min(max(value, minLimit), maxLimit)
     }
@@ -141,35 +338,83 @@ enum OpenCountLedger {
         min(max(value, minPassMinutes), maxPassMinutes)
     }
 
+    static func fullDayLocalSchedule() -> DeviceActivitySchedule {
+        DeviceActivitySchedule(
+            intervalStart: DateComponents(hour: 0, minute: 0),
+            intervalEnd: DateComponents(hour: 23, minute: 59),
+            repeats: true
+        )
+    }
+
     /// Computes a `DeviceActivitySchedule` that respects Apple's 15-minute minimum interval.
     /// For passes shorter than 15 minutes, schedules a 15-minute span with `warningTime` firing at `passMinutes`.
-    static func reapplyScheduleComponents(passMinutes: Int, from now: Date) -> OpenCountReapplySchedule {
+    static func reapplyScheduleComponents(
+        passMinutes: Int,
+        from now: Date,
+        calendar: Calendar = .current
+    ) -> OpenCountReapplySchedule {
         let clamped = clampPassMinutes(passMinutes)
         let effectiveEnd = now.addingTimeInterval(TimeInterval(clamped * 60))
-        var utc = Calendar(identifier: .gregorian)
-        utc.timeZone = .gmt
+        let scheduleStart = now.addingTimeInterval(2)
         let parts: Set<Calendar.Component> = [.year, .month, .day, .hour, .minute, .second, .timeZone]
-        let start = utc.dateComponents(parts, from: now)
+        let start = calendar.dateComponents(parts, from: scheduleStart)
         if clamped >= minDeviceActivityMinutes {
+            let spanEnd = scheduleStart.addingTimeInterval(TimeInterval(clamped * 60))
             return OpenCountReapplySchedule(
                 intervalStart: start,
-                intervalEnd: utc.dateComponents(parts, from: effectiveEnd),
+                intervalEnd: calendar.dateComponents(parts, from: spanEnd),
                 warningTime: nil,
                 effectiveEnd: effectiveEnd
             )
         }
-        let spanEnd = now.addingTimeInterval(TimeInterval(minDeviceActivityMinutes * 60))
+        let spanEnd = scheduleStart.addingTimeInterval(TimeInterval(minDeviceActivityMinutes * 60))
         return OpenCountReapplySchedule(
             intervalStart: start,
-            intervalEnd: utc.dateComponents(parts, from: spanEnd),
+            intervalEnd: calendar.dateComponents(parts, from: spanEnd),
             warningTime: DateComponents(minute: minDeviceActivityMinutes - clamped),
             effectiveEnd: effectiveEnd
         )
     }
 
-    static func reapplyScheduleComponents(until expiry: Date, from now: Date) -> OpenCountReapplySchedule {
+    static func reapplyScheduleComponents(
+        until expiry: Date,
+        from now: Date,
+        calendar: Calendar = .current
+    ) -> OpenCountReapplySchedule {
         let remainingMinutes = max(minPassMinutes, Int(ceil(max(1, expiry.timeIntervalSince(now)) / 60)))
-        return reapplyScheduleComponents(passMinutes: remainingMinutes, from: now)
+        return reapplyScheduleComponents(passMinutes: remainingMinutes, from: now, calendar: calendar)
+    }
+
+    static func passThresholdEventSpecs(
+        activePasses: [String: Date],
+        passEventTokenKeys: [String: String],
+        overrideMinutesByKey: [String: Int] = [:],
+        at now: Date
+    ) -> [OpenCountPassMonitorSpec] {
+        var eventByTokenKey: [String: String] = [:]
+        for (eventRaw, tokenKey) in passEventTokenKeys where !eventRaw.isEmpty && !tokenKey.isEmpty {
+            eventByTokenKey[tokenKey] = eventRaw
+        }
+        var specs: [OpenCountPassMonitorSpec] = []
+        for tokenKey in activePasses.keys.sorted() {
+            guard let expiry = activePasses[tokenKey], expiry > now else { continue }
+            let thresholdMinutes: Int
+            if let explicit = overrideMinutesByKey[tokenKey] {
+                thresholdMinutes = max(minPassMinutes, clampPassMinutes(explicit))
+            } else {
+                thresholdMinutes = max(minPassMinutes, Int(ceil(expiry.timeIntervalSince(now) / 60)))
+            }
+            let eventRaw = eventByTokenKey[tokenKey]
+                ?? DeviceActivityEvent.Name.openLimitPassThreshold(
+                    id: UUID().uuidString.replacingOccurrences(of: "-", with: "").prefix(12).lowercased()
+                ).rawValue
+            specs.append(OpenCountPassMonitorSpec(
+                eventName: DeviceActivityEvent.Name(eventRaw),
+                tokenKey: tokenKey,
+                thresholdMinutes: thresholdMinutes
+            ))
+        }
+        return specs
     }
 
     static func formattedDuration(seconds: TimeInterval, hmFormat: String, mFormat: String) -> String {
@@ -177,9 +422,9 @@ enum OpenCountLedger {
         let hours = totalMinutes / 60
         let minutes = totalMinutes % 60
         if hours > 0 {
-            return String(format: hmFormat, hours, minutes)
+            return String(format: hmFormat, locale: .current, hours, minutes)
         }
-        return String(format: mFormat, minutes)
+        return String(format: mFormat, locale: .current, minutes)
     }
 
     static var defaultStorageDirectory: URL? {
@@ -297,22 +542,181 @@ enum OpenCountLedger {
         for key in expiredPassKeys {
             state.activePasses.removeValue(forKey: key)
         }
+        state.passEventTokenKeys = state.passEventTokenKeys.filter { _, tokenKey in
+            state.activePasses[tokenKey] != nil
+        }
         return expiredPassKeys.sorted()
     }
 
-    private static func evaluateStatus(
+    private static func allKnownTokenKeys(snapshot: OpenCountSnapshot, ledger: OpenCountLedgerState) -> Set<String> {
+        var keys = snapshot.strictlyBlockedTokenKeys
+        for rule in snapshot.rules {
+            keys.formUnion(rule.coveredTokenKeys)
+            keys.formUnion(rule.perAppLimits.keys)
+        }
+        keys.formUnion(ledger.opensByToken.keys)
+        keys.formUnion(ledger.activePasses.keys)
+        keys.formUnion(ledger.observedCategoryByTokenKey.keys)
+        for observedSet in ledger.observedTokensByRuleID.values {
+            keys.formUnion(observedSet)
+        }
+        return keys
+    }
+
+    private static func allKnownCategoryKeys(snapshot: OpenCountSnapshot, ledger: OpenCountLedgerState) -> Set<String> {
+        var keys = snapshot.strictlyBlockedCategoryKeys
+        for rule in snapshot.rules {
+            keys.formUnion(rule.coveredCategoryKeys)
+        }
+        keys.formUnion(ledger.observedCategoryByTokenKey.values)
+        return keys
+    }
+
+    static func canonicalTokenKey(
+        for token: ApplicationToken,
+        snapshot: OpenCountSnapshot,
+        ledger: OpenCountLedgerState
+    ) -> String {
+        let rawKey = tokenKey(for: token)
+        let known = allKnownTokenKeys(snapshot: snapshot, ledger: ledger)
+        if !rawKey.isEmpty, known.contains(rawKey) {
+            return rawKey
+        }
+        for candidateKey in known {
+            if let decoded = decodeApplicationToken(from: candidateKey), decoded == token {
+                return candidateKey
+            }
+        }
+        return rawKey
+    }
+
+    static func canonicalTokenKey(for token: ApplicationToken, directory: URL? = nil) -> String {
+        guard let dir = directory ?? defaultStorageDirectory else { return tokenKey(for: token) }
+        return withLock(directory: dir) {
+            let snapshot = readSnapshotLocked(in: dir)
+            let ledger = readLedgerLocked(in: dir)
+            return canonicalTokenKey(for: token, snapshot: snapshot, ledger: ledger)
+        } ?? tokenKey(for: token)
+    }
+
+    static func canonicalCategoryKey(
+        for categoryToken: ActivityCategoryToken,
+        snapshot: OpenCountSnapshot,
+        ledger: OpenCountLedgerState
+    ) -> String {
+        let rawKey = categoryKey(for: categoryToken)
+        let known = allKnownCategoryKeys(snapshot: snapshot, ledger: ledger)
+        if !rawKey.isEmpty, known.contains(rawKey) {
+            return rawKey
+        }
+        for candidateKey in known {
+            if let decoded = decodeCategoryToken(from: candidateKey), decoded == categoryToken {
+                return candidateKey
+            }
+        }
+        return rawKey
+    }
+
+    private static func resolveApplicationToken(
+        forKey key: String,
+        in snapshot: OpenCountSnapshot,
+        preferredToken: ApplicationToken? = nil
+    ) -> ApplicationToken? {
+        if let preferredToken {
+            return preferredToken
+        }
+        let decodedFromKey = decodeApplicationToken(from: key)
+        for rule in snapshot.rules {
+            if let matched = rule.coveredTokens.first(where: { token in
+                if let decodedFromKey, token == decodedFromKey { return true }
+                return tokenKey(for: token) == key
+            }) {
+                return matched
+            }
+        }
+        if let matched = snapshot.strictlyBlockedTokens.first(where: { token in
+            if let decodedFromKey, token == decodedFromKey { return true }
+            return tokenKey(for: token) == key
+        }) {
+            return matched
+        }
+        return decodedFromKey
+    }
+
+    @discardableResult
+    private static func recordObservationIfNeeded(
+        token: ApplicationToken?,
         tokenKey: String,
+        categoryToken: ActivityCategoryToken?,
+        categoryKey: String?,
+        snapshot: OpenCountSnapshot,
+        ledger: inout OpenCountLedgerState
+    ) -> Bool {
+        guard !tokenKey.isEmpty else { return false }
+        var changed = false
+        if let categoryKey, !categoryKey.isEmpty {
+            let categoryMatchesAnyRule = snapshot.rules.contains {
+                $0.coversCategory(categoryToken: categoryToken, categoryKey: categoryKey)
+            }
+            let categoryStrictlyBlocked = (categoryToken.map { snapshot.strictlyBlockedCategories.contains($0) } == true)
+                || snapshot.strictlyBlockedCategoryKeys.contains(categoryKey)
+            if (categoryMatchesAnyRule || categoryStrictlyBlocked),
+               ledger.observedCategoryByTokenKey[tokenKey] != categoryKey {
+                ledger.observedCategoryByTokenKey[tokenKey] = categoryKey
+                changed = true
+            }
+        }
+        for rule in snapshot.rules {
+            let ruleKey = rule.ruleID.uuidString
+            let observed = ledger.observedTokensByRuleID[ruleKey] ?? []
+            if rule.covers(
+                token: token,
+                tokenKey: tokenKey,
+                categoryToken: categoryToken,
+                categoryKey: categoryKey,
+                observedCategoryKey: ledger.observedCategoryByTokenKey[tokenKey],
+                observedTokenKeys: observed
+            ) {
+                var updated = observed
+                if updated.insert(tokenKey).inserted {
+                    ledger.observedTokensByRuleID[ruleKey] = updated
+                    changed = true
+                }
+            }
+        }
+        return changed
+    }
+
+    private static func evaluateStatus(
+        token: ApplicationToken?,
+        tokenKey: String,
+        categoryToken: ActivityCategoryToken?,
         categoryKey: String?,
         snapshot: OpenCountSnapshot,
         ledger: OpenCountLedgerState,
         at effectiveNow: Date,
         calendar: Calendar
     ) -> OpenCountStatus {
-        let strictlyBlocked = snapshot.strictlyBlockedTokenKeys.contains(tokenKey)
-            || categoryKey.map { snapshot.strictlyBlockedCategoryKeys.contains($0) } == true
+        let observedCategoryKey = ledger.observedCategoryByTokenKey[tokenKey]
+        let effectiveCategoryKey = categoryKey ?? observedCategoryKey
+        let effectiveCategoryToken = categoryToken ?? effectiveCategoryKey.flatMap(decodeCategoryToken(from:))
 
-        let matchingRules = snapshot.rules.filter {
-            $0.isActive(at: effectiveNow, calendar: calendar) && $0.covers(tokenKey: tokenKey)
+        let strictlyBlockedByToken = snapshot.strictlyBlockedTokenKeys.contains(tokenKey)
+            || (token.map { snapshot.strictlyBlockedTokens.contains($0) } == true)
+        let strictlyBlockedByCategory = (effectiveCategoryKey.map { snapshot.strictlyBlockedCategoryKeys.contains($0) } == true)
+            || (effectiveCategoryToken.map { snapshot.strictlyBlockedCategories.contains($0) } == true)
+        let strictlyBlocked = strictlyBlockedByToken || strictlyBlockedByCategory
+
+        let matchingRules = snapshot.rules.filter { rule in
+            rule.isActive(at: effectiveNow, calendar: calendar)
+                && rule.covers(
+                    token: token,
+                    tokenKey: tokenKey,
+                    categoryToken: effectiveCategoryToken,
+                    categoryKey: effectiveCategoryKey,
+                    observedCategoryKey: observedCategoryKey,
+                    observedTokenKeys: ledger.observedTokensByRuleID[rule.ruleID.uuidString] ?? []
+                )
         }
 
         let cutoff = effectiveNow.addingTimeInterval(-rollingWindowSeconds)
@@ -334,7 +738,7 @@ enum OpenCountLedger {
             )
         }
 
-        let strictestLimit = matchingRules.map { $0.limit(for: tokenKey) }.min() ?? defaultLimit
+        let strictestLimit = matchingRules.map { $0.limit(for: tokenKey, token: token) }.min() ?? defaultLimit
         let strictestPassMinutes = matchingRules.map(\.passMinutes).min() ?? defaultPassMinutes
         let strictestLockMode = matchingRules.max(by: { $0.lockPrecedenceRank < $1.lockPrecedenceRank })?.lockModeRaw ?? "flexible"
         let slots = matchingRules.map(\.slot).sorted()
@@ -362,9 +766,15 @@ enum OpenCountLedger {
         calendar: Calendar = .current,
         directory: URL? = nil
     ) -> OpenCountStatus {
-        let key = tokenKey(for: token)
-        let catKey = categoryToken.map(categoryKey(for:))
-        return status(forTokenKey: key, categoryKey: catKey, at: now, calendar: calendar, directory: directory)
+        statusImpl(
+            token: token,
+            rawTokenKey: nil,
+            categoryToken: categoryToken,
+            rawCategoryKey: nil,
+            at: now,
+            calendar: calendar,
+            directory: directory
+        )
     }
 
     @discardableResult
@@ -376,11 +786,11 @@ enum OpenCountLedger {
         directory: URL? = nil,
         mutateStores: Bool = true
     ) -> OpenCountConsumeResult {
-        let key = tokenKey(for: token)
-        let catKey = categoryToken.map(categoryKey(for:))
-        return consumeOpenPass(
-            forTokenKey: key,
-            categoryKey: catKey,
+        consumeOpenPassImpl(
+            token: token,
+            rawTokenKey: nil,
+            categoryToken: categoryToken,
+            rawCategoryKey: nil,
             at: now,
             calendar: calendar,
             directory: directory,
@@ -397,9 +807,51 @@ enum OpenCountLedger {
         calendar: Calendar = .current,
         directory: URL? = nil
     ) -> OpenCountStatus {
+        statusImpl(
+            token: nil,
+            rawTokenKey: tokenKey,
+            categoryToken: nil,
+            rawCategoryKey: categoryKey,
+            at: now,
+            calendar: calendar,
+            directory: directory
+        )
+    }
+
+    @discardableResult
+    static func consumeOpenPass(
+        forTokenKey tokenKey: String,
+        categoryKey: String? = nil,
+        at now: Date = .now,
+        calendar: Calendar = .current,
+        directory: URL? = nil,
+        mutateStores: Bool = true
+    ) -> OpenCountConsumeResult {
+        consumeOpenPassImpl(
+            token: nil,
+            rawTokenKey: tokenKey,
+            categoryToken: nil,
+            rawCategoryKey: categoryKey,
+            at: now,
+            calendar: calendar,
+            directory: directory,
+            mutateStores: mutateStores
+        )
+    }
+
+    private static func statusImpl(
+        token: ApplicationToken?,
+        rawTokenKey: String?,
+        categoryToken: ActivityCategoryToken?,
+        rawCategoryKey: String?,
+        at now: Date,
+        calendar: Calendar,
+        directory: URL?
+    ) -> OpenCountStatus {
+        let fallbackKey = rawTokenKey ?? token.map(tokenKey(for:)) ?? ""
         guard let dir = directory ?? defaultStorageDirectory else {
             return OpenCountStatus(
-                tokenKey: tokenKey,
+                tokenKey: fallbackKey,
                 isManaged: false,
                 isStrictlyBlocked: false,
                 usedCount: 0,
@@ -413,11 +865,25 @@ enum OpenCountLedger {
         }
         let result = withLock(directory: dir) { () -> OpenCountStatus in
             let snapshot = readSnapshotLocked(in: dir)
-            let ledger = readLedgerLocked(in: dir)
+            var ledger = readLedgerLocked(in: dir)
             let effectiveNow = ledger.maxObservedAt.map { max(now, $0) } ?? now
+            let resolvedKey = token.map { canonicalTokenKey(for: $0, snapshot: snapshot, ledger: ledger) } ?? (rawTokenKey ?? "")
+            let resolvedCategoryKey = categoryToken.map { canonicalCategoryKey(for: $0, snapshot: snapshot, ledger: ledger) } ?? rawCategoryKey
+            if recordObservationIfNeeded(
+                token: token,
+                tokenKey: resolvedKey,
+                categoryToken: categoryToken,
+                categoryKey: resolvedCategoryKey,
+                snapshot: snapshot,
+                ledger: &ledger
+            ) {
+                writeLedgerLocked(ledger, in: dir)
+            }
             return evaluateStatus(
-                tokenKey: tokenKey,
-                categoryKey: categoryKey,
+                token: token,
+                tokenKey: resolvedKey,
+                categoryToken: categoryToken,
+                categoryKey: resolvedCategoryKey,
                 snapshot: snapshot,
                 ledger: ledger,
                 at: effectiveNow,
@@ -425,7 +891,7 @@ enum OpenCountLedger {
             )
         }
         return result ?? OpenCountStatus(
-            tokenKey: tokenKey,
+            tokenKey: fallbackKey,
             isManaged: false,
             isStrictlyBlocked: false,
             usedCount: 0,
@@ -449,6 +915,7 @@ enum OpenCountLedger {
         guard let dir = directory ?? defaultStorageDirectory else { return [] }
         var expiredKeys: [String] = []
         var activeRulesForReshield: [OpenCountRuleSnapshot] = []
+        var ledgerSnapshot = OpenCountLedgerState()
         let activeKeys = withLock(directory: dir) { () -> Set<String> in
             writeSnapshotLocked(snapshot, in: dir)
             var ledger = readLedgerLocked(in: dir)
@@ -462,16 +929,23 @@ enum OpenCountLedger {
             if ledger != previousLedger {
                 writeLedgerLocked(ledger, in: dir)
             }
+            ledgerSnapshot = ledger
             return Set(ledger.activePasses.compactMap { key, expiry in
                 expiry > effectiveNow ? key : nil
             })
         }
-        if mutateStores && !expiredKeys.isEmpty {
-            for key in expiredKeys {
-                guard let token = decodeApplicationToken(from: key) else { continue }
-                for rule in activeRulesForReshield where rule.covers(tokenKey: key) {
-                    reshieldToken(token, inSlot: rule.slot)
-                }
+        if mutateStores {
+            if !expiredKeys.isEmpty {
+                reshieldTokens(
+                    keys: expiredKeys,
+                    rules: activeRulesForReshield,
+                    snapshot: snapshot,
+                    ledger: ledgerSnapshot
+                )
+            }
+            if snapshot.rules.isEmpty && (activeKeys ?? []).isEmpty {
+                stopReapplyIfSupported()
+                stopPassThresholdMonitoringIfSupported()
             }
         }
         return activeKeys ?? []
@@ -498,17 +972,89 @@ enum OpenCountLedger {
         } ?? []
     }
 
-    @discardableResult
-    static func consumeOpenPass(
-        forTokenKey tokenKey: String,
-        categoryKey: String? = nil,
+    static func observedTokenKeys(
+        forRuleID ruleID: UUID,
+        categoryTokens: Set<ActivityCategoryToken>,
+        directory: URL? = nil
+    ) -> Set<String> {
+        guard let dir = directory ?? defaultStorageDirectory else { return [] }
+        let categoryKeys = Set(categoryTokens.compactMap { key -> String? in
+            let encoded = categoryKey(for: key)
+            return encoded.isEmpty ? nil : encoded
+        })
+        return withLock(directory: dir) { () -> Set<String> in
+            let ledger = readLedgerLocked(in: dir)
+            var result = ledger.observedTokensByRuleID[ruleID.uuidString] ?? []
+            if !categoryTokens.isEmpty || !categoryKeys.isEmpty {
+                for (tokKey, obsCatKey) in ledger.observedCategoryByTokenKey {
+                    if categoryKeys.contains(obsCatKey) {
+                        result.insert(tokKey)
+                    } else if let decoded = decodeCategoryToken(from: obsCatKey), categoryTokens.contains(decoded) {
+                        result.insert(tokKey)
+                    }
+                }
+            }
+            return result
+        } ?? []
+    }
+
+    static func activePassTokens(
+        coveredBy rule: OpenCountRuleSnapshot,
+        strictlyBlockedTokens: Set<ApplicationToken>,
+        strictlyBlockedTokenKeys: Set<String>,
+        strictlyBlockedCategories: Set<ActivityCategoryToken>,
+        strictlyBlockedCategoryKeys: Set<String>,
         at now: Date = .now,
-        calendar: Calendar = .current,
-        directory: URL? = nil,
-        mutateStores: Bool = true
+        directory: URL? = nil
+    ) -> Set<ApplicationToken> {
+        guard let dir = directory ?? defaultStorageDirectory else { return [] }
+        return withLock(directory: dir) { () -> Set<ApplicationToken> in
+            let ledger = readLedgerLocked(in: dir)
+            let effectiveNow = ledger.maxObservedAt.map { max(now, $0) } ?? now
+            var tokens: Set<ApplicationToken> = []
+            for (key, expiry) in ledger.activePasses where expiry > effectiveNow {
+                let decodedFromKey = decodeApplicationToken(from: key)
+                let matchedToken = rule.coveredTokens.first(where: { token in
+                    if let decodedFromKey, token == decodedFromKey { return true }
+                    return tokenKey(for: token) == key
+                }) ?? decodedFromKey
+                guard let token = matchedToken else { continue }
+                let observedCatKey = ledger.observedCategoryByTokenKey[key]
+                let observedCatToken = observedCatKey.flatMap(decodeCategoryToken(from:))
+                let isStrictlyBlocked = strictlyBlockedTokenKeys.contains(key)
+                    || strictlyBlockedTokens.contains(token)
+                    || (observedCatKey.map { strictlyBlockedCategoryKeys.contains($0) } == true)
+                    || (observedCatToken.map { strictlyBlockedCategories.contains($0) } == true)
+                guard !isStrictlyBlocked else { continue }
+                if rule.covers(
+                    token: token,
+                    tokenKey: key,
+                    categoryToken: observedCatToken,
+                    categoryKey: observedCatKey,
+                    observedCategoryKey: observedCatKey,
+                    observedTokenKeys: ledger.observedTokensByRuleID[rule.ruleID.uuidString] ?? []
+                ) {
+                    tokens.insert(token)
+                }
+            }
+            return tokens
+        } ?? []
+    }
+
+    @discardableResult
+    private static func consumeOpenPassImpl(
+        token: ApplicationToken?,
+        rawTokenKey: String?,
+        categoryToken: ActivityCategoryToken?,
+        rawCategoryKey: String?,
+        at now: Date,
+        calendar: Calendar,
+        directory: URL?,
+        mutateStores: Bool
     ) -> OpenCountConsumeResult {
+        let fallbackKey = rawTokenKey ?? token.map(tokenKey(for:)) ?? ""
         let fallbackStatus = OpenCountStatus(
-            tokenKey: tokenKey,
+            tokenKey: fallbackKey,
             isManaged: false,
             isStrictlyBlocked: false,
             usedCount: 0,
@@ -519,7 +1065,7 @@ enum OpenCountLedger {
             activePassExpiresAt: nil,
             matchingSlots: []
         )
-        guard !tokenKey.isEmpty, let dir = directory ?? defaultStorageDirectory else {
+        guard !fallbackKey.isEmpty, let dir = directory ?? defaultStorageDirectory else {
             return OpenCountConsumeResult(granted: false, status: fallbackStatus, passExpiresAt: nil)
         }
         var earliestExpiryToSchedule: Date?
@@ -527,21 +1073,40 @@ enum OpenCountLedger {
         var slotsToUnshield: [Int] = []
         var expiredKeysToReshield: [String] = []
         var activeRulesForReshield: [OpenCountRuleSnapshot] = []
+        var resolvedKeyForAction = fallbackKey
+        var snapshotForAction = OpenCountSnapshot()
+        var ledgerForAction = OpenCountLedgerState()
+        var passMonitorSpecs: [OpenCountPassMonitorSpec] = []
 
         let result = withLock(directory: dir) { () -> OpenCountConsumeResult in
             let snapshot = readSnapshotLocked(in: dir)
+            snapshotForAction = snapshot
             var ledger = readLedgerLocked(in: dir)
             let effectiveNow = ledger.maxObservedAt.map { max(now, $0) } ?? now
             let previousLedger = ledger
             if ledger.maxObservedAt == nil || effectiveNow > ledger.maxObservedAt! {
                 ledger.maxObservedAt = effectiveNow
             }
+            let resolvedKey = token.map { canonicalTokenKey(for: $0, snapshot: snapshot, ledger: ledger) } ?? (rawTokenKey ?? "")
+            resolvedKeyForAction = resolvedKey
+            let resolvedCatKey = categoryToken.map { canonicalCategoryKey(for: $0, snapshot: snapshot, ledger: ledger) } ?? rawCategoryKey
+
             expiredKeysToReshield = pruneLedger(&ledger, at: effectiveNow)
             activeRulesForReshield = snapshot.rules.filter { $0.isActive(at: effectiveNow, calendar: calendar) }
+            _ = recordObservationIfNeeded(
+                token: token,
+                tokenKey: resolvedKey,
+                categoryToken: categoryToken,
+                categoryKey: resolvedCatKey,
+                snapshot: snapshot,
+                ledger: &ledger
+            )
 
             let currentStatus = evaluateStatus(
-                tokenKey: tokenKey,
-                categoryKey: categoryKey,
+                token: token,
+                tokenKey: resolvedKey,
+                categoryToken: categoryToken,
+                categoryKey: resolvedCatKey,
                 snapshot: snapshot,
                 ledger: ledger,
                 at: effectiveNow,
@@ -552,32 +1117,50 @@ enum OpenCountLedger {
                 if ledger != previousLedger {
                     writeLedgerLocked(ledger, in: dir)
                 }
+                ledgerForAction = ledger
                 return OpenCountConsumeResult(granted: false, status: currentStatus, passExpiresAt: nil)
             }
 
-            if let existingExpiry = ledger.activePasses[tokenKey], existingExpiry > effectiveNow {
+            if let existingExpiry = ledger.activePasses[resolvedKey], existingExpiry > effectiveNow {
                 if ledger != previousLedger {
                     writeLedgerLocked(ledger, in: dir)
                 }
+                ledgerForAction = ledger
                 return OpenCountConsumeResult(granted: false, status: currentStatus, passExpiresAt: existingExpiry)
             }
 
-            var opens = ledger.opensByToken[tokenKey] ?? []
+            var opens = ledger.opensByToken[resolvedKey] ?? []
             opens.append(effectiveNow)
             opens.sort()
-            ledger.opensByToken[tokenKey] = opens
+            ledger.opensByToken[resolvedKey] = opens
 
             let passExpiry = effectiveNow.addingTimeInterval(TimeInterval(currentStatus.passMinutes * 60))
-            ledger.activePasses[tokenKey] = passExpiry
+            ledger.activePasses[resolvedKey] = passExpiry
+
+            ledger.passEventTokenKeys = ledger.passEventTokenKeys.filter { $0.value != resolvedKey }
+            let eventName = DeviceActivityEvent.Name.openLimitPassThreshold(
+                id: UUID().uuidString.replacingOccurrences(of: "-", with: "").prefix(12).lowercased()
+            )
+            ledger.passEventTokenKeys[eventName.rawValue] = resolvedKey
+            passMonitorSpecs = passThresholdEventSpecs(
+                activePasses: ledger.activePasses,
+                passEventTokenKeys: ledger.passEventTokenKeys,
+                overrideMinutesByKey: [resolvedKey: currentStatus.passMinutes],
+                at: effectiveNow
+            )
+
             writeLedgerLocked(ledger, in: dir)
+            ledgerForAction = ledger
 
             slotsToUnshield = currentStatus.matchingSlots
             earliestExpiryToSchedule = ledger.activePasses.values.min()
             effectiveNowForSchedule = effectiveNow
 
             let updatedStatus = evaluateStatus(
-                tokenKey: tokenKey,
-                categoryKey: categoryKey,
+                token: token,
+                tokenKey: resolvedKey,
+                categoryToken: categoryToken,
+                categoryKey: resolvedCatKey,
                 snapshot: snapshot,
                 ledger: ledger,
                 at: effectiveNow,
@@ -587,24 +1170,147 @@ enum OpenCountLedger {
         } ?? OpenCountConsumeResult(granted: false, status: fallbackStatus, passExpiresAt: nil)
 
         if mutateStores && !expiredKeysToReshield.isEmpty {
-            for key in expiredKeysToReshield where !(result.granted && key == tokenKey) {
-                guard let token = decodeApplicationToken(from: key) else { continue }
-                for rule in activeRulesForReshield where rule.covers(tokenKey: key) {
-                    reshieldToken(token, inSlot: rule.slot)
-                }
-            }
+            let toReshield = expiredKeysToReshield.filter { !(result.granted && $0 == resolvedKeyForAction) }
+            reshieldTokens(
+                keys: toReshield,
+                rules: activeRulesForReshield,
+                snapshot: snapshotForAction,
+                ledger: ledgerForAction
+            )
         }
         if result.granted && mutateStores {
-            if let token = decodeApplicationToken(from: tokenKey) {
+            if let resolvedToken = resolveApplicationToken(
+                forKey: resolvedKeyForAction,
+                in: snapshotForAction,
+                preferredToken: token
+            ) {
                 for slot in slotsToUnshield {
-                    unshieldToken(token, inSlot: slot)
+                    unshieldToken(resolvedToken, inSlot: slot)
                 }
             }
+            schedulePassThresholdIfSupported(
+                specs: passMonitorSpecs,
+                snapshot: snapshotForAction,
+                preferredToken: token,
+                preferredTokenKey: resolvedKeyForAction
+            )
             if let earliest = earliestExpiryToSchedule {
-                scheduleReapplyIfSupported(until: earliest, from: effectiveNowForSchedule)
+                scheduleReapplyIfSupported(until: earliest, from: effectiveNowForSchedule, calendar: calendar)
             }
         }
         return result
+    }
+
+    @discardableResult
+    static func handleOpenLimitPassThreshold(
+        eventName: String,
+        at now: Date = .now,
+        calendar: Calendar = .current,
+        directory: URL? = nil,
+        mutateStores: Bool = true
+    ) -> Set<String> {
+        guard let dir = directory ?? defaultStorageDirectory else { return [] }
+        var reshieldKeys: Set<String> = []
+        var matchingRules: [OpenCountRuleSnapshot] = []
+        var snapshotForAction = OpenCountSnapshot()
+        var ledgerForAction = OpenCountLedgerState()
+        var passMonitorSpecs: [OpenCountPassMonitorSpec] = []
+        var earliestRemainingExpiry: Date?
+        var effectiveNowForSchedule = now
+
+        _ = withLock(directory: dir) {
+            let snapshot = readSnapshotLocked(in: dir)
+            snapshotForAction = snapshot
+            var ledger = readLedgerLocked(in: dir)
+            let effectiveNow = ledger.maxObservedAt.map { max(now, $0) } ?? now
+            let previousLedger = ledger
+            if ledger.maxObservedAt == nil || effectiveNow > ledger.maxObservedAt! {
+                ledger.maxObservedAt = effectiveNow
+            }
+            let expiredKeys = pruneLedger(&ledger, at: effectiveNow)
+            reshieldKeys.formUnion(expiredKeys)
+            if let thresholdKey = ledger.passEventTokenKeys.removeValue(forKey: eventName) {
+                ledger.activePasses.removeValue(forKey: thresholdKey)
+                ledger.passEventTokenKeys = ledger.passEventTokenKeys.filter { $0.value != thresholdKey }
+                reshieldKeys.insert(thresholdKey)
+            }
+            if ledger != previousLedger {
+                writeLedgerLocked(ledger, in: dir)
+            }
+            ledgerForAction = ledger
+            matchingRules = snapshot.rules.filter { $0.isActive(at: effectiveNow, calendar: calendar) }
+            passMonitorSpecs = passThresholdEventSpecs(
+                activePasses: ledger.activePasses,
+                passEventTokenKeys: ledger.passEventTokenKeys,
+                at: effectiveNow
+            )
+            earliestRemainingExpiry = ledger.activePasses.values.min()
+            effectiveNowForSchedule = effectiveNow
+        }
+
+        if mutateStores {
+            reshieldTokens(
+                keys: Array(reshieldKeys).sorted(),
+                rules: matchingRules,
+                snapshot: snapshotForAction,
+                ledger: ledgerForAction
+            )
+            schedulePassThresholdIfSupported(specs: passMonitorSpecs, snapshot: snapshotForAction)
+            if let earliest = earliestRemainingExpiry {
+                scheduleReapplyIfSupported(until: earliest, from: effectiveNowForSchedule, calendar: calendar)
+            } else {
+                stopReapplyIfSupported()
+            }
+        }
+        return reshieldKeys
+    }
+
+    @discardableResult
+    static func reapplyActivePassesOnAppForeground(
+        at now: Date = .now,
+        calendar: Calendar = .current,
+        directory: URL? = nil,
+        mutateStores: Bool = true
+    ) -> Set<String> {
+        guard let dir = directory ?? defaultStorageDirectory else { return [] }
+        var clearedKeys: Set<String> = []
+        var matchingRules: [OpenCountRuleSnapshot] = []
+        var snapshotForAction = OpenCountSnapshot()
+        var ledgerForAction = OpenCountLedgerState()
+
+        _ = withLock(directory: dir) {
+            let snapshot = readSnapshotLocked(in: dir)
+            snapshotForAction = snapshot
+            var ledger = readLedgerLocked(in: dir)
+            let effectiveNow = ledger.maxObservedAt.map { max(now, $0) } ?? now
+            let previousLedger = ledger
+            if ledger.maxObservedAt == nil || effectiveNow > ledger.maxObservedAt! {
+                ledger.maxObservedAt = effectiveNow
+            }
+            let expiredKeys = pruneLedger(&ledger, at: effectiveNow)
+            clearedKeys.formUnion(expiredKeys)
+            clearedKeys.formUnion(ledger.activePasses.keys)
+            clearedKeys.formUnion(ledger.passEventTokenKeys.values)
+            ledger.activePasses.removeAll()
+            ledger.passEventTokenKeys.removeAll()
+            if ledger != previousLedger {
+                writeLedgerLocked(ledger, in: dir)
+            }
+            ledgerForAction = ledger
+            matchingRules = snapshot.rules.filter { $0.isActive(at: effectiveNow, calendar: calendar) }
+        }
+
+        if mutateStores {
+            reshieldTokens(
+                keys: Array(clearedKeys).sorted(),
+                rules: matchingRules,
+                snapshot: snapshotForAction,
+                ledger: ledgerForAction
+            )
+            stopReapplyIfSupported()
+            stopPassThresholdMonitoringIfSupported()
+        }
+        return clearedKeys
     }
 
     @discardableResult
@@ -618,11 +1324,15 @@ enum OpenCountLedger {
         guard let dir = directory ?? defaultStorageDirectory else { return [] }
         var expiredKeys: [String] = []
         var matchingRules: [OpenCountRuleSnapshot] = []
+        var snapshotForAction = OpenCountSnapshot()
+        var ledgerForAction = OpenCountLedgerState()
+        var passMonitorSpecs: [OpenCountPassMonitorSpec] = []
         var earliestRemainingExpiry: Date?
         var effectiveNowForSchedule = now
 
         _ = withLock(directory: dir) {
             let snapshot = readSnapshotLocked(in: dir)
+            snapshotForAction = snapshot
             var ledger = readLedgerLocked(in: dir)
             let effectiveNow = ledger.maxObservedAt.map { max(now, $0) } ?? now
             let previousLedger = ledger
@@ -633,20 +1343,27 @@ enum OpenCountLedger {
             if ledger != previousLedger {
                 writeLedgerLocked(ledger, in: dir)
             }
+            ledgerForAction = ledger
             matchingRules = snapshot.rules.filter { $0.isActive(at: effectiveNow, calendar: calendar) }
+            passMonitorSpecs = passThresholdEventSpecs(
+                activePasses: ledger.activePasses,
+                passEventTokenKeys: ledger.passEventTokenKeys,
+                at: effectiveNow
+            )
             earliestRemainingExpiry = ledger.activePasses.values.min()
             effectiveNowForSchedule = effectiveNow
         }
 
         if mutateStores {
-            for key in expiredKeys {
-                guard let token = decodeApplicationToken(from: key) else { continue }
-                for rule in matchingRules where rule.covers(tokenKey: key) {
-                    reshieldToken(token, inSlot: rule.slot)
-                }
-            }
+            reshieldTokens(
+                keys: expiredKeys,
+                rules: matchingRules,
+                snapshot: snapshotForAction,
+                ledger: ledgerForAction
+            )
+            schedulePassThresholdIfSupported(specs: passMonitorSpecs, snapshot: snapshotForAction)
             if let earliest = earliestRemainingExpiry {
-                scheduleReapplyIfSupported(until: earliest, from: effectiveNowForSchedule)
+                scheduleReapplyIfSupported(until: earliest, from: effectiveNowForSchedule, calendar: calendar)
             } else {
                 stopReapplyIfSupported()
             }
@@ -687,6 +1404,29 @@ enum OpenCountLedger {
         }
     }
 
+    private static func reshieldTokens(
+        keys: [String],
+        rules: [OpenCountRuleSnapshot],
+        snapshot: OpenCountSnapshot,
+        ledger: OpenCountLedgerState
+    ) {
+        for key in keys {
+            guard let token = resolveApplicationToken(forKey: key, in: snapshot) else { continue }
+            let observedCatKey = ledger.observedCategoryByTokenKey[key]
+            let observedCatToken = observedCatKey.flatMap(decodeCategoryToken(from:))
+            for rule in rules where rule.covers(
+                token: token,
+                tokenKey: key,
+                categoryToken: observedCatToken,
+                categoryKey: observedCatKey,
+                observedCategoryKey: observedCatKey,
+                observedTokenKeys: ledger.observedTokensByRuleID[rule.ruleID.uuidString] ?? []
+            ) {
+                reshieldToken(token, inSlot: rule.slot)
+            }
+        }
+    }
+
     private static func unshieldToken(_ token: ApplicationToken, inSlot slot: Int) {
         let store = ManagedSettingsStore(named: ruleSlotStoreName(slot))
         if var apps = store.shield.applications {
@@ -706,13 +1446,49 @@ enum OpenCountLedger {
         store.shield.applications = apps
         if case .specific(let categories, var exceptions) = store.shield.applicationCategories {
             exceptions.remove(token)
-            store.shield.applicationCategories = .specific(categories, except: exceptions)
+            store.shield.applicationCategories = exceptions.isEmpty
+                ? .specific(categories)
+                : .specific(categories, except: exceptions)
         }
     }
 
-    private static func scheduleReapplyIfSupported(until expiry: Date, from now: Date) {
+    private static func schedulePassThresholdIfSupported(
+        specs: [OpenCountPassMonitorSpec],
+        snapshot: OpenCountSnapshot,
+        preferredToken: ApplicationToken? = nil,
+        preferredTokenKey: String? = nil
+    ) {
 #if !targetEnvironment(simulator)
-        let spec = reapplyScheduleComponents(until: expiry, from: now)
+        var events: [DeviceActivityEvent.Name: DeviceActivityEvent] = [:]
+        for spec in specs {
+            let preferred = spec.tokenKey == preferredTokenKey ? preferredToken : nil
+            guard let token = resolveApplicationToken(forKey: spec.tokenKey, in: snapshot, preferredToken: preferred) else {
+                continue
+            }
+            events[spec.eventName] = DeviceActivityEvent(
+                applications: [token],
+                threshold: DateComponents(minute: max(1, spec.thresholdMinutes)),
+                includesPastActivity: false
+            )
+        }
+        let center = DeviceActivityCenter()
+        if events.isEmpty {
+            center.stopMonitoring([.openLimitPass])
+        } else {
+            try? center.startMonitoring(.openLimitPass, during: fullDayLocalSchedule(), events: events)
+        }
+#endif
+    }
+
+    private static func stopPassThresholdMonitoringIfSupported() {
+#if !targetEnvironment(simulator)
+        DeviceActivityCenter().stopMonitoring([.openLimitPass])
+#endif
+    }
+
+    private static func scheduleReapplyIfSupported(until expiry: Date, from now: Date, calendar: Calendar = .current) {
+#if !targetEnvironment(simulator)
+        let spec = reapplyScheduleComponents(until: expiry, from: now, calendar: calendar)
         let schedule = DeviceActivitySchedule(
             intervalStart: spec.intervalStart,
             intervalEnd: spec.intervalEnd,

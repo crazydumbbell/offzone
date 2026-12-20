@@ -269,7 +269,7 @@
 "pro_headline_personal" = "Halte Ablenkungen aus deiner eigenen Zeit fern.";
 "pro_benefit_plan" = "Deep Lock + iOS-App-Löschschutz.";
 "pro_benefit_journal" = "Bis zu 10 parallele Regeln, Tageslimits und optionale 150-m-Zonen.";
-"pro_benefit_review" = "15–90 Min. Fokus & Pomodoro-Intervalle auf iOS & Android.";
+"pro_benefit_review" = "24-Std.-Öffnungslimits pro App, 45-Sek.-Wartezeit & privates Journal für iOS & Android.";
 "pro_day" = "%d Tag";
 "pro_days" = "%d Tage";
 "pro_tomorrow" = "Morgen";
@@ -294,7 +294,7 @@
 "pro_how_free_body" = "Noch im kostenlosen Testzeitraum.";
 "pro_how_end_body" = "Dein Plan startet, sofern du vorher nicht kündigst.";
 "pro_plans_title" = "Wähle deinen Plan.";
-"pro_plans_sub" = "Fokusregeln, Schnellfokus, Wochenplanung und dein privates Journal.";
+"pro_plans_sub" = "Fokusregeln, Öffnungslimits, Wochenplanung und dein privates Journal.";
 "pro_yearly" = "Jährlich";
 "pro_monthly" = "Monatlich";
 "pro_best_value" = "Bestes Angebot";
@@ -479,7 +479,7 @@
 "goal_chip_personal" = "Privat";
 "onboarding_start_25_now" = "Jetzt 25 Min. Fokus starten";
 "onboarding_create_rule" = "Zeitplan-Regel erstellen";
-"paywall_free_basics_row" = "Basics gratis: 1 flexible Regel · 25-Min.-Timer · dauerhaft gratis";
+"paywall_free_basics_row" = "Basics gratis: 1 flexible Regel · 7-Tage-Überblick · dauerhaft gratis";
 "pro_lifetime_plan_sub" = "3× jährlich, einmalig zahlen";
 "starter_expired_empty_summary" = "In den letzten 14 Tagen keine abgeschlossenen Fokus-Sessions.";
 "rule_editor_step_basics" = "Basis";
@@ -502,3 +502,4 @@
 "open_limit_duration_m" = "%d Min.";
 "rule_open_limit_decrease" = "Limit verringern";
 "rule_open_limit_increase" = "Limit erhöhen";
+"rule_save_free_limit_notice" = "Gespeichert. Gratis ist 1 aktive flexible Regel möglich – deaktiviere die aktuelle oder wechsle zu Pro.";

@@ -5,6 +5,7 @@ import FamilyControls
 import FirebaseAnalytics
 import FirebaseCore
 import Foundation
+import ManagedSettings
 import SwiftUI
 import UIKit
 import UserNotifications
@@ -82,6 +83,7 @@ final class AppModel: NSObject, ObservableObject {
     @Published private(set) var locationStatus = CLAuthorizationStatus.notDetermined
     @Published private(set) var hasPreciseLocation = false
     @Published private(set) var isFocused = false
+    @Published private(set) var openCountRevision: Int = 0
     @Published var quickSelection = QuickFocus.selection { didSet { QuickFocus.selection = quickSelection } }
     @Published var quickLockMode = QuickFocus.lockMode { didSet { QuickFocus.lockMode = quickLockMode } }
     @Published var isQuickPickerPresented = false
@@ -89,6 +91,7 @@ final class AppModel: NSObject, ObservableObject {
     @Published private(set) var quickEndsAt = QuickFocus.endsAt
 #if DEBUG && targetEnvironment(simulator)
     @Published private(set) var debugPreviewDisplayEndTime: Date?
+    @Published private(set) var debugPreviewOpenLimitNames: [String: String] = [:]
 #endif
     @Published private(set) var intervalState: QuickFocus.IntervalState? = QuickFocus.intervalState
     @Published private(set) var focusStats = FocusStatsStore.snapshot()
@@ -291,15 +294,73 @@ final class AppModel: NSObject, ObservableObject {
         rules.contains { isRuleLocked($0.id) }
     }
 
+    struct OpenLimitAppItem: Identifiable, Equatable {
+        let id: String
+        let token: ApplicationToken?
+        let displayName: String?
+        let usedCount: Int
+        let limit: Int
+        let nextResetAt: Date?
+
+        var isLocked: Bool { usedCount >= limit }
+    }
+
     func openLimitTrackedTokenKeys(for rule: FocusRule) -> Set<String> {
         var keys = Set(rule.selection.applicationTokens.compactMap { token -> String? in
-            let key = OpenCountLedger.tokenKey(for: token)
+            let key = OpenCountLedger.canonicalTokenKey(for: token)
             return key.isEmpty ? nil : key
         })
         if let perApp = rule.perAppOpenLimits {
             keys.formUnion(perApp.keys.filter { !$0.isEmpty })
         }
+        keys.formUnion(
+            OpenCountLedger.observedTokenKeys(
+                forRuleID: rule.id,
+                categoryTokens: rule.selection.categoryTokens
+            )
+        )
         return keys
+    }
+
+    func openLimitAppBreakdown(for rule: FocusRule, at now: Date = .now) -> [OpenLimitAppItem] {
+        guard rule.effectiveKind == .openLimit else { return [] }
+        let keys = openLimitTrackedTokenKeys(for: rule)
+        guard !keys.isEmpty else { return [] }
+
+        var tokenByKey: [String: ApplicationToken] = [:]
+        for token in rule.selection.applicationTokens {
+            let key = OpenCountLedger.canonicalTokenKey(for: token)
+            if !key.isEmpty {
+                tokenByKey[key] = token
+            }
+        }
+
+        var items: [OpenLimitAppItem] = []
+        for key in keys.sorted() {
+            let token = tokenByKey[key] ?? OpenCountLedger.decodeApplicationToken(from: key)
+            let previewName: String?
+#if DEBUG && targetEnvironment(simulator)
+            previewName = debugPreviewOpenLimitNames[key]
+#else
+            previewName = nil
+#endif
+            guard token != nil || previewName != nil else { continue }
+            let status = OpenCountLedger.status(forTokenKey: key, at: now)
+            let limit = rule.openLimit(for: key)
+            items.append(OpenLimitAppItem(
+                id: key,
+                token: token,
+                displayName: previewName,
+                usedCount: status.usedCount,
+                limit: limit,
+                nextResetAt: status.nextResetAt
+            ))
+        }
+        return items.sorted { lhs, rhs in
+            if lhs.isLocked != rhs.isLocked { return lhs.isLocked && !rhs.isLocked }
+            if lhs.usedCount != rhs.usedCount { return lhs.usedCount > rhs.usedCount }
+            return (lhs.displayName ?? lhs.id) < (rhs.displayName ?? rhs.id)
+        }
     }
 
     func isOpenLimitRuleAtLimit(_ rule: FocusRule, at now: Date = .now) -> Bool {
@@ -329,8 +390,9 @@ final class AppModel: NSObject, ObservableObject {
     func openLimitCardSummary(for rule: FocusRule, at now: Date = .now) -> String {
         let keys = openLimitTrackedTokenKeys(for: rule)
         let defaultLimit = rule.effectiveDailyOpenLimit
-        let baseLabel = roomString("rule_open_limit_per_day", defaultLimit)
-        guard !keys.isEmpty else { return baseLabel }
+        guard !keys.isEmpty else {
+            return roomString("rule_open_limit_used_summary", defaultLimit, 0)
+        }
 
         var maxUsed = 0
         var maxUsedLimit = defaultLimit
@@ -362,15 +424,20 @@ final class AppModel: NSObject, ObservableObject {
         if let reset = earliestLockedReset {
             let duration = OpenCountLedger.formattedDuration(
                 seconds: max(60, reset.timeIntervalSince(now)),
-                hmFormat: roomString("open_limit_duration_hm"),
-                mFormat: roomString("open_limit_duration_m")
+                hmFormat: Bundle.main.localizedString(
+                    forKey: "open_limit_duration_hm",
+                    value: "open_limit_duration_hm",
+                    table: nil
+                ),
+                mFormat: Bundle.main.localizedString(
+                    forKey: "open_limit_duration_m",
+                    value: "open_limit_duration_m",
+                    table: nil
+                )
             )
             return roomString("rule_open_limit_locked_summary", lockedUsed, lockedLimit, duration)
         }
-        if maxUsed > 0 {
-            return roomString("rule_open_limit_used_summary", maxUsedLimit, maxUsed)
-        }
-        return baseLabel
+        return roomString("rule_open_limit_used_summary", maxUsedLimit, maxUsed)
     }
 
     var activeRuleSessionInterval: (start: Date, end: Date)? {
@@ -835,7 +902,7 @@ final class AppModel: NSObject, ObservableObject {
         let cleanedPerAppLimits: [String: Int]?
         if ruleKind == .openLimit {
             let tokenKeys = Set(selection.applicationTokens.compactMap { token -> String? in
-                let key = OpenCountLedger.tokenKey(for: token)
+                let key = OpenCountLedger.canonicalTokenKey(for: token)
                 return key.isEmpty ? nil : key
             })
             let filtered: [String: Int]
@@ -980,6 +1047,26 @@ final class AppModel: NSObject, ObservableObject {
         clearError()
         guard let rule = rules.first(where: { $0.id == id }) else { return }
         loadDraft(rule)
+    }
+
+    @discardableResult
+    func enableRule(_ id: UUID) -> Bool {
+        setRuleEnabled(id, enabled: true)
+    }
+
+    func reportFreeRuleLimitOnSaveNotice() {
+        reportError(roomString("rule_save_free_limit_notice"))
+    }
+
+    func reapplyOpenLimitPassesOnForeground(at now: Date = .now) {
+        if screenTimeAuthorized {
+            _ = OpenCountLedger.reapplyActivePassesOnAppForeground(at: now)
+            SharedState.reconcileRestrictions(at: now)
+        } else {
+            _ = OpenCountLedger.reapplyActivePassesOnAppForeground(at: now, mutateStores: false)
+        }
+        refresh()
+        openCountRevision &+= 1
     }
 
     @discardableResult
@@ -1875,6 +1962,117 @@ final class AppModel: NSObject, ObservableObject {
         quickLockMode = .deepLock
         refresh()
     }
+
+    func startDebugOpenLimitPreview(locked: Bool) {
+        simulatorScreenTimeAuthorized = true
+        simulatorSelectionCount = 2
+        OpenCountLedger.resetAll()
+        try? SharedState.deactivate()
+
+        let instaKey = "preview.instagram"
+        let youtubeKey = "preview.youtube"
+        debugPreviewOpenLimitNames = [
+            instaKey: "Instagram",
+            youtubeKey: "YouTube"
+        ]
+
+        let instaRule = FocusRule(
+            id: UUID(uuidString: "11111111-1111-1111-1111-111111111111") ?? UUID(),
+            name: "Instagram",
+            selection: FamilyActivitySelection(),
+            targetCount: 1,
+            startMinutes: 0,
+            endMinutes: 1439,
+            placeMode: .anywhere,
+            hasPlace: false,
+            placeLatitude: 0,
+            placeLongitude: 0,
+            nfcConfigured: false,
+            preventAppRemoval: false,
+            days: RestrictionPolicy.everyDay,
+            lockMode: locked ? .deepLock : .cooldown,
+            kind: .openLimit,
+            dailyLimitMinutes: nil,
+            autoStart: false,
+            templateID: nil,
+            dailyOpenLimit: 3,
+            openPassMinutes: 5,
+            perAppOpenLimits: [instaKey: 3]
+        )
+
+        let youtubeRule = FocusRule(
+            id: UUID(uuidString: "22222222-2222-2222-2222-222222222222") ?? UUID(),
+            name: "YouTube",
+            selection: FamilyActivitySelection(),
+            targetCount: 1,
+            startMinutes: 0,
+            endMinutes: 1439,
+            placeMode: .anywhere,
+            hasPlace: false,
+            placeLatitude: 0,
+            placeLongitude: 0,
+            nfcConfigured: false,
+            preventAppRemoval: false,
+            days: RestrictionPolicy.everyDay,
+            lockMode: .flexible,
+            kind: .openLimit,
+            dailyLimitMinutes: nil,
+            autoStart: false,
+            templateID: nil,
+            dailyOpenLimit: 5,
+            openPassMinutes: 5,
+            perAppOpenLimits: [youtubeKey: 5]
+        )
+
+        try? SharedState.saveRules([instaRule, youtubeRule])
+        rules = [instaRule, youtubeRule]
+        _ = try? SharedState.enableRule(instaRule)
+        _ = try? SharedState.enableRule(youtubeRule)
+
+        let now = Date.now
+        let snapshot = OpenCountSnapshot(
+            rules: [
+                OpenCountRuleSnapshot(
+                    ruleID: instaRule.id,
+                    slot: 0,
+                    lockModeRaw: instaRule.effectiveLockMode.rawValue,
+                    activeDays: instaRule.activeDays,
+                    defaultLimit: 3,
+                    passMinutes: 5,
+                    perAppLimits: [instaKey: 3],
+                    coveredTokenKeys: [instaKey],
+                    coveredCategoryKeys: []
+                ),
+                OpenCountRuleSnapshot(
+                    ruleID: youtubeRule.id,
+                    slot: 1,
+                    lockModeRaw: youtubeRule.effectiveLockMode.rawValue,
+                    activeDays: youtubeRule.activeDays,
+                    defaultLimit: 5,
+                    passMinutes: 5,
+                    perAppLimits: [youtubeKey: 5],
+                    coveredTokenKeys: [youtubeKey],
+                    coveredCategoryKeys: []
+                )
+            ]
+        )
+        OpenCountLedger.syncSnapshot(snapshot, at: now, mutateStores: false)
+
+        let instaOpens = locked ? 3 : 1
+        for i in 0..<instaOpens {
+            let t = now.addingTimeInterval(TimeInterval(-4800 + i * 1200))
+            _ = OpenCountLedger.consumeOpenPass(forTokenKey: instaKey, at: t, mutateStores: false)
+            _ = OpenCountLedger.reapplyActivePassesOnAppForeground(at: t.addingTimeInterval(60), mutateStores: false)
+        }
+        let youtubeOpens = locked ? 1 : 2
+        for i in 0..<youtubeOpens {
+            let t = now.addingTimeInterval(TimeInterval(-1800 + i * 600))
+            _ = OpenCountLedger.consumeOpenPass(forTokenKey: youtubeKey, at: t, mutateStores: false)
+            _ = OpenCountLedger.reapplyActivePassesOnAppForeground(at: t.addingTimeInterval(60), mutateStores: false)
+        }
+
+        refresh()
+    }
 #endif
 
     func refresh() {
@@ -1945,6 +2143,7 @@ final class AppModel: NSObject, ObservableObject {
         planLimitPausedRuleIDs = SharedState.planLimitPausedRuleIDs
         focusStats = FocusStatsStore.snapshot()
         insightsSnapshot = FocusStatsStore.insightsSnapshot()
+        openCountRevision &+= 1
         if SharedState.pendingPlanDowngrade, !isRunningPendingDowngrade,
            !isFocused, quickEndsAt == nil, intervalState == nil {
             isRunningPendingDowngrade = true
