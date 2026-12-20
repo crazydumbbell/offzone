@@ -974,8 +974,9 @@ fun RuleEditorScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
+                                val placeSwitchLabel = stringResource(R.string.editor_place_optional)
                                 Text(
-                                    stringResource(R.string.editor_place_optional),
+                                    placeSwitchLabel,
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.SemiBold,
                                     color = Ink,
@@ -983,6 +984,7 @@ fun RuleEditorScreen(
                                 )
                                 Switch(
                                     checked = !anywhere,
+                                    modifier = Modifier.semantics { contentDescription = placeSwitchLabel },
                                     colors = SwitchDefaults.colors(
                                         checkedThumbColor = Butter,
                                         checkedTrackColor = Pine,

@@ -115,9 +115,8 @@
     <string name="a11y_off_deep_lock_title">접근성이 꺼져 있어요 — Offzone을 다시 켜면 완전 잠금 보호가 복구돼요.</string>
     <string name="a11y_off_open_settings">설정 열기</string>
     <string name="rule_paused_plan_limit">무료 기본에서 일시정지됨 · Pro 필요</string>
-    <string name="setup_start_25m_now">지금 25분 집중 시작</string>
     <string name="setup_create_rule">일정 규칙 만들기</string>
-    <string name="pro_free_basics_row">유연 규칙 1개 · 25분 타이머 · 계속 무료</string>
+    <string name="pro_free_basics_row">유연 잠금 규칙 1개 · 7일 요약 · 계속 무료</string>
     <string name="pro_lifetime_ratio">연간의 3배, 1회 결제</string>
     <string name="account_check_failed_title">로그인됐지만 Pro를 확인하지 못했어요</string>
     <string name="account_retry_pro_check">다시 시도</string>

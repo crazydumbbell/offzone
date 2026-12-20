@@ -148,6 +148,26 @@ class ProPaywallGateUiTest {
             }
             assertTrue("Missing $label", visible(selector))
         }
+        fun click(selector: BySelector, label: String) {
+            repeat(5) {
+                if (!visible(selector)) {
+                    device.swipe(
+                        device.displayWidth / 2,
+                        device.displayHeight * 4 / 5,
+                        device.displayWidth / 2,
+                        device.displayHeight / 3,
+                        40,
+                    )
+                    device.waitForIdle(1_000)
+                    SystemClock.sleep(300)
+                }
+            }
+            awaitSelector(selector, label)
+            val target = device.findObject(selector) ?: device.wait(androidx.test.uiautomator.Until.findObject(selector), 5_000)
+            assertNotNull("Missing $label", target)
+            target!!.click()
+            device.waitForIdle(1_000)
+        }
         try {
             instrumentation.runOnMainSync {
                 StarterAccess.debugExpiredOverride = true
@@ -170,12 +190,20 @@ class ProPaywallGateUiTest {
             device.waitForIdle(1_000)
             awaitSelector(By.text(context.getString(R.string.home_your_space)), "home after free basics")
             awaitSelector(By.text(context.getString(R.string.free_basics_badge)), "free basics badge")
+            assertFalse("Quick focus mode UI must be removed", visible(By.text(context.getString(R.string.focus_mode_single))))
+            assertFalse("Intervals mode UI must be removed", visible(By.text(context.getString(R.string.focus_mode_intervals))))
             assertTrue(StarterAccess.freeBasicsAccepted(context))
-            val proChip = "${context.getString(R.string.minutes, 15)} · Pro"
-            awaitSelector(By.text(proChip), "pro duration gate chip")
-            device.findObject(By.text(proChip))!!.click()
-            device.waitForIdle(1_000)
-            awaitSelector(By.text(context.getString(R.string.pro_benefit_plan)), "paywall opened from gated duration")
+            // Gating Pro from Free Basics via Rule Editor (Deep Lock requires Pro).
+            click(By.text(context.getString(R.string.tab_rules)), "rules tab")
+            click(By.text(context.getString(R.string.home_new_rule)), "new rule")
+            click(By.text(context.getString(R.string.editor_apps_choose)), "choose apps")
+            click(By.text("Focus test app"), "pick focus test app")
+            click(By.text(context.getString(R.string.done)), "done apps")
+            click(By.text(context.getString(R.string.onboarding_continue)), "continue editor")
+            click(By.text(context.getString(R.string.lock_mode_flexible_title)), "lock mode pill")
+            click(By.text(context.getString(R.string.lock_mode_deep_title)), "pro deep lock option")
+            awaitSelector(By.text(context.getString(R.string.pro_benefit_plan)), "paywall opened from gated lock mode")
+            awaitSelector(By.text(context.getString(R.string.pro_benefit_review)), "updated 3.1.1 benefit review")
         } finally {
             ProAccessGate.debugProOverride = null
             StarterAccess.debugExpiredOverride = originalStarterOverride

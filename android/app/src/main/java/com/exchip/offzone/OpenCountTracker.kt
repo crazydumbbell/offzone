@@ -1,7 +1,10 @@
 package com.exchip.offzone
 
 import android.content.Context
+import android.content.Intent
 import android.content.SharedPreferences
+import android.content.pm.PackageManager
+import android.os.SystemClock
 import android.util.Log
 import org.json.JSONArray
 import org.json.JSONObject
@@ -33,8 +36,9 @@ data class OpenEntryDecision(
 
 /**
  * Pure Kotlin rolling 24-hour per-app open count engine.
- * - Counts real foreground entries per package with a 3-second bounce debounce.
- * - Ignores transient overlays (IME, SystemUI, own app, permission/system dialogs) so active visits never split.
+ * - Counts real foreground entries per package with a 3-second bounce debounce for non-launcher switches.
+ * - Immediately ends active visits (0ms) when returning to own app, going to a home launcher, or screen off.
+ * - Ignores transient overlays (IME, SystemUI, permission/system dialogs) so active visits never split.
  * - Defends against wall-clock rollback via monotonic [maxObservedWallMs].
  */
 internal class OpenCountEngine(
@@ -85,6 +89,27 @@ internal class OpenCountEngine(
     fun currentActivePackage(): String? = activePackage
 
     @Synchronized
+    fun onOwnAppForegrounded(nowWallMs: Long = System.currentTimeMillis()) {
+        val clockAdvanced = nowWallMs > maxObservedWallMs
+        if (clockAdvanced) maxObservedWallMs = nowWallMs
+        confirmImmediateExit()
+        if (clockAdvanced) persist()
+    }
+
+    @Synchronized
+    fun onScreenOff(nowWallMs: Long = System.currentTimeMillis()) {
+        val clockAdvanced = nowWallMs > maxObservedWallMs
+        if (clockAdvanced) maxObservedWallMs = nowWallMs
+        confirmImmediateExit()
+        if (clockAdvanced) persist()
+    }
+
+    private fun confirmImmediateExit() {
+        activePackage = null
+        lastExitedAt.clear()
+    }
+
+    @Synchronized
     fun clearActiveVisit(forPackage: String? = null, nowWallMs: Long? = null) {
         val prev = activePackage ?: return
         if (forPackage != null && prev != forPackage && nowWallMs != null) {
@@ -104,8 +129,7 @@ internal class OpenCountEngine(
     }
 
     fun isTransientOverlay(packageName: String, imePackages: Set<String> = emptySet()): Boolean =
-        packageName == ownPackageName ||
-            packageName in OpenCountTracker.TRANSIENT_OVERLAY_PACKAGES ||
+        packageName in OpenCountTracker.TRANSIENT_OVERLAY_PACKAGES ||
             packageName in imePackages
 
     @Synchronized
@@ -116,6 +140,7 @@ internal class OpenCountEngine(
         dayOfWeek: DayOfWeek,
         imePackages: Set<String> = emptySet(),
         protectedPackages: Set<String> = emptySet(),
+        homeLauncherPackages: Set<String> = emptySet(),
     ): OpenEntryDecision {
         if (packageName.isBlank()) {
             return OpenEntryDecision(OpenEntryDecisionKind.UNTRACKED, packageName)
@@ -128,6 +153,13 @@ internal class OpenCountEngine(
         }
 
         if (isTransientOverlay(packageName, imePackages)) {
+            return OpenEntryDecision(OpenEntryDecisionKind.UNTRACKED, packageName)
+        }
+
+        // Returning to Offzone or going to the home launcher ends the active visit immediately (0ms).
+        if (packageName == ownPackageName || packageName in homeLauncherPackages) {
+            confirmImmediateExit()
+            if (clockAdvanced) persist()
             return OpenEntryDecision(OpenEntryDecisionKind.UNTRACKED, packageName)
         }
 
@@ -411,6 +443,7 @@ object OpenCountTracker {
     const val EXIT_DEBOUNCE_MS = 3_000L
     const val MIN_LIMIT = 1
     const val MAX_LIMIT = 50
+    private const val LAUNCHER_CACHE_TTL_MS = 60_000L
 
     val TRANSIENT_OVERLAY_PACKAGES: Set<String> = setOf(
         "com.android.systemui",
@@ -424,6 +457,10 @@ object OpenCountTracker {
 
     @Volatile
     private var sharedEngine: OpenCountEngine? = null
+    @Volatile
+    private var cachedHomeLaunchers: Set<String> = emptySet()
+    @Volatile
+    private var cachedHomeLaunchersAtMs: Long = Long.MIN_VALUE
 
     internal fun engine(context: Context): OpenCountEngine =
         sharedEngine ?: synchronized(this) {
@@ -437,14 +474,66 @@ object OpenCountTracker {
 
     fun initialize(context: Context) {
         engine(context)
+        homeLauncherPackages(context)
     }
 
     internal fun reload(context: Context) {
+        cachedHomeLaunchers = emptySet()
+        cachedHomeLaunchersAtMs = Long.MIN_VALUE
         engine(context).reload()
     }
 
     internal fun resetForTest(context: Context) {
+        cachedHomeLaunchers = emptySet()
+        cachedHomeLaunchersAtMs = Long.MIN_VALUE
         engine(context).clearAll()
+    }
+
+    internal fun resolveHomeLauncherPackages(context: Context): Set<String> {
+        val pm = context.packageManager
+        val homeIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+        val defaultPkg = runCatching {
+            pm.resolveActivity(homeIntent, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName
+        }.getOrNull()
+        val allHome = runCatching {
+            pm.queryIntentActivities(homeIntent, 0).mapNotNull { it.activityInfo?.packageName }
+        }.getOrDefault(emptyList())
+        return buildSet {
+            defaultPkg?.takeIf { it.isNotBlank() && it !in TRANSIENT_OVERLAY_PACKAGES }?.let(::add)
+            allHome.forEach { pkg ->
+                if (pkg.isNotBlank() && pkg !in TRANSIENT_OVERLAY_PACKAGES && pkg != "com.android.settings") {
+                    add(pkg)
+                }
+            }
+        }
+    }
+
+    fun homeLauncherPackages(context: Context): Set<String> {
+        val nowElapsed = runCatching { SystemClock.elapsedRealtime() }.getOrElse { System.currentTimeMillis() }
+        val existing = cachedHomeLaunchers
+        if (existing.isNotEmpty() && nowElapsed - cachedHomeLaunchersAtMs in 0..LAUNCHER_CACHE_TTL_MS) {
+            return existing
+        }
+        val resolved = resolveHomeLauncherPackages(context)
+        cachedHomeLaunchers = resolved
+        cachedHomeLaunchersAtMs = nowElapsed
+        return resolved
+    }
+
+    fun onOwnAppForegrounded(context: Context, nowMs: Long = System.currentTimeMillis()) {
+        engine(context).onOwnAppForegrounded(nowMs)
+    }
+
+    fun onOwnAppForegrounded(nowMs: Long = System.currentTimeMillis()) {
+        sharedEngine?.onOwnAppForegrounded(nowMs)
+    }
+
+    fun onScreenOff(context: Context, nowMs: Long = System.currentTimeMillis()) {
+        engine(context).onScreenOff(nowMs)
+    }
+
+    fun onScreenOff(nowMs: Long = System.currentTimeMillis()) {
+        sharedEngine?.onScreenOff(nowMs)
     }
 
     fun effectiveNowMs(context: Context, nowWallMs: Long = System.currentTimeMillis()): Long =
@@ -461,6 +550,7 @@ object OpenCountTracker {
         dayOfWeek: DayOfWeek = java.time.ZonedDateTime.now().dayOfWeek,
         imePackages: Set<String> = emptySet(),
         protectedPackages: Set<String> = emptySet(),
+        homeLauncherPackages: Set<String> = homeLauncherPackages(context),
     ): OpenEntryDecision = engine(context).evaluateForeground(
         packageName = packageName,
         activeOpenLimitRules = activeOpenLimitRules,
@@ -468,6 +558,7 @@ object OpenCountTracker {
         dayOfWeek = dayOfWeek,
         imePackages = imePackages,
         protectedPackages = protectedPackages,
+        homeLauncherPackages = homeLauncherPackages,
     )
 
     fun snapshot(

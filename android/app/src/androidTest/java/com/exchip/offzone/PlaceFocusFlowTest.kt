@@ -50,7 +50,7 @@ class PlaceFocusFlowTest {
         val now = ZonedDateTime.now()
         val minute = now.hour * 60 + now.minute
         val rule = FocusRule(name = "Place runtime test", packages = setOf(target), startMinutes = (minute + 1439) % 1440,
-            endMinutes = (minute + 60) % 1440, latitude = 37.0, longitude = 127.0)
+            endMinutes = (minute + 60) % 1440, latitude = 37.0, longitude = 127.0, lockMode = FocusLockMode.FLEXIBLE)
         fun waitFor(timeout: Long = 10_000, condition: () -> Boolean) {
             val end = SystemClock.elapsedRealtime() + timeout
             while (!condition() && SystemClock.elapsedRealtime() < end) SystemClock.sleep(100)
@@ -73,7 +73,7 @@ class PlaceFocusFlowTest {
         fun startPlace() {
             openApp()
             instrumentation.runOnMainSync { FocusController.startPlaceFocus(context) }
-            repeat(20) { if (FocusController.state.value.session == null) { fix(); SystemClock.sleep(300) } }
+            repeat(45) { if (FocusController.state.value.session == null) { fix(); SystemClock.sleep(500) } }
             waitFor { FocusController.state.value.placeSession }
         }
         try {
@@ -107,16 +107,16 @@ class PlaceFocusFlowTest {
             startPlace()
             context.startActivity(Intent().setComponent(ComponentName(target, FocusTestActivity::class.java.name)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             assertTrue(device.wait(Until.hasObject(By.text(context.getString(R.string.blocked_title))), 5_000))
-            repeat(30) { if (FocusController.state.value.session != null) { fix(37.01); SystemClock.sleep(300) } }
+            repeat(45) { if (FocusController.state.value.session != null) { fix(37.01); SystemClock.sleep(500) } }
             waitFor { FocusController.state.value.session == null }
             assertTrue(device.wait(Until.gone(By.text(context.getString(R.string.blocked_title))), 5_000))
             assertTrue("Explicit monitoring survives an ordinary exit", FocusController.state.value.monitoringPlace)
-            repeat(30) { if (!FocusController.state.value.insidePlace) { fix(); SystemClock.sleep(300) } }
+            repeat(45) { if (!FocusController.state.value.insidePlace) { fix(); SystemClock.sleep(500) } }
             waitFor { FocusController.state.value.insidePlace }
             assertNull("Re-entry must not restart blocking", FocusController.state.value.session)
             startPlace()
-            // No further samples: the active foreground monitor must fail open itself.
-            waitFor(35_000) { FocusController.state.value.session == null }
+            // No further samples: the active foreground monitor must fail open itself (stale threshold 45s).
+            waitFor(55_000) { FocusController.state.value.session == null }
             assertEquals(R.string.engine_location_lost, FocusController.state.value.message)
             assertFalse("Lost location stops monitoring too", FocusController.state.value.monitoringPlace)
             openApp()

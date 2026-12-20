@@ -32,20 +32,17 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountCircle
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -60,7 +57,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -68,7 +64,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -81,7 +76,6 @@ import java.time.format.TextStyle
 import java.util.Locale
 
 private enum class HomeTab { FOCUS, RULES, INSIGHTS }
-private enum class LauncherMode { SINGLE, INTERVALS }
 
 @OptIn(ExperimentalLayoutApi::class)
 class MainActivity : ComponentActivity() {
@@ -89,6 +83,7 @@ class MainActivity : ComponentActivity() {
     private var foreground by mutableStateOf(false)
     private var debugProVersion by mutableIntStateOf(0)
     private var intentVersion by mutableIntStateOf(0)
+    private var openCountRefreshVersion by mutableIntStateOf(0)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -127,6 +122,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        FocusController.onOwnAppForegrounded()
         FocusController.tick()
         FocusController.refreshUsageAccess()
         EngineNotifications.refreshChannels(this)
@@ -134,6 +130,7 @@ class MainActivity : ComponentActivity() {
             account.checkPendingAuthResult()
             account.refresh(silent = true)
         }
+        openCountRefreshVersion++
         if (BuildConfig.DEBUG) debugProVersion++
     }
 
@@ -595,6 +592,24 @@ class MainActivity : ComponentActivity() {
                             OnboardingProfile.complete(this@MainActivity)
                             onboardingCompleted = true
                         }
+                        val isNewRule = editing == null
+                        val wasEnabled = state.enabledRules.any { it.id == saved.id }
+                        if (wasEnabled) {
+                            val cooldownActive = (saved.id in state.activeRuleSessions &&
+                                state.activeRuleSessions[saved.id]?.lockMode == FocusLockMode.COOLDOWN) ||
+                                (saved.kind == RuleKind.OPEN_LIMIT &&
+                                    saved.lockMode == FocusLockMode.COOLDOWN &&
+                                    FocusController.isOpenLimitRuleLocked(saved.id))
+                            if (cooldownActive && state.connected && !storageError) {
+                                requestRestoreSession(ruleId = saved.id, action = 3)
+                            } else if (!FocusController.applyRuleChanges(saved.id)) {
+                                error = R.string.save_error
+                            }
+                        } else if (isNewRule) {
+                            if (FocusController.onRuleSaved(saved, isNew = true)) {
+                                FunnelAnalytics.log(this@MainActivity, "rule_activated")
+                            }
+                        }
                         editing = saved.id
                         editingTemplateId = null
                         currentTab = if (firstTime) HomeTab.FOCUS else editorReturnTab
@@ -609,17 +624,6 @@ class MainActivity : ComponentActivity() {
                     connected = state.connected,
                     onEnable = { disclosure = true },
                     onSkip = { route = HardPaywallFlow.ROUTE_HOME },
-                    onStart25MinNow = {
-                        currentTab = HomeTab.FOCUS
-                        val selected = AppSelection.selected(this@MainActivity)
-                        if (selected.isNotEmpty() && state.connected && state.session == null) {
-                            val started = FocusController.start(selected, 25, lockMode = FocusLockMode.FLEXIBLE)
-                            if (started) FunnelAnalytics.log(this@MainActivity, "quick_focus_started")
-                        } else if (selected.isEmpty()) {
-                            error = R.string.select_hint
-                        }
-                        route = HardPaywallFlow.ROUTE_HOME
-                    },
                     onCreateScheduleRule = {
                         editing = null
                         editingTemplateId = null
@@ -747,6 +751,7 @@ class MainActivity : ComponentActivity() {
                                     storageError = storageError,
                                     notifications = notifications,
                                     homeClock = homeClock,
+                                    openCountRefreshVersion = openCountRefreshVersion,
                                     hasProAccess = hasProAccess,
                                     hasAppAccess = hasAppAccess,
                                     starterRemainingDays = starterRemainingDays,
@@ -760,6 +765,12 @@ class MainActivity : ComponentActivity() {
                                     onCreateRule = {
                                         editing = null
                                         editingTemplateId = null
+                                        editorReturnTab = HomeTab.FOCUS
+                                        route = HardPaywallFlow.ROUTE_EDIT
+                                    },
+                                    onApplyTemplate = { template ->
+                                        editing = null
+                                        editingTemplateId = template.id
                                         editorReturnTab = HomeTab.FOCUS
                                         route = HardPaywallFlow.ROUTE_EDIT
                                     },
@@ -787,8 +798,6 @@ class MainActivity : ComponentActivity() {
                                     },
                                     onRestoreHero = { requestRestoreSession() },
                                     onRestoreRule = { ruleId -> requestRestoreSession(ruleId = ruleId) },
-                                    onClearError = { error = null },
-                                    onError = { error = it },
                                 )
                                 HomeTab.RULES -> RulesTab(
                                     state = state,
@@ -796,6 +805,8 @@ class MainActivity : ComponentActivity() {
                                     storageError = storageError,
                                     hasAppAccess = hasAppAccess,
                                     slotsFullNotice = slotsFullNotice,
+                                    homeClock = homeClock,
+                                    openCountRefreshVersion = openCountRefreshVersion,
                                     onNewRule = {
                                         editing = null
                                         editingTemplateId = null
@@ -1065,6 +1076,7 @@ private fun FocusTab(
     storageError: Boolean,
     notifications: Boolean,
     homeClock: Long,
+    openCountRefreshVersion: Int,
     hasProAccess: Boolean,
     hasAppAccess: Boolean,
     starterRemainingDays: Int,
@@ -1076,39 +1088,38 @@ private fun FocusTab(
     onOpenAccount: () -> Unit,
     onOpenPaywall: () -> Unit,
     onCreateRule: () -> Unit,
+    onApplyTemplate: (SmartRuleTemplate) -> Unit,
     onEnableRule: (String) -> Unit,
     onDisableRule: (String) -> Unit,
     onStartRule: (FocusRule) -> Unit,
     onRestoreHero: () -> Unit,
     onRestoreRule: (String) -> Unit,
-    onClearError: () -> Unit,
-    onError: (Int) -> Unit,
 ) {
-    val context = androidx.compose.ui.platform.LocalContext.current
+    val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
     val locale = LocalConfiguration.current.locales[0]
     val compactLayout = LocalConfiguration.current.fontScale < 1.35f
-    val scope = rememberCoroutineScope()
 
     val interval = state.intervalState
     val focused = state.session != null
     val active = state.appliedRule
     val hasActiveHero = focused || interval != null
-
-    var launcherMode by rememberSaveable { mutableStateOf(LauncherMode.SINGLE) }
-    var quickMinutes by rememberSaveable { mutableIntStateOf(25) }
-    var presetWire by rememberSaveable { mutableStateOf(IntervalPreset.POMO_25.wire) }
-    val selectedPreset = IntervalPreset.fromWire(presetWire)
-    var intervalRounds by rememberSaveable { mutableIntStateOf(selectedPreset.defaultRounds) }
-    var quickSelected by remember { mutableStateOf(AppSelection.selected(context)) }
-    var quickPicker by remember { mutableStateOf(false) }
-    var quickLockWire by rememberSaveable { mutableStateOf(FocusController.quickLockMode(context).wire) }
-    val rawQuickLockMode = FocusLockMode.fromWire(quickLockWire)
-    val quickLockMode = if (ProAccessGate.canUseLockMode(rawQuickLockMode, hasAppAccess)) rawQuickLockMode else FocusLockMode.FLEXIBLE
-    val effectiveQuickMinutes = if (ProAccessGate.canUseDuration(quickMinutes, hasAppAccess)) quickMinutes else ProAccessGate.FREE_SINGLE_DURATION_MINUTES
-    val effectiveLauncherMode = if (ProAccessGate.canUseIntervals(hasAppAccess)) launcherMode else LauncherMode.SINGLE
-    var lockSheetOpen by rememberSaveable { mutableStateOf(false) }
-    var quickBusy by remember { mutableStateOf(false) }
+    val openLimitPackages = remember(state.enabledRules) {
+        state.enabledRules.filter { it.kind == RuleKind.OPEN_LIMIT }.flatMap { it.packages }.toSet()
+    }
+    val openLimitLabels by produceState(emptyMap<String, String>(), openLimitPackages) {
+        value = if (openLimitPackages.isEmpty()) {
+            emptyMap()
+        } else {
+            withContext(Dispatchers.IO) {
+                val pm = context.packageManager
+                openLimitPackages.associateWith { pkg ->
+                    runCatching { pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString().ifBlank { pkg } }
+                        .getOrDefault(pkg)
+                }
+            }
+        }
+    }
 
     LazyColumn(
         Modifier.fillMaxSize().imePadding(),
@@ -1273,11 +1284,13 @@ private fun FocusTab(
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 if (hasActiveHero) {
                                     sessionLabel?.let { Text(it, style = MaterialTheme.typography.bodyLarge) }
-                                } else {
+                                } else if (state.ruleEnabled && active != null) {
                                     Text(
-                                        stringResource(R.string.m_quick),
+                                        active.name,
                                         style = MaterialTheme.typography.bodySmall,
                                         color = Pine,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
                                     )
                                 }
                                 Text(stringResource(titleRes), style = MaterialTheme.typography.headlineMedium)
@@ -1366,210 +1379,6 @@ private fun FocusTab(
                                 }
                             }
                         } else {
-                            // Unified Focus Stage controls: Single/Intervals, duration chips, compact Apps + Lock pills, 1 Primary CTA.
-                            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                                LauncherMode.entries.forEachIndexed { index, mode ->
-                                    val lockedByPro = mode == LauncherMode.INTERVALS && !ProAccessGate.canUseIntervals(hasAppAccess)
-                                    SegmentedButton(
-                                        selected = effectiveLauncherMode == mode,
-                                        onClick = {
-                                            if (lockedByPro) {
-                                                haptic.segmentTick()
-                                                onOpenPaywall()
-                                            } else if (launcherMode != mode) {
-                                                haptic.segmentTick()
-                                                launcherMode = mode
-                                            }
-                                        },
-                                        shape = SegmentedButtonDefaults.itemShape(index = index, count = LauncherMode.entries.size),
-                                        colors = SegmentedButtonDefaults.colors(
-                                            activeContainerColor = Pine,
-                                            activeContentColor = OnPine,
-                                            inactiveContainerColor = WarmIvory,
-                                            inactiveContentColor = InkMuted,
-                                            activeBorderColor = Pine,
-                                            inactiveBorderColor = PineLine,
-                                        ),
-                                    ) {
-                                        Text(
-                                            stringResource(
-                                                if (mode == LauncherMode.SINGLE) R.string.focus_mode_single
-                                                else R.string.focus_mode_intervals,
-                                            ),
-                                            maxLines = 1,
-                                            softWrap = false,
-                                            overflow = TextOverflow.Ellipsis,
-                                        )
-                                    }
-                                }
-                            }
-
-                            if (effectiveLauncherMode == LauncherMode.SINGLE) {
-                                if (compactLayout && hasAppAccess) {
-                                    Row(
-                                        Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                    ) {
-                                        FocusSession.durations.forEach { value ->
-                                            val selected = effectiveQuickMinutes == value
-                                            val pillInteraction = remember { MutableInteractionSource() }
-                                            val pillScale = rememberTactileScale(pillInteraction, enabled = true)
-                                            Surface(
-                                                modifier = Modifier
-                                                    .weight(1f)
-                                                    .heightIn(min = 48.dp)
-                                                    .tactilePress(pillScale)
-                                                    .clip(RoundedCornerShape(16.dp))
-                                                    .selectable(
-                                                        selected = selected,
-                                                        interactionSource = pillInteraction,
-                                                        indication = null,
-                                                        role = Role.RadioButton,
-                                                        onClick = {
-                                                            haptic.segmentTick()
-                                                            quickMinutes = value
-                                                        },
-                                                    ),
-                                                color = if (selected) Pine else WarmIvory,
-                                                shape = RoundedCornerShape(16.dp),
-                                                border = BorderStroke(if (selected) 1.5.dp else 1.dp, if (selected) Pine else PineLine),
-                                            ) {
-                                                Box(
-                                                    Modifier.padding(horizontal = 4.dp, vertical = 12.dp),
-                                                    contentAlignment = Alignment.Center,
-                                                ) {
-                                                    Text(
-                                                        stringResource(R.string.minutes, value),
-                                                        style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
-                                                        color = if (selected) OnPine else Ink,
-                                                        maxLines = 1,
-                                                        softWrap = false,
-                                                        overflow = TextOverflow.Ellipsis,
-                                                    )
-                                                }
-                                            }
-                                        }
-                                    }
-                                } else {
-                                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        FocusSession.durations.forEach { value ->
-                                            val lockedByPro = !ProAccessGate.canUseDuration(value, hasAppAccess)
-                                            OffzoneChip(
-                                                selected = effectiveQuickMinutes == value,
-                                                onClick = {
-                                                    if (lockedByPro) onOpenPaywall()
-                                                    else quickMinutes = value
-                                                },
-                                            ) {
-                                                Text(
-                                                    if (lockedByPro) "${stringResource(R.string.minutes, value)} · Pro"
-                                                    else stringResource(R.string.minutes, value),
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-                            } else {
-                                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    IntervalPreset.entries.forEach { preset ->
-                                        OffzoneChip(
-                                            selected = selectedPreset == preset,
-                                            onClick = {
-                                                presetWire = preset.wire
-                                                intervalRounds = preset.defaultRounds
-                                            },
-                                        ) {
-                                            Text(
-                                                stringResource(R.string.interval_preset_format, preset.focusMinutes, preset.breakMinutes),
-                                            )
-                                        }
-                                    }
-                                }
-                                Row(
-                                    Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                ) {
-                                    OutlinedIconButton(
-                                        onClick = {
-                                            haptic.segmentTick()
-                                            intervalRounds = (intervalRounds - 1).coerceAtLeast(selectedPreset.minRounds)
-                                        },
-                                        enabled = intervalRounds > selectedPreset.minRounds,
-                                        modifier = Modifier.size(48.dp),
-                                        border = BorderStroke(1.dp, PineLine),
-                                    ) {
-                                        Icon(OffzoneIcons.Minus, contentDescription = stringResource(R.string.interval_rounds_decrease), tint = Ink)
-                                    }
-                                    Text(
-                                        stringResource(R.string.interval_rounds_label, intervalRounds),
-                                        style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
-                                        color = Ink,
-                                        modifier = Modifier.weight(1f),
-                                        textAlign = TextAlign.Center,
-                                    )
-                                    OutlinedIconButton(
-                                        onClick = {
-                                            haptic.segmentTick()
-                                            intervalRounds = (intervalRounds + 1).coerceAtMost(selectedPreset.maxRounds)
-                                        },
-                                        enabled = intervalRounds < selectedPreset.maxRounds,
-                                        modifier = Modifier.size(48.dp),
-                                        border = BorderStroke(1.dp, PineLine),
-                                    ) {
-                                        Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.interval_rounds_increase), tint = Ink)
-                                    }
-                                }
-                            }
-
-                            Row(
-                                Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Surface(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .heightIn(min = 48.dp)
-                                        .clip(RoundedCornerShape(16.dp))
-                                        .clickable {
-                                            haptic.segmentTick()
-                                            quickPicker = true
-                                        },
-                                    color = WarmIvory,
-                                    shape = RoundedCornerShape(16.dp),
-                                    border = BorderStroke(1.dp, PineLine),
-                                ) {
-                                    Row(
-                                        Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
-                                    ) {
-                                        Text(
-                                            stringResource(R.string.choose_apps),
-                                            style = MaterialTheme.typography.labelLarge,
-                                            color = Ink,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                            modifier = Modifier.weight(1f, fill = false),
-                                        )
-                                        Text(
-                                            "· ${quickSelected.size}",
-                                            style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
-                                            color = Pine,
-                                            maxLines = 1,
-                                            softWrap = false,
-                                        )
-                                    }
-                                }
-                                LockModeCompactPill(
-                                    selected = quickLockMode,
-                                    onClick = { lockSheetOpen = true },
-                                    modifier = Modifier.weight(1f),
-                                )
-                            }
-
                             val readyRule = active?.takeIf { canStartPrimary }
                             when {
                                 !state.connected -> PrimaryButton(onClick = onEnableAccessibility, modifier = Modifier.fillMaxWidth()) {
@@ -1587,75 +1396,23 @@ private fun FocusTab(
                                         ),
                                     )
                                 }
-                                else -> PrimaryButton(
-                                    onClick = {
-                                        if (!ProAccessGate.canQuickFocus(
-                                                hasFullAccess = hasAppAccess,
-                                                minutes = effectiveQuickMinutes,
-                                                lockMode = quickLockMode,
-                                                isInterval = effectiveLauncherMode == LauncherMode.INTERVALS,
-                                            )
+                                rules.isEmpty() -> PrimaryButton(onClick = onCreateRule, modifier = Modifier.fillMaxWidth()) {
+                                    Text(stringResource(R.string.home_create_rule))
+                                }
+                                !state.ruleEnabled -> {
+                                    rules.firstOrNull()?.let { firstRule ->
+                                        PrimaryButton(
+                                            onClick = { onEnableRule(firstRule.id) },
+                                            modifier = Modifier.fillMaxWidth(),
                                         ) {
-                                            onOpenPaywall()
-                                            return@PrimaryButton
+                                            Text(stringResource(R.string.home_activate_rule, firstRule.name))
                                         }
-                                        onClearError()
-                                        quickBusy = true
-                                        val gen = FocusController.generation
-                                        scope.launch {
-                                            try {
-                                                val eligible = withContext(Dispatchers.IO) {
-                                                    AppSelection.load(context).map { it.packageName }.toSet()
-                                                }
-                                                quickSelected = quickSelected.intersect(eligible)
-                                                if (quickSelected.isEmpty()) {
-                                                    onError(R.string.select_hint)
-                                                } else {
-                                                    val started = if (effectiveLauncherMode == LauncherMode.SINGLE) {
-                                                        FocusController.start(quickSelected, effectiveQuickMinutes, gen, quickLockMode)
-                                                    } else {
-                                                        FocusController.startIntervalFocus(
-                                                            preset = selectedPreset,
-                                                            rounds = intervalRounds.coerceIn(selectedPreset.minRounds, selectedPreset.maxRounds),
-                                                            packages = quickSelected,
-                                                            lockMode = quickLockMode,
-                                                            expectedGeneration = gen,
-                                                        )
-                                                    }
-                                                    if (!started) {
-                                                        onError(R.string.service_stopped)
-                                                    } else {
-                                                        FunnelAnalytics.log(context, "quick_focus_started")
-                                                    }
-                                                }
-                                            } catch (_: Exception) {
-                                                onError(R.string.load_error)
-                                            } finally {
-                                                quickBusy = false
-                                            }
-                                        }
-                                    },
-                                    enabled = quickSelected.isNotEmpty() && !quickBusy && !storageError,
-                                    modifier = Modifier.fillMaxWidth(),
-                                ) {
-                                    Text(
-                                        stringResource(
-                                            if (quickLockMode == FocusLockMode.DEEP_LOCK) R.string.lock_start_deep_lock
-                                            else R.string.start_focus,
-                                        ),
-                                    )
-                                }
-                            }
-                            if (rules.isEmpty() && !storageError && state.connected) {
-                                TextButton(onClick = onCreateRule, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                                    Text(stringResource(R.string.home_create_rule), color = Pine)
-                                }
-                            } else if (!state.ruleEnabled && rules.isNotEmpty() && state.connected) {
-                                rules.firstOrNull()?.let { firstRule ->
-                                    TextButton(onClick = { onEnableRule(firstRule.id) }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                                        Text(stringResource(R.string.home_activate_rule, firstRule.name), color = Pine)
+                                    }
+                                    TextButton(onClick = onCreateRule, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                                        Text(stringResource(R.string.home_create_rule), color = Pine)
                                     }
                                 }
+                                else -> Unit
                             }
                         }
 
@@ -1706,7 +1463,7 @@ private fun FocusTab(
                 ) {
                     Column(
                         Modifier.fillMaxWidth().padding(20.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         Text(
                             stringResource(R.string.template_section_title),
@@ -1714,13 +1471,13 @@ private fun FocusTab(
                             fontWeight = FontWeight.SemiBold,
                             color = Ink,
                         )
-                        Text(
-                            "${stringResource(R.string.template_deep_work)} · ${stringResource(R.string.template_sleep_shield)} · ${stringResource(R.string.template_social_limit)}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = InkMuted,
-                        )
-                        SecondaryButton(onClick = onCreateRule, modifier = Modifier.fillMaxWidth()) {
-                            Text(stringResource(R.string.home_create_rule))
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            SmartRuleTemplate.all.forEach { tpl ->
+                                OffzoneChip(
+                                    selected = false,
+                                    onClick = { onApplyTemplate(tpl) },
+                                ) { Text(stringResource(tpl.titleRes)) }
+                            }
                         }
                     }
                 }
@@ -1728,7 +1485,12 @@ private fun FocusTab(
         }
         if (state.enabledRules.isNotEmpty()) {
             item {
-                Text(stringResource(R.string.focus_armed_rules_title), style = MaterialTheme.typography.titleLarge)
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(stringResource(R.string.focus_armed_rules_title), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                    TextButton(onClick = onCreateRule, modifier = Modifier.heightIn(min = 48.dp)) {
+                        Text(stringResource(R.string.home_new_rule), color = Pine)
+                    }
+                }
             }
             items(state.enabledRules, key = { "armed_${it.id}" }) { rule ->
                 val openSnaps = if (rule.kind == RuleKind.OPEN_LIMIT) state.openCountSnapshots[rule.id].orEmpty() else emptyMap()
@@ -1736,6 +1498,9 @@ private fun FocusTab(
                 val isBlocking = rule.id in state.activeRuleSessions || openLocked
                 val ruleLocked = FocusController.isRuleLocked(rule.id)
                 val usedSec = state.dailyUsageSeconds[rule.id] ?: 0L
+                val nowWallMs = remember(homeClock, openCountRefreshVersion, state.openCountVersion) {
+                    OpenCountTracker.effectiveNowMs(context, System.currentTimeMillis())
+                }
                 val subtitle = when {
                     rule.kind == RuleKind.DAILY_LIMIT && isBlocking -> stringResource(R.string.rule_limit_reached_today)
                     rule.kind == RuleKind.DAILY_LIMIT -> {
@@ -1743,7 +1508,6 @@ private fun FocusTab(
                         if (usedSec >= 60L) "$base · ${stringResource(R.string.insights_budget_progress, (usedSec / 60L).toInt(), rule.effectiveDailyLimitMinutes)}" else base
                     }
                     rule.kind == RuleKind.OPEN_LIMIT && openLocked -> {
-                        val nowWallMs = OpenCountTracker.effectiveNowMs(context, System.currentTimeMillis())
                         val primary = openSnaps.values.filter { it.locked }.minByOrNull { it.nextResetAtWallMs ?: Long.MAX_VALUE }
                         if (primary != null) {
                             val rem = ((primary.nextResetAtWallMs ?: nowWallMs) - nowWallMs).coerceAtLeast(60_000L)
@@ -1755,7 +1519,7 @@ private fun FocusTab(
                     rule.kind == RuleKind.OPEN_LIMIT -> {
                         val base = stringResource(R.string.rule_open_limit_under, rule.effectiveDailyOpenLimit)
                         val primary = openSnaps.values.maxByOrNull { it.used.toFloat() / it.limit.coerceAtLeast(1) }
-                        if (primary != null && primary.used > 0) {
+                        if (primary != null) {
                             "$base · ${stringResource(R.string.rule_open_limit_used, primary.used, primary.limit)}"
                         } else {
                             base
@@ -1765,6 +1529,15 @@ private fun FocusTab(
                     !RulePolicy.scheduleActive(rule) -> "${stringResource(R.string.home_scheduled)} · ${scheduleLabel(rule)}"
                     !rule.anywhere -> "${rule.placeLabel.ifBlank { stringResource(R.string.audit_saved_place) }} · ${timeLabel(context, rule.endMinutes)}"
                     else -> "${stringResource(R.string.home_ready)} · ${timeLabel(context, rule.endMinutes)}"
+                }
+                val perAppDetail = if (rule.kind == RuleKind.OPEN_LIMIT && (rule.perAppOpenLimits.isNotEmpty() || openSnaps.size > 1)) {
+                    rule.packages.sorted().joinToString(" · ") { pkg ->
+                        val label = openLimitLabels[pkg] ?: pkg
+                        val snap = openSnaps[pkg]
+                        if (snap != null) "$label ${snap.used}/${snap.limit}" else "$label ${rule.openLimitFor(pkg)}"
+                    }
+                } else {
+                    null
                 }
                 val canStartThis = rule.kind == RuleKind.SCHEDULE && !isBlocking && !rule.isAutoStartSchedule &&
                     state.connected && RulePolicy.scheduleActive(rule) && !state.checkingPlace && !storageError
@@ -1777,7 +1550,20 @@ private fun FocusTab(
                     val infoBlock: @Composable (Modifier) -> Unit = { m ->
                         Column(m, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(rule.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = Ink)
-                            Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = InkMuted)
+                            Text(
+                                subtitle,
+                                style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
+                                color = if (openLocked) Warning else InkMuted,
+                            )
+                            perAppDetail?.let {
+                                Text(
+                                    it,
+                                    style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                                    color = InkMuted,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
                         }
                     }
                     val actionBlock: @Composable () -> Unit = {
@@ -1824,36 +1610,6 @@ private fun FocusTab(
         }
 
     }
-
-    if (lockSheetOpen) {
-        LockModeBottomSheet(
-            selected = quickLockMode,
-            isQuickFocus = true,
-            hasFullAccess = hasAppAccess,
-            onDismiss = { lockSheetOpen = false },
-            onSelect = {
-                quickLockWire = it.wire
-                FocusController.setQuickLockMode(context, it)
-            },
-            onRequirePro = onOpenPaywall,
-        )
-    }
-
-    if (quickPicker) {
-        AppPicker(quickSelected, onClose = { quickPicker = false }) { values ->
-            scope.launch {
-                val saved = withContext(Dispatchers.IO) {
-                    AppSelection.preferences(context).edit().putStringSet("selected", values).commit()
-                }
-                if (saved) {
-                    quickSelected = values
-                    quickPicker = false
-                } else {
-                    onError(R.string.save_error)
-                }
-            }
-        }
-    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -1864,6 +1620,8 @@ private fun RulesTab(
     storageError: Boolean,
     hasAppAccess: Boolean,
     slotsFullNotice: Boolean,
+    homeClock: Long,
+    openCountRefreshVersion: Int,
     onNewRule: () -> Unit,
     onApplyTemplate: (SmartRuleTemplate) -> Unit,
     onEditRule: (FocusRule) -> Unit,
@@ -2012,11 +1770,19 @@ private fun RulesTab(
             } else {
                 emptyMap()
             }
-            val openLockedEntry = openSnaps.entries
-                .filter { it.value.locked }
-                .minByOrNull { it.value.nextResetAtWallMs ?: Long.MAX_VALUE }
+            val openLocked = rule.kind == RuleKind.OPEN_LIMIT && isEnabled && FocusController.isOpenLimitRuleLocked(rule.id)
+            val openLockedEntry = if (openLocked) {
+                openSnaps.entries
+                    .filter { it.value.locked }
+                    .minByOrNull { it.value.nextResetAtWallMs ?: Long.MAX_VALUE }
+            } else {
+                null
+            }
             val openPrimaryEntry = openSnaps.entries
                 .maxByOrNull { it.value.used.toFloat() / it.value.limit.coerceAtLeast(1) }
+            val nowWallMs = remember(homeClock, openCountRefreshVersion, state.openCountVersion) {
+                OpenCountTracker.effectiveNowMs(context, System.currentTimeMillis())
+            }
             val summaryText = when (rule.kind) {
                 RuleKind.DAILY_LIMIT -> "${stringResource(R.string.rule_daily_limit_minutes, rule.effectiveDailyLimitMinutes)} · ${daysLabel(rule.days)} · ${lockModeTitle(rule.lockMode)}"
                 RuleKind.OPEN_LIMIT -> {
@@ -2030,7 +1796,6 @@ private fun RulesTab(
                 RuleKind.SCHEDULE -> "${scheduleLabel(rule)} · ${lockModeTitle(rule.lockMode)}"
             }
             val openLockedText = if (rule.kind == RuleKind.OPEN_LIMIT && openLockedEntry != null) {
-                val nowWallMs = OpenCountTracker.effectiveNowMs(context, System.currentTimeMillis())
                 val rem = ((openLockedEntry.value.nextResetAtWallMs ?: nowWallMs) - nowWallMs).coerceAtLeast(60_000L)
                 stringResource(
                     R.string.rule_open_limit_locked,
@@ -2435,7 +2200,6 @@ private fun AccessibilitySetupScreen(
     connected: Boolean,
     onEnable: () -> Unit,
     onSkip: () -> Unit,
-    onStart25MinNow: () -> Unit,
     onCreateScheduleRule: () -> Unit,
 ) {
     Scaffold(
@@ -2446,8 +2210,8 @@ private fun AccessibilitySetupScreen(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 if (connected) {
-                    PrimaryButton(onClick = onStart25MinNow, modifier = Modifier.fillMaxWidth()) {
-                        Text(stringResource(R.string.setup_start_25m_now))
+                    PrimaryButton(onClick = onSkip, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.onboarding_continue))
                     }
                     SecondaryButton(onClick = onCreateScheduleRule, modifier = Modifier.fillMaxWidth()) {
                         Text(stringResource(R.string.setup_create_rule))

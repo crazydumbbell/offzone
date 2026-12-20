@@ -42,7 +42,7 @@ class TimeOnlyFocusFlowTest {
         val now = ZonedDateTime.now()
         val minute = now.hour * 60 + now.minute
         val inside = FocusRule(name = "Time-only runtime test", packages = setOf(target), startMinutes = (minute + 1439) % 1440,
-            endMinutes = (minute + 60) % 1440, latitude = 0.0, longitude = 0.0, anywhere = true)
+            endMinutes = (minute + 60) % 1440, latitude = 0.0, longitude = 0.0, anywhere = true, lockMode = FocusLockMode.FLEXIBLE)
         val outside = inside.copy(id = java.util.UUID.randomUUID().toString(), startMinutes = (minute + 120) % 1440, endMinutes = (minute + 180) % 1440)
         fun waitFor(timeout: Long = 10_000, condition: () -> Boolean) {
             val end = SystemClock.elapsedRealtime() + timeout

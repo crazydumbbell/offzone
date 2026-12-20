@@ -6,7 +6,7 @@
     <string name="pro_headline_personal">把时间留给真正重要的事。</string>
     <string name="pro_benefit_plan">强行停止与重启后仍保持深度锁定</string>
     <string name="pro_benefit_journal">最多 10 条并发规则、每日限额与 150 米区域</string>
-    <string name="pro_benefit_review">iOS 与 Android 通用 15–90 分钟专注与番茄钟</string>
+    <string name="pro_benefit_review">按应用 24 小时打开次数限制、45 秒延迟与日记（iOS 与 Android）</string>
     <string name="pro_tomorrow">明天</string>
     <plurals name="pro_days">
         <item quantity="other">%d 天</item>

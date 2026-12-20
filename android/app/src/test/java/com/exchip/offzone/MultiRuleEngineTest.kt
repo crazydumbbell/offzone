@@ -688,4 +688,63 @@ class MultiRuleEngineTest {
         assertTrue(FocusController.shouldDropPersistedPlaceSession(FocusLockMode.FLEXIBLE, permissionReady = true, validCoords = false))
         assertFalse(FocusController.shouldDropPersistedPlaceSession(FocusLockMode.FLEXIBLE, permissionReady = true, validCoords = true))
     }
+
+    @Test fun openCountLockMatchFallbackBlocksAfterCacheLossUnlessActiveAllowedVisit() {
+        val ig = "com.instagram.android"
+        val nowWall = 1_750_000_000_000L
+        val resetAt = nowWall + 3_600_000L
+        val openRule = FocusRule(
+            id = "open-fallback",
+            name = "Social Opens",
+            packages = setOf(ig),
+            startMinutes = 0,
+            endMinutes = 1439,
+            latitude = 0.0,
+            longitude = 0.0,
+            anywhere = true,
+            lockMode = FocusLockMode.DEEP_LOCK,
+            kind = RuleKind.OPEN_LIMIT,
+            dailyOpenLimit = 3,
+        )
+        val lockedSnap = OpenCountSnapshot(used = 3, limit = 3, nextResetAtWallMs = resetAt, locked = true)
+        val openSnap = OpenCountSnapshot(used = 2, limit = 3, nextResetAtWallMs = resetAt, locked = false)
+
+        // When locked and not inside an active allowed visit (e.g. after screen off / reconnect cleared cache), blocks immediately.
+        val blocked = FocusController.resolveOpenCountLockMatch(
+            packageName = ig,
+            snapshot = lockedSnap,
+            winningRule = openRule,
+            effectiveNowWallMs = nowWall,
+            activePackage = null,
+            connected = true,
+            storageError = false,
+            protectedPackages = emptySet(),
+        )
+        assertNotNull(blocked)
+        assertEquals(BlockReason.OPEN_LIMIT, blocked!!.reason)
+        assertEquals(FocusLockMode.DEEP_LOCK, blocked.lockMode)
+        assertEquals(3, blocked.openUsed)
+        assertEquals(3, blocked.openLimit)
+        assertEquals(3_600_000L, blocked.remainingMillis)
+
+        // While inside the 3rd allowed visit itself (activePackage == ig), does NOT kick the user out mid-visit.
+        assertNull(
+            FocusController.resolveOpenCountLockMatch(
+                packageName = ig,
+                snapshot = lockedSnap,
+                winningRule = openRule,
+                effectiveNowWallMs = nowWall,
+                activePackage = ig,
+                connected = true,
+                storageError = false,
+                protectedPackages = emptySet(),
+            ),
+        )
+
+        // Under limit, disconnected, storage error, or protected package -> never blocks.
+        assertNull(FocusController.resolveOpenCountLockMatch(ig, openSnap, openRule, nowWall, null, true, false, emptySet()))
+        assertNull(FocusController.resolveOpenCountLockMatch(ig, lockedSnap, openRule, nowWall, null, false, false, emptySet()))
+        assertNull(FocusController.resolveOpenCountLockMatch(ig, lockedSnap, openRule, nowWall, null, true, true, emptySet()))
+        assertNull(FocusController.resolveOpenCountLockMatch(ig, lockedSnap, openRule, nowWall, null, true, false, setOf(ig)))
+    }
 }

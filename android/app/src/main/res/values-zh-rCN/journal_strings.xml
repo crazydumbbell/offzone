@@ -41,7 +41,7 @@
     <string name="onboarding_continue">继续</string>
     <string name="nook_description">Nook 猫咪，你的专注伙伴</string>
     <string name="onboarding_chip_deep_lock">深度锁定</string>
-    <string name="onboarding_chip_no_vpn">无 VPN · 番茄钟</string>
+    <string name="onboarding_chip_no_vpn">无 VPN · 次数限制</string>
     <string name="onboarding_chip_free_trial">14 天免费 · 免绑卡</string>
     <string name="nook_tap_hint">轻点 Nook 打个招呼</string>
 </resources>

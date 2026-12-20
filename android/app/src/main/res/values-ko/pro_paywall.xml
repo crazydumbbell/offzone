@@ -5,7 +5,7 @@
     <string name="pro_headline_personal">나만의 시간을 온전히 지켜요.</string>
     <string name="pro_benefit_plan">강제 종료·재부팅에도 풀리지 않는 완전 잠금</string>
     <string name="pro_benefit_journal">최대 10개 동시 규칙·하루 한도·150m 장소 조건</string>
-    <string name="pro_benefit_review">iOS·Android 통합 15~90분 집중 &amp; 뽀모도로</string>
+    <string name="pro_benefit_review">앱별 24시간 실행 횟수 제한·45초 대기·저널(iOS·Android)</string>
     <string name="pro_tomorrow">내일</string>
     <plurals name="pro_days">
         <item quantity="other">%d일</item>

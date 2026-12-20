@@ -62,6 +62,7 @@ data class FocusState(
     val hasDeepLockWithoutAccessibility: Boolean = false,
     val pausedByPlanLimitIds: Set<String> = emptySet(),
     val openCountSnapshots: Map<String, Map<String, OpenCountSnapshot>> = emptyMap(),
+    val openCountVersion: Long = 0L,
 )
 
 object FocusController {
@@ -671,6 +672,11 @@ object FocusController {
             state.value.copy(connected = true, hasUsageAccess = usageAccess, message = notice),
             nowElapsed,
         )
+        if (::ruleStore.isInitialized && !ruleStore.error.value) {
+            for (pendingId in ruleStore.consumePendingAutoEnableIds()) {
+                enableRule(pendingId)
+            }
+        }
         if (ctx != null && (restoredPlaceNeedsReconnect || (state.value.placeSession && !state.value.monitoringPlace))) {
             reconnectPlaceMonitor(ctx)
         }
@@ -682,6 +688,7 @@ object FocusController {
         // Persist any unexpired focus/Deep Lock sessions so OS service restart or reboot resumes them.
         persistCurrentSessions()
         invalidateChecks()
+        activeOpenLimitBlocks.clear()
         context?.stopService(Intent(context, PlaceMonitor::class.java))
         mutableState.value = projectSessionState(
             state.value.copy(
@@ -693,6 +700,67 @@ object FocusController {
             SystemClock.elapsedRealtime(),
         )
         onChange = null
+    }
+
+    fun onOwnAppForegrounded(
+        nowElapsed: Long = SystemClock.elapsedRealtime(),
+        wallNow: ZonedDateTime = ZonedDateTime.now(),
+    ) {
+        val ctx = context ?: return
+        val nowWallMs = wallNow.toInstant().toEpochMilli()
+        OpenCountTracker.onOwnAppForegrounded(ctx, nowWallMs)
+        activeOpenLimitBlocks.clear()
+        val current = state.value
+        val snapshots = computeOpenCountSnapshots(ctx, current.enabledRules, wallNow)
+        mutableState.value = projectSessionState(
+            current.copy(
+                openCountSnapshots = snapshots,
+                openCountVersion = current.openCountVersion + 1L,
+            ),
+            nowElapsed,
+        )
+    }
+
+    fun onScreenOff(
+        nowElapsed: Long = SystemClock.elapsedRealtime(),
+        wallNow: ZonedDateTime = ZonedDateTime.now(),
+    ) {
+        val ctx = context ?: return
+        val nowWallMs = wallNow.toInstant().toEpochMilli()
+        OpenCountTracker.onScreenOff(ctx, nowWallMs)
+        activeOpenLimitBlocks.clear()
+        val current = state.value
+        val snapshots = computeOpenCountSnapshots(ctx, current.enabledRules, wallNow)
+        mutableState.value = projectSessionState(
+            current.copy(
+                openCountSnapshots = snapshots,
+                openCountVersion = current.openCountVersion + 1L,
+            ),
+            nowElapsed,
+        )
+    }
+
+    fun onRuleSaved(saved: FocusRule, isNew: Boolean): Boolean {
+        val current = state.value
+        val wasEnabled = current.enabledRules.any { it.id == saved.id }
+        if (wasEnabled) {
+            return applyRuleChanges(saved.id)
+        }
+        if (!isNew) return false
+        if (!current.connected) {
+            if (::ruleStore.isInitialized && !ruleStore.error.value) {
+                ruleStore.markPendingAutoEnable(saved.id)
+            }
+            return false
+        }
+        val hasFullAccess = fullAccessProvider?.invoke() ?: true
+        if (!ProAccessGate.canActivateRule(hasFullAccess, saved, current.enabledRules.size, alreadyEnabled = false)) {
+            return false
+        }
+        if (current.enabledRules.size >= RulePolicy.MAX_ENABLED_RULES) {
+            return false
+        }
+        return enableRule(saved.id)
     }
 
     fun enableRule(id: String): Boolean {
@@ -708,6 +776,7 @@ object FocusController {
         if (currentEnabled.size >= RulePolicy.MAX_ENABLED_RULES) return false
         val updated = currentEnabled + rule
         if (!ruleStore.applyList(updated)) return false
+        ruleStore.clearPendingAutoEnable(id)
         if (pausedByPlanLimitIds.remove(id)) savePausedByPlanIds()
         suppressedAutoStartOccurrences.remove(id)
         suppressedDailyLimitDay.remove(id)
@@ -731,6 +800,7 @@ object FocusController {
         val current = state.value
         val updatedEnabled = current.enabledRules.filterNot { it.id == id }
         if (!ruleStore.applyList(updatedEnabled)) return false
+        ruleStore.clearPendingAutoEnable(id)
 
         val nextRuleSessions = current.activeRuleSessions.toMutableMap().apply { remove(id) }
         activeRuleWallEnds.remove(id)
@@ -957,6 +1027,7 @@ object FocusController {
         if (isActiveDeepLock()) return
         stopInternal(R.string.engine_paused)
         val saved = !::ruleStore.isInitialized || ruleStore.applyList(emptyList())
+        if (::ruleStore.isInitialized) ruleStore.clearPendingAutoEnable(null)
         suppressedAutoStartOccurrences.clear()
         suppressedDailyLimitDay.clear()
         suppressedOpenLimitUntil.clear()
@@ -1114,7 +1185,11 @@ object FocusController {
         return true
     }
 
-    internal fun startTimedForTest(packages: Set<String>, durationMillis: Long): Boolean {
+    internal fun startTimedForTest(
+        packages: Set<String>,
+        durationMillis: Long,
+        lockMode: FocusLockMode = FocusLockMode.FLEXIBLE,
+    ): Boolean {
         val current = state.value
         if (!current.connected || quickFocusSession != null || current.intervalState != null ||
             packages.isEmpty() || durationMillis <= 0L
@@ -1123,7 +1198,7 @@ object FocusController {
         if (safe.isEmpty()) return false
         stopInternal(null)
         val now = SystemClock.elapsedRealtime()
-        val session = FocusSession(safe.toSet(), now, now + durationMillis)
+        val session = FocusSession(safe.toSet(), now, now + durationMillis, lockMode)
         quickFocusSession = session
         mutableState.value = projectSessionState(
             state.value.copy(
@@ -2172,8 +2247,10 @@ object FocusController {
 
         val effectiveNow = OpenCountTracker.effectiveNowMs(ctx, nowWallMs)
         suppressedOpenLimitUntil.entries.removeAll { (_, until) -> effectiveNow >= until }
+        val hasFullAccess = fullAccessProvider?.invoke() ?: true
 
         val eligibleRules = activeOpenRules.filter { rule ->
+            if (!ProAccessGate.canStartRule(hasFullAccess, rule)) return@filter false
             if (rule.lockMode == FocusLockMode.DEEP_LOCK) return@filter true
             val until = suppressedOpenLimitUntil[rule.id to packageName] ?: return@filter true
             effectiveNow >= until
@@ -2194,6 +2271,7 @@ object FocusController {
         }
 
         val updatedSnapshots = computeOpenCountSnapshots(ctx, current.enabledRules, wallNow)
+        val nextVersion = current.openCountVersion + 1L
         if (decision.kind == OpenEntryDecisionKind.BLOCKED) {
             val effectiveAfter = OpenCountTracker.effectiveNowMs(ctx, nowWallMs)
             val remaining = ((decision.nextResetAtWallMs ?: effectiveAfter) - effectiveAfter).coerceAtLeast(1_000L)
@@ -2212,12 +2290,18 @@ object FocusController {
                 match = match,
                 blockedUntilElapsedMs = nowElapsed + remaining,
             )
-            mutableState.value = projectSessionState(current.copy(openCountSnapshots = updatedSnapshots), nowElapsed)
+            mutableState.value = projectSessionState(
+                current.copy(openCountSnapshots = updatedSnapshots, openCountVersion = nextVersion),
+                nowElapsed,
+            )
             onChange?.invoke()
             return match
         }
 
-        mutableState.value = projectSessionState(current.copy(openCountSnapshots = updatedSnapshots), nowElapsed)
+        mutableState.value = projectSessionState(
+            current.copy(openCountSnapshots = updatedSnapshots, openCountVersion = nextVersion),
+            nowElapsed,
+        )
         return null
     }
 
@@ -2243,21 +2327,89 @@ object FocusController {
         )
         if (existing != null || !includeOpenLimit) return existing
         if (!current.connected || storageError || packageName.isBlank() || packageName in protected) return null
-        val block = activeOpenLimitBlocks[packageName] ?: return null
-        val wallNowMs = context?.let { OpenCountTracker.effectiveNowMs(it, System.currentTimeMillis()) }
-            ?: System.currentTimeMillis()
-        val wallRemaining = ((block.match.nextResetAtWallMs ?: wallNowMs) - wallNowMs).coerceAtLeast(0L)
-        val monoRemaining = if (block.match.lockMode == FocusLockMode.DEEP_LOCK) {
-            (block.blockedUntilElapsedMs - nowElapsed).coerceAtLeast(0L)
-        } else {
-            0L
-        }
-        val remaining = maxOf(wallRemaining, monoRemaining)
-        if (remaining <= 0L) {
+        val block = activeOpenLimitBlocks[packageName]
+        if (block != null) {
+            val wallNowMs = context?.let { OpenCountTracker.effectiveNowMs(it, System.currentTimeMillis()) }
+                ?: System.currentTimeMillis()
+            val wallRemaining = ((block.match.nextResetAtWallMs ?: wallNowMs) - wallNowMs).coerceAtLeast(0L)
+            val monoRemaining = if (block.match.lockMode == FocusLockMode.DEEP_LOCK) {
+                (block.blockedUntilElapsedMs - nowElapsed).coerceAtLeast(0L)
+            } else {
+                0L
+            }
+            val remaining = maxOf(wallRemaining, monoRemaining)
+            if (remaining > 0L) {
+                return block.match.copy(remainingMillis = remaining)
+            }
             activeOpenLimitBlocks.remove(packageName)
-            return null
         }
-        return block.match.copy(remainingMillis = remaining)
+        return openCountLockMatchFor(packageName)
+    }
+
+    internal fun openCountLockMatchFor(
+        packageName: String,
+        wallNow: ZonedDateTime = ZonedDateTime.now(),
+    ): BlockingMatch? {
+        val ctx = context ?: return null
+        val current = state.value
+        val storageError = ::ruleStore.isInitialized && ruleStore.error.value
+        val protected = AppSelection.protectedPackages(ctx)
+        if (!current.connected || storageError || packageName.isBlank() || packageName in protected) return null
+        val engine = OpenCountTracker.engine(ctx)
+        val nowWallMs = wallNow.toInstant().toEpochMilli()
+        val effectiveNow = OpenCountTracker.effectiveNowMs(ctx, nowWallMs)
+        val hasFullAccess = fullAccessProvider?.invoke() ?: true
+        val matchingRules = current.enabledRules.filter { rule ->
+            rule.kind == RuleKind.OPEN_LIMIT &&
+                RulePolicy.dayOn(rule.days, wallNow.dayOfWeek) &&
+                packageName in rule.packages &&
+                ProAccessGate.canStartRule(hasFullAccess, rule) &&
+                (rule.lockMode == FocusLockMode.DEEP_LOCK || (suppressedOpenLimitUntil[rule.id to packageName] ?: 0L) <= effectiveNow)
+        }
+        if (matchingRules.isEmpty()) return null
+        val limit = matchingRules.minOf { it.openLimitFor(packageName) }
+        val winningRule = matchingRules.maxWithOrNull(
+            compareBy<FocusRule> { lockPriority(it.lockMode) }
+                .thenBy { -it.openLimitFor(packageName) },
+        ) ?: return null
+        val snap = OpenCountTracker.snapshot(ctx, packageName, limit, nowWallMs)
+        return resolveOpenCountLockMatch(
+            packageName = packageName,
+            snapshot = snap,
+            winningRule = winningRule,
+            effectiveNowWallMs = effectiveNow,
+            activePackage = engine.currentActivePackage(),
+            connected = current.connected,
+            storageError = storageError,
+            protectedPackages = protected,
+        )
+    }
+
+    internal fun resolveOpenCountLockMatch(
+        packageName: String,
+        snapshot: OpenCountSnapshot,
+        winningRule: FocusRule,
+        effectiveNowWallMs: Long,
+        activePackage: String?,
+        connected: Boolean,
+        storageError: Boolean,
+        protectedPackages: Set<String>,
+    ): BlockingMatch? {
+        if (!connected || storageError || packageName.isBlank() || packageName in protectedPackages) return null
+        if (!snapshot.locked) return null
+        if (activePackage == packageName) return null
+        val remaining = ((snapshot.nextResetAtWallMs ?: effectiveNowWallMs) - effectiveNowWallMs).coerceAtLeast(1_000L)
+        return BlockingMatch(
+            packageName = packageName,
+            lockMode = winningRule.lockMode,
+            remainingMillis = remaining,
+            reason = BlockReason.OPEN_LIMIT,
+            sourceLabel = winningRule.name,
+            ruleId = winningRule.id,
+            openUsed = snapshot.used,
+            openLimit = snapshot.limit,
+            nextResetAtWallMs = snapshot.nextResetAtWallMs,
+        )
     }
 
     internal fun resolveBlockingMatch(

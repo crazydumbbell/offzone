@@ -117,6 +117,7 @@ class StoreScreenshotTest {
             click(label(R.string.editor_apps_choose))
             click("Chrome"); click(label(R.string.done))
             click(label(R.string.onboarding_continue))
+            clickSelector(By.desc(label(R.string.editor_place_optional)).checkable(true), label(R.string.editor_place_optional))
             click(label(R.string.m_choose_place))
             assertTrue(device.wait(Until.hasObject(By.clazz("android.webkit.WebView")), 10_000))
             val attribution = java.util.concurrent.atomic.AtomicReference("")
@@ -161,28 +162,25 @@ class StoreScreenshotTest {
             assertEquals("Quiet evenings", saved.name)
             assertEquals(setOf("com.android.chrome"), saved.packages)
             assertEquals(51.5080, saved.latitude, 0.0001); assertEquals(-0.1280, saved.longitude, 0.0001)
-            assertNull("Saving is not applying", FocusController.state.value.appliedRule)
             focus.edit().putBoolean("disclosure", true).commit()
             device.executeShellCommand("settings put secure enabled_accessibility_services ${(services.split(':').filter { it.isNotBlank() } + service).distinct().joinToString(":")}")
             device.executeShellCommand("settings put secure accessibility_enabled 1")
             waitFor("Accessibility service connected") { FocusController.state.value.connected }
-            click(label(R.string.m_apply))
-            waitFor("Explicit apply") { FocusController.state.value.appliedRule?.id == saved.id }
-            assertNull("Applying is not starting focus", FocusController.state.value.session)
+            waitFor("Auto-armed on save/connect") { FocusController.state.value.appliedRule?.id == saved.id }
+            assertNull("Arming is not starting focus", FocusController.state.value.session)
+            if (device.wait(Until.hasObject(By.text(label(R.string.onboarding_continue))), 3_000)) {
+                click(label(R.string.onboarding_continue))
+            } else if (device.wait(Until.hasObject(By.text(label(R.string.not_now))), 1_000)) {
+                click(label(R.string.not_now))
+            }
+            click(label(R.string.tab_rules))
             click(label(R.string.m_edit))
             click(label(R.string.onboarding_continue))
             name("Evening focus"); click(label(R.string.m_save_rule))
-            waitFor("Draft persisted separately") { FocusController.ruleStore.hasUnappliedChanges(saved.id) }
-            assertEquals("Quiet evenings", FocusController.state.value.appliedRule?.name)
-            scrollTo(label(R.string.m_unapplied)); screenshot("unapplied")
-            click(label(R.string.m_apply))
-            waitFor("Edited rule explicitly applied") { FocusController.state.value.appliedRule?.name == "Evening focus" }
+            waitFor("Edited rule immediately applied") { FocusController.state.value.appliedRule?.name == "Evening focus" }
             assertFalse(FocusController.ruleStore.hasUnappliedChanges(saved.id))
+            click(label(R.string.tab_focus))
             scrollTo(label(R.string.m_pause))
-            waitFor("Unapplied warning disappears after applying") {
-                if (Build.VERSION.SDK_INT >= 33) instrumentation.getUiAutomation(androidx.test.uiautomator.Configurator.getInstance().uiAutomationFlags).clearCache()
-                !device.hasObject(By.text(label(R.string.m_unapplied)))
-            }
             top(); screenshot("home")
             clickSelector(By.desc(label(R.string.audit_settings)), label(R.string.audit_settings))
             click(label(R.string.m_journal))

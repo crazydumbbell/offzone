@@ -53,11 +53,44 @@ class RuleStore(context: Context) {
         val previous = rules.value
         val updated = previous.filterNot { it.id == id }
         if (!write(updated)) return false
+        clearPendingAutoEnable(id)
         if (FocusController.state.value.enabledRules.any { it.id == id } && !FocusController.disableRule(id)) {
             write(previous)
             return false
         }
         return true
+    }
+
+    @Synchronized
+    fun markPendingAutoEnable(id: String): Boolean {
+        if (id.isBlank() || error.value) return false
+        val current = preferences.getStringSet(KEY_PENDING_AUTO_ENABLE, emptySet()).orEmpty().toMutableSet()
+        if (!current.add(id)) return true
+        return preferences.edit().putStringSet(KEY_PENDING_AUTO_ENABLE, current).commit()
+    }
+
+    @Synchronized
+    fun clearPendingAutoEnable(id: String? = null): Boolean {
+        if (id == null) {
+            return preferences.edit().remove(KEY_PENDING_AUTO_ENABLE).commit()
+        }
+        val current = preferences.getStringSet(KEY_PENDING_AUTO_ENABLE, emptySet()).orEmpty()
+        if (id !in current) return true
+        val next = current - id
+        return preferences.edit().apply {
+            if (next.isEmpty()) remove(KEY_PENDING_AUTO_ENABLE)
+            else putStringSet(KEY_PENDING_AUTO_ENABLE, next)
+        }.commit()
+    }
+
+    @Synchronized
+    fun consumePendingAutoEnableIds(): List<String> {
+        val raw = preferences.getStringSet(KEY_PENDING_AUTO_ENABLE, emptySet()).orEmpty()
+        if (raw.isEmpty()) return emptyList()
+        preferences.edit().remove(KEY_PENDING_AUTO_ENABLE).commit()
+        val orderedSaved = rules.value.map { it.id }.filter { it in raw }
+        val remainder = (raw - orderedSaved.toSet()).sorted()
+        return orderedSaved + remainder
     }
 
     fun hasUnappliedChanges(id: String): Boolean =
@@ -95,6 +128,7 @@ class RuleStore(context: Context) {
     companion object {
         private const val KEY_SAVED = "saved"
         private const val KEY_ORIGINAL = "original"
+        private const val KEY_PENDING_AUTO_ENABLE = "pending_auto_enable_ids"
         internal const val KEY_APPLIED_LEGACY = "applied"
         internal const val KEY_APPLIED_LIST = "applied_list"
 

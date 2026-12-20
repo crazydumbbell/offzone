@@ -115,9 +115,8 @@
     <string name="a11y_off_deep_lock_title">Accessibilità disattivata — riattiva Offzone per ripristinare Deep Lock.</string>
     <string name="a11y_off_open_settings">Apri impostazioni</string>
     <string name="rule_paused_plan_limit">In pausa con base gratis · Richiede Pro</string>
-    <string name="setup_start_25m_now">Avvia 25 min di focus</string>
     <string name="setup_create_rule">Crea regola oraria</string>
-    <string name="pro_free_basics_row">1 regola Flessibile · Timer 25 min · Sempre gratis</string>
+    <string name="pro_free_basics_row">1 regola flessibile · Riepilogo 7 giorni · Sempre gratis</string>
     <string name="pro_lifetime_ratio">3× annuale, pagamento unico</string>
     <string name="account_check_failed_title">Accesso effettuato, verifica Pro non riuscita</string>
     <string name="account_retry_pro_check">Riprova</string>
