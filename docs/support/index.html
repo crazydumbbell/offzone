@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Support &amp; FAQ — Offzone App Blocker &amp; Focus Timer</title>
-<meta name="description" content="Offzone 3.0 Support for iOS Screen Time, Android AccessibilityService, Usage Access daily limits, Pomodoro cycles, 150 m zones, and account deletion.">
+<title>Support &amp; FAQ — Offzone App Blocker &amp; Focus</title>
+<meta name="description" content="Offzone 3.1.1 Support for iOS Screen Time, Android AccessibilityService, Usage Access daily limits, per-app 24h open-count limits, 150 m zones, and account deletion.">
 <meta name="robots" content="index,follow">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="theme-color" content="#F7F0C7">
@@ -17,8 +17,8 @@
 <meta property="og:type" content="website">
 <meta property="og:locale" content="en_US">
 <meta property="og:site_name" content="Offzone">
-<meta property="og:title" content="Support &amp; FAQ — Offzone App Blocker &amp; Focus Timer">
-<meta property="og:description" content="Troubleshooting for iOS Screen Time, Android AccessibilityService, Usage Access daily limits, concurrent rule precedence, Pomodoro cycles, and account deletion.">
+<meta property="og:title" content="Support &amp; FAQ — Offzone App Blocker &amp; Focus">
+<meta property="og:description" content="Troubleshooting for iOS Screen Time, Android AccessibilityService, Usage Access daily limits, per-app 24h open-count limits, concurrent rule precedence, and account deletion.">
 <meta property="og:url" content="https://offzone.app/support/">
 <meta property="og:image" content="https://offzone.app/assets/og-card.png">
 <meta property="og:image:width" content="1200">
@@ -26,7 +26,7 @@
 <meta property="og:image:alt" content="Offzone app screens showing focus rules, pause screen, and Nook Cat mascot">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Support &amp; FAQ — Offzone">
-<meta name="twitter:description" content="Troubleshooting and account deletion steps for Offzone 3.0 on iOS and Android.">
+<meta name="twitter:description" content="Troubleshooting and account deletion steps for Offzone 3.1.1 on iOS and Android.">
 <meta name="twitter:image" content="https://offzone.app/assets/og-card.png">
 <meta name="twitter:image:alt" content="Offzone app screens showing focus rules, pause screen, and Nook Cat mascot">
 <script type="application/ld+json">
@@ -62,7 +62,7 @@
       "@id": "https://offzone.app/#software",
       "name": "Offzone: App Blocker & Focus",
       "operatingSystem": "iOS 18.0 or later, Android 8.0 or later",
-      "softwareVersion": "3.1.0",
+      "softwareVersion": "3.1.1",
       "applicationCategory": "ProductivityApplication",
       "url": "https://offzone.app/"
     },
@@ -70,11 +70,11 @@
       "@type": "WebPage",
       "@id": "https://offzone.app/support/#webpage",
       "url": "https://offzone.app/support/",
-      "name": "Support & FAQ — Offzone App Blocker & Focus Timer",
-      "description": "Troubleshooting and FAQ for Offzone 3.0 on iOS 18+ and Android 8.0+: Screen Time, AccessibilityService, Usage Access daily limits, concurrent rule precedence, Pomodoro cycles, and account deletion.",
+      "name": "Support & FAQ — Offzone App Blocker & Focus",
+      "description": "Troubleshooting and FAQ for Offzone 3.1.1 on iOS 18+ and Android 8.0+: Screen Time, AccessibilityService, Usage Access daily limits, per-app 24h open-count limits, concurrent rule precedence, and account deletion.",
       "inLanguage": "en",
       "datePublished": "2026-11-24",
-      "dateModified": "2026-12-18",
+      "dateModified": "2026-12-21",
       "isPartOf": { "@id": "https://offzone.app/#website" },
       "about": { "@id": "https://offzone.app/#software" },
       "publisher": { "@id": "https://offzone.app/#organization" },
@@ -108,7 +108,7 @@
           "name": "How does Android Usage Access (PACKAGE_USAGE_STATS) work for daily app limits?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Daily app time limits on Android 8.0+ require optional Usage Access (PACKAGE_USAGE_STATS) in Android Settings so Offzone can sum local foreground minutes without installing a VPN. If Usage Access is declined, scheduled blocks and Pomodoro timers still run normally."
+            "text": "Daily app time limits on Android 8.0+ require optional Usage Access (PACKAGE_USAGE_STATS) in Android Settings so Offzone can sum local foreground minutes without installing a VPN. If Usage Access is declined, scheduled blocks and 24h open-count limits still run normally."
           }
         },
         {
@@ -116,15 +116,15 @@
           "name": "Which lock mode wins when concurrent rules overlap?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Offzone 3.0 merges targets from all active rules and applies the strictest active lock mode: Deep Lock overrides 45s delay, and 45s delay overrides Flexible. Early unlock stays hidden whenever Deep Lock is active on any overlapping rule."
+            "text": "Offzone 3.1.1 merges targets from all active rules and applies the strictest active lock mode: Deep Lock overrides 45s delay, and 45s delay overrides Flexible. Early unlock stays hidden whenever Deep Lock is active on any overlapping rule."
           }
         },
         {
           "@type": "Question",
-          "name": "How do Pomodoro focus/break transitions behave on iOS and Android?",
+          "name": "How do per-app 24h open-count limits sync and re-lock?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Pomodoro 25/5, 50/10, and 90/15 cycles unlock chosen apps automatically during rest windows and shield them again when the next focus interval starts. On iOS, Offzone coordinates transitions cleanly around Apple's 15-minute minimum for DeviceActivity schedules."
+            "text": "Open-count limits track rolling 24-hour opens per app (1-50 opens/24h) locally on your device. On iOS, native token matching, DeviceActivityEvent threshold checks, and foreground return re-lock active passes and refresh counts live. On Android, returning to Offzone, going home, or turning off the screen confirms exit immediately with window-change detection and persisted ledger fallback."
           }
         },
         {
@@ -174,29 +174,29 @@
       <li aria-current="page">Support</li>
     </ol>
   </nav>
-  <p class="kicker">Help &amp; FAQ · Offzone 3.1.0</p>
+  <p class="kicker">Help &amp; FAQ · Offzone 3.1.1</p>
   <h1>Offzone Support</h1>
-  <p class="meta">Updated <time datetime="2026-12-18">December 18, 2026</time> · Applies to Offzone 3.1.0 on iOS 18+ and Android 8.0+</p>
-  <p class="lead-answer">Troubleshooting steps for iOS Screen Time, Android AccessibilityService, optional Usage Access daily limits, concurrent rules, Pomodoro transitions, 150 m place zones, local insights, journal exports, and account deletion. See <a href="../how-it-works/">How Offzone works</a> or <a href="../pricing/">Pricing</a> for plan terms.</p>
+  <p class="meta">Updated <time datetime="2026-12-21">December 21, 2026</time> · Applies to Offzone 3.1.1 on iOS 18+ and Android 8.0+</p>
+  <p class="lead-answer">Troubleshooting steps for iOS Screen Time, Android AccessibilityService, optional Usage Access daily limits, per-app 24h open-count limits, concurrent rules, 150 m place zones, local insights, journal exports, and account deletion. See <a href="../how-it-works/">How Offzone works</a> or <a href="../pricing/">Pricing</a> for plan terms.</p>
 
   <section class="card-section" id="ios-rules">
     <h2>Why is a rule not activating on iOS?</h2>
-    <p class="support-answer">An iOS rule needs Apple Screen Time access, at least one selected app, category, or website, and an applied rule state before you tap Start focus. Open Offzone to verify Screen Time is connected and the rule is applied in the Rules tab. If the rule includes a 150 m place, confirm Always and Precise Location permissions in iOS Settings, verify you are inside the boundary during its scheduled hours, and tap Start focus.</p>
+    <p class="support-answer">An iOS rule needs Apple Screen Time access and at least one selected app, category, or website. In Offzone 3.1.1, newly saved rules activate automatically. Open Offzone to verify Screen Time is connected and the rule is enabled in the Rules tab. If the rule includes a 150 m place, confirm Always and Precise Location permissions in iOS Settings, verify you are inside the boundary during its scheduled hours, and tap Start focus.</p>
   </section>
 
   <section class="card-section" id="android-usage-access">
     <h2>How does Android Usage Access (<code>PACKAGE_USAGE_STATS</code>) work for daily limits?</h2>
-    <p class="support-answer">Daily app time limits on Android 8.0+ rely on optional Usage Access (<code>PACKAGE_USAGE_STATS</code>) in Android Settings so Offzone can count daily foreground minutes locally without installing a loopback VPN. If you skip Usage Access, scheduled rules, Pomodoro cycles, and manual Quick focus sessions still block apps normally through <code>AccessibilityService</code>—only per-app daily minute allowances stay paused until Usage Access is granted.</p>
+    <p class="support-answer">Daily app time limits on Android 8.0+ rely on optional Usage Access (<code>PACKAGE_USAGE_STATS</code>) in Android Settings so Offzone can count daily foreground minutes locally without installing a loopback VPN. If you skip Usage Access, scheduled rules and per-app 24h open-count limits still block apps normally through <code>AccessibilityService</code>—only per-app daily minute allowances stay paused until Usage Access is granted.</p>
   </section>
 
   <section class="card-section" id="concurrent-precedence">
     <h2>Which lock mode wins when multiple rules overlap?</h2>
-    <p class="support-answer">Offzone 3.0 runs concurrent rules simultaneously. When two or more active rules or a Pomodoro session overlap, Offzone combines their target apps and enforces the strictest active lock mode: <code>Deep Lock</code> overrides <code>45s delay</code>, and <code>45s delay</code> overrides <code>Flexible</code>. Early unlock stays hidden on the Focus tab and pause screen until the Deep Lock session finishes or emergency recovery is triggered.</p>
+    <p class="support-answer">Offzone 3.1.1 runs up to 10 concurrent rules simultaneously. When two or more active rules overlap, Offzone combines their target apps and enforces the strictest active lock mode: <code>Deep Lock</code> overrides <code>45s delay</code>, and <code>45s delay</code> overrides <code>Flexible</code>. Early unlock stays hidden on the Focus tab and pause screen until the Deep Lock session finishes or emergency recovery is triggered.</p>
   </section>
 
-  <section class="card-section" id="pomodoro-transitions">
-    <h2>How do Pomodoro focus and break transitions behave?</h2>
-    <p class="support-answer">Pomodoro <code>25/5</code>, <code>50/10</code>, and <code>90/15</code> cycles keep selected apps shielded during each focus block, lift shields automatically during the break countdown, and relock when the next focus cycle begins. Because Apple's <code>DeviceActivity</code> API enforces a 15-minute minimum on system-scheduled intervals, Offzone coordinates short break boundaries inside active session state on iOS while keeping overlapping scheduled rules intact.</p>
+  <section class="card-section" id="open-count-sync">
+    <h2>How do per-app 24h open-count limits sync and re-lock?</h2>
+    <p class="support-answer">Per-app 24h open-count limits (<code>Open count</code>, 1–50 opens/24h) count launches in a rolling 24-hour window on your device. On iOS, native token matching, <code>DeviceActivityEvent</code> pass thresholds, and returning to Offzone re-lock active passes automatically and update counts live on screen. On Android, returning to Offzone, going to the home launcher, or turning off the screen confirms exit immediately (0ms), while window-change tracking and ledger fallback keep locked apps blocked even after background restarts.</p>
   </section>
 
   <section class="card-section" id="insights-calculation">
@@ -216,7 +216,7 @@
 
   <section class="card-section" id="account-purchases">
     <h2>How do 14-day free starter access, Free Forever, and Offzone Pro work?</h2>
-    <p class="support-answer">Every install begins with 14 days of full access with no sign-in or card. From day 15 onward without Pro, you keep a permanent free floor: 1 active Flexible rule (schedule or daily limit), a 25-minute focus timer, 7-day summary view, saved journal read/export/delete, and always-free emergency Restore access. Sign in with Apple, Google, or a verified email and unlock Offzone Pro (US$4.99/mo, US$29.99/yr, or US$89.99 Lifetime across iOS and Android) for Deep Lock, 45s delay, up to 10 concurrent rules, Pomodoro cycles, optional 150 m places, and journal writing. Use Forgot password? on email sign-in if needed, or Linked sign-in methods after signing in to add another provider. Manage iOS plans in Apple ID Settings and Android plans in Google Play.</p>
+    <p class="support-answer">Every install begins with 14 days of full access with no sign-in or card. From day 15 onward without Pro, you keep a permanent free floor: 1 active Flexible rule (schedule, daily limit, or 24h open count), 7-day summary view, saved journal read/export/delete, and always-free emergency Restore access. Sign in with Apple, Google, or a verified email and unlock Offzone Pro (US$4.99/mo, US$29.99/yr, or US$89.99 Lifetime across iOS and Android) for Deep Lock, 45s delay, up to 10 concurrent rules, optional 150 m places, and journal writing. Use Forgot password? on email sign-in if needed, or Linked sign-in methods after signing in to add another provider. Manage iOS plans in Apple ID Settings and Android plans in Google Play.</p>
   </section>
 
   <section class="card-section" id="android-rules">
@@ -247,7 +247,7 @@
 
 <footer class="sub-footer">
   <div class="foot-inner">
-    <span>Offzone · Updated <time datetime="2026-12-18">December 18, 2026</time></span>
+    <span>Offzone · Updated <time datetime="2026-12-21">December 21, 2026</time></span>
     <nav class="foot-links" aria-label="Footer links">
       <a href="../">Home</a>
       <a href="../how-it-works/">How it works</a>

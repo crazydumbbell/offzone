@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>About Offzone — Privacy-First App Blocker &amp; Focus App</title>
-<meta name="description" content="About Offzone 3.0: 3-tab Focus, Rules, and Insights design, manual Start focus, on-device storage, editorial comparison standards, and store IDs.">
+<meta name="description" content="About Offzone 3.1.1: 3-tab rule-centered Focus, Rules, and Insights design, per-app 24h open-count limits, on-device storage, editorial comparison standards, and store IDs.">
 <meta name="robots" content="index,follow">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="theme-color" content="#F7F0C7">
@@ -18,7 +18,7 @@
 <meta property="og:locale" content="en_US">
 <meta property="og:site_name" content="Offzone">
 <meta property="og:title" content="About Offzone — Architecture, Principles &amp; Store Identifiers">
-<meta property="og:description" content="Offzone 3.0 3-tab design, manual Start focus, on-device privacy model, editorial verification standards, and verified App Store and Play Store IDs.">
+<meta property="og:description" content="Offzone 3.1.1 3-tab rule-centered design, per-app 24h open-count limits, on-device privacy model, editorial verification standards, and verified App Store and Play Store IDs.">
 <meta property="og:url" content="https://offzone.app/about/">
 <meta property="og:image" content="https://offzone.app/assets/og-card.png">
 <meta property="og:image:width" content="1200">
@@ -26,7 +26,7 @@
 <meta property="og:image:alt" content="Offzone app screens showing focus rules, pause screen, and Nook Cat mascot">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="About Offzone — Privacy-First App Blocker &amp; Focus App">
-<meta name="twitter:description" content="Design principles, Offzone 3.0 architecture, editorial disclosure standards, and official store listings.">
+<meta name="twitter:description" content="Design principles, Offzone 3.1.1 architecture, editorial disclosure standards, and official store listings.">
 <meta name="twitter:image" content="https://offzone.app/assets/og-card.png">
 <meta name="twitter:image:alt" content="Offzone app screens showing focus rules, pause screen, and Nook Cat mascot">
 <script type="application/ld+json">
@@ -38,10 +38,10 @@
       "@id": "https://offzone.app/about/#webpage",
       "url": "https://offzone.app/about/",
       "name": "About Offzone — Privacy-First App Blocker & Focus App",
-      "description": "About Offzone 3.0: native iOS 18+ and Android 8.0+ app blocker built around Focus, Rules, and Insights tabs, manual Start focus, free Restore access, and on-device privacy.",
+      "description": "About Offzone 3.1.1: native iOS 18+ and Android 8.0+ rule-based app blocker built around Focus, Rules, and Insights tabs, per-app 24h open-count limits, free Restore access, and on-device privacy.",
       "inLanguage": "en",
       "datePublished": "2026-11-30",
-      "dateModified": "2026-12-18",
+      "dateModified": "2026-12-21",
       "isPartOf": { "@id": "https://offzone.app/#website" },
       "about": { "@id": "https://offzone.app/#software" },
       "mainEntity": { "@id": "https://offzone.app/#organization" },
@@ -62,7 +62,7 @@
       "@id": "https://offzone.app/#software",
       "name": "Offzone: App Blocker & Focus",
       "operatingSystem": "iOS 18.0 or later, Android 8.0 or later",
-      "softwareVersion": "3.1.0",
+      "softwareVersion": "3.1.1",
       "applicationCategory": "ProductivityApplication",
       "url": "https://offzone.app/"
     },
@@ -95,7 +95,7 @@
         "Mobile app blocking",
         "iOS Screen Time Family Controls",
         "Android AccessibilityService",
-        "Pomodoro focus timers",
+        "Per-app 24h open-count limits",
         "On-device privacy"
       ]
     },
@@ -136,18 +136,18 @@
       <li aria-current="page">About</li>
     </ol>
   </nav>
-  <p class="kicker">About · Offzone 3.1.0</p>
+  <p class="kicker">About · Offzone 3.1.1</p>
   <h1>About Offzone</h1>
-  <p class="meta">Updated <time datetime="2026-12-18">December 18, 2026</time></p>
-  <p class="lead-answer">Offzone (listed on stores as Offzone: App Blocker &amp; Focus) is a native Deep Lock and Pomodoro app blocker for iOS 18+ and Android 8.0+ with no local VPN and no $99/year subscription trap. Version 3.0.1 pairs 14 days of full access with a permanent free tier and keeps app selections, daily limits, 150 m places, and journal entries on your phone.</p>
+  <p class="meta">Updated <time datetime="2026-12-21">December 21, 2026</time></p>
+  <p class="lead-answer">Offzone (listed on stores as Offzone: App Blocker &amp; Focus) is a native rule-based Deep Lock app blocker for iOS 18+ and Android 8.0+ with per-app 24h open-count limits, VPN-free daily time limits, and no $99/year subscription trap. Version 3.1.1 pairs 14 days of full access with a permanent free tier and keeps app selections, daily limits, open counts, 150 m places, and journal entries on your phone.</p>
 
   <section class="card-section" id="principles">
-    <h2>What design principles shape Offzone 3.0?</h2>
+    <h2>What design principles shape Offzone 3.1.1?</h2>
     <p class="about-answer">Three engineering rules determine how Offzone works on both mobile platforms:</p>
     <ul>
-      <li><strong>Explicit start, never surprise lockouts:</strong> Creating a schedule or crossing a 150 m boundary never locks your phone automatically. You tap Start focus inside the active window when ready.</li>
-      <li><strong>Three lock strengths with free emergency recovery:</strong> Rules and Pomodoro cycles support Deep Lock, 45s delay, or Flexible mode, with strictest active mode taking precedence on overlaps. Emergency Restore access stays permanently free if permissions break or a plan expires.</li>
-      <li><strong>On-device storage without VPN tunnels:</strong> Native iOS Screen Time (<code>FamilyControls</code> / <code>DeviceActivityEvent</code>) and Android <code>AccessibilityService</code> / <code>UsageStatsManager</code> keep lists, limits, insights, and journals local while leaving work VPNs untouched.</li>
+      <li><strong>Clear rules without surprise lockouts:</strong> New rules activate automatically when saved while keeping Focus centered on schedules, daily limits, and 24h open-count caps. Crossing a 150 m boundary never locks your phone on its own; you confirm with Start focus inside the window.</li>
+      <li><strong>Three lock strengths with free emergency recovery:</strong> Schedules, daily limits, and 24h open-count rules support Deep Lock, 45s delay, or Flexible mode, with strictest active mode taking precedence on overlaps. Emergency Restore access stays permanently free if permissions break or a plan expires.</li>
+      <li><strong>On-device storage without VPN tunnels:</strong> Native iOS Screen Time (<code>FamilyControls</code> / <code>DeviceActivityEvent</code>) and Android <code>AccessibilityService</code> / <code>UsageStatsManager</code> keep lists, limits, open counts, insights, and journals local while leaving work VPNs untouched.</li>
     </ul>
   </section>
 
@@ -159,7 +159,7 @@
 
   <section class="card-section" id="official-facts">
     <h2>Official versions, languages, and store identifiers</h2>
-    <p class="about-answer">Offzone ships native SwiftUI (iOS) and Kotlin/Compose (Android) apps in 10 languages with matching feature parity in v3.0.1.</p>
+    <p class="about-answer">Offzone ships native SwiftUI (iOS) and Kotlin/Compose (Android) apps in 10 languages with matching feature parity in v3.1.1.</p>
     <div class="table-wrap">
       <table>
         <thead>
@@ -178,16 +178,16 @@
             <td><a href="https://offzone.app/">https://offzone.app/</a></td>
           </tr>
           <tr>
-            <th scope="row">Navigation &amp; IA (v3.0)</th>
-            <td>3 tabs: Focus · Rules · Insights, plus 4 1-tap smart templates</td>
+            <th scope="row">Navigation &amp; IA (v3.1.1)</th>
+            <td>3 rule-centered tabs: Focus · Rules · Insights, plus 4 1-tap smart templates</td>
           </tr>
           <tr>
             <th scope="row">iOS App Store</th>
-            <td><a href="https://apps.apple.com/us/app/offzone-app-blocker-focus/id6809377856">App ID <code>id6809377856</code></a> · Bundle ID <code>com.exchip.roomdns</code> · iOS 18.0+ · Version 3.0.1</td>
+            <td><a href="https://apps.apple.com/us/app/offzone-app-blocker-focus/id6809377856">App ID <code>id6809377856</code></a> · Bundle ID <code>com.exchip.roomdns</code> · iOS 18.0+ · Version 3.1.1</td>
           </tr>
           <tr>
             <th scope="row">Google Play Store</th>
-            <td><a href="https://play.google.com/store/apps/details?id=com.exchip.roomdns">Package <code>com.exchip.roomdns</code></a> · Android 8.0 (API 26)+ · Version 3.0.1</td>
+            <td><a href="https://play.google.com/store/apps/details?id=com.exchip.roomdns">Package <code>com.exchip.roomdns</code></a> · Android 8.0 (API 26)+ · Version 3.1.1</td>
           </tr>
           <tr>
             <th scope="row">GitHub Repository</th>
@@ -195,7 +195,7 @@
           </tr>
           <tr>
             <th scope="row">Starter, Free Forever &amp; Pro</th>
-            <td>14 days full access (no sign-in or card); Day 15+ Free Forever (1 Flexible rule, 25-min timer, free Restore); Offzone Pro US$4.99/mo, US$29.99/yr, or US$89.99 Lifetime</td>
+            <td>14 days full access (no sign-in or card); Day 15+ Free Forever (1 Flexible rule, 7-day summary, free Restore); Offzone Pro US$4.99/mo, US$29.99/yr, or US$89.99 Lifetime</td>
           </tr>
           <tr>
             <th scope="row">Supported Languages (10)</th>
@@ -218,7 +218,7 @@
 
 <footer class="sub-footer">
   <div class="foot-inner">
-    <span>Offzone · Updated <time datetime="2026-12-18">December 18, 2026</time></span>
+    <span>Offzone · Updated <time datetime="2026-12-21">December 21, 2026</time></span>
     <nav class="foot-links" aria-label="Footer links">
       <a href="../">Home</a>
       <a href="../how-it-works/">How it works</a>
