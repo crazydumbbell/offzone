@@ -1,18 +1,18 @@
 # Product
 
-## 2026-12-18 현재 기준 (Offzone 3.0.1 · P2 개편 기준)
+## 2026-12-21 현재 기준 (Offzone 3.1.1 · build 18)
 
 아래 과거 D-44~D-46 기록보다 이 절이 우선한다.
 
-- **포지셔닝**: 연 $99 구독 함정과 로컬 VPN 충돌 없이 iOS 18+·Android 8.0+ 한 계정으로 완전 잠금(Deep Lock)과 뽀모도로를 함께 쓰는 앱 차단기(`Stop tapping "Ignore Limit."` / `앱 제한 '무시하기', 이제 그만 누르세요.`).
+- **포지셔닝**: 연 $99 구독 함정과 로컬 VPN 충돌 없이 iOS 18+·Android 8.0+ 한 계정으로 완전 잠금(Deep Lock), 앱별 24시간 실행 횟수 제한(`Open count`), VPN 없는 하루 앱 시간 제한, 반복 일정을 함께 실행하는 규칙 중심 앱 차단기(`Stop tapping "Ignore Limit."` / `앱 제한 '무시하기', 이제 그만 누르세요.`).
 - **3단 이용 경계**:
-  - **Days 1–14 무료 체험($0, 로그인·카드 없음)**: 최대 10개 동시 규칙, 완전 잠금(iOS 앱 삭제 방지 포함)·45초 호흡 대기·자유 해제, VPN 없는 하루 앱 제한, 앱별 24시간 카운트 제한(`Open count`, 1–50회/24h), 뽀모도로(`25/5`, `50/10`, `90/15`)·단일 타이머(`15/25/50/90`분), 1탭 스마트 템플릿 4종, 선택형 150m 장소, 7일 인사이트·저널 작성 전체 개방.
-  - **Day 15+ 영구 무료 바닥선($0)**: 활성 규칙 1개(시간표 또는 하루 제한, **Flexible** 잠금), **25분** 단일 집중 타이머, 7일 요약 조회, 기존 저널 열람·내보내기·삭제, 상시 무료 비상 복구(`Restore access`).
-  - **Offzone Pro ($4.99/월 · $29.99/년[기본 추천, 50% 절약] · $89.99 1회 평생권[연간 3배], iOS·Android 통합)**: **Deep Lock**(iOS 앱 삭제 방지), **45초 호흡 지연**, 최대 **10개 동시 규칙** 중첩(최강 잠금 우선), **뽀모도로** 인터벌(`25/5`·`50/10`·`90/15`) 및 전체 단일 타이머, 선택형 **150m 장소** 조건(Android 동시 1개 활성), 주간 계획·일간 회고 작성.
-- **앱별 24시간 카운트 제한 (`Open count`)**: 시간표·하루 시간 제한과 함께 쓸 수 있는 실행 횟수 제한 모드로, 최근 24시간 롤링 창 기준 앱별 허용 횟수(1–50회/24h)를 개별 지정한다. iOS는 네이티브 Screen Time 쉴드에서 1회 열기 패스를 허용한 뒤 `warningTime`으로 자동 재잠금하고 Android는 AccessibilityService로 포그라운드 진입을 실시간 집계한다(IME 무시·3초 바운스 디바운스). 단조 시계 역행 방어(`maxObserved`)와 영속 저장으로 강제종료·재부팅·시간 조작을 막는다. 활성 시간표나 Deep Lock이 걸린 앱에는 열기 패스를 허용하지 않는다.
-- **첫 설정·장소 기본값**: 새 규칙 생성 시 **GPS 장소는 기본 OFF**(`anywhere = true`)로 둔다. 150m 장소 조건을 켠 경우에도 도착만으로 자동 차단하지 않고 사용자가 직접 `Start focus`를 누른다. NFC는 2026-09-16 제거했다.
+  - **Days 1–14 무료 체험($0, 로그인·카드 없음)**: 최대 10개 동시 규칙, 완전 잠금(iOS 앱 삭제 방지 포함)·45초 호흡 대기·유연 잠금, VPN 없는 하루 앱 시간 제한, 앱별 24시간 실행 횟수 제한(`Open count`, 1–50회/24h), 1탭 스마트 템플릿 4종, 선택형 150m 장소, 7일 인사이트·저널 작성 전체 개방.
+  - **Day 15+ 영구 무료 바닥선($0)**: 활성 규칙 1개(일정·하루 제한·24시간 실행 횟수 제한, **Flexible** 유연 잠금), 7일 요약 조회, 기존 저널 열람·내보내기·삭제, 상시 무료 비상 복구(`Restore access`).
+  - **Offzone Pro ($4.99/월 · $29.99/년[기본 추천, 50% 절약] · $89.99 1회 평생권[연간 3배], iOS·Android 통합)**: **Deep Lock**(iOS 앱 삭제 방지), **45초 호흡 지연**, 최대 **10개 동시 규칙** 중첩(최강 잠금 우선), 선택형 **150m 장소** 조건(Android 동시 1개 활성), 주간 계획·일간 회고 작성.
+- **앱별 24시간 실행 횟수 제한 (`Open count`) 실시간 싱크·즉시 재잠금**: 최근 24시간 롤링 창 기준 앱별 허용 횟수(1–50회/24h)를 개별 지정한다. iOS는 네이티브 `ApplicationToken`/`ActivityCategoryToken` 집합 매칭, `DeviceActivityEvent` 임계치 및 `warningTime` 자동 재잠금, 포그라운드 복귀 즉시 재잠금(`reapplyActivePassesOnAppForeground`), `@Published openCountRevision` 실시간 UI 갱신을 수행한다. Android는 `isTransientOverlay`에서 자사 패키지(`ownPackageName`)를 제외해 Offzone 복귀·홈 런처·화면 꺼짐 시 0ms 즉시 이탈을 확정하고, `TYPE_WINDOWS_CHANGED` 감지와 `blockingMatchFor` 원장 폴백, IME 무시·3초 바운스 디바운스·`.commit()` 영속화를 적용한다. 단조 시계 역행 방어(`maxObserved`)를 유지하며 활성 시간표나 Deep Lock이 걸린 앱에는 열기 패스를 허용하지 않는다.
+- **규칙 중심 Focus 화면 & 저장 즉시 활성화**: v3.1.1에서 Focus 탭과 온보딩의 15·25·50·90분 빠른 집중 타이머·뽀모도로 셋팅 UI를 제거해 일정·일일 시간·앱별 24시간 실행 횟수 제한 중심으로 화면을 정리했다. 새 규칙은 저장 시 자동으로 활성화(`enableRule`)되며, GPS 장소 조건은 기본 OFF(`anywhere = true`)로 둔다. 150m 장소 조건을 켠 경우에도 도착만으로 자동 차단하지 않고 사용자가 직접 `Start focus`를 누른다. NFC는 2026-09-16 제거했다.
 - **정보 구조·마스코트**: `Focus` · `Rules` · `Insights` 3탭 구조, 크림색 고양이 **Nook Cat**(표정 8종·전신 4종) 마스코트, 다중 웨이트 타이포그래피와 Night Sanctuary 다크모드, 6대 스프링 물리(120fps)를 기준으로 삼는다.
-- **버그 방지·출시 게이트**: 인증 3갈래 결과 표시, 확장 App Group 엔타이틀먼트 일치, 120fps 및 AI 슬롭 금지, Android `onInterrupt` 보호, 앱별 24시간 카운트 제한(`BPR-OPEN-COUNT`) 등 25개 영구 규칙은 [BUG_PREVENTION_RULES.md](BUG_PREVENTION_RULES.md)와 `tools/check_bug_prevention.py`로 자동 검사한다.
+- **버그 방지·출시 게이트**: 인증 3갈래 결과 표시, 확장 App Group 엔타이틀먼트 일치, 120fps 및 AI 슬롭 금지, Android `onInterrupt` 보호, 앱별 24시간 실행 횟수 제한(`BPR-OPEN-COUNT`, `BPR-OPEN-COUNT-SYNC`), 빠른 집중 셋팅 제거 고정(`BPR-NO-QUICK-FOCUS-SETUP`) 등 27개 영구 규칙은 [BUG_PREVENTION_RULES.md](BUG_PREVENTION_RULES.md)와 `tools/check_bug_prevention.py`로 자동 검사한다.
 
 ## 2026-09-25 Android 우선 개발·화면 동기화 (D-46, 과거 기록)
 
@@ -55,7 +55,7 @@ product
 - 대상: 자신의 디지털 습관과 시간을 스스로 관리하려는 글로벌 성인 고객. 직업·학생 신분으로 한정하지 않는다.
 - 메인 언어: 영어 (`en-US`), 10개 로케일 현지화 (`en`, `ko`, `ja`, `zh-Hans`, `zh-Hant`, `es`, `fr`, `de`, `pt-BR`, `it`).
 - 고객 약속: `"Stop tapping \"Ignore Limit.\""` / `"앱 제한 '무시하기', 이제 그만 누르세요."`
-- 핵심 약속: VPN 충돌이나 연 $99 구독 함정 없이, 완전 잠금(Deep Lock)·45초 호흡 지연·하루 앱 시간 제한·앱별 24시간 카운트 제한(`Open count`, 1–50회/24h)·뽀모도로 인터벌로 산만한 앱을 가린다.
+- 핵심 약속: VPN 충돌이나 연 $99 구독 함정 없이, 완전 잠금(Deep Lock)·45초 호흡 지연·하루 앱 시간 제한·앱별 24시간 실행 횟수 제한(`Open count`, 1–50회/24h)·반복 일정 규칙으로 산만한 앱을 가린다.
 - 공간 전략: 새 규칙의 GPS 장소 조건은 기본 OFF다. 사용자가 원할 때만 150m 지도 구역을 붙이며 도착만으로 자동 차단하지 않고 `Start focus`로 확정한다. NFC 실행은 제거했다.
 - 규칙 전략: Day 15+ 영구 무료에서는 활성 규칙 1개(Flexible), Days 1–14 및 Offzone Pro에서는 최대 10개 동시 규칙 중첩(최강 잠금 우선: Deep Lock > 45s delay > Flexible)을 지원한다.
 - 현재 마스코트: 크림색 고양이 `Nook Cat`. 상태별 표정과 니트 조끼 전신으로 화면을 보조하며 실제 정책 상태·행동은 텍스트와 버튼으로 명확하게 전달한다.

@@ -1,14 +1,14 @@
 # Offzone
 
-Offzone 3.0.1 (`Offzone: App Blocker & Focus`, `3.1.0 (17)`) is a Deep Lock and Pomodoro app blocker for iOS 18+ (SwiftUI, Apple Screen Time) and Android 8.0+ (Kotlin, Jetpack Compose, AccessibilityService, optional Usage Access), backed by Firebase Functions and RevenueCat — with no local VPN and no $99/yr subscription trap.
+Offzone 3.1.1 (`Offzone: App Blocker & Focus`, `3.1.1 (18)`) is a rule-based Deep Lock app blocker for iOS 18+ (SwiftUI, Apple Screen Time) and Android 8.0+ (Kotlin, Jetpack Compose, AccessibilityService, optional Usage Access), backed by Firebase Functions and RevenueCat — with no local VPN and no $99/yr subscription trap.
 
-## What Offzone 3.0.1 Includes
+## What Offzone 3.1.1 Includes
 
-- Three-tab UI (`Focus`, `Rules`, `Insights`) with Nook Cat, multi-weight typography, Night Sanctuary dark mode, and 120fps spring motion
-- 14 days of full free starter access from first launch with no sign-in or card, followed by a permanent Day 15+ Free Forever floor (1 active Flexible rule, 25-minute single timer, 7-day summary, journal read/export/delete, always-free emergency `Restore access`)
-- Offzone Pro (`$4.99/mo`, `$29.99/yr` — save 50%, or `$89.99` one-time Lifetime — 3× Annual across iOS & Android): Deep Lock (with iOS app-removal protection), 45s breathing delay, up to 10 concurrent rules (strictest lock wins), Pomodoro `25/5`, `50/10`, `90/15` cycles and `15/25/50/90` min blocks, optional 150 m place zones (off by default, manual `Start focus`; 1 active place zone on Android), and local journal writing
+- Three-tab rule-centered UI (`Focus`, `Rules`, `Insights`) with Nook Cat, multi-weight typography, Night Sanctuary dark mode, and 120fps spring motion (Quick Focus timer setup removed in v3.1.1; new rules activate automatically on save)
+- 14 days of full free starter access from first launch with no sign-in or card, followed by a permanent Day 15+ Free Forever floor (1 active Flexible rule, 7-day summary, journal read/export/delete, always-free emergency `Restore access`)
+- Offzone Pro (`$4.99/mo`, `$29.99/yr` — save 50%, or `$89.99` one-time Lifetime — 3× Annual across iOS & Android): Deep Lock (with iOS app-removal protection), 45s breathing delay, up to 10 concurrent rules (strictest lock wins), optional 150 m place zones (off by default, manual `Start focus`; 1 active place zone on Android), and local journal writing
 - Daily app time limits (5–720 min) without a local VPN so corporate VPNs and private DNS stay untouched
-- Per-app 24h open-count limits (*Open count*, 1–50 opens per app in a rolling 24-hour window): native Screen Time shield pass with automatic `warningTime` re-lock on iOS, and real-time AccessibilityService launch counting on Android (IME filtering, 3-second bounce debounce, monotonic clock-rollback guard, durable persistence, and no bypass of active schedules or Deep Lock)
+- Per-app 24h open-count limits (*Open count*, 1–50 opens per app in a rolling 24-hour window): native `ApplicationToken`/`ActivityCategoryToken` matching, `DeviceActivityEvent` threshold + foreground re-lock, and live `openCountRevision` updates on iOS; real-time AccessibilityService foreground & window-change tracking, 0ms exit on Offzone/home/screen-off, ledger lock fallback, IME filtering, 3-second bounce debounce, and monotonic clock-rollback defense on Android (no bypass of active schedules or Deep Lock)
 - Four 1-tap smart templates (*Deep Work*, *Sleep Shield*, *Social 30m Limit*, *Study Zone*)
 - On-device 7-day focus insights, completion rate, streak tracking, and always-free emergency `Restore access`
 
@@ -27,8 +27,8 @@ Offzone 3.0.1 (`Offzone: App Blocker & Focus`, `3.1.0 (17)`) is a Deep Lock and 
 
 ## Local Build & Verification
 
-- iOS: open `RoomDNS.xcodeproj` in Xcode (marketing version `3.0.1`, build `16`).
-- Android: run `cd android && ./gradlew :app:assembleDebug` (`versionName "3.0.1"`, `versionCode 16`).
+- iOS: open `RoomDNS.xcodeproj` in Xcode (marketing version `3.1.1`, build `18`).
+- Android: run `cd android && ./gradlew :app:assembleDebug` (`versionName "3.1.1"`, `versionCode 18`).
 - Backend: run `cd functions && npm ci && npm test`.
 - Repo checks: run `python3 tools/check_localization.py`, `python3 tools/check_aso.py`, `python3 tools/check_product_alignment.py --self-test`, `python3 tools/check_bug_prevention.py`, `python3 tools/check_nook_assets.py`, and `swiftc RoomDNS/App/ProJournal.swift tools/check_pro_journal.swift -o /tmp/check_pro_journal && /tmp/check_pro_journal && rm -f /tmp/check_pro_journal`.
 - Permanent quality and regression rules: [BUG_PREVENTION_RULES.md](BUG_PREVENTION_RULES.md).

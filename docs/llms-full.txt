@@ -1,16 +1,16 @@
 # Offzone — Complete Reference (llms-full.txt)
 
-> Offzone: App Blocker & Focus (v3.1.0) is a Deep Lock and Pomodoro app blocker for iOS 18+ and Android 8.0+ with no local VPN and no $99/yr subscription trap. Organized around three tabs (Focus, Rules, Insights), it starts with 14 days of full access with no card, keeps a permanent Day 15+ free floor (1 Flexible rule, 25-minute timer, free Restore access), and offers Offzone Pro ($4.99/mo, $29.99/yr, or $89.99 one-time Lifetime across iOS & Android).
+> Offzone: App Blocker & Focus (v3.1.1) is a rule-based Deep Lock app blocker for iOS 18+ and Android 8.0+ with per-app 24h open-count limits, VPN-free daily time limits, and recurring schedules — with no local VPN and no $99/yr subscription trap. Organized around three rule-centered tabs (Focus, Rules, Insights), it starts with 14 days of full access with no card, keeps a permanent Day 15+ free floor (1 Flexible rule, 7-day summary, free Restore access), and offers Offzone Pro ($4.99/mo, $29.99/yr, or $89.99 one-time Lifetime across iOS & Android).
 
-Last updated: 2026-12-18
+Last updated: 2026-12-21
 Canonical URL: https://offzone.app/
 Concise index: https://offzone.app/llms.txt
 
 ## Official Identifiers & Distribution
 
 - Official website: https://offzone.app/
-- Apple App Store: https://apps.apple.com/us/app/offzone-app-blocker-focus/id6809377856 (App Store ID: `id6809377856`, Bundle ID: `com.exchip.roomdns`, iOS 18.0+, version `3.1.0`)
-- Google Play Store: https://play.google.com/store/apps/details?id=com.exchip.roomdns (Android Package ID: `com.exchip.roomdns`, Android 8.0 / API 26+, version `3.1.0`)
+- Apple App Store: https://apps.apple.com/us/app/offzone-app-blocker-focus/id6809377856 (App Store ID: `id6809377856`, Bundle ID: `com.exchip.roomdns`, iOS 18.0+, version `3.1.1`)
+- Google Play Store: https://play.google.com/store/apps/details?id=com.exchip.roomdns (Android Package ID: `com.exchip.roomdns`, Android 8.0 / API 26+, version `3.1.1`)
 - GitHub repository: https://github.com/crazydumbbell/offzone
 - Issue tracker: https://github.com/crazydumbbell/offzone/issues
 - Support email: wogus5357@gmail.com
@@ -43,14 +43,13 @@ Concise index: https://offzone.app/llms.txt
 - [Location-Based App Blocking: How 150 m Zones Actually Work](https://offzone.app/blog/location-based-app-blocker-guide/)
 - [Strict App Blockers: How Anti-Bypass Works on iOS & Android](https://offzone.app/blog/strict-app-blocker-without-bypass/)
 - [Daily App Time Limits Without a Local VPN](https://offzone.app/blog/daily-app-time-limits-without-vpn/)
-- [Combining a Pomodoro Timer With App Blocking](https://offzone.app/blog/pomodoro-timer-with-app-blocker/)
 - [Why Your App Blocker Does Not Need Cloud Usage Tracking](https://offzone.app/blog/privacy-first-screen-time-tracking/)
 
-## Offzone 3.0 Product Architecture
+## Offzone 3.1.1 Product Architecture
 
-### 3-Tab Information Architecture & Smart Templates
-- **Focus tab:** Displays ready/active schedules, manual `Start focus` trigger, `25/5`, `50/10`, and `90/15` Pomodoro Focus/Break cycles, `15/25/50/90` minute single focus blocks, and accessible `Restore access`.
-- **Rules tab:** Hosts custom two-step rules, concurrent schedules, daily app budgets, optional 150 m place toggles, and four 1-tap smart templates:
+### 3-Tab Rule-Centered Information Architecture & Smart Templates
+- **Focus tab:** Displays ready and active rules (schedules, daily app limits, and per-app 24h open-count caps), manual `Start focus` trigger, live open-count status, and accessible `Restore access`. Quick Focus timer setup UI was removed in v3.1.1 so Focus stays clean and rule-centered.
+- **Rules tab:** Hosts custom rules with automatic activation on save, concurrent schedules, daily app budgets, per-app 24h open-count limits, optional 150 m place toggles, and four 1-tap smart templates:
   1. `Deep Work`: Weekday focus block for chosen distracting feeds.
   2. `Sleep Shield`: Overnight schedule boundary across evening/night hours.
   3. `Social 30m Limit`: Daily 30-minute allowance using native OS usage counters with zero VPN profile.
@@ -58,44 +57,44 @@ Concise index: https://offzone.app/llms.txt
 - **Insights tab:** Local 7-day focused minutes bar chart, session completion rate, active focus streak, weekly intention plan, and daily check-in reflections—stored strictly on-device and excluded from backups.
 
 ### Concurrent Multi-Rule Engine & Lock Precedence
-- Multiple rules and a Pomodoro timer can remain active concurrently.
+- Up to 10 rules can remain active concurrently, and newly saved rules activate automatically.
 - Offzone merges blocked targets across active rules and enforces the strictest active Focus Lock mode: `Deep Lock` > `45s delay` > `Flexible`.
 - `Deep Lock`: Hides early unlock, rule edits, and deletion until the active session ends; activates Apple Screen Time `denyAppRemoval` on iOS.
 - `45s delay`: Displays a calm 45-second breathing countdown before permitting early unlock.
 - `Flexible`: Shows `Restore access` immediately on the Focus tab and blocked-app pause screen.
 - Emergency `Restore access` stays permanently free ($0) across all tiers if permissions fail or a Pro subscription expires.
 
+### Per-App 24h Open-Count Limits (`Open count`)
+- Limits how many times each selected app can be opened in a rolling 24-hour window (`1–50` opens/24h per app).
+- iOS 18+: Matches native `ApplicationToken` and `ActivityCategoryToken` sets, monitors active passes with `DeviceActivityEvent` thresholds (`eventDidReachThreshold`) and `warningTime`, re-locks immediately when returning to Offzone (`reapplyActivePassesOnAppForeground`), and updates live UI counts via `@Published openCountRevision`.
+- Android 8.0+: Tracks foreground launches and `TYPE_WINDOWS_CHANGED` via `AccessibilityService` while ignoring keyboards (IME) and 3-second bounces; excludes Offzone (`ownPackageName`) from transient overlays so returning to Offzone, the home launcher, or turning off the screen confirms exit immediately (0ms); falls back to the persisted `OpenCountTracker` ledger inside `blockingMatchFor`.
+- Both platforms block clock-rollback resets via a monotonic `maxObserved` timestamp and prevent open-count passes from bypassing active schedules or Deep Lock (`strictlyBlocked`).
+
 ### Daily App Time Limits Without a Local VPN
 - Neither iOS nor Android creates or activates a local loopback VPN profile, keeping WireGuard, Tailscale, corporate VPNs, and custom private DNS working untouched.
 - iOS 18+: Enforced natively on-device via Apple Screen Time `FamilyControls` and `DeviceActivityEvent` usage thresholds across apps, categories, and websites.
-- Android 8.0+: Enforced locally via optional Usage Access (`PACKAGE_USAGE_STATS` / `UsageStatsManager`) paired with `AccessibilityService` foreground package checks. Skipping Usage Access still allows scheduled rules, 150 m zones, and Pomodoro timers to block normally.
+- Android 8.0+: Enforced locally via optional Usage Access (`PACKAGE_USAGE_STATS` / `UsageStatsManager`) paired with `AccessibilityService` foreground package checks. Skipping Usage Access still allows scheduled rules, per-app 24h open-count limits, and 150 m zones to block normally.
 - Trade-off disclosed openly: skipping a local VPN on Android omits arbitrary per-URL filtering inside third-party Android browsers (apps/browsers are shielded at package level).
 
 ### Optional 150 m Place Zones
 - Place triggers stay off by default for new rules. When enabled (Days 1–14 or Offzone Pro), a place rule attaches an approximate 150 m GPS boundary to a scheduled window and always waits for an explicit manual `Start focus` tap—arriving at a saved place never locks the phone automatically.
 - 150 m radius accuracy depends on OS signal conditions and cannot separate indoor rooms within the same building. Legacy NFC setup is retired.
-- On Android, explicit place monitoring runs as a visible foreground service with an ongoing notification and stops immediately on `Restore access`. Opening `Show map` loads OpenStreetMap tiles (sending the viewed area and IP address to OpenStreetMap Foundation); manual latitude/longitude entry avoids external map tile requests.
-
-### Pomodoro Focus & Break Cycles
-- Supports automated `25/5`, `50/10`, and `90/15` Focus and Break cycles plus `15`, `25`, `50`, and `90` min single blocks.
-- Chosen apps remain shielded during focus windows, reopen automatically during rest windows (unless held by a concurrent scheduled rule), and relock when the next focus cycle begins.
-- On iOS, Offzone coordinates interval transitions cleanly around Apple's 15-minute `DeviceActivity` schedule minimum (`intervalTooShort`).
-- Completed intervals feed directly into local 7-day insights, completion rate, and streaks; emergency resets do not inflate finished focus time.
+- On Android, explicit place monitoring supports 1 active 150 m place zone, runs as a visible foreground service with an ongoing notification, and stops immediately on `Restore access`. Opening `Show map` loads OpenStreetMap tiles (sending the viewed area and IP address to OpenStreetMap Foundation); manual latitude/longitude entry avoids external map tile requests.
 
 ## Pricing & Access Tiers
 
 | Tier | Cost (US) | Sign-In Required | Included Capabilities |
 |---|---|---|---|
-| Days 1–14 Free Starter Access | US$0 (no card) | No | All v3.1.0 capabilities: up to 10 concurrent rules, VPN-free daily limits, Pomodoro cycles (25/5, 50/10, 90/15) & 15/25/50/90 min blocks, smart templates, Deep Lock / 45s delay / Flexible, optional 150 m zones, local 7-day insights & journal writing. Reminder banner appears 3 days before day 14 ends. |
-| Day 15+ Free Forever Floor | US$0 | No | 1 active Flexible rule (schedule or daily limit), 25-minute single focus timer, 7-day summary view, permanent read/export/delete access to saved journal entries (plus Android JSON import), and always-free emergency `Restore access`. |
-| Offzone Pro (Monthly) | US$4.99/month | Yes (Apple, Google, or email) | Deep Lock (with iOS app-removal protection), 45s breathing delay, up to 10 concurrent rules (strictest lock wins), Pomodoro 25/5 · 50/10 · 90/15 & full single timers, optional 150 m place zones, and writing weekly plans & daily reflections across iOS & Android. |
-| Offzone Pro (Annual) | US$29.99/year | Yes (Apple, Google, or email) | Full Pro access (~$2.50/month equivalent) across iOS & Android. |
-| Offzone Pro (Lifetime) | US$89.99 one-time | Yes (Apple, Google, or email) | Permanent Pro unlock across iOS & Android with no recurring renewal. |
+| Days 1–14 Free Starter Access | US$0 (no card) | No | All v3.1.1 capabilities: up to 10 concurrent rules, per-app 24h open-count limits, VPN-free daily limits, smart templates, Deep Lock / 45s delay / Flexible, optional 150 m zones, local 7-day insights & journal writing. Reminder banner appears 3 days before day 14 ends. |
+| Day 15+ Free Forever Floor | US$0 | No | 1 active Flexible rule (schedule, daily limit, or 24h open count), 7-day summary view, permanent read/export/delete access to saved journal entries (plus Android JSON import), and always-free emergency `Restore access`. |
+| Offzone Pro (Monthly) | US$4.99/month | Yes (Apple, Google, or email) | Deep Lock (with iOS app-removal protection), 45s breathing delay, up to 10 concurrent rules (strictest lock wins), optional 150 m place zones (1 active on Android), and writing weekly plans & daily reflections across iOS & Android. |
+| Offzone Pro (Annual) | US$29.99/year | Yes (Apple, Google, or email) | Full Pro access (~$2.50/month equivalent, save 50%) across iOS & Android. |
+| Offzone Pro (Lifetime) | US$89.99 one-time | Yes (Apple, Google, or email) | Permanent Pro unlock across iOS & Android with no recurring renewal (3x annual). |
 
 ## Privacy & Data Architecture
 
-- Strictly on-device (excluded from backups): selected apps, iOS websites, Apple Screen Time tokens (`group.com.exchip.roomdns`), rules, concurrent schedules, daily app limits, 150 m coordinates, restriction state, 7-day focus insights, completion rate, streaks, weekly plans, and daily reflections.
-- Android `AccessibilityService`: reads only the foreground package ID and event class during active user-started sessions; never reads screen text, messages, or passwords; never transmits accessibility data off-device.
+- Strictly on-device (excluded from backups): selected apps, iOS websites, Apple Screen Time tokens (`group.com.exchip.roomdns`), rules, concurrent schedules, daily app limits, per-app 24h open-count ledgers, 150 m coordinates, restriction state, 7-day focus insights, completion rate, streaks, weekly plans, and daily reflections.
+- Android `AccessibilityService`: reads only the foreground package ID and event class during active user-started sessions or active limit rules; never reads screen text, messages, or passwords; never transmits accessibility data off-device.
 - Android `UsageStatsManager` (`PACKAGE_USAGE_STATS`): optional permission used strictly on-device to sum daily app usage minutes against daily allowances without a VPN.
 - Minimal cloud account & billing: Firebase Authentication (account ID/credentials), Cloud Firestore (only account ID, high-level focus goal, update timestamp; plus explicit user-submitted feedback fields), RevenueCat (receipts/entitlements), Firebase Analytics (advertising ID disabled; basic milestone events without app/rule/location parameters). No ads, no data selling, no cross-app tracking.
 

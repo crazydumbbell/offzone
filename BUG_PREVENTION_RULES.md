@@ -1,6 +1,6 @@
 # Offzone 영구 버그 방지 규칙 (`BUG_PREVENTION_RULES.md`)
 
-기준 버전: Offzone `3.0.1` (build 16) · 최종 갱신: 2026-12-18  
+기준 버전: Offzone `3.1.1` (build 18) · 최종 갱신: 2026-12-21  
 출처: BG-1(인증·체험·결제), BG-2(런타임·OS 경계), BG-3(경쟁사·가치 제안), BG-4(UI·모션·120fps·슬롭), BG-5(페르소나 시뮬레이션), BG-6(1차 베이스라인 감사), P4 외부 독립 최종 재감사(Opus 5.5, `N1`–`N19`)에서 확인한 결함과 재발 방지 계약.  
 자동 검증 도구: `python3 tools/check_bug_prevention.py` (CI 차단 모드 `--strict`, 웹 전용 `--docs-only`, JSON 출력 `--json-out <path>`).
 
@@ -8,7 +8,7 @@
 
 ## 1. 자동화 불변식 매트릭스 (`tools/check_bug_prevention.py`)
 
-아래 25개 규칙은 `tools/check_bug_prevention.py`가 정적 코드·리소스·엔타이틀먼트·웹 문서를 직접 검사한다. 통합 병합 후 `--strict` 기준 25/25 통과를 필수 게이트로 삼는다. 페르소나 점수는 상수 대신 연결된 불변식 통과 비율(85%)과 자동 테스트 존재 비율(15%)로만 산출하며, 실기기 UX·시각 QA·WTP 점수는 외부 감사·XCUITest·Android 계측 테스트로 따로 측정한다.
+아래 27개 규칙은 `tools/check_bug_prevention.py`가 정적 코드·리소스·엔타이틀먼트·웹 문서를 직접 검사한다. 통합 병합 후 `--strict` 기준 27/27 통과를 필수 게이트로 삼는다. 페르소나 점수는 상수 대신 연결된 불변식 통과 비율(85%)과 자동 테스트 존재 비율(15%)로만 산출하며, 실기기 UX·시각 QA·WTP 점수는 외부 감사·XCUITest·Android 계측 테스트로 따로 측정한다.
 
 | 규칙 ID | 대상 | 불변 규칙 | 위반 시 영향 |
 |---|---|---|---|
@@ -21,10 +21,10 @@
 | `BPR-07` | iOS · Android | 평생 이용권(`Lifetime Pro`) 구매자는 양 플랫폼 계정 개요에서 일반 구독 문구와 `Manage subscription` 버튼을 숨기고 평생 보유 상태를 보여 준다. | 평생 구매자가 불필요한 구독 해지 화면으로 안내됨 |
 | `BPR-08` | iOS · Android | 14일 만료·페이월·무료 바닥선 어디에서도 활성 세션이 남아 있으면 0초 대기의 무료 비상 복구(`Restore access`)에 즉시 닿아야 한다. | 만료 시점에 사용자가 기기 차단에 갇힘 |
 | `BPR-09` | iOS · Android | 양 플랫폼 모두 자동 E2E UI 테스트 타깃(iOS XCUITest + Android `androidTest`)을 유지한다. | 화면 회귀·만료 후 재로그인·클리핑 결함 누락 |
-| `BPR-10` | Web (`docs/`) | `docs/` 아래 `SoftwareApplication` JSON-LD를 가진 HTML 22개 전부 `softwareVersion`을 `3.0.1`로 유지하고, 로컬 깨진 링크 0건, 옛 Offzone `$39.99` 평생가 잔재 0건을 지킨다. | 검색·AI 인덱싱 버전·가격 불일치, 문서 신뢰 저하 |
+| `BPR-10` | Web (`docs/`) | `docs/` 아래 `SoftwareApplication` JSON-LD를 가진 HTML 22개 전부 `softwareVersion`을 `3.1.1`로 유지하고, 로컬 깨진 링크 0건, 옛 Offzone `$39.99` 평생가 잔재 0건을 지킨다. | 검색·AI 인덱싱 버전·가격 불일치, 문서 신뢰 저하 |
 | `BPR-11` | iOS · Android | 14일 만료 상태의 계정 개요와 페이월은 로그인·플랜 보기·구매 복원을 바로 노출하고, 로그인 완료 시 결과(Pro 복원됨 / 로그인됨·Pro 없음 / 확인 실패·오류)를 화면에 남긴다. | 로그인 성공 뒤 아무 말 없이 같은 결제 화면으로 돌아가는 먹통 체감 |
-| `BPR-12` | iOS · Android | 14일 무료 시작 시각은 Keychain/서버 앵커로 재설치 초기화를 막고, Day 15+ 영구 무료 바닥선(자유 해제 규칙 1개·25분 타이머·무료 복구)으로 이어진다. | Day 15 하드 락아웃으로 인한 이탈 및 심사 4.10 리스크 |
-| `BPR-13` | iOS · Android | 페이월 혜택 문구는 20개 로케일 파일(iOS 10 + Android 10) 전부 v3.0.1 실제 기능(90분·뽀모도로 포함)과 일치해야 한다. | 결제 직전 구버전 스펙 노출로 전환율 하락 |
+| `BPR-12` | iOS · Android | 14일 무료 시작 시각은 Keychain/서버 앵커로 재설치 초기화를 막고, Day 15+ 영구 무료 바닥선(자유 해제 규칙 1개·7일 요약·무료 복구)으로 이어진다. | Day 15 하드 락아웃으로 인한 이탈 및 심사 4.10 리스크 |
+| `BPR-13` | iOS · Android | 페이월 혜택 문구(`pro_benefit_plan` + `pro_benefit_journal` + `pro_benefit_review`)는 20개 로케일 파일(iOS 10 + Android 10) 전부 v3.1.1 기준 숫자 `10`(동시 규칙)과 `24`(24시간 실행 횟수 제한)를 포함하고 제거된 빠른 집중 타이머 숫자 단독 `50`·`90`을 포함하지 않는다. | 결제 직전 제거된 구버전 기능 노출로 인한 신뢰·전환 저하 |
 | `BPR-ENT` | iOS Extensions | `group.com.exchip.roomdns`를 쓰는 모든 iOS 확장 타깃 `.entitlements`에 해당 App Group을 선언한다. | 실기기 샌드박스에서 쉴드 메타데이터가 `nil`이 되어 Deep Lock 우회 발생 |
 | `BPR-FPS` | iOS (`RoomDNS/`) | `RoomDNS/` 소스 내 `TimelineView(.animation(minimumInterval: 1 / 30` 하드캡을 금지한다. | 120Hz ProMotion 기기에서 프레임 끊김 발생 |
 | `BPR-SLOP` | iOS · Android | `ProShimmer` / `proShimmer` / Android `.shimmer(` 무한 CTA 광택과 `pro_eyebrow` 남용을 금지한다. | 저가 구독 앱 인상, 단일 모션 초점 원칙 위반 |
@@ -37,6 +37,8 @@
 | `BPR-EXT-EVENT` | iOS | `RestrictionState.swift` 확장 쓰기 실패 시 일일 한도 임계 이벤트를 버리지 않고 대기열에 기록해 다음 `reconcile`에서 반영한다(`P0-3` 잔여). | 경합 한 번으로 하루 앱 사용 제한 이벤트가 영구 유실됨 |
 | `BPR-120FPS` | iOS · Docs | 문서(`README.md`, `MOTION.md`, `APP_METADATA.json`)에 `"120fps"` 표기가 있으면 `RoomDNS/Info.plist`에 `CADisableMinimumFrameDurationOnPhone = true`를 선언한다(`N16`). | 근거 없는 120fps 주장, ProMotion 기기에서 커스텀 애니메이션 60Hz 고정 |
 | `BPR-OPEN-COUNT` | iOS · Android | 양 플랫폼에 `openLimit` / `OPEN_LIMIT` 규칙 종류, 24시간 롤링 윈도우(`86_400`초 / `86_400_000`ms), 앱별 개별 한도(`perAppOpenLimits`), 단조 시계 역행 방어(`maxObserved`) 및 영속 저장을 둔다. iOS `OpenCountShared.swift`는 활성 Schedule·Deep Lock 비우회(`strictlyBlocked`)와 Apple 15분 최소 제한 `warningTime` 재잠금을 처리하고 Shield 확장과 연결한다. Android `OpenCountTracker.kt`는 3초 바운스 디바운스·IME 무시·`.commit()` 영속화를 구현하고 `FocusAccessibilityService`와 연결한다. | 시계 역행·재시작으로 카운트 초기화, Deep Lock 중 열기 패스 우회, 15분 재잠금 누락, IME·화면 전환 이중 카운트 |
+| `BPR-OPEN-COUNT-SYNC` | iOS · Android | Android는 `OpenCountTracker.isTransientOverlay`에서 `ownPackageName`을 제외하고 `onOwnAppForegrounded`·`onScreenOff`를 제공하며, `focus_accessibility.xml`에 `typeWindowsChanged`, `FocusAccessibilityService`에 `TYPE_WINDOWS_CHANGED`·`ACTION_SCREEN_OFF`→`onScreenOff` 연동, `MainActivity`에 `onOwnAppForegrounded` 및 저장 `onSaved`의 `enableRule` 자동 활성화, `FocusController.blockingMatchFor`에 원장 잠금 스냅샷 폴백을 둔다. iOS는 `OpenCountShared.swift`에 네이티브 `ApplicationToken`/`ActivityCategoryToken` 집합(`coveredTokens`/`coveredCategories`)·`DeviceActivityEvent` 임계치·`reapplyActivePassesOnAppForeground`를 두고, `DeviceActivityMonitorExtension.eventDidReachThreshold` 재적용 및 `ContentView`/`AppModel`의 `reapplyActivePassesOnAppForeground`·`openCountRevision`·`saveAndFinish` `enableRule` 자동 활성화를 연결한다. | 앱 전환·화면 꺼짐·Offzone 복귀 시 카운트 미갱신 또는 재잠금 누락, 저장 후 미활성화 혼선 |
+| `BPR-NO-QUICK-FOCUS-SETUP` | iOS · Android | 제거된 빠른 집중·뽀모도로 셋팅 UI의 잔재(`ContentView.swift`의 `compactFocusControls`, `QuickFocusView`, `quickFocusPresented`, `startQuick25FromOnboarding`, `onboarding_start_25_now`와 `MainActivity.kt`의 `enum class LauncherMode`, `var quickSelected`, `LockModeCompactPill`, `onStart25MinNow`)가 0건이어야 한다. | 제거된 빠른 집중 셋팅 UI가 머지 충돌 등으로 홈·온보딩에 재유입됨 |
 
 ---
 
@@ -71,7 +73,7 @@
    - 앱 삭제 방지(`denyAppRemoval`)는 **iOS 전용** 기능으로만 명시한다. Android 리소스·Google Play ASO 10개 로케일에서는 삭제 방지 표현 0건을 유지한다.
    - 150 m 장소 규칙은 iOS 다중 슬롯, **Android 동시 1개 활성 장소 구역(`1 active 150 m place zone`)**으로 정직하게 적는다.
    - `APP_METADATA.json`의 `subscription_offer` 상태는 실제 `RoomDNS/Info.plist`(`RoomProOfferReady = true`)와 일치시킨다.
-3. **Day 15+ 다운그레이드 일관성 (`BPR-DOWNGRADE`, `N9`, `N17`)**: 만료 전환 시 양 플랫폼 모두 무료 바닥선(Flexible 규칙 1개·25분 타이머·무료 복구)을 넘는 규칙을 일시정지 상태로 전환하고 결제 복구 시 복원한다.
+3. **Day 15+ 다운그레이드 일관성 (`BPR-DOWNGRADE`, `N9`, `N17`)**: 만료 전환 시 양 플랫폼 모두 무료 바닥선(Flexible 규칙 1개·7일 요약·무료 복구)을 넘는 규칙을 일시정지 상태로 전환하고 결제 복구 시 복원한다.
 4. **웹 반응형·카피 위생**: 좁은 뷰포트(`<= 640px`, 500px 포함)에서 헤더 로고 여백과 내비게이션 줄바꿈을 유지해 링크 잘림을 방지한다. 가격 페이지 H1에 버전·SEO 키워드를 나열하지 않고 3개 플랜 카드(연간 추천 강조, 평생 3× 연간 비교)와 무료 바닥선 행을 함께 제시한다.
 
 ### 2.4 UI·모션·120fps·AI 슬롭 금지 (`BPR-FPS`, `BPR-SLOP`, `BPR-120FPS`, `N16`)
@@ -88,6 +90,18 @@
 4. **활성 Schedule·Deep Lock 비우회 (`strictlyBlocked`)**: 카운트 제한 대상 앱이 동시에 활성 시간표·일일 시간 제한·Deep Lock에 걸려 있으면 `strictlyBlocked`로 판정해 열기 패스를 허용하지 않는다. 카운트 패스로 최강 잠금 우선순위(`Deep Lock > 45s delay > Flexible`)를 낮추지 않는다.
 5. **iOS `warningTime` 자동 재잠금**: Apple `DeviceActivitySchedule`의 최소 15분 제약 때문에 1회 열기 패스를 허용할 때 `OpenCountShared.swift`에서 `warningTime`을 써서 짧은 허용 구간 뒤 자동으로 쉴드를 다시 걸고 `ShieldActionExtension`·`ShieldConfigurationExtension`과 연동한다.
 6. **Android IME 무시·3초 바운스 디바운스**: `FocusAccessibilityService`가 `OpenCountTracker.kt`로 포그라운드 진입을 실시간 집계하되 키보드(IME) 패키지를 제외하고 3초 바운스 디바운스를 적용해 알림 창·키보드 팝업·짧은 앱 전환으로 인한 이중 카운트를 막는다.
+
+### 2.6 앱별 24시간 실행 횟수 제한 실시간 싱크·즉시 재잠금 (`BPR-OPEN-COUNT-SYNC`)
+
+1. **Android 자사 앱 복귀·화면 꺼짐·창 전환 즉시 확정**: `OpenCountTracker.isTransientOverlay`가 `ownPackageName`을 임시 오버레이로 무시하면 제한 앱에서 Offzone으로 돌아와도 이탈이 기록되지 않아 재진입 집계와 홈 상태 표시가 어긋난다. `isTransientOverlay`에서 `ownPackageName`을 빼고, `onOwnAppForegrounded`와 `onScreenOff`로 Offzone 복귀·홈 런처·화면 꺼짐 시 0ms 즉시 이탈을 확정한다.
+2. **Android 창 전환 감지 및 원장 폴백**: `focus_accessibility.xml`에 `typeWindowsChanged`를 선언하고 `FocusAccessibilityService`가 `TYPE_WINDOWS_CHANGED`와 `ACTION_SCREEN_OFF`→`onScreenOff`를 처리한다. 메모리 캐시(`activeOpenLimitBlocks`)가 비어도 `FocusController.blockingMatchFor`가 `OpenCountTracker` 잠금 스냅샷(`openCountLockMatchFor` 등)을 폴백 조회해 서비스 재시작 직후 잠금 누락을 막는다.
+3. **iOS 네이티브 토큰 매칭·임계치 재잠금·실시간 UI 갱신**: `OpenCountShared.swift`가 문자열 키에만 의존하지 않고 네이티브 `ApplicationToken`/`ActivityCategoryToken` 집합(`coveredTokens`, `coveredCategories`)과 `DeviceActivityEvent` 패스 임계치 모니터링을 함께 관리한다. `DeviceActivityMonitorExtension.eventDidReachThreshold`가 임계치 도달 시 오픈 카운트 패스를 재잠금하고, 앱이 포그라운드로 돌아올 때 `reapplyActivePassesOnAppForeground`를 즉시 호출하며 `@Published openCountRevision`으로 UI를 바로 갱신한다.
+4. **신규 규칙 저장 시 자동 활성화**: Android `MainActivity.kt`의 `onSaved`와 iOS `ContentView.swift`의 `saveAndFinish`에서 `enableRule`을 호출해, 사용자가 새 실행 횟수·시간표·일일 한도 규칙을 저장한 직후 별도로 스위치를 켜지 않아 차단이 빠지는 혼선을 없앤다.
+
+### 2.7 빠른 집중(Quick Focus) 셋팅 UI 제거 고정 (`BPR-NO-QUICK-FOCUS-SETUP`)
+
+1. **규칙 중심 Focus 홈 유지**: v3.1.1에서 Focus 탭과 온보딩의 15·25·50·90분 빠른 집중 타이머·뽀모도로 셋팅 UI를 제거하고 규칙 중심(일정·일일 시간·앱별 24시간 실행 횟수 제한)으로 화면을 단순화했다.
+2. **코드 잔재 0건 검증**: iOS `RoomDNS/App/ContentView.swift`에서 `compactFocusControls`, `QuickFocusView`, `quickFocusPresented`, `startQuick25FromOnboarding`, `onboarding_start_25_now`를, Android `MainActivity.kt`에서 `enum class LauncherMode`, `var quickSelected`, `LockModeCompactPill`, `onStart25MinNow`를 모두 0건으로 고정해 병합이나 리팩터링 중 구 UI가 되살아나지 않게 막는다.
 
 ---
 

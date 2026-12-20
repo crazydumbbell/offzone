@@ -1,8 +1,8 @@
 # Offzone Product Orchestrator
 
-Strategy revision: **G1** · Updated: **2026-12-18**
+Strategy revision: **G1** · Updated: **2026-12-21**
 
-> **v3.1.0 (build 17) P5 기준 동기화**: 웹(`docs/`), 10개 로케일 ASO(`store/aso/`), 메타데이터(`APP_METADATA.json`), 제품·디자인·모션 기준(`PRODUCT.md`, `DESIGN.md`, `MOTION.md`)을 **14일 무카드 전체 체험 + Day 15+ 영구 무료 바닥선(자유 해제 규칙 1개·25분 타이머·무료 복구) + Offzone Pro(Deep Lock[iOS 앱 삭제 방지]·45초 대기·10슬롯·뽀모도로·150m 장소[Android 동시 1개]·회고 작성 · $4.99/월·$29.99/년[기본 추천]·$89.99 평생권[연간 3배])** 및 **GPS 기본 OFF** 기준으로 정렬했다. 전수 감사(BG-1~BG-6, P4 Opus 5.5 최종 재감사)에서 확정된 영구 버그 방지 규칙 24종은 [BUG_PREVENTION_RULES.md](BUG_PREVENTION_RULES.md)와 `tools/check_bug_prevention.py`로 자동 검증한다. `APP_GRAPH.json` 최종 지문 해시는 P5-A/P5-B/P5-C 병합 후 오케스트레이터가 일괄 갱신한다.
+> **v3.1.1 (build 18) 기준 동기화**: 웹(`docs/`), 10개 로케일 ASO(`store/aso/`), 메타데이터(`APP_METADATA.json`), 제품·규칙 기준(`PRODUCT.md`, `README.md`, `BUG_PREVENTION_RULES.md`)을 **규칙 중심 Focus(빠른 집중·뽀모도로 셋팅 UI 제거, 새 규칙 저장 시 자동 활성화) + 앱별 24시간 실행 횟수 제한 실시간 싱크·즉시 재잠금 + 14일 무카드 전체 체험 + Day 15+ 영구 무료 바닥선(유연 잠금 규칙 1개·7일 요약·무료 복구) + Offzone Pro(Deep Lock[iOS 앱 삭제 방지]·45초 대기·10슬롯·150m 장소[Android 동시 1개]·회고 작성 · $4.99/월·$29.99/년[기본 추천]·$89.99 평생권[연간 3배])** 및 **GPS 기본 OFF** 기준으로 정렬했다. 전수 감사와 v3.1.1 불변식(`BPR-OPEN-COUNT-SYNC`, `BPR-NO-QUICK-FOCUS-SETUP`)을 포함한 영구 버그 방지 규칙 27종은 [BUG_PREVENTION_RULES.md](BUG_PREVENTION_RULES.md)와 `tools/check_bug_prevention.py`로 자동 검증한다. `APP_GRAPH.json` 최종 지문 해시는 병합 후 오케스트레이터가 일괄 갱신한다.
 
 ## 공통 제품 기준
 
