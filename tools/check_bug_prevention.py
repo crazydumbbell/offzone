@@ -115,21 +115,37 @@ def extract_brace_block(text: str, start_pattern: str, flags: int = 0) -> Option
 
 def extract_kotlin_func(text: str, name: str) -> Optional[str]:
     """Extract a Kotlin function body whether block (`{ ... }`) or expression (`= ...`)."""
-    sig_re = re.compile(rf"\bfun\s+{re.escape(name)}\s*\([^)]*\)(?:\s*:\s*[^={{\n]+)?")
-    m = sig_re.search(text)
+    head_re = re.compile(rf"\bfun\s+{re.escape(name)}\s*\(")
+    m = head_re.search(text)
     if not m:
         return None
-    rest = text[m.end():]
-    lead = re.match(r"\s*([={])", rest)
-    if not lead:
+    # Walk balanced parentheses so default values like `emptySet()` do not truncate the signature.
+    paren_depth = 0
+    i = m.end() - 1
+    while i < len(text):
+        ch = text[i]
+        if ch == "(":
+            paren_depth += 1
+        elif ch == ")":
+            paren_depth -= 1
+            if paren_depth == 0:
+                i += 1
+                break
+        i += 1
+    if paren_depth != 0:
         return None
-    if lead.group(1) == "{":
+    ret_m = re.match(r"(?:\s*:\s*[^={\n]+)?\s*([={])", text[i:])
+    if not ret_m:
+        return None
+    body_start = i + ret_m.start(1)
+    if ret_m.group(1) == "{":
         return extract_brace_block(text[m.start():], rf"\bfun\s+{re.escape(name)}\s*\(")
+    rest = text[body_start:]
     end_m = re.search(
         r"\n\s*\n|\n\s*(?:@\w+|(?:private|internal|public|override|suspend|inline)\s+)?fun\s+|\n\s*\}",
         rest,
     )
-    end_idx = m.end() + (end_m.start() if end_m else len(rest))
+    end_idx = body_start + (end_m.start() if end_m else len(rest))
     return text[m.start():end_idx]
 
 
@@ -895,7 +911,14 @@ def check_invariants() -> List[InvariantResult]:
     )
     and_sync_main_fg = "onOwnAppForegrounded" in and_main_txt
     and_on_saved_body = extract_brace_block(and_main_txt, r"onSaved\s*=\s*\{") or ""
-    and_sync_main_auto_enable = bool(and_on_saved_body) and bool(re.search(r"\benableRule\b", and_on_saved_body))
+    and_on_rule_saved_body = extract_brace_block(fc_txt, r"fun onRuleSaved\s*\(") or ""
+    and_sync_main_auto_enable = bool(and_on_saved_body) and (
+        bool(re.search(r"\benableRule\b", and_on_saved_body))
+        or (
+            bool(re.search(r"\bonRuleSaved\b", and_on_saved_body))
+            and bool(re.search(r"\benableRule\b", and_on_rule_saved_body))
+        )
+    )
     and_blocking_match_body = extract_brace_block(fc_txt, r"fun blockingMatchFor\s*\(") or ""
     and_sync_fc_fallback = bool(and_blocking_match_body) and bool(
         re.search(
