@@ -206,6 +206,11 @@ final class OffzonePersonaUITests: XCTestCase {
         let summary = app.staticTexts["ruleEditor.openLimit.summary"]
         XCTAssertTrue(summary.waitForExistence(timeout: 5), "Open count summary label should appear")
         XCTAssertEqual(summary.label, "3 opens / 24h", "Default open limit should be 3 opens / 24h")
+        XCTAssertEqual(
+            app.staticTexts.matching(NSPredicate(format: "label == %@", "3 opens / 24h")).count,
+            1,
+            "3 opens / 24h must appear once in the card header without duplicating in the stepper"
+        )
 
         let preset5 = app.buttons["ruleEditor.openLimit.preset.5"]
         XCTAssertTrue(preset5.exists, "Preset 5 chip should exist")
@@ -219,6 +224,10 @@ final class OffzonePersonaUITests: XCTestCase {
 
         let stepper = app.steppers["ruleEditor.openLimit.stepper"]
         XCTAssertTrue(stepper.waitForExistence(timeout: 5), "Open limit stepper should exist")
+        XCTAssertTrue(
+            stepper.label.contains("Open count") || stepper.staticTexts["Open count"].exists,
+            "Open limit stepper should label itself 'Open count' instead of repeating the limit summary"
+        )
         stepper.buttons.element(boundBy: 1).tap()
         XCTAssertEqual(summary.label, "11 opens / 24h", "Stepper increment should update limit to 11")
 
@@ -322,5 +331,60 @@ final class OffzonePersonaUITests: XCTestCase {
             NSPredicate(format: "label CONTAINS[c] %@", "Locked · 3/3")
         ).firstMatch
         XCTAssertTrue(lockedText.waitForExistence(timeout: 8), "Locked 3/3 open count rule should appear on Focus tab")
+    }
+
+    func testEditingShieldingCooldownRuleRequires45sReleaseBeforeApplyingChanges() {
+        launchApp(extraArguments: [
+            "-offzoneDebugPro",
+            "-onboarding.completed", "YES",
+            "-offzonePreviewCooldownShielding"
+        ])
+
+        XCTAssertTrue(app.navigationBars["Focus"].waitForExistence(timeout: 10), "Focus screen should load")
+        app.tabBars.firstMatch.buttons["Rules"].tap()
+        XCTAssertTrue(app.navigationBars["Rules"].waitForExistence(timeout: 5))
+
+        let ruleRowButton = app.buttons.matching(
+            NSPredicate(format: "label CONTAINS[c] %@", "Cooldown Focus")
+        ).firstMatch
+        XCTAssertTrue(ruleRowButton.waitForExistence(timeout: 8), "Cooldown Focus row should appear on Rules tab")
+        ruleRowButton.tap()
+
+        XCTAssertTrue(app.staticTexts["Choose apps to put aside"].waitForExistence(timeout: 8), "Editing a rule opens targets step first")
+        let continueButton = app.buttons["Continue"]
+        XCTAssertTrue(continueButton.waitForExistence(timeout: 5))
+        continueButton.tap()
+
+        XCTAssertTrue(app.staticTexts["ruleEditor.title"].waitForExistence(timeout: 8))
+        app.buttons["ruleEditor.nextStep"].tap()
+        XCTAssertEqual(app.staticTexts["ruleEditor.title"].label, "Lock & place")
+
+        // Even trying to switch the draft lock mode to Flexible must not bypass the active 45s cooldown.
+        let flexibleCard = app.buttons.matching(
+            NSPredicate(format: "label CONTAINS[c] %@", "Flexible")
+        ).firstMatch
+        XCTAssertTrue(flexibleCard.waitForExistence(timeout: 5))
+        flexibleCard.tap()
+
+        app.buttons["ruleEditor.saveRule"].tap()
+
+        let cooldownTitle = app.staticTexts["Take a breath"]
+        XCTAssertTrue(cooldownTitle.waitForExistence(timeout: 8), "Saving an actively shielding cooldown rule must present the 45s release sheet")
+        let keepFocusing = app.buttons["Keep focusing"]
+        XCTAssertTrue(keepFocusing.exists, "Keep focusing button should be present on cooldown sheet")
+        let waitButton = app.buttons.matching(
+            NSPredicate(format: "label CONTAINS[c] %@", "Wait")
+        ).firstMatch
+        XCTAssertTrue(waitButton.exists, "45s countdown wait button should exist")
+        XCTAssertFalse(waitButton.isEnabled, "Restore button must stay disabled during 45s cooldown")
+
+        keepFocusing.tap()
+        XCTAssertTrue(app.navigationBars["Focus"].waitForExistence(timeout: 5))
+
+        // Dismissing cooldown keeps the saved changes unapplied instead of bypassing the active cooldown.
+        app.tabBars.firstMatch.buttons["Rules"].tap()
+        XCTAssertTrue(app.staticTexts["Unapplied changes"].waitForExistence(timeout: 5), "Changes must remain unapplied after cancelling cooldown")
+        let applyButton = app.buttons["Apply changes"]
+        XCTAssertTrue(applyButton.exists, "Apply changes action should remain available on the rule row")
     }
 }

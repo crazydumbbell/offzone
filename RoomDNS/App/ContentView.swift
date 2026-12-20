@@ -427,11 +427,9 @@ struct ContentView: View {
             presenting: ruleToDelete
         ) { rule in
             Button("Delete rule", role: .destructive) {
-                let runtimeEntry = model.runtime(for: rule.id)
-                let isShieldingThisRule = runtimeEntry.map { model.isRuntimeEntryShielding($0) } ?? false
-                let activeLock = runtimeEntry?.rule.effectiveLockMode ?? rule.effectiveLockMode
+                let requiresCooldown = model.requiresCooldownForActiveShielding(ruleID: rule.id, needsRecovery: needsRecovery)
                 ruleToDelete = nil
-                if isShieldingThisRule && activeLock == .cooldown && !needsRecovery {
+                if requiresCooldown {
                     pendingReleaseRuleID = rule.id
                     pendingReleaseAction = .delete
                     Task { @MainActor in safetyReleasePresented = true }
@@ -500,6 +498,7 @@ struct ContentView: View {
         }
         .task(id: scenePhase == .active) {
             guard scenePhase == .active else { return }
+            model.reapplyOpenLimitPassesOnForeground()
             await account.refresh(forceFetch: true, silent: true)
             if rootGate != .paywall {
                 await account.loadOfferings()
@@ -547,6 +546,12 @@ struct ContentView: View {
                 screen = .home
                 selectedTab = .focus
                 model.startDebugActiveFocusPreview()
+            }
+            if arguments.contains("-offzonePreviewCooldownShielding") {
+                onboardingCompleted = true
+                screen = .home
+                selectedTab = .focus
+                model.startDebugCooldownShieldingPreview()
             }
             if arguments.contains("-offzonePreviewOpenLimitActive") || arguments.contains("-offzonePreviewOpenLimitLocked") {
                 onboardingCompleted = true
@@ -1305,7 +1310,7 @@ struct ContentView: View {
                         .accessibilityLabel(roomString("lock_mode_deep_title"))
                 } else if shielding {
                     Button {
-                        if entry.rule.effectiveLockMode == .cooldown && !needsRecovery {
+                        if model.requiresCooldownForActiveShielding(ruleID: rule.id, needsRecovery: needsRecovery) {
                             pendingReleaseRuleID = rule.id
                             pendingReleaseAction = .pause
                             safetyReleasePresented = true
@@ -2235,10 +2240,7 @@ struct ContentView: View {
                                 }
                                 _ = model.setRuleEnabled(rule.id, enabled: true)
                             } else {
-                                if let runtimeEntry = model.runtime(for: rule.id),
-                                   model.isRuntimeEntryShielding(runtimeEntry),
-                                   runtimeEntry.rule.effectiveLockMode == .cooldown,
-                                   !needsRecovery {
+                                if model.requiresCooldownForActiveShielding(ruleID: rule.id, needsRecovery: needsRecovery) {
                                     pendingReleaseRuleID = rule.id
                                     pendingReleaseAction = .disable
                                     safetyReleasePresented = true
@@ -2277,10 +2279,7 @@ struct ContentView: View {
                                 upgradePaywallPresented = true
                                 return
                             }
-                            if let runtimeEntry = model.runtime(for: rule.id),
-                               model.isRuntimeEntryShielding(runtimeEntry),
-                               runtimeEntry.rule.effectiveLockMode == .cooldown,
-                               !needsRecovery {
+                            if model.requiresCooldownForActiveShielding(ruleID: rule.id, needsRecovery: needsRecovery) {
                                 pendingReleaseRuleID = rule.id
                                 pendingReleaseAction = .applyChanges
                                 safetyReleasePresented = true
@@ -2599,6 +2598,7 @@ struct ContentView: View {
             Analytics.logEvent("rule_saved", parameters: nil)
         }
 
+        var pendingCooldownApply = false
         if wasNewRule || wasEnabled {
             if ProAccessGate.canEnableRule(
                 hasFullAccess: account.hasAppAccess,
@@ -2608,7 +2608,11 @@ struct ContentView: View {
                 placeMode: savedRule.placeMode
             ) {
                 if wasEnabled {
-                    _ = model.applyRuleChanges(savedID)
+                    if model.requiresCooldownForActiveShielding(ruleID: savedID, needsRecovery: needsRecovery) {
+                        pendingCooldownApply = true
+                    } else {
+                        _ = model.applyRuleChanges(savedID)
+                    }
                 } else {
                     _ = model.enableRule(savedID)
                 }
@@ -2619,8 +2623,18 @@ struct ContentView: View {
             }
         }
 
+        if pendingCooldownApply {
+            roomieReaction = nil
+        }
         screen = .home
         selectedTab = .focus
+        if pendingCooldownApply {
+            pendingReleaseRuleID = savedID
+            pendingReleaseAction = .applyChanges
+            Task { @MainActor in
+                safetyReleasePresented = true
+            }
+        }
     }
 
     private func ruleScheduleSummary(_ rule: FocusRule) -> String {

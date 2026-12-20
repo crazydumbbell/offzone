@@ -2211,6 +2211,193 @@ final class RestrictionPolicyTests: XCTestCase {
             XCTFail("Updated rule should exist")
         }
     }
+
+    func testOpenCountCategoryShieldActionFlowAndStrictBlock() throws {
+        let tempDir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("OpenCountCatAction-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try XCTUnwrap(TimeZone(identifier: "UTC"))
+        let t0 = try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: 12, day: 21, hour: 9, minute: 0)))
+
+        // Legacy OpenCountLedgerState JSON without lastConfigured* fields decodes backward-compatibly.
+        let legacyLedgerJSON = """
+        {
+            "schemaVersion": 1,
+            "opensByToken": {},
+            "activePasses": {},
+            "observedCategoryByTokenKey": {},
+            "observedTokensByRuleID": {},
+            "passEventTokenKeys": {}
+        }
+        """.data(using: .utf8)!
+        let decodedLedger = try JSONDecoder().decode(OpenCountLedgerState.self, from: legacyLedgerJSON)
+        XCTAssertTrue(decodedLedger.lastConfiguredTokenByCategoryKey.isEmpty)
+        XCTAssertTrue(decodedLedger.lastConfiguredAtByCategoryKey.isEmpty)
+
+        let socialCat = "cat-social"
+        let gamesCat = "cat-games"
+        let strictOnlyCat = "cat-strict-only"
+        let insta = "app-insta"
+        let tiktok = "app-tiktok"
+        let chess = "app-chess"
+
+        let rules = [
+            OpenCountRuleSnapshot(
+                ruleID: UUID(),
+                slot: 0,
+                lockModeRaw: "flexible",
+                activeDays: RestrictionPolicy.everyDay,
+                defaultLimit: 3,
+                passMinutes: 5,
+                perAppLimits: [:],
+                coveredTokenKeys: [],
+                coveredCategoryKeys: [socialCat, gamesCat]
+            )
+        ]
+        OpenCountLedger.syncSnapshot(OpenCountSnapshot(rules: rules), at: t0, calendar: calendar, directory: tempDir, mutateStores: false)
+
+        // 1) ShieldConfiguration observes Instagram inside Social category.
+        let configStatus = OpenCountLedger.status(forTokenKey: insta, categoryKey: socialCat, at: t0, calendar: calendar, directory: tempDir)
+        XCTAssertTrue(configStatus.isManaged)
+        XCTAssertEqual(configStatus.remaining, 3)
+
+        let recordedLedger = OpenCountLedger.readLedger(directory: tempDir)
+        XCTAssertEqual(recordedLedger.lastConfiguredTokenByCategoryKey[socialCat], insta)
+        XCTAssertEqual(recordedLedger.lastConfiguredAtByCategoryKey[socialCat], t0)
+
+        // 2) ShieldAction queries status(forCategoryKey:) -> resolves Instagram, then consumes 1/3 -> 2/3 -> 3/3 -> denied.
+        let catStatus0 = OpenCountLedger.status(forCategoryKey: socialCat, at: t0.addingTimeInterval(1), calendar: calendar, directory: tempDir)
+        XCTAssertTrue(catStatus0.isManaged)
+        XCTAssertFalse(catStatus0.isStrictlyBlocked)
+        XCTAssertEqual(catStatus0.tokenKey, insta)
+        XCTAssertEqual(catStatus0.usedCount, 0)
+        XCTAssertEqual(catStatus0.remaining, 3)
+
+        let pass1 = OpenCountLedger.consumeOpenPass(forCategoryKey: socialCat, at: t0.addingTimeInterval(2), calendar: calendar, directory: tempDir, mutateStores: false)
+        XCTAssertTrue(pass1.granted)
+        XCTAssertEqual(pass1.status.tokenKey, insta)
+        XCTAssertEqual(pass1.status.usedCount, 1)
+        XCTAssertEqual(pass1.status.remaining, 2)
+
+        _ = OpenCountLedger.reapplyExpiredPasses(at: t0.addingTimeInterval(302), calendar: calendar, directory: tempDir, mutateStores: false)
+        let pass2 = OpenCountLedger.consumeOpenPass(forCategoryKey: socialCat, at: t0.addingTimeInterval(303), calendar: calendar, directory: tempDir, mutateStores: false)
+        XCTAssertTrue(pass2.granted)
+        XCTAssertEqual(pass2.status.usedCount, 2)
+        XCTAssertEqual(pass2.status.remaining, 1)
+
+        _ = OpenCountLedger.reapplyExpiredPasses(at: t0.addingTimeInterval(603), calendar: calendar, directory: tempDir, mutateStores: false)
+        let pass3 = OpenCountLedger.consumeOpenPass(forCategoryKey: socialCat, at: t0.addingTimeInterval(604), calendar: calendar, directory: tempDir, mutateStores: false)
+        XCTAssertTrue(pass3.granted)
+        XCTAssertEqual(pass3.status.usedCount, 3)
+        XCTAssertEqual(pass3.status.remaining, 0)
+        XCTAssertTrue(pass3.status.isLimitReached)
+
+        _ = OpenCountLedger.reapplyExpiredPasses(at: t0.addingTimeInterval(904), calendar: calendar, directory: tempDir, mutateStores: false)
+        let catStatusExhausted = OpenCountLedger.status(forCategoryKey: socialCat, at: t0.addingTimeInterval(905), calendar: calendar, directory: tempDir)
+        XCTAssertEqual(catStatusExhausted.usedCount, 3)
+        XCTAssertEqual(catStatusExhausted.remaining, 0)
+        XCTAssertFalse(catStatusExhausted.canOpenNow)
+
+        let pass4Denied = OpenCountLedger.consumeOpenPass(forCategoryKey: socialCat, at: t0.addingTimeInterval(906), calendar: calendar, directory: tempDir, mutateStores: false)
+        XCTAssertFalse(pass4Denied.granted)
+        XCTAssertEqual(pass4Denied.status.usedCount, 3)
+        XCTAssertEqual(pass4Denied.status.remaining, 0)
+
+        // 3) Multiple observed apps in same category: most recently configured app wins within 10 minutes; stale >10m rejects.
+        let tTikTok = t0.addingTimeInterval(1000)
+        _ = OpenCountLedger.status(forTokenKey: tiktok, categoryKey: socialCat, at: tTikTok, calendar: calendar, directory: tempDir)
+        let tikTokPass1 = OpenCountLedger.consumeOpenPass(forCategoryKey: socialCat, at: tTikTok.addingTimeInterval(5), calendar: calendar, directory: tempDir, mutateStores: false)
+        XCTAssertTrue(tikTokPass1.granted)
+        XCTAssertEqual(tikTokPass1.status.tokenKey, tiktok)
+        XCTAssertEqual(tikTokPass1.status.usedCount, 1)
+        XCTAssertEqual(tikTokPass1.status.remaining, 2)
+
+        _ = OpenCountLedger.reapplyExpiredPasses(at: tTikTok.addingTimeInterval(305), calendar: calendar, directory: tempDir, mutateStores: false)
+        let staleTime = tTikTok.addingTimeInterval(601)
+        let staleAttempt = OpenCountLedger.consumeOpenPass(forCategoryKey: socialCat, at: staleTime, calendar: calendar, directory: tempDir, mutateStores: false)
+        XCTAssertFalse(staleAttempt.granted)
+
+        // 4) Single observed app in a category still resolves even after >10 minutes.
+        _ = OpenCountLedger.status(forTokenKey: chess, categoryKey: gamesCat, at: t0, calendar: calendar, directory: tempDir)
+        let gamesAfterHour = OpenCountLedger.consumeOpenPass(forCategoryKey: gamesCat, at: t0.addingTimeInterval(3600), calendar: calendar, directory: tempDir, mutateStores: false)
+        XCTAssertTrue(gamesAfterHour.granted)
+        XCTAssertEqual(gamesAfterHour.status.tokenKey, chess)
+        XCTAssertEqual(gamesAfterHour.status.usedCount, 1)
+
+        // 5) strictlyBlockedCategories prevents bypass even with recent open-count configuration.
+        _ = OpenCountLedger.status(forTokenKey: tiktok, categoryKey: socialCat, at: t0.addingTimeInterval(3610), calendar: calendar, directory: tempDir)
+        OpenCountLedger.syncSnapshot(
+            OpenCountSnapshot(
+                strictlyBlockedTokenKeys: [],
+                strictlyBlockedCategoryKeys: [socialCat, strictOnlyCat],
+                rules: rules
+            ),
+            at: t0.addingTimeInterval(3610),
+            calendar: calendar,
+            directory: tempDir,
+            mutateStores: false
+        )
+        let strictCatStatus = OpenCountLedger.status(forCategoryKey: socialCat, at: t0.addingTimeInterval(3611), calendar: calendar, directory: tempDir)
+        XCTAssertTrue(strictCatStatus.isStrictlyBlocked)
+        XCTAssertFalse(strictCatStatus.canOpenNow)
+        let strictCatConsume = OpenCountLedger.consumeOpenPass(forCategoryKey: socialCat, at: t0.addingTimeInterval(3612), calendar: calendar, directory: tempDir, mutateStores: false)
+        XCTAssertFalse(strictCatConsume.granted)
+        XCTAssertTrue(strictCatConsume.status.isStrictlyBlocked)
+
+        let strictOnlyStatus = OpenCountLedger.status(forCategoryKey: strictOnlyCat, at: t0.addingTimeInterval(3612), calendar: calendar, directory: tempDir)
+        XCTAssertTrue(strictOnlyStatus.isStrictlyBlocked)
+        XCTAssertFalse(strictOnlyStatus.isManaged)
+        XCTAssertFalse(strictOnlyStatus.canOpenNow)
+        XCTAssertFalse(OpenCountLedger.consumeOpenPass(forCategoryKey: strictOnlyCat, at: t0.addingTimeInterval(3612), calendar: calendar, directory: tempDir, mutateStores: false).granted)
+    }
+
+    @MainActor
+    func testSavingEnabledShieldingCooldownRuleRequiresCooldownApproval() async throws {
+        defer {
+            try? SharedState.deactivate()
+            try? SharedState.saveRules([])
+        }
+
+        let model = AppModel()
+        _ = await model.requestScreenTimeAuthorization()
+        model.beginNewRuleDraft()
+        model.requestTargetSelection()
+        model.ruleName = "Cooldown Focus"
+        model.ruleKind = .schedule
+        model.startTime = AppModel.date(minutes: 0)
+        model.endTime = AppModel.date(minutes: 1439)
+        model.days = RestrictionPolicy.everyDay
+        model.lockMode = .cooldown
+        XCTAssertTrue(model.saveRule(placeMode: .anywhere))
+        let id = try XCTUnwrap(model.editingRuleID)
+
+        // Armed but not shielding yet: no cooldown approval required.
+        XCTAssertTrue(model.enableRule(id))
+        XCTAssertFalse(model.requiresCooldownForActiveShielding(ruleID: id, needsRecovery: false))
+
+        // Start focus so the .cooldown rule is actively shielding.
+        model.startRuleFocus(id)
+        XCTAssertTrue(model.isFocused)
+        XCTAssertTrue(model.requiresCooldownForActiveShielding(ruleID: id, needsRecovery: false))
+
+        // Editing draft to weaken lockMode to .flexible saves draft only; active runtime stays .cooldown and still requires cooldown.
+        model.loadRuleForEditing(id)
+        model.ruleName = "Weakened Draft"
+        model.lockMode = .flexible
+        XCTAssertTrue(model.saveRule(placeMode: .anywhere))
+        XCTAssertTrue(model.hasUnappliedChanges(id))
+        XCTAssertEqual(model.runtime(for: id)?.rule.effectiveLockMode, .cooldown)
+        XCTAssertTrue(model.requiresCooldownForActiveShielding(ruleID: id, needsRecovery: false))
+
+        // Recovery mode bypasses cooldown intentionally.
+        XCTAssertFalse(model.requiresCooldownForActiveShielding(ruleID: id, needsRecovery: true))
+
+        // Once released, cooldown approval is no longer needed.
+        model.safetyRelease()
+        XCTAssertFalse(model.requiresCooldownForActiveShielding(ruleID: id, needsRecovery: false))
+    }
 #endif
 #endif
 }

@@ -276,6 +276,12 @@ final class AppModel: NSObject, ObservableObject {
         activeSessionLockMode == .cooldown ? FocusLockMode.cooldownSeconds : 0
     }
 
+    func requiresCooldownForActiveShielding(ruleID: UUID, needsRecovery: Bool, at now: Date = .now) -> Bool {
+        guard !needsRecovery, let entry = runtime(for: ruleID) else { return false }
+        return isRuntimeEntryShielding(entry, at: now)
+            && entry.rule.effectiveLockMode == .cooldown
+    }
+
     func isRuleLocked(_ id: UUID) -> Bool {
         guard screenTimeAuthorized, !SharedState.rulesStorageError,
               let entry = activeRuntimes.first(where: { $0.rule.id == id }) else {
@@ -1960,6 +1966,40 @@ final class AppModel: NSObject, ObservableObject {
         debugPreviewDisplayEndTime = Calendar.current.date(bySettingHour: 10, minute: 5, second: 0, of: now) ?? end
         QuickFocus.begin(FamilyActivitySelection(), until: end, lockMode: .deepLock, startedAt: now.addingTimeInterval(-42))
         quickLockMode = .deepLock
+        refresh()
+    }
+
+    func startDebugCooldownShieldingPreview() {
+        simulatorScreenTimeAuthorized = true
+        simulatorSelectionCount = 1
+        try? SharedState.deactivate()
+        let nowMin = Self.minutes(from: .now)
+        let startMin = (nowMin + 1440 - 60) % 1440
+        let endMin = (nowMin + 120) % 1440
+        let rule = FocusRule(
+            id: UUID(uuidString: "33333333-3333-3333-3333-333333333333") ?? UUID(),
+            name: "Cooldown Focus",
+            selection: FamilyActivitySelection(),
+            targetCount: 1,
+            startMinutes: startMin,
+            endMinutes: endMin,
+            placeMode: .anywhere,
+            hasPlace: false,
+            placeLatitude: 0,
+            placeLongitude: 0,
+            nfcConfigured: false,
+            preventAppRemoval: false,
+            days: RestrictionPolicy.everyDay,
+            lockMode: .cooldown,
+            kind: .schedule,
+            dailyLimitMinutes: nil,
+            autoStart: false,
+            templateID: nil
+        )
+        try? SharedState.saveRules([rule])
+        rules = [rule]
+        _ = try? SharedState.enableRule(rule)
+        try? SharedState.startFocus(for: rule.id)
         refresh()
     }
 

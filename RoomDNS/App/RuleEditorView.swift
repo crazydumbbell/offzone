@@ -493,9 +493,8 @@ struct RuleEditorView: View {
             }
 
             Stepper(value: $model.dailyOpenLimit, in: 1...50, step: 1) {
-                Text(roomString("rule_open_limit_per_day", model.dailyOpenLimit))
+                Text(roomString("rule_kind_open_limit"))
                     .font(.suit(.body, weight: .semibold))
-                    .monospacedDigit()
             }
             .frame(minHeight: 44)
             .accessibilityIdentifier("ruleEditor.openLimit.stepper")

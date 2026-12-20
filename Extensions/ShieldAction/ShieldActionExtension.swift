@@ -18,23 +18,19 @@ final class RoomDNSShieldAction: ShieldActionDelegate {
         }
     }
 
-    override func handle(
+    private func handleOpenCount(
         action: ShieldAction,
-        for application: ApplicationToken,
+        status: OpenCountStatus,
+        consume: () -> OpenCountConsumeResult,
         completionHandler: @escaping (ShieldActionResponse) -> Void
     ) {
-        if action == .secondaryButtonPressed {
-            completionHandler(.close)
-            return
-        }
-        let status = OpenCountLedger.status(for: application)
         if status.isStrictlyBlocked {
             respond(to: action, completionHandler: completionHandler)
             return
         }
         if status.isManaged {
             if action == .primaryButtonPressed && status.remaining > 0 {
-                let result = OpenCountLedger.consumeOpenPass(for: application)
+                let result = consume()
                 completionHandler(result.granted ? .defer : .close)
             } else {
                 completionHandler(.close)
@@ -46,10 +42,36 @@ final class RoomDNSShieldAction: ShieldActionDelegate {
 
     override func handle(
         action: ShieldAction,
+        for application: ApplicationToken,
+        completionHandler: @escaping (ShieldActionResponse) -> Void
+    ) {
+        if action == .secondaryButtonPressed {
+            completionHandler(.close)
+            return
+        }
+        handleOpenCount(
+            action: action,
+            status: OpenCountLedger.status(for: application),
+            consume: { OpenCountLedger.consumeOpenPass(for: application) },
+            completionHandler: completionHandler
+        )
+    }
+
+    override func handle(
+        action: ShieldAction,
         for category: ActivityCategoryToken,
         completionHandler: @escaping (ShieldActionResponse) -> Void
     ) {
-        respond(to: action, completionHandler: completionHandler)
+        if action == .secondaryButtonPressed {
+            completionHandler(.close)
+            return
+        }
+        handleOpenCount(
+            action: action,
+            status: OpenCountLedger.status(for: category),
+            consume: { OpenCountLedger.consumeOpenPass(for: category) },
+            completionHandler: completionHandler
+        )
     }
 
     override func handle(

@@ -205,10 +205,13 @@ struct OpenCountLedgerState: Codable, Equatable {
     var observedCategoryByTokenKey: [String: String] = [:]
     var observedTokensByRuleID: [String: Set<String>] = [:]
     var passEventTokenKeys: [String: String] = [:]
+    var lastConfiguredTokenByCategoryKey: [String: String] = [:]
+    var lastConfiguredAtByCategoryKey: [String: Date] = [:]
 
     enum CodingKeys: String, CodingKey {
         case schemaVersion, maxObservedAt, opensByToken, activePasses
         case observedCategoryByTokenKey, observedTokensByRuleID, passEventTokenKeys
+        case lastConfiguredTokenByCategoryKey, lastConfiguredAtByCategoryKey
     }
 
     init(
@@ -218,7 +221,9 @@ struct OpenCountLedgerState: Codable, Equatable {
         activePasses: [String: Date] = [:],
         observedCategoryByTokenKey: [String: String] = [:],
         observedTokensByRuleID: [String: Set<String>] = [:],
-        passEventTokenKeys: [String: String] = [:]
+        passEventTokenKeys: [String: String] = [:],
+        lastConfiguredTokenByCategoryKey: [String: String] = [:],
+        lastConfiguredAtByCategoryKey: [String: Date] = [:]
     ) {
         self.schemaVersion = schemaVersion
         self.maxObservedAt = maxObservedAt
@@ -227,6 +232,8 @@ struct OpenCountLedgerState: Codable, Equatable {
         self.observedCategoryByTokenKey = observedCategoryByTokenKey
         self.observedTokensByRuleID = observedTokensByRuleID
         self.passEventTokenKeys = passEventTokenKeys
+        self.lastConfiguredTokenByCategoryKey = lastConfiguredTokenByCategoryKey
+        self.lastConfiguredAtByCategoryKey = lastConfiguredAtByCategoryKey
     }
 
     init(from decoder: Decoder) throws {
@@ -238,6 +245,8 @@ struct OpenCountLedgerState: Codable, Equatable {
         observedCategoryByTokenKey = try c.decodeIfPresent([String: String].self, forKey: .observedCategoryByTokenKey) ?? [:]
         observedTokensByRuleID = try c.decodeIfPresent([String: Set<String>].self, forKey: .observedTokensByRuleID) ?? [:]
         passEventTokenKeys = try c.decodeIfPresent([String: String].self, forKey: .passEventTokenKeys) ?? [:]
+        lastConfiguredTokenByCategoryKey = try c.decodeIfPresent([String: String].self, forKey: .lastConfiguredTokenByCategoryKey) ?? [:]
+        lastConfiguredAtByCategoryKey = try c.decodeIfPresent([String: Date].self, forKey: .lastConfiguredAtByCategoryKey) ?? [:]
     }
 }
 
@@ -299,6 +308,7 @@ enum OpenCountLedger {
     static let maxPassMinutes = 60
     static let defaultPassMinutes = 5
     static let minDeviceActivityMinutes = 15
+    static let categoryConfigurationRecencySeconds: TimeInterval = 600
 
     private static let ledgerFileName = "open-count-ledger-v1.json"
     private static let snapshotFileName = "open-count-snapshot-v1.json"
@@ -565,10 +575,20 @@ enum OpenCountLedger {
 
     private static func allKnownCategoryKeys(snapshot: OpenCountSnapshot, ledger: OpenCountLedgerState) -> Set<String> {
         var keys = snapshot.strictlyBlockedCategoryKeys
+        for cat in snapshot.strictlyBlockedCategories {
+            let key = categoryKey(for: cat)
+            if !key.isEmpty { keys.insert(key) }
+        }
         for rule in snapshot.rules {
             keys.formUnion(rule.coveredCategoryKeys)
+            for cat in rule.coveredCategories {
+                let key = categoryKey(for: cat)
+                if !key.isEmpty { keys.insert(key) }
+            }
         }
         keys.formUnion(ledger.observedCategoryByTokenKey.values)
+        keys.formUnion(ledger.lastConfiguredTokenByCategoryKey.keys)
+        keys.formUnion(ledger.lastConfiguredAtByCategoryKey.keys)
         return keys
     }
 
@@ -604,17 +624,107 @@ enum OpenCountLedger {
         snapshot: OpenCountSnapshot,
         ledger: OpenCountLedgerState
     ) -> String {
-        let rawKey = categoryKey(for: categoryToken)
         let known = allKnownCategoryKeys(snapshot: snapshot, ledger: ledger)
-        if !rawKey.isEmpty, known.contains(rawKey) {
-            return rawKey
+        let sortedKnown = known.sorted()
+        let nativeMatch = snapshot.strictlyBlockedCategories.first(where: { $0 == categoryToken })
+            ?? snapshot.rules.lazy.flatMap(\.coveredCategories).first(where: { $0 == categoryToken })
+        if let nativeMatch {
+            let nativeKey = categoryKey(for: nativeMatch)
+            if !nativeKey.isEmpty, known.contains(nativeKey) {
+                return nativeKey
+            }
+            for candidateKey in sortedKnown {
+                if let decoded = decodeCategoryToken(from: candidateKey), decoded == nativeMatch {
+                    return candidateKey
+                }
+            }
+            if !nativeKey.isEmpty {
+                return nativeKey
+            }
         }
-        for candidateKey in known {
+        for candidateKey in sortedKnown {
             if let decoded = decodeCategoryToken(from: candidateKey), decoded == categoryToken {
                 return candidateKey
             }
         }
+        let rawKey = categoryKey(for: categoryToken)
+        if !rawKey.isEmpty, known.contains(rawKey) {
+            return rawKey
+        }
         return rawKey
+    }
+
+    static func canonicalCategoryKey(
+        forCategoryKey rawKey: String,
+        snapshot: OpenCountSnapshot,
+        ledger: OpenCountLedgerState
+    ) -> String {
+        guard !rawKey.isEmpty else { return "" }
+        if let decoded = decodeCategoryToken(from: rawKey) {
+            return canonicalCategoryKey(for: decoded, snapshot: snapshot, ledger: ledger)
+        }
+        return rawKey
+    }
+
+    private static func categoryKeysMatch(
+        _ lhsKey: String,
+        categoryToken: ActivityCategoryToken?,
+        canonicalCategoryKey rhsKey: String
+    ) -> Bool {
+        if lhsKey == rhsKey { return true }
+        if let categoryToken, let lhsToken = decodeCategoryToken(from: lhsKey), lhsToken == categoryToken {
+            return true
+        }
+        if let rhsToken = decodeCategoryToken(from: rhsKey),
+           let lhsToken = decodeCategoryToken(from: lhsKey),
+           lhsToken == rhsToken {
+            return true
+        }
+        return false
+    }
+
+    private static func resolveTokenKeyForCategory(
+        categoryToken: ActivityCategoryToken?,
+        canonicalCategoryKey: String,
+        snapshot: OpenCountSnapshot,
+        ledger: OpenCountLedgerState,
+        at effectiveNow: Date
+    ) -> String? {
+        guard !canonicalCategoryKey.isEmpty else { return nil }
+        let observedInCategory = ledger.observedCategoryByTokenKey.compactMap { tokKey, obsCatKey -> String? in
+            categoryKeysMatch(obsCatKey, categoryToken: categoryToken, canonicalCategoryKey: canonicalCategoryKey)
+                ? tokKey
+                : nil
+        }
+
+        var matchedLast: (tokenKey: String, at: Date?)?
+        if let tokenKey = ledger.lastConfiguredTokenByCategoryKey[canonicalCategoryKey], !tokenKey.isEmpty {
+            matchedLast = (tokenKey, ledger.lastConfiguredAtByCategoryKey[canonicalCategoryKey])
+        } else {
+            let candidates = ledger.lastConfiguredTokenByCategoryKey.compactMap { key, tokenKey -> (tokenKey: String, at: Date?)? in
+                guard !tokenKey.isEmpty,
+                      categoryKeysMatch(key, categoryToken: categoryToken, canonicalCategoryKey: canonicalCategoryKey) else {
+                    return nil
+                }
+                return (tokenKey, ledger.lastConfiguredAtByCategoryKey[key])
+            }
+            matchedLast = candidates.max { ($0.at ?? .distantPast) < ($1.at ?? .distantPast) }
+        }
+
+        if let last = matchedLast {
+            if let lastAt = last.at,
+               abs(effectiveNow.timeIntervalSince(lastAt)) <= categoryConfigurationRecencySeconds {
+                return last.tokenKey
+            }
+            if observedInCategory.count == 1 && observedInCategory.contains(last.tokenKey) {
+                return last.tokenKey
+            }
+        }
+
+        if observedInCategory.count == 1 {
+            return observedInCategory[0]
+        }
+        return nil
     }
 
     private static func resolveApplicationToken(
@@ -649,21 +759,41 @@ enum OpenCountLedger {
         tokenKey: String,
         categoryToken: ActivityCategoryToken?,
         categoryKey: String?,
+        observedAt: Date? = nil,
         snapshot: OpenCountSnapshot,
         ledger: inout OpenCountLedgerState
     ) -> Bool {
         guard !tokenKey.isEmpty else { return false }
         var changed = false
+        var canonicalCatKey: String?
         if let categoryKey, !categoryKey.isEmpty {
+            let resolvedCatKey = categoryToken.map {
+                canonicalCategoryKey(for: $0, snapshot: snapshot, ledger: ledger)
+            } ?? canonicalCategoryKey(forCategoryKey: categoryKey, snapshot: snapshot, ledger: ledger)
+            canonicalCatKey = resolvedCatKey
             let categoryMatchesAnyRule = snapshot.rules.contains {
-                $0.coversCategory(categoryToken: categoryToken, categoryKey: categoryKey)
+                $0.coversCategory(categoryToken: categoryToken, categoryKey: resolvedCatKey)
             }
-            let categoryStrictlyBlocked = (categoryToken.map { snapshot.strictlyBlockedCategories.contains($0) } == true)
-                || snapshot.strictlyBlockedCategoryKeys.contains(categoryKey)
-            if (categoryMatchesAnyRule || categoryStrictlyBlocked),
-               ledger.observedCategoryByTokenKey[tokenKey] != categoryKey {
-                ledger.observedCategoryByTokenKey[tokenKey] = categoryKey
-                changed = true
+            let effectiveCatToken = categoryToken ?? decodeCategoryToken(from: resolvedCatKey)
+            let categoryStrictlyBlocked = (effectiveCatToken.map { snapshot.strictlyBlockedCategories.contains($0) } == true)
+                || snapshot.strictlyBlockedCategoryKeys.contains {
+                    categoryKeysMatch($0, categoryToken: effectiveCatToken, canonicalCategoryKey: resolvedCatKey)
+                }
+            if categoryMatchesAnyRule || categoryStrictlyBlocked {
+                if ledger.observedCategoryByTokenKey[tokenKey] != resolvedCatKey {
+                    ledger.observedCategoryByTokenKey[tokenKey] = resolvedCatKey
+                    changed = true
+                }
+                if let observedAt {
+                    if ledger.lastConfiguredTokenByCategoryKey[resolvedCatKey] != tokenKey {
+                        ledger.lastConfiguredTokenByCategoryKey[resolvedCatKey] = tokenKey
+                        ledger.lastConfiguredAtByCategoryKey[resolvedCatKey] = observedAt
+                        changed = true
+                    } else if ledger.lastConfiguredAtByCategoryKey[resolvedCatKey].map({ observedAt > $0 }) ?? true {
+                        ledger.lastConfiguredAtByCategoryKey[resolvedCatKey] = observedAt
+                        changed = true
+                    }
+                }
             }
         }
         for rule in snapshot.rules {
@@ -673,7 +803,7 @@ enum OpenCountLedger {
                 token: token,
                 tokenKey: tokenKey,
                 categoryToken: categoryToken,
-                categoryKey: categoryKey,
+                categoryKey: canonicalCatKey ?? categoryKey,
                 observedCategoryKey: ledger.observedCategoryByTokenKey[tokenKey],
                 observedTokenKeys: observed
             ) {
@@ -703,8 +833,11 @@ enum OpenCountLedger {
 
         let strictlyBlockedByToken = snapshot.strictlyBlockedTokenKeys.contains(tokenKey)
             || (token.map { snapshot.strictlyBlockedTokens.contains($0) } == true)
-        let strictlyBlockedByCategory = (effectiveCategoryKey.map { snapshot.strictlyBlockedCategoryKeys.contains($0) } == true)
-            || (effectiveCategoryToken.map { snapshot.strictlyBlockedCategories.contains($0) } == true)
+        let strictlyBlockedByCategory = (effectiveCategoryKey.map { catKey in
+            snapshot.strictlyBlockedCategoryKeys.contains {
+                categoryKeysMatch($0, categoryToken: effectiveCategoryToken, canonicalCategoryKey: catKey)
+            }
+        } == true) || (effectiveCategoryToken.map { snapshot.strictlyBlockedCategories.contains($0) } == true)
         let strictlyBlocked = strictlyBlockedByToken || strictlyBlockedByCategory
 
         let matchingRules = snapshot.rules.filter { rule in
@@ -798,6 +931,129 @@ enum OpenCountLedger {
         )
     }
 
+    private static func evaluateCategoryStatusWithoutToken(
+        categoryToken: ActivityCategoryToken?,
+        categoryKey: String,
+        snapshot: OpenCountSnapshot,
+        at effectiveNow: Date,
+        calendar: Calendar
+    ) -> OpenCountStatus {
+        let effectiveCategoryToken = categoryToken ?? decodeCategoryToken(from: categoryKey)
+        let strictlyBlocked = snapshot.strictlyBlockedCategoryKeys.contains {
+            categoryKeysMatch($0, categoryToken: effectiveCategoryToken, canonicalCategoryKey: categoryKey)
+        } || (effectiveCategoryToken.map { snapshot.strictlyBlockedCategories.contains($0) } == true)
+        let matchingRules = snapshot.rules.filter { rule in
+            rule.isActive(at: effectiveNow, calendar: calendar)
+                && rule.coversCategory(categoryToken: effectiveCategoryToken, categoryKey: categoryKey)
+        }
+        guard !matchingRules.isEmpty else {
+            return OpenCountStatus(
+                tokenKey: "",
+                isManaged: false,
+                isStrictlyBlocked: strictlyBlocked,
+                usedCount: 0,
+                limit: defaultLimit,
+                passMinutes: defaultPassMinutes,
+                lockModeRaw: "flexible",
+                nextResetAt: nil,
+                activePassExpiresAt: nil,
+                matchingSlots: []
+            )
+        }
+        let strictestLimit = matchingRules.map { clampLimit($0.defaultLimit) }.min() ?? defaultLimit
+        let strictestPassMinutes = matchingRules.map { clampPassMinutes($0.passMinutes) }.min() ?? defaultPassMinutes
+        let strictestLockMode = matchingRules.max(by: { $0.lockPrecedenceRank < $1.lockPrecedenceRank })?.lockModeRaw ?? "flexible"
+        let slots = matchingRules.map(\.slot).sorted()
+        return OpenCountStatus(
+            tokenKey: "",
+            isManaged: true,
+            isStrictlyBlocked: strictlyBlocked,
+            usedCount: 0,
+            limit: strictestLimit,
+            passMinutes: strictestPassMinutes,
+            lockModeRaw: strictestLockMode,
+            nextResetAt: nil,
+            activePassExpiresAt: nil,
+            matchingSlots: slots
+        )
+    }
+
+    // MARK: - Public ActivityCategoryToken API
+
+    static func status(
+        for category: ActivityCategoryToken,
+        at now: Date = .now,
+        calendar: Calendar = .current,
+        directory: URL? = nil
+    ) -> OpenCountStatus {
+        statusForCategoryImpl(
+            categoryToken: category,
+            rawCategoryKey: nil,
+            at: now,
+            calendar: calendar,
+            directory: directory
+        )
+    }
+
+    @discardableResult
+    static func consumeOpenPass(
+        for category: ActivityCategoryToken,
+        at now: Date = .now,
+        calendar: Calendar = .current,
+        directory: URL? = nil,
+        mutateStores: Bool = true
+    ) -> OpenCountConsumeResult {
+        consumeOpenPassImpl(
+            token: nil,
+            rawTokenKey: nil,
+            categoryToken: category,
+            rawCategoryKey: nil,
+            resolveTargetFromCategory: true,
+            at: now,
+            calendar: calendar,
+            directory: directory,
+            mutateStores: mutateStores
+        )
+    }
+
+    // MARK: - Category-key API (directly unit-testable without opaque tokens)
+
+    static func status(
+        forCategoryKey categoryKey: String,
+        at now: Date = .now,
+        calendar: Calendar = .current,
+        directory: URL? = nil
+    ) -> OpenCountStatus {
+        statusForCategoryImpl(
+            categoryToken: nil,
+            rawCategoryKey: categoryKey,
+            at: now,
+            calendar: calendar,
+            directory: directory
+        )
+    }
+
+    @discardableResult
+    static func consumeOpenPass(
+        forCategoryKey categoryKey: String,
+        at now: Date = .now,
+        calendar: Calendar = .current,
+        directory: URL? = nil,
+        mutateStores: Bool = true
+    ) -> OpenCountConsumeResult {
+        consumeOpenPassImpl(
+            token: nil,
+            rawTokenKey: nil,
+            categoryToken: nil,
+            rawCategoryKey: categoryKey,
+            resolveTargetFromCategory: true,
+            at: now,
+            calendar: calendar,
+            directory: directory,
+            mutateStores: mutateStores
+        )
+    }
+
     // MARK: - Token-key API (directly unit-testable without opaque tokens)
 
     static func status(
@@ -839,6 +1095,67 @@ enum OpenCountLedger {
         )
     }
 
+    private static func statusForCategoryImpl(
+        categoryToken: ActivityCategoryToken?,
+        rawCategoryKey: String?,
+        at now: Date,
+        calendar: Calendar,
+        directory: URL?
+    ) -> OpenCountStatus {
+        let fallbackCatKey = rawCategoryKey ?? categoryToken.map(categoryKey(for:)) ?? ""
+        let defaultStatus = OpenCountStatus(
+            tokenKey: "",
+            isManaged: false,
+            isStrictlyBlocked: false,
+            usedCount: 0,
+            limit: defaultLimit,
+            passMinutes: defaultPassMinutes,
+            lockModeRaw: "flexible",
+            nextResetAt: nil,
+            activePassExpiresAt: nil,
+            matchingSlots: []
+        )
+        guard !fallbackCatKey.isEmpty, let dir = directory ?? defaultStorageDirectory else {
+            return defaultStatus
+        }
+        return withLock(directory: dir) { () -> OpenCountStatus in
+            let snapshot = readSnapshotLocked(in: dir)
+            let ledger = readLedgerLocked(in: dir)
+            let effectiveNow = ledger.maxObservedAt.map { max(now, $0) } ?? now
+            let canonicalCatKey = categoryToken.map {
+                canonicalCategoryKey(for: $0, snapshot: snapshot, ledger: ledger)
+            } ?? canonicalCategoryKey(forCategoryKey: fallbackCatKey, snapshot: snapshot, ledger: ledger)
+
+            if let targetTokenKey = resolveTokenKeyForCategory(
+                categoryToken: categoryToken,
+                canonicalCategoryKey: canonicalCatKey,
+                snapshot: snapshot,
+                ledger: ledger,
+                at: effectiveNow
+            ) {
+                let targetToken = resolveApplicationToken(forKey: targetTokenKey, in: snapshot)
+                return evaluateStatus(
+                    token: targetToken,
+                    tokenKey: targetTokenKey,
+                    categoryToken: categoryToken,
+                    categoryKey: canonicalCatKey,
+                    snapshot: snapshot,
+                    ledger: ledger,
+                    at: effectiveNow,
+                    calendar: calendar
+                )
+            }
+
+            return evaluateCategoryStatusWithoutToken(
+                categoryToken: categoryToken,
+                categoryKey: canonicalCatKey,
+                snapshot: snapshot,
+                at: effectiveNow,
+                calendar: calendar
+            )
+        } ?? defaultStatus
+    }
+
     private static func statusImpl(
         token: ApplicationToken?,
         rawTokenKey: String?,
@@ -868,12 +1185,17 @@ enum OpenCountLedger {
             var ledger = readLedgerLocked(in: dir)
             let effectiveNow = ledger.maxObservedAt.map { max(now, $0) } ?? now
             let resolvedKey = token.map { canonicalTokenKey(for: $0, snapshot: snapshot, ledger: ledger) } ?? (rawTokenKey ?? "")
-            let resolvedCategoryKey = categoryToken.map { canonicalCategoryKey(for: $0, snapshot: snapshot, ledger: ledger) } ?? rawCategoryKey
+            let resolvedCategoryKey = categoryToken.map {
+                canonicalCategoryKey(for: $0, snapshot: snapshot, ledger: ledger)
+            } ?? rawCategoryKey.map {
+                canonicalCategoryKey(forCategoryKey: $0, snapshot: snapshot, ledger: ledger)
+            }
             if recordObservationIfNeeded(
                 token: token,
                 tokenKey: resolvedKey,
                 categoryToken: categoryToken,
                 categoryKey: resolvedCategoryKey,
+                observedAt: resolvedCategoryKey != nil ? effectiveNow : nil,
                 snapshot: snapshot,
                 ledger: &ledger
             ) {
@@ -1047,12 +1369,14 @@ enum OpenCountLedger {
         rawTokenKey: String?,
         categoryToken: ActivityCategoryToken?,
         rawCategoryKey: String?,
+        resolveTargetFromCategory: Bool = false,
         at now: Date,
         calendar: Calendar,
         directory: URL?,
         mutateStores: Bool
     ) -> OpenCountConsumeResult {
         let fallbackKey = rawTokenKey ?? token.map(tokenKey(for:)) ?? ""
+        let fallbackCatKey = rawCategoryKey ?? categoryToken.map(categoryKey(for:)) ?? ""
         let fallbackStatus = OpenCountStatus(
             tokenKey: fallbackKey,
             isManaged: false,
@@ -1065,7 +1389,8 @@ enum OpenCountLedger {
             activePassExpiresAt: nil,
             matchingSlots: []
         )
-        guard !fallbackKey.isEmpty, let dir = directory ?? defaultStorageDirectory else {
+        let hasTargetInput = resolveTargetFromCategory ? !fallbackCatKey.isEmpty : !fallbackKey.isEmpty
+        guard hasTargetInput, let dir = directory ?? defaultStorageDirectory else {
             return OpenCountConsumeResult(granted: false, status: fallbackStatus, passExpiresAt: nil)
         }
         var earliestExpiryToSchedule: Date?
@@ -1074,6 +1399,7 @@ enum OpenCountLedger {
         var expiredKeysToReshield: [String] = []
         var activeRulesForReshield: [OpenCountRuleSnapshot] = []
         var resolvedKeyForAction = fallbackKey
+        var resolvedTokenForAction = token
         var snapshotForAction = OpenCountSnapshot()
         var ledgerForAction = OpenCountLedgerState()
         var passMonitorSpecs: [OpenCountPassMonitorSpec] = []
@@ -1087,23 +1413,62 @@ enum OpenCountLedger {
             if ledger.maxObservedAt == nil || effectiveNow > ledger.maxObservedAt! {
                 ledger.maxObservedAt = effectiveNow
             }
-            let resolvedKey = token.map { canonicalTokenKey(for: $0, snapshot: snapshot, ledger: ledger) } ?? (rawTokenKey ?? "")
-            resolvedKeyForAction = resolvedKey
-            let resolvedCatKey = categoryToken.map { canonicalCategoryKey(for: $0, snapshot: snapshot, ledger: ledger) } ?? rawCategoryKey
+            let resolvedCatKey = categoryToken.map {
+                canonicalCategoryKey(for: $0, snapshot: snapshot, ledger: ledger)
+            } ?? rawCategoryKey.map {
+                canonicalCategoryKey(forCategoryKey: $0, snapshot: snapshot, ledger: ledger)
+            }
 
             expiredKeysToReshield = pruneLedger(&ledger, at: effectiveNow)
             activeRulesForReshield = snapshot.rules.filter { $0.isActive(at: effectiveNow, calendar: calendar) }
-            _ = recordObservationIfNeeded(
-                token: token,
-                tokenKey: resolvedKey,
-                categoryToken: categoryToken,
-                categoryKey: resolvedCatKey,
-                snapshot: snapshot,
-                ledger: &ledger
-            )
+
+            let resolvedKey: String
+            let resolvedToken: ApplicationToken?
+            if resolveTargetFromCategory {
+                guard let resolvedCatKey,
+                      let targetKey = resolveTokenKeyForCategory(
+                          categoryToken: categoryToken,
+                          canonicalCategoryKey: resolvedCatKey,
+                          snapshot: snapshot,
+                          ledger: ledger,
+                          at: effectiveNow
+                      ) else {
+                    if ledger != previousLedger {
+                        writeLedgerLocked(ledger, in: dir)
+                    }
+                    ledgerForAction = ledger
+                    let unresolvedStatus = resolvedCatKey.map {
+                        evaluateCategoryStatusWithoutToken(
+                            categoryToken: categoryToken,
+                            categoryKey: $0,
+                            snapshot: snapshot,
+                            at: effectiveNow,
+                            calendar: calendar
+                        )
+                    } ?? fallbackStatus
+                    return OpenCountConsumeResult(granted: false, status: unresolvedStatus, passExpiresAt: nil)
+                }
+                resolvedKey = targetKey
+                resolvedToken = resolveApplicationToken(forKey: targetKey, in: snapshot)
+            } else {
+                resolvedKey = token.map { canonicalTokenKey(for: $0, snapshot: snapshot, ledger: ledger) } ?? (rawTokenKey ?? "")
+                resolvedToken = token
+                _ = recordObservationIfNeeded(
+                    token: resolvedToken,
+                    tokenKey: resolvedKey,
+                    categoryToken: categoryToken,
+                    categoryKey: resolvedCatKey,
+                    observedAt: resolvedCatKey != nil ? effectiveNow : nil,
+                    snapshot: snapshot,
+                    ledger: &ledger
+                )
+            }
+
+            resolvedKeyForAction = resolvedKey
+            resolvedTokenForAction = resolvedToken
 
             let currentStatus = evaluateStatus(
-                token: token,
+                token: resolvedToken,
                 tokenKey: resolvedKey,
                 categoryToken: categoryToken,
                 categoryKey: resolvedCatKey,
@@ -1157,7 +1522,7 @@ enum OpenCountLedger {
             effectiveNowForSchedule = effectiveNow
 
             let updatedStatus = evaluateStatus(
-                token: token,
+                token: resolvedToken,
                 tokenKey: resolvedKey,
                 categoryToken: categoryToken,
                 categoryKey: resolvedCatKey,
@@ -1182,7 +1547,7 @@ enum OpenCountLedger {
             if let resolvedToken = resolveApplicationToken(
                 forKey: resolvedKeyForAction,
                 in: snapshotForAction,
-                preferredToken: token
+                preferredToken: resolvedTokenForAction
             ) {
                 for slot in slotsToUnshield {
                     unshieldToken(resolvedToken, inSlot: slot)
@@ -1191,7 +1556,7 @@ enum OpenCountLedger {
             schedulePassThresholdIfSupported(
                 specs: passMonitorSpecs,
                 snapshot: snapshotForAction,
-                preferredToken: token,
+                preferredToken: resolvedTokenForAction,
                 preferredTokenKey: resolvedKeyForAction
             )
             if let earliest = earliestExpiryToSchedule {
