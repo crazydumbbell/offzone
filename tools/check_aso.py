@@ -43,6 +43,14 @@ BANNED_CLAIMS = [
 ]
 
 
+APPLE_PROMO_BANNED_PRICE_RE = re.compile(
+    r"[\$€£¥₩%]"
+    r"|\b(?:free|trial|discount|save|off|gratis|gratuit|gratuite|grátis|ahorra|sparen)\b"
+    r"|무료|체험|절약|할인|無料|お得|免费|免費|省\d",
+    re.I,
+)
+
+
 def tokenize(text: str) -> set[str]:
     return {t for t in re.split(r"[\s,.:;!?·|/()&+\-–—'’\"“”]+", text.lower()) if len(t) >= 2}
 
@@ -77,6 +85,10 @@ def main() -> int:
             for comp in COMPETITOR_TERMS:
                 if re.search(rf"\b{re.escape(comp)}\b", low):
                     errors.append(f"Apple {loc}.{field}: competitor term '{comp}'")
+            if "android" in low:
+                errors.append(f"Apple {loc}.{field}: Guideline 2.3.10 forbids third-party platform 'Android'")
+            if field in ("name", "subtitle", "promotional_text", "keywords") and APPLE_PROMO_BANNED_PRICE_RE.search(val):
+                errors.append(f"Apple {loc}.{field}: Guideline 2.3.7 forbids price/free/discount references outside description")
 
         if not item.get("name", "").startswith("Offzone"):
             errors.append(f"Apple {loc}.name must start with 'Offzone'")

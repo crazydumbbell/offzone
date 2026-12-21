@@ -1020,6 +1020,35 @@ def check_invariants() -> List[InvariantResult]:
         ["P2", "P5"],
     ))
 
+    # BPR-APPLE-METADATA (#28):
+    # Enforce Apple Guidelines 2.3.10 (zero 'Android' mentions in Apple App Store metadata) and
+    # 2.3.7 (zero price/free/discount mentions in Apple name/subtitle/promotional_text/keywords).
+    apple_meta_hits: List[str] = []
+    apple_price_re = re.compile(
+        r"[\$€£¥₩%]"
+        r"|\b(?:free|trial|discount|save|off|gratis|gratuit|gratuite|grátis|ahorra|sparen)\b"
+        r"|무료|체험|절약|할인|無料|お得|免费|免費|省\d",
+        re.I,
+    )
+    listings_file = ROOT / "store/aso/listings.json"
+    if listings_file.is_file():
+        apple_listings = json.loads(listings_file.read_text(encoding="utf-8")).get("apple_app_store", {})
+        for loc, item in apple_listings.items():
+            for fld, val in item.items():
+                if isinstance(val, str) and "android" in val.lower():
+                    apple_meta_hits.append(f"{loc}.{fld}:android")
+                if fld in ("name", "subtitle", "promotional_text", "keywords") and isinstance(val, str):
+                    if apple_price_re.search(val):
+                        apple_meta_hits.append(f"{loc}.{fld}:price_or_free")
+    results.append(InvariantResult(
+        "BPR-APPLE-METADATA",
+        "Apple App Store metadata across all 10 locales must contain zero 'Android' references (Guideline 2.3.10) and zero price/free/discount references in name/subtitle/promotional_text/keywords (Guideline 2.3.7)",
+        "iOS",
+        len(apple_meta_hits) == 0,
+        f"apple_policy_violations={len(apple_meta_hits)} ({apple_meta_hits[:8]})",
+        ["P2", "P5"],
+    ))
+
     return results
 
 

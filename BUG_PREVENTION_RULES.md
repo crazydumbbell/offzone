@@ -104,6 +104,11 @@
 1. **규칙 중심 Focus 홈 유지**: v3.1.1에서 Focus 탭과 온보딩의 15·25·50·90분 빠른 집중 타이머·뽀모도로 셋팅 UI를 제거하고 규칙 중심(일정·일일 시간·앱별 24시간 실행 횟수 제한)으로 화면을 단순화했다.
 2. **코드 잔재 0건 검증**: iOS `RoomDNS/App/ContentView.swift`에서 `compactFocusControls`, `QuickFocusView`, `quickFocusPresented`, `startQuick25FromOnboarding`, `onboarding_start_25_now`를, Android `MainActivity.kt`에서 `enum class LauncherMode`, `var quickSelected`, `LockModeCompactPill`, `onStart25MinNow`를 모두 0건으로 고정해 병합이나 리팩터링 중 구 UI가 되살아나지 않게 막는다.
 
+### 2.8 Apple App Store 심사 메타데이터·스크린샷 정책 고정 (`BPR-APPLE-METADATA`)
+
+1. **타 플랫폼 언급 금지 (Guideline 2.3.10)**: `store/aso/listings.json`의 `apple_app_store` 10개 로케일 전 필드(`name`, `subtitle`, `keywords`, `promotional_text`, `description`, `whats_new`)와 `APP_STORE_ASO.md`에 `Android` 등 타 OS 언급을 0건으로 유지한다.
+2. **가격·무료·할인 메타데이터/스크린샷 금지 (Guideline 2.3.7)**: Apple `name`, `subtitle`, `promotional_text`, `keywords` 및 업로드되는 모든 App Store 스크린샷에 가격(`$`·통화 기호), `%` 할인, `free`/`무료`/`trial`/`체험` 문구와 페이월 화면을 넣지 않는다(구독 요금·갱신 안내는 Guideline 3.1.2에 따라 `description` 하단에만 표기한다).
+
 ---
 
 ## 3. 출시 전 자동·수동 검증 게이트
