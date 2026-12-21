@@ -50,6 +50,15 @@ APPLE_PROMO_BANNED_PRICE_RE = re.compile(
     re.I,
 )
 
+GOOGLE_SHORT_BANNED_PRICE_RE = re.compile(
+    r"[\$€£¥₩%]"
+    r"|\b(?:free|trial|discount|save|off|gratis|gratuit|gratuits|gratuite|grátis|ahorra|sparen)\b"
+    r"|무료|체험|절약|할인|無料|お得|免费|免費|省\d",
+    re.I,
+)
+
+GOOGLE_SHORT_BANNED_SYMBOL_RE = re.compile(r"[&＆·・/()\[\]{}\-–—:;!?|+*=<>~^@#]")
+
 
 def tokenize(text: str) -> set[str]:
     return {t for t in re.split(r"[\s,.:;!?·|/()&+\-–—'’\"“”]+", text.lower()) if len(t) >= 2}
@@ -128,6 +137,12 @@ def main() -> int:
 
         if not item.get("title", "").startswith("Offzone"):
             errors.append(f"Google {loc}.title must start with 'Offzone'")
+
+        short_desc = item.get("short_description", "")
+        if GOOGLE_SHORT_BANNED_PRICE_RE.search(short_desc):
+            errors.append(f"Google {loc}.short_description: Play Store promotion guideline forbids price/free/promo terms")
+        if GOOGLE_SHORT_BANNED_SYMBOL_RE.search(short_desc):
+            errors.append(f"Google {loc}.short_description: Play Store promotion guideline forbids special symbols")
 
         full = item.get("full_description", "").lower()
         if "offzone pro" not in full:

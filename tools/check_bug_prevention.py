@@ -1049,6 +1049,35 @@ def check_invariants() -> List[InvariantResult]:
         ["P2", "P5"],
     ))
 
+    # BPR-PLAY-METADATA (#29):
+    # Enforce Google Play Store promotion guidelines on short_description across all 10 locales:
+    # zero price/free/discount/trial words and zero special symbols.
+    play_meta_hits: List[str] = []
+    play_price_re = re.compile(
+        r"[\$€£¥₩%]"
+        r"|\b(?:free|trial|discount|save|off|gratis|gratuit|gratuits|gratuite|grátis|ahorra|sparen)\b"
+        r"|무료|체험|절약|할인|無料|お得|免费|免費|省\d",
+        re.I,
+    )
+    play_symbol_re = re.compile(r"[&＆·・/()\[\]{}\-–—:;!?|+*=<>~^@#]")
+    if listings_file.is_file():
+        play_listings = json.loads(listings_file.read_text(encoding="utf-8")).get("google_play", {})
+        for loc, item in play_listings.items():
+            sd = item.get("short_description", "")
+            if isinstance(sd, str):
+                if play_price_re.search(sd):
+                    play_meta_hits.append(f"{loc}.short_description:price_or_promo")
+                if play_symbol_re.search(sd):
+                    play_meta_hits.append(f"{loc}.short_description:special_symbol")
+    results.append(InvariantResult(
+        "BPR-PLAY-METADATA",
+        "Google Play short_description across all 10 locales must contain zero price/free/promo terms and zero special symbols",
+        "Android",
+        len(play_meta_hits) == 0,
+        f"play_policy_violations={len(play_meta_hits)} ({play_meta_hits[:8]})",
+        ["P2", "P5"],
+    ))
+
     return results
 
 
@@ -1141,12 +1170,12 @@ def build_personas(invariants: List[InvariantResult], tests: Dict[str, bool]) ->
     )
 
     # P2: Skeptical First-Run User
-    p2_rules = ["BPR-06", "BPR-09", "BPR-10", "BPR-13", "BPR-FPS", "BPR-SLOP", "BPR-CLAIM-PARITY", "BPR-120FPS", "BPR-NO-QUICK-FOCUS-SETUP"]
+    p2_rules = ["BPR-06", "BPR-09", "BPR-10", "BPR-13", "BPR-FPS", "BPR-SLOP", "BPR-CLAIM-PARITY", "BPR-120FPS", "BPR-NO-QUICK-FOCUS-SETUP", "BPR-APPLE-METADATA", "BPR-PLAY-METADATA"]
     p2_scores, p2_breakdown = score_dims(
         {
             "직관성": ["BPR-06", "BPR-SLOP", "BPR-10", "BPR-NO-QUICK-FOCUS-SETUP"],
             "작동성": ["BPR-FPS", "BPR-120FPS", "BPR-09"],
-            "신뢰": ["BPR-10", "BPR-13", "BPR-CLAIM-PARITY", "BPR-120FPS"],
+            "신뢰": ["BPR-10", "BPR-13", "BPR-CLAIM-PARITY", "BPR-120FPS", "BPR-APPLE-METADATA", "BPR-PLAY-METADATA"],
             "유료가치": ["BPR-06", "BPR-13", "BPR-CLAIM-PARITY"],
         },
         ["ios_unit", "ios_ui", "android_unit", "android_ui"],

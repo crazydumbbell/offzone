@@ -3,7 +3,7 @@
 ## `en-US`
 
 - **App Name (28/30)**: `Offzone: App Blocker & Focus`
-- **Short Description (77/80)**: Deep Lock, 24h open & daily limits. 14d free, free tier, or $29.99/yr (-50%).
+- **Short Description (75/80)**: Deep Lock, 24h app open limits, daily time caps, and schedules without VPN.
 - **Release Notes (350/500)**: Offzone 3.1.1 fixes per-app 24h open-count sync and instant re-lock: returning to Offzone, home launcher, or turning off the screen now closes open counts immediately, with window-change detection and ledger fallback. New rules activate automatically when saved, and Quick Focus timer setup was removed so the Focus home stays centered on your rules.
 
 ### Full Description (3441/4000)
@@ -36,7 +36,7 @@ Privacy Policy: https://offzone.app/privacy/
 ## `ko-KR`
 
 - **App Name (21/30)**: `Offzone: 앱 차단 · 집중 규칙`
-- **Short Description (63/80)**: VPN 없는 완전 잠금·24시간 횟수·하루 제한. 14일 무료, 영구 무료 기본, 연 $29.99(50% 절약).
+- **Short Description (47/80)**: 로컬 VPN 없는 완전 잠금, 앱별 24시간 실행 횟수 제한, 하루 사용 시간 한도.
 - **Release Notes (186/500)**: Offzone 3.1.1에서 앱별 24시간 실행 횟수 제한의 실시간 동기화와 즉시 재잠금을 수정했어요. Offzone 복귀·홈 이동·화면 꺼짐 시 바로 이탈을 확정하고 창 전환 감지와 원장 폴백으로 잠금 누락을 막았어요. 새 규칙은 저장 즉시 활성화되며, 집중 탭과 온보딩에서 빠른 집중 셋팅을 빼고 규칙 중심으로 화면을 정리했어요.
 
 ### Full Description (1821/4000)
@@ -69,7 +69,7 @@ Privacy Policy: https://offzone.app/privacy/
 ## `ja-JP`
 
 - **App Name (21/30)**: `Offzone: アプリ制限・集中ブロック`
-- **Short Description (45/80)**: VPN不要の完全ロック・24時間回数＆1日上限。14日無料・永続無料枠・年額$29.99。
+- **Short Description (40/80)**: ローカルVPN不要の完全ロック、アプリ別24時間起動回数制限、1日の時間上限。
 - **Release Notes (166/500)**: Offzone 3.1.1ではアプリ別24時間起動回数制限の同期と即時再ロックを修正しました。Offzone復帰・ホーム移動・画面オフ時に即座に離脱を確定し、ウィンドウ変化検知と台帳フォールバックでロック漏れを防ぎます。新規ルールは保存と同時に自動で有効になり、クイック集中タイマー設定を外してルール中心のホーム画面に整理しました。
 
 ### Full Description (1574/4000)
@@ -102,7 +102,7 @@ Androidの権限と開示事項
 ## `zh-CN`
 
 - **App Name (18/30)**: `Offzone: 应用屏蔽与专注规则`
-- **Short Description (44/80)**: 免VPN深度锁定与24小时次数、每日限额。14天免卡免费，永久免费版，年付$29.99。
+- **Short Description (34/80)**: 免本地VPN的深度锁定、按应用24小时打开次数限制与每日时长限额。
 - **Release Notes (139/500)**: Offzone 3.1.1 修复了按应用 24 小时打开次数限制的同步与即时复锁：返回 Offzone、回到桌面或熄屏时立即结算退出，并结合窗口变化检测与台账兜底防止漏锁。新建规则保存后会自动启用，并移除了快速专注计时设置，使专注首页聚焦于日程、每日限额与 24 小时次数规则。
 
 ### Full Description (1393/4000)
@@ -135,7 +135,7 @@ Android 权限与服务说明
 ## `zh-TW`
 
 - **App Name (19/30)**: `Offzone: App封鎖與專注規則`
-- **Short Description (44/80)**: 免VPN深度鎖定與24小時次數、每日上限。14天免卡免費，永久免費版，年訂$29.99。
+- **Short Description (36/80)**: 免本機VPN的深度鎖定、依App 24小時開啟次數限制與每日時間上限。
 - **Release Notes (140/500)**: Offzone 3.1.1 修正依 App 24 小時開啟次數限制的同步與即時再鎖：返回 Offzone、回主畫面或關閉螢幕時立即確認離開，搭配視窗切換偵測與紀錄備援避免漏鎖。新規則儲存後會自動啟用，並移除快速專注計時設定，讓專注首頁專心呈現排程、每日上限與 24 小時次數規則。
 
 ### Full Description (1435/4000)
@@ -168,7 +168,7 @@ Android 權限與服務揭露
 ## `es-ES`
 
 - **App Name (27/30)**: `Offzone: Bloqueador de Apps`
-- **Short Description (73/80)**: Bloqueo total, aperturas 24 h y límites sin VPN. 14d gratis o $29.99/año.
+- **Short Description (71/80)**: Bloqueo total, aperturas cada 24 h, límites diarios y horarios sin VPN.
 - **Release Notes (336/500)**: Offzone 3.1.1 corrige la sincronización y el rebloqueo inmediato del límite de aperturas 24 h por app: volver a Offzone, ir al inicio o apagar la pantalla cierra la sesión al instante, con detección de cambios de ventana y respaldo del registro. Las reglas nuevas se activan al guardarlas y se retiró la configuración de enfoque rápido.
 
 ### Full Description (3128/4000)
@@ -201,7 +201,7 @@ Política de privacidad: https://offzone.app/privacy/
 ## `fr-FR`
 
 - **App Name (25/30)**: `Offzone : Bloqueur d’apps`
-- **Short Description (76/80)**: Verrou strict, ouvertures 24 h & quotas sans VPN. 14j gratuits ou 29,99$/an.
+- **Short Description (77/80)**: Verrouillage strict, ouvertures 24 h, quotas quotidiens et horaires sans VPN.
 - **Release Notes (356/500)**: Offzone 3.1.1 corrige la synchronisation et le reverrouillage immédiat des limites d’ouvertures 24 h par app : le retour dans Offzone, l’écran d’accueil ou l’extinction de l’écran clôt la sortie sur-le-champ, avec suivi des fenêtres et secours du registre. Les nouvelles règles s’activent à l’enregistrement et les réglages de focus rapide ont été retirés.
 
 ### Full Description (3339/4000)
@@ -234,7 +234,7 @@ Politique de confidentialité : https://offzone.app/privacy/
 ## `de-DE`
 
 - **App Name (28/30)**: `Offzone: App-Blocker & Fokus`
-- **Short Description (77/80)**: Strikte Sperre, 24h-Öffnungen & Zeitlimits ohne VPN. 14T gratis, $29.99/Jahr.
+- **Short Description (71/80)**: Strikte Sperre, Öffnungslimits pro 24 Stunden und Tageslimits ohne VPN.
 - **Release Notes (335/500)**: Offzone 3.1.1 behebt Sync und sofortige Wiedersperre bei App-Öffnungslimits pro 24 Std.: Rückkehr zu Offzone, Startbildschirm oder Bildschirm aus verbucht das Verlassen sofort, ergänzt durch Fensterwechsel-Erkennung und Register-Fallback. Neue Regeln starten beim Speichern automatisch, und die Schnellfokus-Einrichtung wurde entfernt.
 
 ### Full Description (3154/4000)
@@ -267,7 +267,7 @@ Datenschutzerklärung: https://offzone.app/privacy/
 ## `pt-BR`
 
 - **App Name (27/30)**: `Offzone: Bloqueador de Apps`
-- **Short Description (75/80)**: Bloqueio total, aberturas 24 h e limites sem VPN. 14d grátis ou $29,99/ano.
+- **Short Description (78/80)**: Bloqueio total, aberturas por app em 24 h, limites diários e horários sem VPN.
 - **Release Notes (321/500)**: O Offzone 3.1.1 corrige a sincronização e o rebloqueio imediato do limite de aberturas por app em 24 h: voltar ao Offzone, ir à tela inicial ou apagar a tela registra a saída na hora, com detecção de troca de janelas e reserva do registro. Novas regras são ativadas ao salvar e a configuração de foco rápido foi removida.
 
 ### Full Description (3047/4000)
@@ -300,7 +300,7 @@ Política de Privacidade: https://offzone.app/privacy/
 ## `it-IT`
 
 - **App Name (27/30)**: `Offzone: Blocca App e Focus`
-- **Short Description (74/80)**: Blocco totale, aperture 24 h e limiti senza VPN. 14g gratis o $29.99/anno.
+- **Short Description (74/80)**: Blocco totale, aperture per app ogni 24 ore, limiti giornalieri senza VPN.
 - **Release Notes (345/500)**: Offzone 3.1.1 corregge la sincronizzazione e il riblocco immediato dei limiti di apertura ogni 24 ore per app: rientrare in Offzone, tornare alla Home o spegnere lo schermo registra subito l’uscita, con rilevamento finestre e fallback del registro. Le nuove regole si attivano al salvataggio e la configurazione del focus rapido è stata rimossa.
 
 ### Full Description (3133/4000)

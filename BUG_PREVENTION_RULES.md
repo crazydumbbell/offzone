@@ -8,7 +8,7 @@
 
 ## 1. 자동화 불변식 매트릭스 (`tools/check_bug_prevention.py`)
 
-아래 27개 규칙은 `tools/check_bug_prevention.py`가 정적 코드·리소스·엔타이틀먼트·웹 문서를 직접 검사한다. 통합 병합 후 `--strict` 기준 27/27 통과를 필수 게이트로 삼는다. 페르소나 점수는 상수 대신 연결된 불변식 통과 비율(85%)과 자동 테스트 존재 비율(15%)로만 산출하며, 실기기 UX·시각 QA·WTP 점수는 외부 감사·XCUITest·Android 계측 테스트로 따로 측정한다.
+아래 29개 규칙은 `tools/check_bug_prevention.py`가 정적 코드·리소스·엔타이틀먼트·웹 문서를 직접 검사한다. 통합 병합 후 `--strict` 기준 29/29 통과를 필수 게이트로 삼는다. 페르소나 점수는 상수 대신 연결된 불변식 통과 비율(85%)과 자동 테스트 존재 비율(15%)로만 산출하며, 실기기 UX·시각 QA·WTP 점수는 외부 감사·XCUITest·Android 계측 테스트로 따로 측정한다.
 
 | 규칙 ID | 대상 | 불변 규칙 | 위반 시 영향 |
 |---|---|---|---|
@@ -39,6 +39,8 @@
 | `BPR-OPEN-COUNT` | iOS · Android | 양 플랫폼에 `openLimit` / `OPEN_LIMIT` 규칙 종류, 24시간 롤링 윈도우(`86_400`초 / `86_400_000`ms), 앱별 개별 한도(`perAppOpenLimits`), 단조 시계 역행 방어(`maxObserved`) 및 영속 저장을 둔다. iOS `OpenCountShared.swift`는 활성 Schedule·Deep Lock 비우회(`strictlyBlocked`)와 Apple 15분 최소 제한 `warningTime` 재잠금을 처리하고 Shield 확장과 연결한다. Android `OpenCountTracker.kt`는 3초 바운스 디바운스·IME 무시·`.commit()` 영속화를 구현하고 `FocusAccessibilityService`와 연결한다. | 시계 역행·재시작으로 카운트 초기화, Deep Lock 중 열기 패스 우회, 15분 재잠금 누락, IME·화면 전환 이중 카운트 |
 | `BPR-OPEN-COUNT-SYNC` | iOS · Android | Android는 `OpenCountTracker.isTransientOverlay`에서 `ownPackageName`을 제외하고 `onOwnAppForegrounded`·`onScreenOff`를 제공하며, `focus_accessibility.xml`에 `typeWindowsChanged`, `FocusAccessibilityService`에 `TYPE_WINDOWS_CHANGED`·`ACTION_SCREEN_OFF`→`onScreenOff` 연동, `MainActivity`에 `onOwnAppForegrounded` 및 저장 `onSaved`의 `enableRule` 자동 활성화, `FocusController.blockingMatchFor`에 원장 잠금 스냅샷 폴백을 둔다. iOS는 `OpenCountShared.swift`에 네이티브 `ApplicationToken`/`ActivityCategoryToken` 집합(`coveredTokens`/`coveredCategories`)·`DeviceActivityEvent` 임계치·`reapplyActivePassesOnAppForeground`를 두고, `DeviceActivityMonitorExtension.eventDidReachThreshold` 재적용 및 `ContentView`/`AppModel`의 `reapplyActivePassesOnAppForeground`·`openCountRevision`·`saveAndFinish` `enableRule` 자동 활성화를 연결한다. | 앱 전환·화면 꺼짐·Offzone 복귀 시 카운트 미갱신 또는 재잠금 누락, 저장 후 미활성화 혼선 |
 | `BPR-NO-QUICK-FOCUS-SETUP` | iOS · Android | 제거된 빠른 집중·뽀모도로 셋팅 UI의 잔재(`ContentView.swift`의 `compactFocusControls`, `QuickFocusView`, `quickFocusPresented`, `startQuick25FromOnboarding`, `onboarding_start_25_now`와 `MainActivity.kt`의 `enum class LauncherMode`, `var quickSelected`, `LockModeCompactPill`, `onStart25MinNow`)가 0건이어야 한다. | 제거된 빠른 집중 셋팅 UI가 머지 충돌 등으로 홈·온보딩에 재유입됨 |
+| `BPR-APPLE-METADATA` | iOS | `store/aso/listings.json` `apple_app_store` 10개 로케일 전 필드에 `Android` 언급 0건(Guideline 2.3.10), `name`/`subtitle`/`promotional_text`/`keywords`에 가격·무료·할인 문구 0건(Guideline 2.3.7)을 유지한다. | App Store 심사 거절(2.3.10 · 2.3.7) 재발 |
+| `BPR-PLAY-METADATA` | Android | `store/aso/listings.json` `google_play` 10개 로케일 `short_description`에 특수문자(`&`, `·`, `・`, `/`, `()`, `-`, `$`, `%` 등)와 가격·무료·할인·체험 키워드 0건을 유지한다. | Google Play 스토어 프로모션 가이드라인 경고 및 추천 노출 제한 |
 
 ---
 
@@ -108,6 +110,11 @@
 
 1. **타 플랫폼 언급 금지 (Guideline 2.3.10)**: `store/aso/listings.json`의 `apple_app_store` 10개 로케일 전 필드(`name`, `subtitle`, `keywords`, `promotional_text`, `description`, `whats_new`)와 `APP_STORE_ASO.md`에 `Android` 등 타 OS 언급을 0건으로 유지한다.
 2. **가격·무료·할인 메타데이터/스크린샷 금지 (Guideline 2.3.7)**: Apple `name`, `subtitle`, `promotional_text`, `keywords` 및 업로드되는 모든 App Store 스크린샷에 가격(`$`·통화 기호), `%` 할인, `free`/`무료`/`trial`/`체험` 문구와 페이월 화면을 넣지 않는다(구독 요금·갱신 안내는 Guideline 3.1.2에 따라 `description` 하단에만 표기한다).
+
+### 2.9 Google Play 스토어 메타데이터·스크린샷 정책 고정 (`BPR-PLAY-METADATA`)
+
+1. **간단한 설명 특수문자·가격/프로모션 키워드 금지**: `store/aso/listings.json` `google_play` 10개 로케일 `short_description`과 `GOOGLE_PLAY_ASO.md`에는 특수문자(`&`, `·`, `・`, `/`, `()`, `-`, `$`, `%` 등)와 가격·무료·할인·체험 키워드를 0건으로 유지해 Google Play 프로모션 가이드라인 경고를 막는다.
+2. **현지화 스크린샷 동기화**: Google Play 기본 언어(`en-US`) 스크린샷을 갱신할 때 7개 비기본 로케일(`ko-KR`, `ja-JP`, `zh-CN`, `zh-TW`, `fr-FR`, `pt-BR`, `it-IT`)에 구버전 스크린샷이 남지 않도록 함께 정리해 10개 언어 전체가 최신 3.1.1 스크린샷(가격·무료·제거된 빠른 집중 UI 0건)을 노출하게 유지한다.
 
 ---
 
