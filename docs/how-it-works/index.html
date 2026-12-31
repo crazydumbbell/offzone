@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>How Offzone Works — Multi-Rule Limits, 24h Open Counts &amp; Places</title>
-<meta name="description" content="How Offzone 3.1.1 blocks apps using Apple Screen Time and Android AccessibilityService, concurrent rules, per-app 24h open-count limits, daily limits without VPN, and 150 m zones.">
+<meta name="description" content="How Offzone 3.1.2 blocks apps using Apple Screen Time and Android AccessibilityService, concurrent rules, per-app 24h open-count limits, daily limits without VPN, and 150 m zones.">
 <meta name="robots" content="index,follow">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="theme-color" content="#F7F0C7">
@@ -18,7 +18,7 @@
 <meta property="og:locale" content="en_US">
 <meta property="og:site_name" content="Offzone">
 <meta property="og:title" content="How Offzone Works — Multi-Rule Limits, 24h Open Counts &amp; Places">
-<meta property="og:description" content="Architecture walkthrough of Offzone 3.1.1: concurrent multi-rule engine, per-app 24h open-count limits, daily app budgets without VPN, 150 m places, and local 7-day insights.">
+<meta property="og:description" content="Architecture walkthrough of Offzone 3.1.2: concurrent multi-rule engine, per-app 24h open-count limits, daily app budgets without VPN, 150 m places, and local 7-day insights.">
 <meta property="og:url" content="https://offzone.app/how-it-works/">
 <meta property="og:image" content="https://offzone.app/assets/og-card.png">
 <meta property="og:image:width" content="1200">
@@ -28,7 +28,7 @@
 <meta property="article:modified_time" content="2026-12-21">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="How Offzone Works — Multi-Rule Limits, 24h Open Counts &amp; Places">
-<meta name="twitter:description" content="Technical and workflow breakdown of Offzone 3.1.1 on iOS 18+ and Android 8.0+.">
+<meta name="twitter:description" content="Technical and workflow breakdown of Offzone 3.1.2 on iOS 18+ and Android 8.0+.">
 <meta name="twitter:image" content="https://offzone.app/assets/og-card.png">
 <meta name="twitter:image:alt" content="Offzone app screens showing focus rules, pause screen, and Nook Cat mascot">
 <script type="application/ld+json">
@@ -64,7 +64,7 @@
       "@id": "https://offzone.app/#software",
       "name": "Offzone: App Blocker & Focus",
       "operatingSystem": "iOS 18.0 or later, Android 8.0 or later",
-      "softwareVersion": "3.1.1",
+      "softwareVersion": "3.1.2",
       "applicationCategory": "ProductivityApplication",
       "url": "https://offzone.app/"
     },
@@ -72,7 +72,7 @@
       "@type": "TechArticle",
       "@id": "https://offzone.app/how-it-works/#article",
       "headline": "How Offzone Works: Concurrent Rules, 24h Open Counts, Daily Limits & 150 m Places",
-      "description": "Technical guide explaining how Offzone 3.1.1 enforces concurrent rules, per-app 24h open-count limits, and daily app limits via Apple Screen Time on iOS 18+ and AccessibilityService plus UsageStatsManager on Android 8.0+ without a VPN.",
+      "description": "Technical guide explaining how Offzone 3.1.2 enforces concurrent rules, per-app 24h open-count limits, and daily app limits via Apple Screen Time on iOS 18+ and AccessibilityService plus UsageStatsManager on Android 8.0+ without a VPN.",
       "image": "https://offzone.app/assets/og-card.png",
       "inLanguage": "en",
       "datePublished": "2026-11-30",
@@ -124,14 +124,14 @@
       <li aria-current="page">How it works</li>
     </ol>
   </nav>
-  <p class="kicker">Product Architecture · Offzone 3.1.1</p>
+  <p class="kicker">Product Architecture · Offzone 3.1.2</p>
   <h1>How Offzone Works</h1>
-  <p class="meta">Updated <time datetime="2026-12-21">December 21, 2026</time> · Covers Offzone 3.1.1 on iOS 18+ and Android 8.0+</p>
+  <p class="meta">Updated <time datetime="2026-12-21">December 21, 2026</time> · Covers Offzone 3.1.2 on iOS 18+ and Android 8.0+</p>
   <p class="lead-answer">Offzone organizes blocking into three rule-centered tabs &mdash; Focus, Rules, and Insights &mdash; and enforces limits through native OS controls instead of a local VPN. Every install includes 14 days of full access with no card, followed by a permanent free tier (1 Flexible rule, 7-day summary, free Restore access) or Offzone Pro for Deep Lock, 45s delay, up to 10 concurrent rules, and optional 150 m places.</p>
 
   <section class="card-section" id="two-step-rules">
     <h2>How does a blocking rule work in Offzone?</h2>
-    <p class="guide-answer">In Offzone 3.1.1, newly saved rules activate automatically so your boundary is armed right away. Schedules and optional 150 m place rules wait for your Start focus tap inside the window, while daily time limits and per-app 24h open-count rules track usage locally right away.</p>
+    <p class="guide-answer">In Offzone 3.1.2, newly saved rules activate automatically so your boundary is armed right away. Schedules and optional 150 m place rules wait for your Start focus tap inside the window, while daily time limits and per-app 24h open-count rules track usage locally right away.</p>
     <ol>
       <li><strong>Step 1 — Select targets:</strong> On iOS 18+, choose individual apps, app categories, and web domains through Apple's Screen Time picker. On Android 8.0+, choose installed apps from a local list with app icons and package counts.</li>
       <li><strong>Step 2 — Set conditions or pick a smart template:</strong> Choose recurring weekdays and hours, a daily minute limit, a per-app 24h open-count limit (1–50 opens/24h), a Focus Lock mode (Deep Lock, 45s delay, or Flexible), and optionally attach a 150 m map zone.</li>
@@ -142,7 +142,7 @@
 
   <section class="card-section" id="concurrent-rules">
     <h2>How does the concurrent multi-rule engine resolve overlaps?</h2>
-    <p class="guide-answer">Offzone 3.1.1 allows up to 10 rules (schedules, daily limits, 24h open-count caps, and optional place rules) to stay active at the same time. When two or more active policies overlap, Offzone merges the blocked app sets into a single shield and enforces whichever lock mode is strictest.</p>
+    <p class="guide-answer">Offzone 3.1.2 allows up to 10 rules (schedules, daily limits, 24h open-count caps, and optional place rules) to stay active at the same time. When two or more active policies overlap, Offzone merges the blocked app sets into a single shield and enforces whichever lock mode is strictest.</p>
     <p>Strictest-lock precedence follows a predictable three-tier order: <code>Deep Lock</code> overrides <code>45s delay</code>, and <code>45s delay</code> overrides <code>Flexible</code>. For example, if your <code>Social 30m Limit</code> rule uses 45s delay and your <code>Sleep Shield</code> rule uses Deep Lock from 11:00 PM onward, hitting the 11:00 PM block enforces Deep Lock across the combined targets until Sleep Shield finishes.</p>
     <p>Read more in our technical walkthrough on <a href="../blog/strict-app-blocker-without-bypass/">how strict anti-bypass enforcement and rule precedence work</a>.</p>
   </section>
@@ -159,7 +159,7 @@
 
   <section class="card-section" id="open-count-and-templates">
     <h2>How do per-app 24h open-count limits and 1-tap smart templates work?</h2>
-    <p class="guide-answer">Offzone 3.1.1 pairs rolling 24-hour per-app open-count limits (<code>Open count</code>, 1–50 opens per app per 24h) with four 1-tap smart templates so you can cap compulsive app checks without separate timer screens.</p>
+    <p class="guide-answer">Offzone 3.1.2 pairs rolling 24-hour per-app open-count limits (<code>Open count</code>, 1–50 opens per app per 24h) with four 1-tap smart templates so you can cap compulsive app checks without separate timer screens.</p>
     <ul>
       <li><strong>iOS native token matching &amp; immediate re-lock:</strong> Selected <code>ApplicationToken</code> and <code>ActivityCategoryToken</code> sets track open passes locally in the App Group ledger. Active passes re-lock automatically via <code>DeviceActivityEvent</code> thresholds and <code>warningTime</code>, re-lock immediately when you return to Offzone, and refresh counts live on screen.</li>
       <li><strong>Android real-time counting &amp; ledger fallback:</strong> <code>AccessibilityService</code> tracks foreground launches and window changes while filtering keyboards (IME) and 3-second bounces. Returning to Offzone, the home launcher, or turning off the screen confirms exit immediately (0ms), and the blocker falls back to the persisted open-count ledger if cached state resets.</li>

@@ -31,7 +31,12 @@ final class RoomDNSShieldAction: ShieldActionDelegate {
         if status.isManaged {
             if action == .primaryButtonPressed && status.remaining > 0 {
                 let result = consume()
-                completionHandler(result.granted ? .defer : .close)
+                // Return .none after unshielding (including when an unexpired pass already exists) so iOS lifts the shield.
+                if !result.granted && result.passExpiresAt != nil {
+                    completionHandler(.none)
+                } else {
+                    completionHandler(result.granted ? .none : .close)
+                }
             } else {
                 completionHandler(.close)
             }

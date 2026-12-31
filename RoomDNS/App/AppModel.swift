@@ -19,11 +19,13 @@ func roomString(_ key: String, _ arguments: CVarArg...) -> String {
 enum RoomHaptics {
     private static let selectionGenerator = UISelectionFeedbackGenerator()
     private static let impactGenerator = UIImpactFeedbackGenerator(style: .medium)
+    private static let lightImpactGenerator = UIImpactFeedbackGenerator(style: .light)
     private static let notificationGenerator = UINotificationFeedbackGenerator()
 
     static func prepare() {
         selectionGenerator.prepare()
         impactGenerator.prepare()
+        lightImpactGenerator.prepare()
         notificationGenerator.prepare()
     }
 
@@ -31,6 +33,12 @@ enum RoomHaptics {
         selectionGenerator.prepare()
         selectionGenerator.selectionChanged()
         selectionGenerator.prepare()
+    }
+
+    static func lightImpact() {
+        lightImpactGenerator.prepare()
+        lightImpactGenerator.impactOccurred()
+        lightImpactGenerator.prepare()
     }
 
     static func focusStarted() {
@@ -303,6 +311,7 @@ final class AppModel: NSObject, ObservableObject {
     struct OpenLimitAppItem: Identifiable, Equatable {
         let id: String
         let token: ApplicationToken?
+        var categoryToken: ActivityCategoryToken? = nil
         let displayName: String?
         let usedCount: Int
         let limit: Int
@@ -325,6 +334,14 @@ final class AppModel: NSObject, ObservableObject {
                 categoryTokens: rule.selection.categoryTokens
             )
         )
+        if keys.isEmpty && !rule.selection.categoryTokens.isEmpty {
+            for cat in rule.selection.categoryTokens {
+                let catKey = OpenCountLedger.canonicalCategoryKey(for: cat)
+                if !catKey.isEmpty {
+                    keys.insert(OpenCountLedger.categoryPassKey(forCategoryKey: catKey))
+                }
+            }
+        }
         return keys
     }
 
@@ -340,22 +357,33 @@ final class AppModel: NSObject, ObservableObject {
                 tokenByKey[key] = token
             }
         }
+        var categoryByPassKey: [String: ActivityCategoryToken] = [:]
+        for cat in rule.selection.categoryTokens {
+            let catKey = OpenCountLedger.canonicalCategoryKey(for: cat)
+            if !catKey.isEmpty {
+                categoryByPassKey[OpenCountLedger.categoryPassKey(forCategoryKey: catKey)] = cat
+            }
+        }
 
         var items: [OpenLimitAppItem] = []
         for key in keys.sorted() {
             let token = tokenByKey[key] ?? OpenCountLedger.decodeApplicationToken(from: key)
+            let categoryToken = categoryByPassKey[key] ?? OpenCountLedger.categoryKey(fromCategoryPassKey: key).flatMap {
+                OpenCountLedger.decodeCategoryToken(from: $0)
+            }
             let previewName: String?
 #if DEBUG && targetEnvironment(simulator)
             previewName = debugPreviewOpenLimitNames[key]
 #else
             previewName = nil
 #endif
-            guard token != nil || previewName != nil else { continue }
-            let status = OpenCountLedger.status(forTokenKey: key, at: now)
+            guard token != nil || categoryToken != nil || previewName != nil else { continue }
+            let status = OpenCountLedger.status(forTokenKey: key, at: now, allowWrite: false)
             let limit = rule.openLimit(for: key)
             items.append(OpenLimitAppItem(
                 id: key,
                 token: token,
+                categoryToken: categoryToken,
                 displayName: previewName,
                 usedCount: status.usedCount,
                 limit: limit,
@@ -408,7 +436,7 @@ final class AppModel: NSObject, ObservableObject {
         var earliestLockedReset: Date?
 
         for key in keys {
-            let status = OpenCountLedger.status(forTokenKey: key, at: now)
+            let status = OpenCountLedger.status(forTokenKey: key, at: now, allowWrite: false)
             let limit = rule.openLimit(for: key)
             if status.usedCount >= limit {
                 let reset = status.nextResetAt ?? now.addingTimeInterval(OpenCountLedger.rollingWindowSeconds)
@@ -1073,6 +1101,13 @@ final class AppModel: NSObject, ObservableObject {
         }
         refresh()
         openCountRevision &+= 1
+    }
+
+    /// Re-syncs open-count ledger/passes, Screen Time shields, active rules, insights, and notification authorization
+    /// when the user pulls to refresh on Focus, Rules, or Insights.
+    func performPullToRefresh(at now: Date = .now) async {
+        reapplyOpenLimitPassesOnForeground(at: now)
+        await refreshNotificationSettings()
     }
 
     @discardableResult

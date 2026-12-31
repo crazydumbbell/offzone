@@ -45,6 +45,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material3.*
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -69,6 +72,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -203,6 +207,32 @@ class MainActivity : ComponentActivity() {
             val delayMs = StarterAccess.nextTransitionDelayMs(this@MainActivity) ?: return@LaunchedEffect
             delay(delayMs)
             starterClockVersion++
+        }
+        var isRefreshing by remember { mutableStateOf(false) }
+        val refreshScope = rememberCoroutineScope()
+        val triggerPullToRefresh: () -> Unit = {
+            if (!isRefreshing) {
+                isRefreshing = true
+                haptic.segmentTick()
+                refreshScope.launch {
+                    val startedAt = SystemClock.elapsedRealtime()
+                    runCatching {
+                        withTimeoutOrNull(4_000L) {
+                            FocusController.refreshAllNow(this@MainActivity)
+                            if (::account.isInitialized) {
+                                account.checkPendingAuthResult()
+                                account.refresh(silent = true)
+                            }
+                        }
+                    }
+                    openCountRefreshVersion++
+                    starterClockVersion++
+                    val elapsed = SystemClock.elapsedRealtime() - startedAt
+                    if (elapsed < 350L) delay(350L - elapsed)
+                    haptic.confirm()
+                    isRefreshing = false
+                }
+            }
         }
         val previewPaywall = remember(intentVersion) { ProPreview.variant(intent) }
         var onboardingCompleted by rememberSaveable { mutableStateOf(OnboardingProfile.completed(this)) }
@@ -611,21 +641,28 @@ class MainActivity : ComponentActivity() {
                         }
                         val isNewRule = editing == null
                         val wasEnabled = state.enabledRules.any { it.id == saved.id }
+                        var blockedByProOnSave = false
                         if (wasEnabled) {
                             if (hasActiveCooldownForRule(saved.id) && state.connected && !storageError) {
                                 requestRestoreSession(ruleId = saved.id, action = 3)
                             } else if (!FocusController.applyRuleChanges(saved.id)) {
                                 error = R.string.save_error
                             }
-                        } else if (isNewRule) {
-                            if (FocusController.onRuleSaved(saved, isNew = true)) {
+                        } else if (isNewRule || saved.kind == RuleKind.OPEN_LIMIT) {
+                            if (!ProAccessGate.canActivateRule(hasAppAccess, saved, state.enabledRules.size, alreadyEnabled = false)) {
+                                blockedByProOnSave = true
+                            } else if (FocusController.onRuleSaved(saved, isNew = isNewRule)) {
                                 FunnelAnalytics.log(this@MainActivity, "rule_activated")
                             }
                         }
                         editing = saved.id
                         editingTemplateId = null
                         currentTab = if (firstTime) HomeTab.FOCUS else editorReturnTab
-                        route = HardPaywallFlow.afterRuleSavedRoute(firstTime, state.connected)
+                        if (blockedByProOnSave) {
+                            openPaywall(returnTo = HardPaywallFlow.ROUTE_HOME)
+                        } else {
+                            route = HardPaywallFlow.afterRuleSavedRoute(firstTime, state.connected)
+                        }
                     },
                     defaultEnd = OnboardingProfile.endMinutes(this@MainActivity),
                     template = SmartRuleTemplate.byId(editingTemplateId),
@@ -764,6 +801,8 @@ class MainActivity : ComponentActivity() {
                                     notifications = notifications,
                                     homeClock = homeClock,
                                     openCountRefreshVersion = openCountRefreshVersion,
+                                    isRefreshing = isRefreshing,
+                                    onRefresh = triggerPullToRefresh,
                                     hasProAccess = hasProAccess,
                                     hasAppAccess = hasAppAccess,
                                     starterRemainingDays = starterRemainingDays,
@@ -819,6 +858,8 @@ class MainActivity : ComponentActivity() {
                                     slotsFullNotice = slotsFullNotice,
                                     homeClock = homeClock,
                                     openCountRefreshVersion = openCountRefreshVersion,
+                                    isRefreshing = isRefreshing,
+                                    onRefresh = triggerPullToRefresh,
                                     onNewRule = {
                                         editing = null
                                         editingTemplateId = null
@@ -879,6 +920,8 @@ class MainActivity : ComponentActivity() {
                                     rules = rules,
                                     state = state,
                                     hasAppAccess = hasAppAccess,
+                                    isRefreshing = isRefreshing,
+                                    onRefresh = triggerPullToRefresh,
                                     onRequestUsageAccess = { usageDisclosure = true },
                                     onOpenPaywall = { openPaywall(returnTo = HardPaywallFlow.ROUTE_HOME) },
                                     accessCheck = { account.hasAppAccessEffective },
@@ -1067,7 +1110,7 @@ private fun tabLabel(tab: HomeTab) = when (tab) {
     HomeTab.INSIGHTS -> R.string.tab_insights
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
 private fun FocusTab(
     state: FocusState,
@@ -1076,6 +1119,8 @@ private fun FocusTab(
     notifications: Boolean,
     homeClock: Long,
     openCountRefreshVersion: Int,
+    isRefreshing: Boolean,
+    onRefresh: () -> Unit,
     hasProAccess: Boolean,
     hasAppAccess: Boolean,
     starterRemainingDays: Int,
@@ -1141,6 +1186,22 @@ private fun FocusTab(
         }
     }
 
+    val pullState = rememberPullToRefreshState()
+    PullToRefreshBox(
+        isRefreshing = isRefreshing,
+        onRefresh = onRefresh,
+        state = pullState,
+        modifier = Modifier.fillMaxSize(),
+        indicator = {
+            PullToRefreshDefaults.Indicator(
+                state = pullState,
+                isRefreshing = isRefreshing,
+                containerColor = WarmIvory,
+                color = Pine,
+                modifier = Modifier.align(Alignment.TopCenter),
+            )
+        },
+    ) {
     LazyColumn(
         Modifier.fillMaxSize().imePadding(),
         contentPadding = PaddingValues(horizontal = 24.dp, vertical = 16.dp),
@@ -1612,7 +1673,7 @@ private fun FocusTab(
                     !rule.anywhere -> "${rule.placeLabel.ifBlank { stringResource(R.string.audit_saved_place) }} · ${timeLabel(context, rule.endMinutes)}"
                     else -> "${stringResource(R.string.home_ready)} · ${timeLabel(context, rule.endMinutes)}"
                 }
-                val perAppDetail = if (rule.kind == RuleKind.OPEN_LIMIT && (rule.perAppOpenLimits.isNotEmpty() || openSnaps.size > 1)) {
+                val perAppDetail = if (rule.kind == RuleKind.OPEN_LIMIT && (rule.perAppOpenLimits.isNotEmpty() || openSnaps.isNotEmpty())) {
                     rule.packages.sorted().joinToString(" · ") { pkg ->
                         val label = openLimitLabels[pkg] ?: pkg
                         val snap = openSnaps[pkg]
@@ -1692,9 +1753,10 @@ private fun FocusTab(
         }
 
     }
+    }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
 private fun RulesTab(
     state: FocusState,
@@ -1704,6 +1766,8 @@ private fun RulesTab(
     slotsFullNotice: Boolean,
     homeClock: Long,
     openCountRefreshVersion: Int,
+    isRefreshing: Boolean,
+    onRefresh: () -> Unit,
     onNewRule: () -> Unit,
     onApplyTemplate: (SmartRuleTemplate) -> Unit,
     onEditRule: (FocusRule) -> Unit,
@@ -1731,6 +1795,22 @@ private fun RulesTab(
         }
     }
 
+    val pullState = rememberPullToRefreshState()
+    PullToRefreshBox(
+        isRefreshing = isRefreshing,
+        onRefresh = onRefresh,
+        state = pullState,
+        modifier = Modifier.fillMaxSize(),
+        indicator = {
+            PullToRefreshDefaults.Indicator(
+                state = pullState,
+                isRefreshing = isRefreshing,
+                containerColor = WarmIvory,
+                color = Pine,
+                modifier = Modifier.align(Alignment.TopCenter),
+            )
+        },
+    ) {
     LazyColumn(
         Modifier.fillMaxSize().imePadding(),
         contentPadding = PaddingValues(horizontal = 24.dp, vertical = 16.dp),
@@ -1888,7 +1968,7 @@ private fun RulesTab(
             } else {
                 null
             }
-            val openPerAppText = if (rule.kind == RuleKind.OPEN_LIMIT && (rule.perAppOpenLimits.isNotEmpty() || openSnaps.size > 1)) {
+            val openPerAppText = if (rule.kind == RuleKind.OPEN_LIMIT && (rule.perAppOpenLimits.isNotEmpty() || openSnaps.isNotEmpty())) {
                 rule.packages.sorted().joinToString(" · ") { pkg ->
                     val label = openLimitLabels[pkg] ?: pkg
                     val snap = openSnaps[pkg]
@@ -2002,6 +2082,7 @@ private fun RulesTab(
             }
         }
     }
+    }
 
     deleting?.let { rule ->
         AlertDialog(
@@ -2026,12 +2107,15 @@ private fun RulesTab(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun InsightsTab(
     insights: FocusInsightsSnapshot,
     rules: List<FocusRule>,
     state: FocusState,
     hasAppAccess: Boolean,
+    isRefreshing: Boolean,
+    onRefresh: () -> Unit,
     onRequestUsageAccess: () -> Unit,
     onOpenPaywall: () -> Unit,
     accessCheck: () -> Boolean,
@@ -2058,7 +2142,23 @@ private fun InsightsTab(
     }
     val selectedPoint = insights.last7Days.firstOrNull { it.dayKey == selectedDayKey } ?: insights.last7Days.lastOrNull()
 
+    val pullState = rememberPullToRefreshState()
     Box(Modifier.fillMaxSize()) {
+        PullToRefreshBox(
+            isRefreshing = isRefreshing,
+            onRefresh = onRefresh,
+            state = pullState,
+            modifier = Modifier.fillMaxSize(),
+            indicator = {
+                PullToRefreshDefaults.Indicator(
+                    state = pullState,
+                    isRefreshing = isRefreshing,
+                    containerColor = WarmIvory,
+                    color = Pine,
+                    modifier = Modifier.align(Alignment.TopCenter),
+                )
+            },
+        ) {
         LazyColumn(
             Modifier.fillMaxSize().imePadding(),
             contentPadding = PaddingValues(horizontal = 24.dp, vertical = 16.dp),
@@ -2255,6 +2355,7 @@ private fun InsightsTab(
                 onImport = { journalUi.navigate { importLauncher.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) } },
                 onUpgrade = if (!hasAppAccess) onOpenPaywall else null,
             )
+        }
         }
         SnackbarHost(journalUi.snackbar, Modifier.align(Alignment.BottomCenter).padding(16.dp))
     }

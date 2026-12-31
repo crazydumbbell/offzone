@@ -428,7 +428,7 @@ struct RuleEditorView: View {
 
     private var openLimitSection: some View {
         let countPresets = [1, 3, 5, 10]
-        let passPresets = [3, 5, 10, 15]
+        let passPresets = [1, 3, 5, 10, 15]
         let appEntries: [(key: String, token: ApplicationToken)] = model.selection.applicationTokens
             .compactMap { token in
                 let key = OpenCountLedger.canonicalTokenKey(for: token)

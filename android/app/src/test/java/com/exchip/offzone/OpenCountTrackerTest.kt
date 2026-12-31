@@ -3,6 +3,7 @@ package com.exchip.offzone
 import org.junit.Assert.*
 import org.junit.Test
 import java.time.DayOfWeek
+import java.time.ZoneOffset
 
 class OpenCountTrackerTest {
     private val ig = "com.instagram.android"
@@ -341,5 +342,140 @@ class OpenCountTrackerTest {
         assertNotNull(match)
         assertEquals(FocusLockMode.DEEP_LOCK, match?.lockMode)
         assertEquals(BlockReason.FOCUS_SESSION, match?.reason)
+    }
+
+    @Test fun usageStatsReconciliationBackfillsMissedOpensRespectsArmedAnchorAndDedupes() {
+        val store = OpenCountEngine.InMemoryBackingStore()
+        val engine = OpenCountEngine(store, ownPackageName = ownPkg)
+        val rule = openRule(id = "ig-10", packages = setOf(ig), defaultLimit = 10, perApp = mapOf(ig to 10))
+        val rules = listOf(rule)
+        val armedAt = baseWall
+        val zone = ZoneOffset.UTC
+        val day = java.time.Instant.ofEpochMilli(armedAt).atZone(zone).dayOfWeek
+
+        engine.markRuleArmed(rule.id, armedAt)
+
+        // 1 open already captured live by AccessibilityService at armedAt + 10s.
+        val live1 = engine.evaluateForeground(ig, rules, armedAt + 10_000L, day, homeLauncherPackages = launchers)
+        assertEquals(OpenEntryDecisionKind.ALLOWED, live1.kind)
+        assertEquals(1, live1.used)
+        engine.onOwnAppForegrounded(armedAt + 12_000L)
+
+        // UsageStats stream includes:
+        // - 2 opens BEFORE armedAt (must be ignored)
+        // - 1 open matching live1 within ±4s (must NOT double-count)
+        // - 1 sub-3s bounce to Chrome and back (must NOT count)
+        // - 9 missed real opens separated by Home / Offzone / Screen off -> brings total to 10/10
+        val events = mutableListOf(
+            UsageEventSample(ig, UsageEventType.FOREGROUND, armedAt - 120_000L),
+            UsageEventSample(launcher, UsageEventType.FOREGROUND, armedAt - 110_000L),
+            UsageEventSample(ig, UsageEventType.FOREGROUND, armedAt - 60_000L),
+            UsageEventSample(launcher, UsageEventType.FOREGROUND, armedAt - 50_000L),
+            // Duplicate of live1 (+1.5s skew)
+            UsageEventSample(ig, UsageEventType.FOREGROUND, armedAt + 11_500L),
+            // Quick 2-second bounce away to Chrome and back -> stays same visit
+            UsageEventSample(chrome, UsageEventType.FOREGROUND, armedAt + 14_000L),
+            UsageEventSample(ig, UsageEventType.FOREGROUND, armedAt + 16_000L),
+            UsageEventSample(ownPkg, UsageEventType.FOREGROUND, armedAt + 20_000L),
+        )
+        for (i in 0 until 9) {
+            val openTs = armedAt + 60_000L + i * 30_000L
+            events.add(UsageEventSample(ig, UsageEventType.FOREGROUND, openTs))
+            when (i % 3) {
+                0 -> events.add(UsageEventSample(launcher, UsageEventType.FOREGROUND, openTs + 8_000L))
+                1 -> events.add(UsageEventSample(ownPkg, UsageEventType.FOREGROUND, openTs + 8_000L))
+                else -> events.add(UsageEventSample("android", UsageEventType.SCREEN_OFF, openTs + 8_000L))
+            }
+        }
+
+        val now = armedAt + 600_000L
+        val updated = engine.reconcileUsageEvents(
+            events = events,
+            activeOpenLimitRules = rules,
+            nowWallMs = now,
+            zone = zone,
+            homeLauncherPackages = launchers,
+        )
+        assertTrue("Reconciliation should backfill the 9 missed opens", updated)
+        val snap = engine.snapshot(ig, 10, now)
+        assertEquals(10, snap.used)
+        assertTrue("Instagram should now be locked at 10/10", snap.locked)
+
+        // Running reconciliation again with the exact same events is strictly idempotent.
+        val secondRun = engine.reconcileUsageEvents(
+            events = events,
+            activeOpenLimitRules = rules,
+            nowWallMs = now + 5_000L,
+            zone = zone,
+            homeLauncherPackages = launchers,
+        )
+        assertFalse("Idempotent second reconciliation must not double-count", secondRun)
+        assertEquals(10, engine.snapshot(ig, 10, now + 5_000L).used)
+
+        // Next open attempt is immediately BLOCKED at 10/10.
+        val blocked = engine.evaluateForeground(ig, rules, now + 10_000L, day, homeLauncherPackages = launchers)
+        assertEquals(OpenEntryDecisionKind.BLOCKED, blocked.kind)
+        assertEquals(10, blocked.used)
+        assertEquals(10, blocked.limit)
+    }
+
+    @Test fun foregroundCandidateFallbackDetectsLauncherDuringGestureNav() {
+        val imeSet = setOf(ime)
+        // Gesture-nav transition: systemui active, launcher window neither active nor focused -> fallback selects launcher.
+        val gestureCandidates = listOf(
+            AppWindowCandidate("com.android.systemui", isActive = true, isFocused = true, layer = 100),
+            AppWindowCandidate(ime, isActive = false, isFocused = true, layer = 90),
+            AppWindowCandidate(launcher, isActive = false, isFocused = false, layer = 20),
+            AppWindowCandidate(ig, isActive = false, isFocused = false, layer = 10),
+        )
+        assertEquals(launcher, ForegroundUnlockPolicy.selectForegroundCandidate(gestureCandidates, imeSet))
+
+        // Normal case: active/focused app beats higher-layer inactive window.
+        val normalCandidates = listOf(
+            AppWindowCandidate(launcher, isActive = false, isFocused = false, layer = 20),
+            AppWindowCandidate(ig, isActive = true, isFocused = true, layer = 10),
+        )
+        assertEquals(ig, ForegroundUnlockPolicy.selectForegroundCandidate(normalCandidates, imeSet))
+    }
+
+    @Test fun reconcileUsageEventsIgnoresLongTransientOverlaysAndRespectsRearmedAnchor() {
+        val store = OpenCountEngine.InMemoryBackingStore()
+        val engine = OpenCountEngine(store, ownPackageName = ownPkg)
+        val rule = openRule(id = "ig-overlay", packages = setOf(ig), defaultLimit = 5, perApp = mapOf(ig to 5))
+        val rules = listOf(rule)
+        val zone = ZoneOffset.UTC
+        val t0 = baseWall
+
+        engine.markRuleArmed(rule.id, t0, overwrite = true)
+
+        // Open IG at t0 + 10s, then open a system share sheet / permission dialog for 10s (ACTIVITY_PAUSED -> overlay -> ACTIVITY_RESUMED).
+        // Must remain 1 open, NEVER phantom double-counted as 2.
+        val overlayEvents = listOf(
+            UsageEventSample(ig, UsageEventType.FOREGROUND, t0 + 10_000L),
+            UsageEventSample(ig, UsageEventType.BACKGROUND, t0 + 12_000L),
+            UsageEventSample("com.android.intentresolver", UsageEventType.FOREGROUND, t0 + 12_100L),
+            UsageEventSample("com.android.intentresolver", UsageEventType.BACKGROUND, t0 + 22_000L),
+            UsageEventSample(ig, UsageEventType.FOREGROUND, t0 + 22_100L),
+            UsageEventSample(ig, UsageEventType.BACKGROUND, t0 + 25_000L),
+            UsageEventSample("com.google.android.permissioncontroller", UsageEventType.FOREGROUND, t0 + 25_100L),
+            UsageEventSample(ig, UsageEventType.FOREGROUND, t0 + 35_000L),
+        )
+        assertTrue(engine.reconcileUsageEvents(overlayEvents, rules, t0 + 40_000L, zone, homeLauncherPackages = launchers))
+        assertEquals(1, engine.snapshot(ig, 5, t0 + 40_000L).used)
+
+        // Pause rule (clear armed anchor), user opens IG twice while paused, then re-arm with overwrite = true at t0 + 120s.
+        engine.clearRuleArmed(rule.id)
+        engine.markRuleArmed(rule.id, t0 + 120_000L, overwrite = true)
+        val whilePausedAndAfterEvents = listOf(
+            UsageEventSample(launcher, UsageEventType.FOREGROUND, t0 + 50_000L),
+            UsageEventSample(ig, UsageEventType.FOREGROUND, t0 + 60_000L),
+            UsageEventSample(launcher, UsageEventType.FOREGROUND, t0 + 70_000L),
+            UsageEventSample(ig, UsageEventType.FOREGROUND, t0 + 80_000L),
+            UsageEventSample(launcher, UsageEventType.FOREGROUND, t0 + 90_000L),
+            // One real open AFTER re-arm at t0 + 130s
+            UsageEventSample(ig, UsageEventType.FOREGROUND, t0 + 130_000L),
+        )
+        assertTrue(engine.reconcileUsageEvents(whilePausedAndAfterEvents, rules, t0 + 140_000L, zone, homeLauncherPackages = launchers))
+        assertEquals("Opens while paused must not be backfilled after re-arming", 2, engine.snapshot(ig, 5, t0 + 140_000L).used)
     }
 }

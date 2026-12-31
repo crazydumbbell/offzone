@@ -1,6 +1,6 @@
 # Offzone 영구 버그 방지 규칙 (`BUG_PREVENTION_RULES.md`)
 
-기준 버전: Offzone `3.1.1` (build 18) · 최종 갱신: 2026-12-21  
+기준 버전: Offzone `3.1.2` (build 19) · 최종 갱신: 2026-12-31  
 출처: BG-1(인증·체험·결제), BG-2(런타임·OS 경계), BG-3(경쟁사·가치 제안), BG-4(UI·모션·120fps·슬롭), BG-5(페르소나 시뮬레이션), BG-6(1차 베이스라인 감사), P4 외부 독립 최종 재감사(Opus 5.5, `N1`–`N19`)에서 확인한 결함과 재발 방지 계약.  
 자동 검증 도구: `python3 tools/check_bug_prevention.py` (CI 차단 모드 `--strict`, 웹 전용 `--docs-only`, JSON 출력 `--json-out <path>`).
 
@@ -8,7 +8,7 @@
 
 ## 1. 자동화 불변식 매트릭스 (`tools/check_bug_prevention.py`)
 
-아래 29개 규칙은 `tools/check_bug_prevention.py`가 정적 코드·리소스·엔타이틀먼트·웹 문서를 직접 검사한다. 통합 병합 후 `--strict` 기준 29/29 통과를 필수 게이트로 삼는다. 페르소나 점수는 상수 대신 연결된 불변식 통과 비율(85%)과 자동 테스트 존재 비율(15%)로만 산출하며, 실기기 UX·시각 QA·WTP 점수는 외부 감사·XCUITest·Android 계측 테스트로 따로 측정한다.
+아래 31개 규칙은 `tools/check_bug_prevention.py`가 정적 코드·리소스·엔타이틀먼트·웹 문서를 직접 검사한다. 통합 병합 후 `--strict` 기준 31/31 통과를 필수 게이트로 삼는다. 페르소나 점수는 상수 대신 연결된 불변식 통과 비율(85%)과 자동 테스트 존재 비율(15%)로만 산출하며, 실기기 UX·시각 QA·WTP 점수는 외부 감사·XCUITest·Android 계측 테스트로 따로 측정한다.
 
 | 규칙 ID | 대상 | 불변 규칙 | 위반 시 영향 |
 |---|---|---|---|
@@ -41,6 +41,8 @@
 | `BPR-NO-QUICK-FOCUS-SETUP` | iOS · Android | 제거된 빠른 집중·뽀모도로 셋팅 UI의 잔재(`ContentView.swift`의 `compactFocusControls`, `QuickFocusView`, `quickFocusPresented`, `startQuick25FromOnboarding`, `onboarding_start_25_now`와 `MainActivity.kt`의 `enum class LauncherMode`, `var quickSelected`, `LockModeCompactPill`, `onStart25MinNow`)가 0건이어야 한다. | 제거된 빠른 집중 셋팅 UI가 머지 충돌 등으로 홈·온보딩에 재유입됨 |
 | `BPR-APPLE-METADATA` | iOS | `store/aso/listings.json` `apple_app_store` 10개 로케일 전 필드에 `Android` 언급 0건(Guideline 2.3.10), `name`/`subtitle`/`promotional_text`/`keywords`에 가격·무료·할인 문구 0건(Guideline 2.3.7)을 유지한다. | App Store 심사 거절(2.3.10 · 2.3.7) 재발 |
 | `BPR-PLAY-METADATA` | Android | `store/aso/listings.json` `google_play` 10개 로케일 `short_description`에 특수문자(`&`, `·`, `・`, `/`, `()`, `-`, `$`, `%` 등)와 가격·무료·할인·체험 키워드 0건을 유지한다. | Google Play 스토어 프로모션 가이드라인 경고 및 추천 노출 제한 |
+| `BPR-OPEN-COUNT-ROBUST` | iOS · Android | iOS `OpenCountShared.swift`는 읽기 경로에서 `flock`/`O_RDWR` 없이 락프리 조회(`readSnapshotLockFree`/`readLedgerLockFree`)와 App Group `UserDefaults`(`PropertyListEncoder`) 이중 저장을 유지하고, `ShieldConfigurationExtension`은 `allowWrite: false`, `ShieldActionExtension`은 열기 승인 시 `.none` 반환, `DeviceActivityMonitorExtension`은 90초 이상 coalescing 유예와 재예약 전 `stopMonitoring`, 카테고리 폴백 패스를 구현한다. Android `OpenCountTracker.kt`는 규칙 활성화 시점(`armedAtByRuleId`) 기반 `UsageStatsManager` 실행 횟수 백필(`reconcileUsageEvents`/`reconcileWithUsageStats`)을, `FocusAccessibilityService.kt`는 제스처 내비게이션 창 폴백(`selectForegroundCandidate`)과 `OPEN_LIMIT` 활성 시 ticker 포그라운드 폴링을 구현한다. | 실기기에서 읽기 전용 샌드박스 `EPERM`·`.defer` 루프·제스처 홈 복귀 누락으로 실행 횟수가 차감되지 않고 무제한 열리는 치명 장애 |
+| `BPR-PULL-TO-REFRESH` | iOS · Android | iOS `ContentView.swift`(3개 탭 `.refreshable` + `Focus`/`Insights` `.scrollBounceBehavior(.always)`)와 Android `MainActivity.kt`(3개 탭 Material 3 `PullToRefreshBox` + `FocusController.refreshAllNow`)가 Focus·Rules·Insights 전 탭에서 당겨서 새로고침으로 실행 횟수·일일 제한·활성 규칙·계정 권한을 즉시 재동기화한다. | 앱 전환 후 사용자가 수동으로 실행 횟수와 제한 상태를 즉시 갱신할 수 없음 |
 
 ---
 
@@ -115,6 +117,17 @@
 
 1. **간단한 설명 특수문자·가격/프로모션 키워드 금지**: `store/aso/listings.json` `google_play` 10개 로케일 `short_description`과 `GOOGLE_PLAY_ASO.md`에는 특수문자(`&`, `·`, `・`, `/`, `()`, `-`, `$`, `%` 등)와 가격·무료·할인·체험 키워드를 0건으로 유지해 Google Play 프로모션 가이드라인 경고를 막는다.
 2. **현지화 스크린샷 동기화**: Google Play 기본 언어(`en-US`) 스크린샷을 갱신할 때 7개 비기본 로케일(`ko-KR`, `ja-JP`, `zh-CN`, `zh-TW`, `fr-FR`, `pt-BR`, `it-IT`)에 구버전 스크린샷이 남지 않도록 함께 정리해 10개 언어 전체가 최신 3.1.1 스크린샷(가격·무료·제거된 빠른 집중 UI 0건)을 노출하게 유지한다.
+
+### 2.10 실기기 실행 횟수 차감·재잠금 무결성 (`BPR-OPEN-COUNT-ROBUST`)
+
+1. **iOS 읽기 전용 확장 락프리 + `UserDefaults` 이중 저장**: `ShieldConfigurationExtension`은 쓰기가 막힌 샌드박스에서 동작하므로 `OpenCountLedger.status(..., allowWrite: false)`가 `open(..., O_CREAT | O_RDWR)`나 `flock`을 호출하지 않고 `UserDefaults(suiteName:)`(`PropertyListEncoder`)와 컨테이너 파일을 락프리로 읽어 최신 `revision`을 선택한다. 쓰기 경로(`consumeOpenPass`, `syncSnapshot`, `reapply*`)도 `flock`이 실패하면 `UserDefaults`로 폴백해 실행 차감이 유실되지 않게 막는다.
+2. **iOS `.none` 응답·95초 유예·카테고리 폴백**: `ShieldActionExtension`은 패스 승인·언실드 뒤 `.defer` 대신 `.none`을 반환해 실드를 해제하고, `DeviceActivityMonitorExtension`은 95초 coalescing 유예를 적용하며, 개별 앱 토큰 관측이 없는 카테고리 규칙도 `categoryPassKey`로 횟수를 차감·재잠금한다.
+3. **Android `UsageStatsManager` 백필·제스처 내비게이션 폴백**: `OpenCountTracker`가 규칙 활성화 시각(`armedAtByRuleId`) 이후의 `UsageEvents.Event.ACTIVITY_RESUMED`만 3초 바운스 디바운스·±4초 중복 제거로 백필하고, `FocusAccessibilityService`는 제스처 홈 전환 시 `isActive`/`isFocused`가 빈 `TYPE_APPLICATION` 창에서도 최상위 레이어 폴백(`selectForegroundCandidate`)과 1.5초 ticker 폴링으로 이탈·재진입을 놓치지 않는다.
+
+### 2.11 3개 메인 탭 당겨서 새로고침 (`BPR-PULL-TO-REFRESH`)
+
+1. **iOS 전 탭 `.refreshable` + 강제 바운스**: `ContentView.swift`의 Focus·Rules·Insights 3개 탭에 `.refreshable { await performPullToRefresh() }`를 연결하고, 짧은 화면에서도 아래로 당길 수 있도록 Focus·Insights `ScrollView`에 `.scrollBounceBehavior(.always)`를 적용한다.
+2. **Android 전 탭 Material 3 `PullToRefreshBox`**: `MainActivity.kt`의 Focus·Rules·Insights 3개 탭 `LazyColumn`을 `PullToRefreshBox`로 감싸 `FocusController.refreshAllNow(context)`(`UsageStatsManager` 실행 횟수 백필 + 일일 사용량 강제 재측정 + 규칙 재조정 + 인사이트/계정 갱신)를 햅틱과 함께 실행한다.
 
 ---
 

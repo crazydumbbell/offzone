@@ -2219,14 +2219,21 @@ enum SharedState {
                     strictlyBlockedCategoryKeys: snapshot.strictlyBlockedCategoryKeys,
                     at: now
                 )
+                let exceptCategories = OpenCountLedger.activePassCategories(
+                    coveredBy: ruleSnapshot,
+                    strictlyBlockedCategories: snapshot.strictlyBlockedCategories,
+                    strictlyBlockedCategoryKeys: snapshot.strictlyBlockedCategoryKeys,
+                    at: now
+                )
                 let shieldedApps = value.applicationTokens.subtracting(exceptTokens)
                 store.shield.applications = shieldedApps.isEmpty ? nil : shieldedApps
-                if value.categoryTokens.isEmpty {
+                let shieldedCategories = value.categoryTokens.subtracting(exceptCategories)
+                if shieldedCategories.isEmpty {
                     store.shield.applicationCategories = nil
                 } else if exceptTokens.isEmpty {
-                    store.shield.applicationCategories = .specific(value.categoryTokens)
+                    store.shield.applicationCategories = .specific(shieldedCategories)
                 } else {
-                    store.shield.applicationCategories = .specific(value.categoryTokens, except: exceptTokens)
+                    store.shield.applicationCategories = .specific(shieldedCategories, except: exceptTokens)
                 }
                 store.shield.webDomains = value.webDomainTokens.isEmpty ? nil : value.webDomainTokens
                 store.shield.webDomainCategories = value.categoryTokens.isEmpty ? nil : .specific(value.categoryTokens)

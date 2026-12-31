@@ -13,6 +13,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import java.time.ZonedDateTime
 import java.util.concurrent.atomic.AtomicBoolean
@@ -93,10 +94,12 @@ object FocusController {
     private var activeOpenLimitBlocks: MutableMap<String, ActiveOpenLimitBlock> = mutableMapOf()
     private var lastUsagePollElapsed = Long.MIN_VALUE
     private var lastUsageDayKey: String? = null
+    private var lastOpenCountReconcileElapsed = Long.MIN_VALUE
     private val locationFailureTracker = LocationFailureTracker(LocationFailureTracker.DEFAULT_THRESHOLD)
     private val ioScope by lazy { CoroutineScope(SupervisorJob() + Dispatchers.IO) }
     private val mainHandler by lazy { Handler(Looper.getMainLooper()) }
     private val usageRefreshInFlight = AtomicBoolean(false)
+    private val openCountReconcileInFlight = AtomicBoolean(false)
 
     private val mutableNotifications = MutableStateFlow(false)
     val notificationsEnabled = mutableNotifications.asStateFlow()
@@ -117,6 +120,10 @@ object FocusController {
         pausedByPlanLimitIds = loadPausedByPlanIds(appContext).toMutableSet()
         runCatching { ruleStore.appliedList() }.onSuccess { enabled ->
             val nowWall = ZonedDateTime.now()
+            val nowWallMs = nowWall.toInstant().toEpochMilli()
+            enabled.filter { it.kind == RuleKind.OPEN_LIMIT }.forEach { rule ->
+                OpenCountTracker.markRuleArmed(appContext, rule.id, nowWallMs, overwrite = false)
+            }
             val snapshots = computeOpenCountSnapshots(appContext, enabled, nowWall)
             mutableState.value = projectSessionState(
                 state.value.copy(
@@ -644,6 +651,65 @@ object FocusController {
         if (state.value.enabledRules.any { it.kind == RuleKind.DAILY_LIMIT }) {
             refreshDailyUsage(ctx, SystemClock.elapsedRealtime(), ZonedDateTime.now(), force = true)
         }
+        if (state.value.enabledRules.any { it.kind == RuleKind.OPEN_LIMIT }) {
+            reconcileOpenCountsAsync(ctx, SystemClock.elapsedRealtime(), ZonedDateTime.now(), force = true)
+        }
+    }
+
+    /**
+     * Performs a full pull-to-refresh sync across open-count UsageStats backfill, daily usage budgets,
+     * active rule reconciliation, usage access, and insights stats.
+     */
+    suspend fun refreshAllNow(context: Context) {
+        val appContext = context.applicationContext
+        initialize(appContext)
+        val nowElapsed = SystemClock.elapsedRealtime()
+        val wallNow = ZonedDateTime.now()
+        val nowWallMs = wallNow.toInstant().toEpochMilli()
+        OpenCountTracker.onOwnAppForegrounded(appContext, nowWallMs)
+        activeOpenLimitBlocks.clear()
+        val enabledSnapshot = state.value.enabledRules
+        val limitRules = enabledSnapshot.filter { it.kind == RuleKind.DAILY_LIMIT }.map { it.id to it.packages }
+        val openRules = enabledSnapshot.filter { it.kind == RuleKind.OPEN_LIMIT }
+
+        val (usageAccess, computedDaily) = withContext(Dispatchers.IO) {
+            val access = UsageLimitTracker.hasUsageAccess(appContext)
+            if (openRules.isNotEmpty() && access) {
+                runCatching {
+                    OpenCountTracker.reconcileWithUsageStats(appContext, openRules, nowWallMs, wallNow.zone)
+                }
+            }
+            val daily = if (limitRules.isNotEmpty()) {
+                runCatching {
+                    limitRules.associate { (id, pkgs) ->
+                        id to UsageLimitTracker.measureTodaySeconds(appContext, pkgs, nowElapsed, wallNow)
+                    }
+                }.getOrNull()
+            } else {
+                emptyMap()
+            }
+            access to daily
+        }
+
+        val current = state.value
+        val freshWall = ZonedDateTime.now()
+        val freshElapsed = SystemClock.elapsedRealtime()
+        val openSnapshots = computeOpenCountSnapshots(appContext, current.enabledRules, freshWall)
+        mutableState.value = projectSessionState(
+            current.copy(
+                hasUsageAccess = usageAccess,
+                dailyUsageSeconds = computedDaily ?: current.dailyUsageSeconds,
+                openCountSnapshots = openSnapshots,
+                openCountVersion = current.openCountVersion + 1L,
+            ),
+            freshElapsed,
+        )
+        lastUsagePollElapsed = freshElapsed
+        lastOpenCountReconcileElapsed = freshElapsed
+        refreshStats(appContext)
+        reconcileRulesAndIntervals(freshElapsed, freshWall)
+        onOwnAppForeground?.invoke()
+        onChange?.invoke()
     }
 
     fun connect() {
@@ -730,6 +796,9 @@ object FocusController {
             ),
             nowElapsed,
         )
+        if (current.enabledRules.any { it.kind == RuleKind.OPEN_LIMIT }) {
+            reconcileOpenCountsAsync(ctx, nowElapsed, wallNow, force = true)
+        }
         onOwnAppForeground?.invoke()
     }
 
@@ -758,7 +827,7 @@ object FocusController {
         if (wasEnabled) {
             return applyRuleChanges(saved.id)
         }
-        if (!isNew) return false
+        if (!isNew && saved.kind != RuleKind.OPEN_LIMIT) return false
         if (!current.connected) {
             if (::ruleStore.isInitialized && !ruleStore.error.value) {
                 ruleStore.markPendingAutoEnable(saved.id)
@@ -795,6 +864,9 @@ object FocusController {
         suppressedOpenLimitUntil.keys.removeAll { it.first == id }
         val wallNow = ZonedDateTime.now()
         val nowElapsed = SystemClock.elapsedRealtime()
+        if (rule.kind == RuleKind.OPEN_LIMIT) {
+            context?.let { OpenCountTracker.markRuleArmed(it, id, wallNow.toInstant().toEpochMilli(), overwrite = true) }
+        }
         val openSnapshots = context?.let { computeOpenCountSnapshots(it, updated, wallNow) } ?: emptyMap()
         mutableState.value = state.value.copy(
             enabledRules = updated,
@@ -826,6 +898,7 @@ object FocusController {
         suppressedDailyLimitDay.remove(id)
         suppressedOpenLimitUntil.keys.removeAll { it.first == id }
         activeOpenLimitBlocks.entries.removeAll { it.value.match.ruleId == id }
+        context?.let { OpenCountTracker.clearRuleArmed(it, id) }
 
         val wasPlaceTarget = activePlaceRuleId == id
         var nextState = current.copy(
@@ -880,6 +953,9 @@ object FocusController {
         val wasPlaceTarget = activePlaceRuleId == id
         val wallNow = ZonedDateTime.now()
         val nowElapsed = SystemClock.elapsedRealtime()
+        if (rule.kind == RuleKind.OPEN_LIMIT) {
+            context?.let { OpenCountTracker.markRuleArmed(it, id, wallNow.toInstant().toEpochMilli(), overwrite = false) }
+        }
         val openSnapshots = context?.let { computeOpenCountSnapshots(it, updated, wallNow) } ?: emptyMap()
         var nextState = current.copy(
             enabledRules = updated,
@@ -940,6 +1016,9 @@ object FocusController {
                 nextRuleSessions.remove(rule.id)
                 activeRuleWallEnds.remove(rule.id)
                 activeRuleDayKeys.remove(rule.id)
+                if (rule.kind == RuleKind.OPEN_LIMIT) {
+                    OpenCountTracker.clearRuleArmed(ctx, rule.id)
+                }
                 if (activePlaceRuleId == rule.id) placeStopped = true
             }
             if (placeStopped) {
@@ -981,6 +1060,9 @@ object FocusController {
                 if (nextEnabled.size >= RulePolicy.MAX_ENABLED_RULES) break
                 nextEnabled.add(saved)
                 existingIds.add(id)
+                if (saved.kind == RuleKind.OPEN_LIMIT) {
+                    OpenCountTracker.markRuleArmed(ctx, saved.id, nowWallMs, overwrite = true)
+                }
                 restoredAny = true
             }
             pausedByPlanLimitIds.clear()
@@ -1033,6 +1115,13 @@ object FocusController {
         suppressedDailyLimitDay.clear()
         suppressedOpenLimitUntil.clear()
         activeOpenLimitBlocks.clear()
+        val wallNow = ZonedDateTime.now()
+        context?.let { ctx ->
+            OpenCountTracker.clearAllRuleArmed(ctx)
+            if (rule.kind == RuleKind.OPEN_LIMIT) {
+                OpenCountTracker.markRuleArmed(ctx, id, wallNow.toInstant().toEpochMilli(), overwrite = true)
+            }
+        }
         mutableState.value = state.value.copy(
             enabledRules = updated,
             appliedRule = rule,
@@ -1040,7 +1129,7 @@ object FocusController {
             pausedByPlanLimitIds = pausedByPlanLimitIds.toSet(),
             message = R.string.engine_rule_ready,
         )
-        reconcileRulesAndIntervals(SystemClock.elapsedRealtime(), ZonedDateTime.now())
+        reconcileRulesAndIntervals(SystemClock.elapsedRealtime(), wallNow)
         onChange?.invoke()
         return true
     }
@@ -1054,6 +1143,7 @@ object FocusController {
         suppressedDailyLimitDay.clear()
         suppressedOpenLimitUntil.clear()
         activeOpenLimitBlocks.clear()
+        context?.let { OpenCountTracker.clearAllRuleArmed(it) }
         mutableState.value = state.value.copy(
             enabledRules = emptyList(),
             ruleEnabled = false,
@@ -1952,6 +2042,47 @@ object FocusController {
         }
 
         reconcileRulesAndIntervals(now, wallNow)
+        if (context != null && state.value.enabledRules.any { it.kind == RuleKind.OPEN_LIMIT }) {
+            reconcileOpenCountsAsync(context!!, now, wallNow, force = false)
+        }
+    }
+
+    private fun reconcileOpenCountsAsync(
+        ctx: Context,
+        nowElapsed: Long,
+        wallNow: ZonedDateTime,
+        force: Boolean = false,
+    ) {
+        val openRules = state.value.enabledRules.filter { it.kind == RuleKind.OPEN_LIMIT }
+        if (openRules.isEmpty() || !UsageLimitTracker.hasUsageAccess(ctx)) return
+        if (!force && nowElapsed - lastOpenCountReconcileElapsed < 5_000L) return
+        if (openCountReconcileInFlight.compareAndSet(false, true)) {
+            lastOpenCountReconcileElapsed = nowElapsed
+            val nowWallMs = wallNow.toInstant().toEpochMilli()
+            val zone = wallNow.zone
+            ioScope.launch {
+                val updated = runCatching {
+                    OpenCountTracker.reconcileWithUsageStats(ctx, openRules, nowWallMs, zone)
+                }.getOrDefault(false)
+                mainHandler.post {
+                    openCountReconcileInFlight.set(false)
+                    if (updated) {
+                        val current = state.value
+                        val freshWall = ZonedDateTime.now()
+                        val freshElapsed = SystemClock.elapsedRealtime()
+                        val snapshots = computeOpenCountSnapshots(ctx, current.enabledRules, freshWall)
+                        mutableState.value = projectSessionState(
+                            current.copy(
+                                openCountSnapshots = snapshots,
+                                openCountVersion = current.openCountVersion + 1L,
+                            ),
+                            freshElapsed,
+                        )
+                        onChange?.invoke()
+                    }
+                }
+            }
+        }
     }
 
     private fun refreshDailyUsage(

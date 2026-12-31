@@ -387,4 +387,35 @@ final class OffzonePersonaUITests: XCTestCase {
         let applyButton = app.buttons["Apply changes"]
         XCTAssertTrue(applyButton.exists, "Apply changes action should remain available on the rule row")
     }
+
+    func testPullToRefreshWorksAcrossFocusRulesAndInsightsTabs() {
+        launchApp(extraArguments: [
+            "-offzoneDebugPro",
+            "-onboarding.completed", "YES",
+            "-offzonePreviewOpenLimitActive"
+        ])
+
+        XCTAssertTrue(app.navigationBars["Focus"].waitForExistence(timeout: 10))
+        let instagramLabel = app.staticTexts["Instagram"]
+        XCTAssertTrue(instagramLabel.waitForExistence(timeout: 8))
+
+        // Pull down on Focus tab to trigger native refreshable sync.
+        let topAnchor = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.30))
+        let bottomAnchor = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.80))
+        topAnchor.press(forDuration: 0.05, thenDragTo: bottomAnchor)
+        XCTAssertTrue(instagramLabel.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] %@", "1/3 used")).firstMatch.exists)
+
+        // Pull down on Rules tab.
+        app.tabBars.firstMatch.buttons["Rules"].tap()
+        XCTAssertTrue(app.navigationBars["Rules"].waitForExistence(timeout: 5))
+        topAnchor.press(forDuration: 0.05, thenDragTo: bottomAnchor)
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] %@", "1/3 used")).firstMatch.waitForExistence(timeout: 5))
+
+        // Pull down on Insights tab.
+        app.tabBars.firstMatch.buttons["Insights"].tap()
+        XCTAssertTrue(app.navigationBars["Insights"].waitForExistence(timeout: 5))
+        topAnchor.press(forDuration: 0.05, thenDragTo: bottomAnchor)
+        XCTAssertTrue(app.navigationBars["Insights"].waitForExistence(timeout: 5))
+    }
 }

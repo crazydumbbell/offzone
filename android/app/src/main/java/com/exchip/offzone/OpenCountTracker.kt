@@ -1,14 +1,19 @@
 package com.exchip.offzone
 
+import android.app.usage.UsageEvents
+import android.app.usage.UsageStatsManager
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.os.SystemClock
 import android.util.Log
+import android.view.inputmethod.InputMethodManager
 import org.json.JSONArray
 import org.json.JSONObject
 import java.time.DayOfWeek
+import java.time.Instant
+import java.time.ZoneId
 
 data class OpenCountSnapshot(
     val used: Int,
@@ -46,6 +51,7 @@ internal class OpenCountEngine(
     private val ownPackageName: String = DEFAULT_OWN_PACKAGE,
 ) {
     private val timestampsByPackage: MutableMap<String, MutableList<Long>> = mutableMapOf()
+    private val armedAtByRuleId: MutableMap<String, Long> = mutableMapOf()
     private var maxObservedWallMs: Long = 0L
     private var activePackage: String? = null
     private val lastExitedAt: MutableMap<String, Long> = mutableMapOf()
@@ -57,6 +63,7 @@ internal class OpenCountEngine(
     @Synchronized
     fun reload() {
         timestampsByPackage.clear()
+        armedAtByRuleId.clear()
         lastExitedAt.clear()
         activePackage = null
         loadFromBacking()
@@ -70,7 +77,50 @@ internal class OpenCountEngine(
                 timestampsByPackage[pkg] = list.filter { it >= 0L }.sorted().toMutableList()
             }
         }
+        loaded.armedAtByRuleId.forEach { (ruleId, ts) ->
+            if (ruleId.isNotBlank() && ts >= 0L) {
+                armedAtByRuleId[ruleId] = ts
+            }
+        }
     }
+
+    @Synchronized
+    fun markRuleArmed(ruleId: String, nowWallMs: Long, overwrite: Boolean = false) {
+        if (ruleId.isBlank()) return
+        val now = maxOf(nowWallMs, maxObservedWallMs)
+        var changed = false
+        if (nowWallMs > maxObservedWallMs) {
+            maxObservedWallMs = nowWallMs
+            changed = true
+        }
+        if (overwrite || ruleId !in armedAtByRuleId) {
+            armedAtByRuleId[ruleId] = now
+            changed = true
+        }
+        if (changed) persist()
+    }
+
+    @Synchronized
+    fun clearRuleArmed(ruleId: String) {
+        if (armedAtByRuleId.remove(ruleId) != null) {
+            persist()
+        }
+    }
+
+    @Synchronized
+    fun clearAllRuleArmed() {
+        if (armedAtByRuleId.isNotEmpty()) {
+            armedAtByRuleId.clear()
+            persist()
+        }
+    }
+
+    @Synchronized
+    fun armedAt(ruleId: String): Long? = armedAtByRuleId[ruleId]
+
+    @Synchronized
+    fun earliestArmedAt(ruleIds: Collection<String>): Long? =
+        ruleIds.mapNotNull { armedAtByRuleId[it] }.minOrNull()
 
     @Synchronized
     fun effectiveNowMs(rawNowWallMs: Long): Long = maxOf(rawNowWallMs, maxObservedWallMs)
@@ -122,10 +172,135 @@ internal class OpenCountEngine(
     @Synchronized
     fun clearAll() {
         timestampsByPackage.clear()
+        armedAtByRuleId.clear()
         lastExitedAt.clear()
         activePackage = null
         maxObservedWallMs = 0L
         persist()
+    }
+
+    /**
+     * Reconciles OS `UsageStatsManager` activity-resume events into the rolling 24h open-count ledger so missed
+     * AccessibilityService transitions (e.g., OEM gesture nav or rapid app switching) never drop open counts.
+     * Only counts opens at or after each rule's `armedAt` timestamp and deduplicates within ±4s of existing opens.
+     */
+    @Synchronized
+    fun reconcileUsageEvents(
+        events: List<UsageEventSample>,
+        activeOpenLimitRules: List<FocusRule>,
+        nowWallMs: Long,
+        zone: ZoneId = ZoneId.systemDefault(),
+        imePackages: Set<String> = emptySet(),
+        protectedPackages: Set<String> = emptySet(),
+        homeLauncherPackages: Set<String> = emptySet(),
+    ): Boolean {
+        val openRules = activeOpenLimitRules.filter { it.kind == RuleKind.OPEN_LIMIT }
+        if (openRules.isEmpty()) return false
+
+        val previousMax = maxObservedWallMs
+        val now = maxOf(nowWallMs, maxObservedWallMs)
+        var changed = nowWallMs > previousMax
+        if (nowWallMs > previousMax) {
+            maxObservedWallMs = nowWallMs
+        }
+        if (pruneAll(now)) changed = true
+
+        // Ensure every armed rule has an anchor so opens before enabling the rule are never counted retroactively.
+        val armedByRule = mutableMapOf<String, Long>()
+        for (rule in openRules) {
+            val existing = armedAtByRuleId[rule.id]
+            if (existing != null) {
+                armedByRule[rule.id] = existing
+            } else {
+                armedAtByRuleId[rule.id] = now
+                armedByRule[rule.id] = now
+                changed = true
+            }
+        }
+
+        val trackedPackages = openRules
+            .flatMap { it.packages }
+            .filter { it.isNotBlank() && it !in protectedPackages }
+            .toSet()
+        if (trackedPackages.isEmpty() || events.isEmpty()) {
+            if (changed) persist()
+            return false
+        }
+
+        val cutoff = now - OpenCountTracker.WINDOW_MS
+        var currentFg: String? = null
+        val lastExited = mutableMapOf<String, Long>()
+        var addedCount = 0
+
+        for (sample in events.sortedBy { it.timestampMs }) {
+            val ts = sample.timestampMs
+            if (ts <= cutoff || ts > now) continue
+            when (sample.type) {
+                UsageEventType.SCREEN_OFF -> {
+                    currentFg = null
+                    lastExited.clear()
+                }
+                UsageEventType.BACKGROUND -> {
+                    // Do not close the active visit on bare ACTIVITY_PAUSED: transient system overlays
+                    // (share sheet, permission prompt, keyboard, in-app dialogs) pause the app for >3s
+                    // without leaving it. Real exits emit SCREEN_OFF or a different non-transient FOREGROUND.
+                }
+                UsageEventType.FOREGROUND -> {
+                    val pkg = sample.packageName
+                    if (pkg.isBlank() || isTransientOverlay(pkg, imePackages)) continue
+                    if (pkg == ownPackageName || pkg in homeLauncherPackages) {
+                        currentFg = null
+                        lastExited.clear()
+                        continue
+                    }
+                    val prevFg = currentFg
+                    if (prevFg != null && prevFg != pkg) {
+                        lastExited[prevFg] = ts
+                        currentFg = null
+                    }
+                    if (pkg !in trackedPackages) {
+                        currentFg = pkg
+                        continue
+                    }
+                    if (currentFg == pkg) continue
+
+                    val exitedAt = lastExited[pkg]
+                    if (exitedAt != null && ts - exitedAt in 0..OpenCountTracker.EXIT_DEBOUNCE_MS) {
+                        currentFg = pkg
+                        lastExited.remove(pkg)
+                        continue
+                    }
+
+                    val eventDay = Instant.ofEpochMilli(ts).atZone(zone).dayOfWeek
+                    val matchingRules = openRules.filter { rule ->
+                        pkg in rule.packages &&
+                            RulePolicy.dayOn(rule.days, eventDay) &&
+                            ts >= (armedByRule[rule.id] ?: now)
+                    }
+                    currentFg = pkg
+                    lastExited.remove(pkg)
+                    if (matchingRules.isEmpty()) continue
+
+                    val entries = timestampsByPackage.getOrPut(pkg) { mutableListOf() }
+                    val alreadyRecorded = entries.any { existingTs ->
+                        kotlin.math.abs(existingTs - ts) <= OpenCountTracker.RECONCILE_DEDUP_MS
+                    }
+                    if (!alreadyRecorded) {
+                        val limit = matchingRules.minOf { it.openLimitFor(pkg) }
+                        if (entries.size < limit) {
+                            entries.add(ts)
+                            entries.sort()
+                            addedCount++
+                        }
+                    }
+                }
+            }
+        }
+
+        if (addedCount > 0 || changed) {
+            persist()
+        }
+        return addedCount > 0
     }
 
     fun isTransientOverlay(packageName: String, imePackages: Set<String> = emptySet()): Boolean =
@@ -332,12 +507,14 @@ internal class OpenCountEngine(
                 .filterValues { it.isNotEmpty() }
                 .mapValues { it.value.sorted() },
             maxObservedWallMs = maxObservedWallMs,
+            armedAtByRuleId = armedAtByRuleId.toMap(),
         ),
     )
 
     internal data class PersistedOpenCounts(
         val timestampsByPackage: Map<String, List<Long>> = emptyMap(),
         val maxObservedWallMs: Long = 0L,
+        val armedAtByRuleId: Map<String, Long> = emptyMap(),
     )
 
     internal interface BackingStore {
@@ -357,6 +534,7 @@ internal class OpenCountEngine(
         override fun load(): PersistedOpenCounts = PersistedOpenCounts(
             timestampsByPackage = stored.timestampsByPackage.mapValues { it.value.toList() },
             maxObservedWallMs = stored.maxObservedWallMs,
+            armedAtByRuleId = stored.armedAtByRuleId.toMap(),
         )
 
         override fun save(data: PersistedOpenCounts): Boolean {
@@ -368,6 +546,7 @@ internal class OpenCountEngine(
             stored = PersistedOpenCounts(
                 timestampsByPackage = data.timestampsByPackage.mapValues { it.value.toList() },
                 maxObservedWallMs = data.maxObservedWallMs,
+                armedAtByRuleId = data.armedAtByRuleId.toMap(),
             )
             return true
         }
@@ -376,20 +555,33 @@ internal class OpenCountEngine(
     internal class PrefsBackingStore(private val prefs: SharedPreferences) : BackingStore {
         override fun load(): PersistedOpenCounts {
             val maxObs = prefs.getLong(KEY_MAX_OBSERVED_WALL_MS, 0L).coerceAtLeast(0L)
-            val raw = prefs.getString(KEY_TIMESTAMPS, null) ?: return PersistedOpenCounts(maxObservedWallMs = maxObs)
+            val armedMap = prefs.getString(KEY_RULE_ARMED_AT, null)?.let { rawArmed ->
+                runCatching { decodeArmedAt(rawArmed) }.getOrElse { err ->
+                    Log.w(TAG, "Failed to parse open count armed timestamps", err)
+                    emptyMap()
+                }
+            }.orEmpty()
+            val raw = prefs.getString(KEY_TIMESTAMPS, null)
+                ?: return PersistedOpenCounts(maxObservedWallMs = maxObs, armedAtByRuleId = armedMap)
             val map = runCatching { decodeTimestamps(raw) }.getOrElse { err ->
                 Log.w(TAG, "Failed to parse open count timestamps", err)
                 emptyMap()
             }
-            return PersistedOpenCounts(timestampsByPackage = map, maxObservedWallMs = maxObs)
+            return PersistedOpenCounts(
+                timestampsByPackage = map,
+                maxObservedWallMs = maxObs,
+                armedAtByRuleId = armedMap,
+            )
         }
 
         override fun save(data: PersistedOpenCounts): Boolean {
             val payload = encodeTimestamps(data.timestampsByPackage)
+            val armedPayload = encodeArmedAt(data.armedAtByRuleId)
             // Initial attempt + 2 retries = 3 total atomic commits.
             repeat(MAX_COMMIT_ATTEMPTS) { attempt ->
                 val ok = prefs.edit()
                     .putString(KEY_TIMESTAMPS, payload)
+                    .putString(KEY_RULE_ARMED_AT, armedPayload)
                     .putLong(KEY_MAX_OBSERVED_WALL_MS, data.maxObservedWallMs)
                     .commit()
                 if (ok) return true
@@ -403,8 +595,31 @@ internal class OpenCountEngine(
         private const val TAG = "OpenCountEngine"
         private const val DEFAULT_OWN_PACKAGE = "com.exchip.offzone"
         private const val KEY_TIMESTAMPS = "timestamps"
+        private const val KEY_RULE_ARMED_AT = "rule_armed_at"
         private const val KEY_MAX_OBSERVED_WALL_MS = "max_observed_wall_ms"
         private const val MAX_COMMIT_ATTEMPTS = 3
+
+        internal fun encodeArmedAt(map: Map<String, Long>): String {
+            val root = JSONObject()
+            map.toSortedMap().forEach { (ruleId, ts) ->
+                if (ruleId.isNotBlank() && ts >= 0L) {
+                    root.put(ruleId, ts)
+                }
+            }
+            return root.toString()
+        }
+
+        internal fun decodeArmedAt(raw: String): Map<String, Long> {
+            val root = JSONObject(raw)
+            val out = mutableMapOf<String, Long>()
+            val keys = root.keys()
+            while (keys.hasNext()) {
+                val id = keys.next()
+                val ts = root.optLong(id, -1L)
+                if (id.isNotBlank() && ts >= 0L) out[id] = ts
+            }
+            return out
+        }
 
         internal fun encodeTimestamps(map: Map<String, List<Long>>): String {
             val root = JSONObject()
@@ -441,6 +656,7 @@ object OpenCountTracker {
     const val PREFS_NAME = "open_count_tracker"
     const val WINDOW_MS = 86_400_000L
     const val EXIT_DEBOUNCE_MS = 3_000L
+    const val RECONCILE_DEDUP_MS = 4_000L
     const val MIN_LIMIT = 1
     const val MAX_LIMIT = 50
     private const val LAUNCHER_CACHE_TTL_MS = 60_000L
@@ -541,6 +757,86 @@ object OpenCountTracker {
 
     fun observeClock(context: Context, nowWallMs: Long = System.currentTimeMillis(), persistIfAdvanced: Boolean = false): Long =
         engine(context).observeClock(nowWallMs, persistIfAdvanced)
+
+    fun markRuleArmed(context: Context, ruleId: String, nowWallMs: Long = System.currentTimeMillis(), overwrite: Boolean = false) {
+        engine(context).markRuleArmed(ruleId, nowWallMs, overwrite)
+    }
+
+    fun clearRuleArmed(context: Context, ruleId: String) {
+        engine(context).clearRuleArmed(ruleId)
+    }
+
+    fun clearAllRuleArmed(context: Context) {
+        engine(context).clearAllRuleArmed()
+    }
+
+    private fun resolveImePackages(context: Context): Set<String> {
+        val imm = runCatching { context.getSystemService(InputMethodManager::class.java) }.getOrNull()
+        return runCatching {
+            buildSet {
+                imm?.enabledInputMethodList?.forEach { add(it.packageName) }
+                imm?.inputMethodList?.forEach { add(it.packageName) }
+            }
+        }.getOrDefault(emptySet())
+    }
+
+    /**
+     * Queries Android `UsageStatsManager` (when Usage Access is granted) to backfill any missed app opens
+     * for armed `OPEN_LIMIT` rules since each rule was enabled. Safe to call on a background IO dispatcher.
+     */
+    fun reconcileWithUsageStats(
+        context: Context,
+        activeOpenLimitRules: List<FocusRule>,
+        nowWallMs: Long = System.currentTimeMillis(),
+        zone: ZoneId = ZoneId.systemDefault(),
+        imePackages: Set<String> = emptySet(),
+    ): Boolean {
+        val openRules = activeOpenLimitRules.filter { it.kind == RuleKind.OPEN_LIMIT }
+        if (openRules.isEmpty() || !UsageLimitTracker.hasUsageAccess(context)) return false
+        val effectiveImes = imePackages.ifEmpty { resolveImePackages(context) }
+        val eng = engine(context)
+        val effectiveNow = eng.effectiveNowMs(nowWallMs)
+        openRules.forEach { rule -> eng.markRuleArmed(rule.id, effectiveNow, overwrite = false) }
+        val earliestArmed = eng.earliestArmedAt(openRules.map { it.id }) ?: effectiveNow
+        val queryStart = maxOf(effectiveNow - WINDOW_MS, earliestArmed - 60_000L).coerceAtMost(effectiveNow)
+        val samples = runCatching {
+            val manager = context.getSystemService(UsageStatsManager::class.java) ?: return false
+            val events = manager.queryEvents(queryStart, effectiveNow) ?: return false
+            val collected = mutableListOf<UsageEventSample>()
+            val event = UsageEvents.Event()
+            while (events.hasNextEvent()) {
+                events.getNextEvent(event)
+                val mappedType = when (event.eventType) {
+                    UsageEvents.Event.ACTIVITY_RESUMED -> UsageEventType.FOREGROUND
+                    UsageEvents.Event.ACTIVITY_PAUSED -> UsageEventType.BACKGROUND
+                    16, 26 -> UsageEventType.SCREEN_OFF
+                    else -> null
+                } ?: continue
+                val pkg = event.packageName ?: continue
+                collected.add(
+                    UsageEventSample(
+                        packageName = pkg,
+                        type = mappedType,
+                        timestampMs = event.timeStamp,
+                        className = event.className,
+                    ),
+                )
+            }
+            collected
+        }.getOrNull() ?: return false
+
+        val protected = AppSelection.protectedPackages(context)
+        val launchers = homeLauncherPackages(context)
+        return eng.reconcileUsageEvents(
+            events = samples,
+            activeOpenLimitRules = openRules,
+            nowWallMs = effectiveNow,
+            zone = zone,
+            imePackages = effectiveImes,
+            protectedPackages = protected,
+            homeLauncherPackages = launchers,
+        )
+    }
 
     fun evaluateForeground(
         context: Context,

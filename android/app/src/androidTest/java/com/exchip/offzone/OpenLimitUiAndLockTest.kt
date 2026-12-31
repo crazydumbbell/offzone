@@ -551,6 +551,7 @@ class OpenLimitUiAndLockTest {
             assertTrue(FocusController.isOpenLimitRuleLocked(rule.id))
 
             // 2) Armed rule Restore (ruleId != null, action = 0) -> CooldownReleaseDialog must remain open!
+            awaitSelector(By.text(restoreLabel), "Armed rule Restore CTA")
             device.findObjects(By.text(restoreLabel)).last().click()
             assertCooldownDialogPersists()
             device.findObject(By.text(context.getString(R.string.cooldown_keep_focusing))).click()
@@ -640,6 +641,142 @@ class OpenLimitUiAndLockTest {
                 assertNull(FocusController.onOwnAppForeground)
                 FocusController.onOwnAppForeground = prev
             }
+        } finally {
+            ProAccessGate.debugProOverride = null
+            instrumentation.runOnMainSync {
+                androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry.getInstance()
+                    .getActivitiesInStage(androidx.test.runner.lifecycle.Stage.RESUMED)
+                    .toList().forEach { it.finish() }
+                FocusController.fullAccessProvider = originalProvider
+                OpenCountTracker.resetForTest(context)
+                FocusController.stop()
+                FocusController.pauseRule()
+                restorePrefs(rulesPrefs, originalRules)
+                restorePrefs(openPrefs, originalOpen)
+                restorePrefs(onboardingPrefs, originalOnboarding)
+                OpenCountTracker.reload(context)
+            }
+        }
+    }
+
+    @Test fun pullToRefreshSyncsOpenCountSnapshotsAcrossFocusRulesAndInsightsTabs() {
+        assumeTrue("Isolated emulator only", Build.MODEL.contains("sdk") || Build.FINGERPRINT.contains("generic"))
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val device = UiDevice.getInstance(instrumentation)
+        val installed = AppSelection.load(context)
+        val targetApp = installed.firstOrNull { it.packageName == "com.android.chrome" }
+            ?: installed.firstOrNull { it.packageName == "com.google.android.youtube" }
+            ?: installed.firstOrNull()
+        val ig = targetApp?.packageName ?: "com.instagram.android"
+        val ruleLabel = targetApp?.label ?: "Instagram"
+        val rulesPrefs = context.getSharedPreferences("rules", Context.MODE_PRIVATE)
+        val openPrefs = context.getSharedPreferences(OpenCountTracker.PREFS_NAME, Context.MODE_PRIVATE)
+        val onboardingPrefs = context.getSharedPreferences("onboarding", Context.MODE_PRIVATE)
+        val originalRules = rulesPrefs.all.toMap()
+        val originalOpen = openPrefs.all.toMap()
+        val originalOnboarding = onboardingPrefs.all.toMap()
+        val originalProvider = FocusController.fullAccessProvider
+        fun visible(selector: BySelector): Boolean {
+            if (Build.VERSION.SDK_INT >= 33) {
+                instrumentation.getUiAutomation(Configurator.getInstance().uiAutomationFlags).clearCache()
+            }
+            return device.hasObject(selector)
+        }
+        fun awaitSelector(selector: BySelector, label: String, timeoutMs: Long = 10_000L) {
+            val deadline = SystemClock.elapsedRealtime() + timeoutMs
+            while (SystemClock.elapsedRealtime() < deadline) {
+                if (visible(selector)) return
+                SystemClock.sleep(150)
+            }
+            assertTrue("Missing $label", visible(selector))
+        }
+        fun pullDownToRefresh() {
+            device.swipe(
+                device.displayWidth / 2,
+                device.displayHeight / 4,
+                device.displayWidth / 2,
+                device.displayHeight * 4 / 5,
+                25,
+            )
+            SystemClock.sleep(900)
+        }
+        try {
+            val rule = FocusRule(
+                id = "open-ptr-test",
+                name = "$ruleLabel 10x",
+                packages = setOf(ig),
+                startMinutes = 0,
+                endMinutes = 1439,
+                latitude = 0.0,
+                longitude = 0.0,
+                days = RulePolicy.EVERY_DAY,
+                anywhere = true,
+                lockMode = FocusLockMode.FLEXIBLE,
+                kind = RuleKind.OPEN_LIMIT,
+                dailyOpenLimit = 10,
+                perAppOpenLimits = emptyMap(),
+            )
+            val liveNow = ZonedDateTime.now()
+            instrumentation.runOnMainSync {
+                FocusController.initialize(context)
+                FocusController.fullAccessProvider = { true }
+                OpenCountTracker.resetForTest(context)
+                FocusController.stop()
+                FocusController.pauseRule()
+                assertTrue(rulesPrefs.edit().clear().commit())
+                assertTrue(OnboardingProfile.complete(context))
+                FocusController.connect()
+                assertTrue(FocusController.ruleStore.save(rule))
+                assertTrue(FocusController.enableRule(rule.id))
+            }
+
+            context.startActivity(
+                android.content.Intent(context, MainActivity::class.java)
+                    .putExtra(ProAccessGate.EXTRA_DEBUG_PRO, true)
+                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK),
+            )
+            device.waitForIdle(2_000)
+            awaitSelector(By.textContains("0/10"), "Initial 0/10 on FocusTab")
+
+            // Mutate underlying OpenCountTracker directly (simulating out-of-band UsageStats/service update),
+            // then pull down to refresh on FocusTab and verify 3/10 syncs immediately to UI.
+            val versionBefore = FocusController.state.value.openCountVersion
+            instrumentation.runOnMainSync {
+                repeat(3) { i ->
+                    val ts = liveNow.plusSeconds((i * 10).toLong()).toInstant().toEpochMilli()
+                    OpenCountTracker.evaluateForeground(
+                        context = context,
+                        packageName = ig,
+                        activeOpenLimitRules = listOf(rule),
+                        nowWallMs = ts,
+                        dayOfWeek = liveNow.dayOfWeek,
+                    )
+                    OpenCountTracker.onOwnAppForegrounded(context, ts + 2_000L)
+                }
+            }
+            pullDownToRefresh()
+            awaitSelector(By.textContains("3/10"), "Synced 3/10 after pull-to-refresh on FocusTab")
+            assertTrue(
+                "Pull-to-refresh should increment openCountVersion",
+                FocusController.state.value.openCountVersion > versionBefore,
+            )
+            val focusShot = File(context.getExternalFilesDir(null), "and_focus_open_limit_ptr.png")
+            assertTrue(device.takeScreenshot(focusShot))
+
+            // Pull down on Rules tab.
+            device.findObject(By.text(context.getString(R.string.tab_rules)))!!.click()
+            awaitSelector(By.textContains("3/10"), "3/10 on RulesTab")
+            pullDownToRefresh()
+            awaitSelector(By.textContains("3/10"), "3/10 retained after pull-to-refresh on RulesTab")
+            val rulesShot = File(context.getExternalFilesDir(null), "and_rules_open_limit_ptr.png")
+            assertTrue(device.takeScreenshot(rulesShot))
+
+            // Pull down on Insights tab.
+            device.findObject(By.text(context.getString(R.string.tab_insights)))!!.click()
+            awaitSelector(By.text(context.getString(R.string.tab_insights)), "InsightsTab")
+            pullDownToRefresh()
+            awaitSelector(By.text(context.getString(R.string.tab_insights)), "InsightsTab healthy after pull-to-refresh")
         } finally {
             ProAccessGate.debugProOverride = null
             instrumentation.runOnMainSync {

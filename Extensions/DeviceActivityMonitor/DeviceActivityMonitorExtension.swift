@@ -17,7 +17,7 @@ final class RoomDNSMonitor: DeviceActivityMonitor {
     override func intervalDidEnd(for activity: DeviceActivityName) {
         super.intervalDidEnd(for: activity)
         if activity == .openLimitReapply || activity == .openLimitPass {
-            OpenCountLedger.reapplyExpiredPasses(coalescingGraceSeconds: 30)
+            OpenCountLedger.reapplyExpiredPasses(coalescingGraceSeconds: 95)
             SharedState.reconcileRestrictions(locationAllowed: nil, intervalEnded: false, waitForNotifications: true)
             return
         }
@@ -42,7 +42,7 @@ final class RoomDNSMonitor: DeviceActivityMonitor {
     override func intervalWillEndWarning(for activity: DeviceActivityName) {
         super.intervalWillEndWarning(for: activity)
         if activity == .openLimitReapply || activity == .openLimitPass {
-            OpenCountLedger.reapplyExpiredPasses(coalescingGraceSeconds: 30)
+            OpenCountLedger.reapplyExpiredPasses(coalescingGraceSeconds: 95)
             SharedState.reconcileRestrictions(locationAllowed: nil, intervalEnded: false, waitForNotifications: true)
             return
         }
@@ -57,7 +57,7 @@ final class RoomDNSMonitor: DeviceActivityMonitor {
         super.eventDidReachThreshold(event, activity: activity)
         if activity == .openLimitPass || DeviceActivityEvent.Name.isOpenLimitPassEvent(event) {
             OpenCountLedger.handleOpenLimitPassThreshold(eventName: event.rawValue)
-            OpenCountLedger.reapplyExpiredPasses(coalescingGraceSeconds: 30)
+            OpenCountLedger.reapplyExpiredPasses(coalescingGraceSeconds: 95)
             SharedState.reconcileRestrictions(locationAllowed: nil, intervalEnded: false, waitForNotifications: true)
             return
         }

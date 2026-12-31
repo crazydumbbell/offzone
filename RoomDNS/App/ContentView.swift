@@ -743,7 +743,10 @@ struct ContentView: View {
                 .padding(.bottom, 20)
                 .frame(maxWidth: .infinity)
             }
-            .scrollBounceBehavior(.basedOnSize)
+            .scrollBounceBehavior(.always)
+            .refreshable {
+                await performPullToRefresh()
+            }
             .scrollDismissesKeyboard(.interactively)
             .background(Color.roomCanvas)
             .navigationTitle(roomString("tab_focus"))
@@ -1352,7 +1355,7 @@ struct ContentView: View {
                 }
             }
 
-            if !appBreakdown.isEmpty && (appBreakdown.count > 1 || appBreakdown.contains(where: { $0.token != nil })) {
+            if !appBreakdown.isEmpty && (appBreakdown.count > 1 || appBreakdown.contains(where: { $0.token != nil || $0.categoryToken != nil })) {
                 openLimitBreakdownStrip(items: appBreakdown)
                     .padding(.leading, 48)
             }
@@ -1383,6 +1386,9 @@ struct ContentView: View {
                 HStack(spacing: 5) {
                     if let token = item.token {
                         Label(token)
+                            .lineLimit(1)
+                    } else if let categoryToken = item.categoryToken {
+                        Label(categoryToken)
                             .lineLimit(1)
                     } else if let name = item.displayName {
                         Text(name)
@@ -1578,6 +1584,9 @@ struct ContentView: View {
             }
             .listStyle(.plain)
             .scrollContentBackground(.hidden)
+            .refreshable {
+                await performPullToRefresh()
+            }
             .background(Color.roomCanvas)
             .navigationTitle(roomString("tab_rules"))
             .navigationBarTitleDisplayMode(.large)
@@ -1696,7 +1705,10 @@ struct ContentView: View {
                 .padding(.bottom, 32)
                 .frame(maxWidth: .infinity)
             }
-            .scrollBounceBehavior(.basedOnSize)
+            .scrollBounceBehavior(.always)
+            .refreshable {
+                await performPullToRefresh()
+            }
             .scrollDismissesKeyboard(.interactively)
             .background(Color.roomCanvas)
             .navigationTitle(roomString("tab_insights"))
@@ -2259,7 +2271,7 @@ struct ContentView: View {
                 }
             }
 
-            if !appBreakdown.isEmpty && (appBreakdown.count > 1 || appBreakdown.contains(where: { $0.token != nil })) {
+            if !appBreakdown.isEmpty && (appBreakdown.count > 1 || appBreakdown.contains(where: { $0.token != nil || $0.categoryToken != nil })) {
                 openLimitBreakdownStrip(items: appBreakdown)
                     .padding(.leading, 54)
             }
@@ -2599,7 +2611,7 @@ struct ContentView: View {
         }
 
         var pendingCooldownApply = false
-        if wasNewRule || wasEnabled {
+        if wasNewRule || wasEnabled || savedRule.effectiveKind == .openLimit {
             if ProAccessGate.canEnableRule(
                 hasFullAccess: account.hasAppAccess,
                 enabledCount: model.enabledRuleIDs.count,
@@ -2635,6 +2647,31 @@ struct ContentView: View {
                 safetyReleasePresented = true
             }
         }
+    }
+
+    @MainActor
+    private func performPullToRefresh() async {
+        RoomHaptics.selection()
+        let startedAt = Date.now
+        await model.performPullToRefresh()
+        account.refreshStarterAccess()
+        var accountFinished = false
+        let accountTask = Task { @MainActor in
+            await account.refresh(forceFetch: true, silent: true)
+            accountFinished = true
+        }
+        for _ in 0..<40 {
+            if accountFinished || Task.isCancelled { break }
+            try? await Task.sleep(for: .milliseconds(100))
+        }
+        if !accountFinished {
+            accountTask.cancel()
+        }
+        let elapsed = Date.now.timeIntervalSince(startedAt)
+        if elapsed < 0.35 {
+            try? await Task.sleep(for: .milliseconds(Int((0.35 - elapsed) * 1000)))
+        }
+        RoomHaptics.lightImpact()
     }
 
     private func ruleScheduleSummary(_ rule: FocusRule) -> String {

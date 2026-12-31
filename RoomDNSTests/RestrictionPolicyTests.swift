@@ -2131,9 +2131,10 @@ final class RestrictionPolicyTests: XCTestCase {
         XCTAssertFalse(strictCategoryStatus.canOpenNow)
 
         // AppModel tracks observed tokens in default storage directory as well.
-        OpenCountLedger.syncSnapshot(OpenCountSnapshot(rules: [ruleSnapshot]), at: t0)
-        _ = OpenCountLedger.status(forTokenKey: observedAppKey, categoryKey: catKey, at: t0)
-        _ = OpenCountLedger.consumeOpenPass(forTokenKey: observedAppKey, at: t0, mutateStores: false)
+        let liveNow = Date.now
+        OpenCountLedger.syncSnapshot(OpenCountSnapshot(rules: [ruleSnapshot]), at: liveNow)
+        _ = OpenCountLedger.status(forTokenKey: observedAppKey, categoryKey: catKey, at: liveNow)
+        _ = OpenCountLedger.consumeOpenPass(forTokenKey: observedAppKey, at: liveNow, mutateStores: false)
         let model = AppModel()
         let focusRule = FocusRule(
             id: ruleID,
@@ -2154,7 +2155,7 @@ final class RestrictionPolicyTests: XCTestCase {
             openPassMinutes: 5
         )
         XCTAssertTrue(model.openLimitTrackedTokenKeys(for: focusRule).contains(observedAppKey))
-        XCTAssertTrue(model.openLimitCardSummary(for: focusRule, at: t0).contains("1/3"))
+        XCTAssertTrue(model.openLimitCardSummary(for: focusRule, at: liveNow).contains("1/3"))
     }
 
     @MainActor
@@ -2397,6 +2398,167 @@ final class RestrictionPolicyTests: XCTestCase {
         // Once released, cooldown approval is no longer needed.
         model.safetyRelease()
         XCTAssertFalse(model.requiresCooldownForActiveShielding(ruleID: id, needsRecovery: false))
+    }
+
+    func testOpenCountReadOnlyDirectoryAndUserDefaultsDualSync() throws {
+        let tempDir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("OpenCountReadOnly-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+        let suiteName = "com.exchip.roomdns.test.opencount.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defer {
+            try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: tempDir.path)
+            try? FileManager.default.removeItem(at: tempDir)
+            defaults.removePersistentDomain(forName: suiteName)
+        }
+
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try XCTUnwrap(TimeZone(identifier: "UTC"))
+        let t0 = try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: 12, day: 31, hour: 10, minute: 0)))
+        let insta = "app-instagram-10x"
+
+        let snapshot = OpenCountSnapshot(rules: [
+            OpenCountRuleSnapshot(
+                ruleID: UUID(),
+                slot: 0,
+                lockModeRaw: "flexible",
+                activeDays: RestrictionPolicy.everyDay,
+                defaultLimit: 10,
+                passMinutes: 5,
+                perAppLimits: [insta: 10],
+                coveredTokenKeys: [insta],
+                coveredCategoryKeys: []
+            )
+        ])
+        OpenCountLedger.syncSnapshot(snapshot, at: t0, calendar: calendar, directory: tempDir, userDefaults: defaults, mutateStores: false)
+
+        // Lock down container directory to 0o555 (read-only sandbox like ShieldConfigurationExtension / EPERM on open O_RDWR).
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: tempDir.path)
+
+        let readOnlyStatus = OpenCountLedger.status(
+            forTokenKey: insta,
+            at: t0,
+            calendar: calendar,
+            directory: tempDir,
+            userDefaults: defaults,
+            allowWrite: false
+        )
+        XCTAssertTrue(readOnlyStatus.isManaged, "Read-only sandbox must still read OpenCountSnapshot lock-free")
+        XCTAssertEqual(readOnlyStatus.limit, 10)
+        XCTAssertEqual(readOnlyStatus.remaining, 10)
+
+        // Even when file flock cannot open O_RDWR, UserDefaults dual-persistence records all 10 opens and blocks #11.
+        for i in 0..<10 {
+            let atOpen = t0.addingTimeInterval(TimeInterval(i * 600))
+            let res = OpenCountLedger.consumeOpenPass(
+                forTokenKey: insta,
+                at: atOpen,
+                calendar: calendar,
+                directory: tempDir,
+                userDefaults: defaults,
+                mutateStores: false
+            )
+            XCTAssertTrue(res.granted, "Open \(i + 1)/10 should be granted via UserDefaults fallback")
+            XCTAssertEqual(res.status.usedCount, i + 1)
+            XCTAssertEqual(res.status.remaining, 10 - (i + 1))
+            _ = OpenCountLedger.reapplyExpiredPasses(
+                at: atOpen.addingTimeInterval(305),
+                calendar: calendar,
+                directory: tempDir,
+                userDefaults: defaults,
+                mutateStores: false
+            )
+        }
+
+        let afterTen = OpenCountLedger.status(
+            forTokenKey: insta,
+            at: t0.addingTimeInterval(6_500),
+            calendar: calendar,
+            directory: tempDir,
+            userDefaults: defaults,
+            allowWrite: false
+        )
+        XCTAssertEqual(afterTen.usedCount, 10)
+        XCTAssertEqual(afterTen.remaining, 0)
+        XCTAssertTrue(afterTen.isLimitReached)
+
+        let eleventh = OpenCountLedger.consumeOpenPass(
+            forTokenKey: insta,
+            at: t0.addingTimeInterval(6_600),
+            calendar: calendar,
+            directory: tempDir,
+            userDefaults: defaults,
+            mutateStores: false
+        )
+        XCTAssertFalse(eleventh.granted)
+        XCTAssertEqual(eleventh.status.usedCount, 10)
+    }
+
+    func testOpenCountCategoryFallbackWorksWhenShieldConfigurationIsReadOnly() throws {
+        let tempDir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("OpenCountCatReadOnly-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try XCTUnwrap(TimeZone(identifier: "UTC"))
+        let t0 = try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: 12, day: 31, hour: 11, minute: 0)))
+
+        let socialCat = "cat-social-readonly"
+        let insta = "app-insta-in-social"
+        OpenCountLedger.syncSnapshot(
+            OpenCountSnapshot(rules: [
+                OpenCountRuleSnapshot(
+                    ruleID: UUID(),
+                    slot: 0,
+                    lockModeRaw: "flexible",
+                    activeDays: RestrictionPolicy.everyDay,
+                    defaultLimit: 3,
+                    passMinutes: 5,
+                    perAppLimits: [:],
+                    coveredTokenKeys: [],
+                    coveredCategoryKeys: [socialCat]
+                )
+            ]),
+            at: t0,
+            calendar: calendar,
+            directory: tempDir,
+            mutateStores: false
+        )
+
+        // ShieldConfiguration reads strictly with allowWrite: false (writes zero observations).
+        let before = OpenCountLedger.status(forTokenKey: insta, categoryKey: socialCat, at: t0, calendar: calendar, directory: tempDir, allowWrite: false)
+        XCTAssertTrue(before.isManaged)
+        XCTAssertEqual(before.usedCount, 0)
+        XCTAssertTrue(OpenCountLedger.readLedger(directory: tempDir).observedCategoryByTokenKey.isEmpty)
+
+        // ShieldAction receives category token -> falls back to category-pass key and tracks 1/3 -> 3/3 -> denied.
+        for i in 0..<3 {
+            let atOpen = t0.addingTimeInterval(TimeInterval(i * 400))
+            let res = OpenCountLedger.consumeOpenPass(forCategoryKey: socialCat, at: atOpen, calendar: calendar, directory: tempDir, mutateStores: false)
+            XCTAssertTrue(res.granted, "Category fallback open \(i + 1)/3 should succeed")
+            XCTAssertEqual(res.status.usedCount, i + 1)
+            _ = OpenCountLedger.reapplyExpiredPasses(at: atOpen.addingTimeInterval(310), calendar: calendar, directory: tempDir, mutateStores: false)
+        }
+
+        let afterAll = OpenCountLedger.status(forTokenKey: insta, categoryKey: socialCat, at: t0.addingTimeInterval(1_300), calendar: calendar, directory: tempDir, allowWrite: false)
+        XCTAssertEqual(afterAll.usedCount, 3)
+        XCTAssertEqual(afterAll.remaining, 0)
+        XCTAssertTrue(afterAll.isLimitReached)
+
+        let fourth = OpenCountLedger.consumeOpenPass(forCategoryKey: socialCat, at: t0.addingTimeInterval(1_310), calendar: calendar, directory: tempDir, mutateStores: false)
+        XCTAssertFalse(fourth.granted)
+    }
+
+    @MainActor
+    func testPullToRefreshReappliesOpenPassesAndIncrementsRevision() async throws {
+        OpenCountLedger.resetAll()
+        defer { OpenCountLedger.resetAll() }
+
+        let model = AppModel()
+        _ = await model.requestScreenTimeAuthorization()
+        let revBefore = model.openCountRevision
+        await model.performPullToRefresh()
+        XCTAssertGreaterThan(model.openCountRevision, revBefore)
     }
 #endif
 #endif

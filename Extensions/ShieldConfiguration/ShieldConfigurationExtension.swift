@@ -140,7 +140,8 @@ final class RoomDNSShieldConfiguration: ShieldConfigurationDataSource {
 
     override func configuration(shielding application: Application) -> ShieldConfiguration {
         if let token = application.token {
-            let status = OpenCountLedger.status(for: token)
+            // ShieldConfigurationExtension runs in a strictly read-only sandbox; never lock or write here.
+            let status = OpenCountLedger.status(for: token, allowWrite: false)
             if let openConfig = openCountConfiguration(for: application, status: status) {
                 return openConfig
             }
@@ -153,8 +154,14 @@ final class RoomDNSShieldConfiguration: ShieldConfigurationDataSource {
         in category: ActivityCategory
     ) -> ShieldConfiguration {
         if let token = application.token {
-            let status = OpenCountLedger.status(for: token, categoryToken: category.token)
+            let status = OpenCountLedger.status(for: token, categoryToken: category.token, allowWrite: false)
             if let openConfig = openCountConfiguration(for: application, status: status) {
+                return openConfig
+            }
+        }
+        if let categoryToken = category.token {
+            let catStatus = OpenCountLedger.status(for: categoryToken)
+            if let openConfig = openCountConfiguration(for: application, status: catStatus) {
                 return openConfig
             }
         }

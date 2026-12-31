@@ -414,14 +414,14 @@ def check_invariants() -> List[InvariantResult]:
         ["P1", "P2", "P3", "P4", "P5"],
     ))
 
-    # BPR-10: All docs/ SoftwareApplication HTML pages report 3.1.1, 0 broken local links, and 0 stale Offzone $39.99 pricing
+    # BPR-10: All docs/ SoftwareApplication HTML pages report 3.1.2, 0 broken local links, and 0 stale Offzone $39.99 pricing
     docs_versions: Dict[str, str] = {}
     for p in sorted((ROOT / "docs").rglob("index.html")):
         txt = p.read_text(encoding="utf-8", errors="replace")
         m = re.search(r'"softwareVersion"\s*:\s*"([^"]+)"', txt)
         if m:
             docs_versions[str(p.relative_to(ROOT))] = m.group(1)
-    stale_versions = {k: v for k, v in docs_versions.items() if v != "3.1.1"}
+    stale_versions = {k: v for k, v in docs_versions.items() if v != "3.1.2"}
     broken_links = check_docs_local_links()
     stale_offzone_price_hits: List[str] = []
     for rel in ("docs/index.html", "docs/pricing/index.html", "docs/about/index.html", "docs/support/index.html", "docs/llms.txt", "docs/llms-full.txt", "APP_GRAPH.json"):
@@ -429,7 +429,7 @@ def check_invariants() -> List[InvariantResult]:
             stale_offzone_price_hits.append(rel)
     results.append(InvariantResult(
         "BPR-10",
-        "All docs/ SoftwareApplication schemas must report 3.1.1 with zero broken local links and synced $89.99 Lifetime pricing",
+        "All docs/ SoftwareApplication schemas must report 3.1.2 with zero broken local links and synced $89.99 Lifetime pricing",
         "Web",
         len(docs_versions) == 22 and not stale_versions and not broken_links and not stale_offzone_price_hits,
         f"checked={len(docs_versions)} schema pages, stale={stale_versions}, broken_local_links={len(broken_links)}, stale_39_99={stale_offzone_price_hits}",
@@ -1078,6 +1078,97 @@ def check_invariants() -> List[InvariantResult]:
         ["P2", "P5"],
     ))
 
+    # BPR-OPEN-COUNT-ROBUST (#30):
+    # Prevent real-device Open-Count failure modes:
+    # - iOS: lock-free reads (no flock/O_RDWR in ShieldConfiguration), UserDefaults + PropertyListEncoder dual store,
+    #   ShieldAction returns .none on grant (not .defer), DeviceActivityMonitor grace >= 90s, category pass fallback,
+    #   stopMonitoring before startMonitoring.
+    # - Android: UsageStatsManager open-count reconciliation + armedAt anchor, gesture-nav fallback candidate selector,
+    #   ticker foreground poll for active OPEN_LIMIT rules, and FocusController.refreshAllNow.
+    ios_robust_lockfree = (
+        "readSnapshotLockFree" in ios_oc_txt
+        and "readLedgerLockFree" in ios_oc_txt
+        and "allowWrite: false" in ios_sc_txt
+    )
+    ios_robust_dual_store = (
+        "PropertyListEncoder" in ios_oc_txt
+        and "defaultsSnapshotKey" in ios_oc_txt
+        and "defaultsLedgerKey" in ios_oc_txt
+        and "mutateStorage" in ios_oc_txt
+    )
+    ios_robust_action_none = bool(
+        re.search(r"completionHandler\s*\(\s*result\.granted\s*\?\s*\.none\s*:\s*\.close\s*\)", ios_sa_txt)
+    )
+    ios_robust_grace_90 = bool(
+        re.search(r"coalescingGraceSeconds\s*:\s*(?:9[0-9]|[1-9]\d{2,})", ios_monitor_txt)
+    )
+    ios_robust_cat_fallback = "categoryPassKey" in ios_oc_txt and "activePassCategories" in ios_oc_txt
+    ios_robust_stop_before_start = (
+        "center.stopMonitoring([.openLimitPass])" in ios_oc_txt
+        and "center.stopMonitoring([.openLimitReapply])" in ios_oc_txt
+    )
+    ios_robust_ok = (
+        ios_robust_lockfree
+        and ios_robust_dual_store
+        and ios_robust_action_none
+        and ios_robust_grace_90
+        and ios_robust_cat_fallback
+        and ios_robust_stop_before_start
+    )
+
+    and_robust_usage_reconcile = (
+        "fun reconcileUsageEvents" in and_oc_txt
+        and "fun reconcileWithUsageStats" in and_oc_txt
+        and "armedAtByRuleId" in and_oc_txt
+        and "reconcileWithUsageStats" in fc_txt
+    )
+    and_robust_gesture_fallback = (
+        "fun selectForegroundCandidate" in fas_txt
+        and "selectForegroundCandidate(" in fas_txt
+    )
+    and_robust_ticker_poll = bool(
+        re.search(r"OPEN_LIMIT[\s\S]{0,300}resolveActiveForegroundPackage", fas_txt)
+    )
+    and_robust_refresh_all = "suspend fun refreshAllNow" in fc_txt
+    and_robust_ok = (
+        and_robust_usage_reconcile
+        and and_robust_gesture_fallback
+        and and_robust_ticker_poll
+        and and_robust_refresh_all
+    )
+    results.append(InvariantResult(
+        "BPR-OPEN-COUNT-ROBUST",
+        "Real-device Open-Count enforcement must use lock-free read-only ShieldConfiguration + dual UserDefaults(PropertyListEncoder) + ShieldAction .none + >=90s coalescing grace + category fallback on iOS, and UsageStatsManager reconciliation (with armedAt anchor) + gesture-nav window fallback + ticker foreground poll on Android",
+        "iOS/Android",
+        ios_robust_ok and and_robust_ok,
+        f"iOS(lockFree={ios_robust_lockfree}, dualStore={ios_robust_dual_store}, actionNone={ios_robust_action_none}, "
+        f"grace90={ios_robust_grace_90}, catFallback={ios_robust_cat_fallback}, stopBeforeStart={ios_robust_stop_before_start}); "
+        f"Android(usageReconcile={and_robust_usage_reconcile}, gestureFallback={and_robust_gesture_fallback}, "
+        f"tickerPoll={and_robust_ticker_poll}, refreshAll={and_robust_refresh_all})",
+        ["P3", "P4"],
+    ))
+
+    # BPR-PULL-TO-REFRESH (#31):
+    # Native Instagram-style pull-to-refresh across all 3 main tabs (Focus, Rules, Insights) on both iOS and Android.
+    ios_ptr_refreshables = len(re.findall(r"\.refreshable\s*\{", ios_content_txt))
+    ios_ptr_always_bounce = len(re.findall(r"\.scrollBounceBehavior\(\.always\)", ios_content_txt))
+    ios_ptr_fn = "func performPullToRefresh" in ios_content_txt and "func performPullToRefresh" in ios_model_txt
+    ios_ptr_ok = ios_ptr_refreshables >= 3 and ios_ptr_always_bounce >= 2 and ios_ptr_fn
+
+    and_ptr_boxes = len(re.findall(r"\bPullToRefreshBox\s*\(", and_main_txt))
+    and_ptr_import = "androidx.compose.material3.pulltorefresh.PullToRefreshBox" in and_main_txt
+    and_ptr_wired = "FocusController.refreshAllNow" in and_main_txt
+    and_ptr_ok = and_ptr_boxes >= 3 and and_ptr_import and and_ptr_wired
+    results.append(InvariantResult(
+        "BPR-PULL-TO-REFRESH",
+        "All 3 main tabs (Focus, Rules, Insights) must support native pull-to-refresh syncing open-count limits, rules, and account state on both iOS (.refreshable + .scrollBounceBehavior(.always)) and Android (Material 3 PullToRefreshBox + FocusController.refreshAllNow)",
+        "iOS/Android",
+        ios_ptr_ok and and_ptr_ok,
+        f"iOS(refreshable={ios_ptr_refreshables}, alwaysBounce={ios_ptr_always_bounce}, performFn={ios_ptr_fn}); "
+        f"Android(pullToRefreshBox={and_ptr_boxes}, import={and_ptr_import}, wired={and_ptr_wired})",
+        ["P2", "P3", "P5"],
+    ))
+
     return results
 
 
@@ -1187,7 +1278,7 @@ def build_personas(invariants: List[InvariantResult], tests: Dict[str, bool]) ->
         transitions=[
             Transition("P2-1", "web_landing", "check offzone.app & pricing", "web_docs", "Web",
                        outcome(inv["BPR-10"]), 0,
-                       "All 22 SoftwareApplication schemas report 3.1.1 with 0 broken links and $89.99 Lifetime pricing."),
+                       "All 22 SoftwareApplication schemas report 3.1.2 with 0 broken links and $89.99 Lifetime pricing."),
             Transition("P2-2", "first_launch", "read welcome screen", "welcome", "iOS/Android",
                        outcome(inv["BPR-06"] and inv["BPR-CLAIM-PARITY"] and inv["BPR-NO-QUICK-FOCUS-SETUP"]), 0,
                        "Concrete 3-second value with rule-centered onboarding (no Quick Focus timer clutter or unimplemented Android uninstall claim)."),
@@ -1209,13 +1300,13 @@ def build_personas(invariants: List[InvariantResult], tests: Dict[str, bool]) ->
     )
 
     # P3: Multi-Rule Power User
-    p3_rules = ["BPR-03", "BPR-09", "BPR-ENT", "BPR-FPS", "BPR-DEEP-ANDROID", "BPR-EXT-LOCK", "BPR-DEEP-ESCAPE", "BPR-CLAIM-PARITY", "BPR-EXT-EVENT", "BPR-120FPS", "BPR-OPEN-COUNT", "BPR-OPEN-COUNT-SYNC"]
+    p3_rules = ["BPR-03", "BPR-09", "BPR-ENT", "BPR-FPS", "BPR-DEEP-ANDROID", "BPR-EXT-LOCK", "BPR-DEEP-ESCAPE", "BPR-CLAIM-PARITY", "BPR-EXT-EVENT", "BPR-120FPS", "BPR-OPEN-COUNT", "BPR-OPEN-COUNT-SYNC", "BPR-OPEN-COUNT-ROBUST", "BPR-PULL-TO-REFRESH"]
     p3_scores, p3_breakdown = score_dims(
         {
-            "직관성": ["BPR-03", "BPR-CLAIM-PARITY"],
-            "작동성": ["BPR-ENT", "BPR-DEEP-ANDROID", "BPR-DEEP-ESCAPE", "BPR-EXT-LOCK", "BPR-EXT-EVENT", "BPR-OPEN-COUNT", "BPR-OPEN-COUNT-SYNC"],
-            "신뢰": ["BPR-03", "BPR-DEEP-ESCAPE", "BPR-EXT-LOCK", "BPR-EXT-EVENT", "BPR-09", "BPR-OPEN-COUNT", "BPR-OPEN-COUNT-SYNC"],
-            "유료가치": ["BPR-ENT", "BPR-DEEP-ANDROID", "BPR-DEEP-ESCAPE", "BPR-FPS", "BPR-120FPS", "BPR-OPEN-COUNT"],
+            "직관성": ["BPR-03", "BPR-CLAIM-PARITY", "BPR-PULL-TO-REFRESH"],
+            "작동성": ["BPR-ENT", "BPR-DEEP-ANDROID", "BPR-DEEP-ESCAPE", "BPR-EXT-LOCK", "BPR-EXT-EVENT", "BPR-OPEN-COUNT", "BPR-OPEN-COUNT-SYNC", "BPR-OPEN-COUNT-ROBUST", "BPR-PULL-TO-REFRESH"],
+            "신뢰": ["BPR-03", "BPR-DEEP-ESCAPE", "BPR-EXT-LOCK", "BPR-EXT-EVENT", "BPR-09", "BPR-OPEN-COUNT", "BPR-OPEN-COUNT-SYNC", "BPR-OPEN-COUNT-ROBUST"],
+            "유료가치": ["BPR-ENT", "BPR-DEEP-ANDROID", "BPR-DEEP-ESCAPE", "BPR-FPS", "BPR-120FPS", "BPR-OPEN-COUNT", "BPR-OPEN-COUNT-ROBUST"],
         },
         ["ios_unit", "android_unit", "android_ui"],
     )
@@ -1251,13 +1342,13 @@ def build_personas(invariants: List[InvariantResult], tests: Dict[str, bool]) ->
     )
 
     # P4: Deep Lock / Error / Offline Recovery User
-    p4_rules = ["BPR-02", "BPR-03", "BPR-08", "BPR-09", "BPR-ENT", "BPR-DEEP-ANDROID", "BPR-EXT-LOCK", "BPR-DEEP-ESCAPE", "BPR-DOWNGRADE", "BPR-EXT-EVENT", "BPR-OPEN-COUNT", "BPR-OPEN-COUNT-SYNC"]
+    p4_rules = ["BPR-02", "BPR-03", "BPR-08", "BPR-09", "BPR-ENT", "BPR-DEEP-ANDROID", "BPR-EXT-LOCK", "BPR-DEEP-ESCAPE", "BPR-DOWNGRADE", "BPR-EXT-EVENT", "BPR-OPEN-COUNT", "BPR-OPEN-COUNT-SYNC", "BPR-OPEN-COUNT-ROBUST"]
     p4_scores, p4_breakdown = score_dims(
         {
             "직관성": ["BPR-03", "BPR-08"],
-            "작동성": ["BPR-02", "BPR-08", "BPR-DEEP-ESCAPE", "BPR-EXT-EVENT", "BPR-OPEN-COUNT", "BPR-OPEN-COUNT-SYNC"],
-            "신뢰": ["BPR-02", "BPR-03", "BPR-DEEP-ANDROID", "BPR-EXT-LOCK", "BPR-DOWNGRADE", "BPR-OPEN-COUNT", "BPR-OPEN-COUNT-SYNC"],
-            "유료가치": ["BPR-08", "BPR-ENT", "BPR-DEEP-ESCAPE", "BPR-OPEN-COUNT"],
+            "작동성": ["BPR-02", "BPR-08", "BPR-DEEP-ESCAPE", "BPR-EXT-EVENT", "BPR-OPEN-COUNT", "BPR-OPEN-COUNT-SYNC", "BPR-OPEN-COUNT-ROBUST"],
+            "신뢰": ["BPR-02", "BPR-03", "BPR-DEEP-ANDROID", "BPR-EXT-LOCK", "BPR-DOWNGRADE", "BPR-OPEN-COUNT", "BPR-OPEN-COUNT-SYNC", "BPR-OPEN-COUNT-ROBUST"],
+            "유료가치": ["BPR-08", "BPR-ENT", "BPR-DEEP-ESCAPE", "BPR-OPEN-COUNT", "BPR-OPEN-COUNT-ROBUST"],
         },
         ["ios_unit", "android_unit", "android_ui"],
     )
@@ -1313,7 +1404,7 @@ def build_personas(invariants: List[InvariantResult], tests: Dict[str, bool]) ->
                        "Cached entitlement survives offline restarts and RC failures do not claim no Pro."),
             Transition("P5-3", "web_docs_and_redeem", "check pricing, docs schema & redeem page", "aligned_3_1_1", "Web",
                        outcome(inv["BPR-10"] and inv["BPR-NO-QUICK-FOCUS-SETUP"]), 0,
-                       "All 22 HTML schemas report 3.1.1 with 0 broken links, $89.99 Lifetime pricing, and zero removed Quick Focus setup UI."),
+                       "All 22 HTML schemas report 3.1.2 with 0 broken links, $89.99 Lifetime pricing, and zero removed Quick Focus setup UI."),
             Transition("P5-4", "feedback_offline", "report billing issue offline", "bounded_timeout", "iOS/Android",
                        outcome(inv["BPR-02"]), 1,
                        "Offline feedback returns clear timeout error within 12s on both platforms."),
@@ -1346,7 +1437,7 @@ def main() -> int:
     failed_count = len(invariants) - passed_count
 
     payload = {
-        "target_version": "3.1.1 (18)",
+        "target_version": "3.1.2 (19)",
         "passing_threshold": 85,
         "score_basis": "static_invariants_85pct_plus_test_presence_15pct",
         "score_disclaimer": SCORE_DISCLAIMER,
@@ -1385,7 +1476,7 @@ def main() -> int:
         args.json_out.parent.mkdir(parents=True, exist_ok=True)
         args.json_out.write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
-    print("=== OFFZONE BUG PREVENTION & PERSONA CI CHECKER (v3.1.1 b18) ===")
+    print("=== OFFZONE BUG PREVENTION & PERSONA CI CHECKER (v3.1.2 b19) ===")
     print(f"Invariants: {passed_count}/{len(invariants)} PASS ({failed_count} FAIL)")
     for inv in invariants:
         mark = "PASS" if inv.passed else "FAIL"

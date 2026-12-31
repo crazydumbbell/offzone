@@ -82,6 +82,13 @@ internal object SettingsTamperDetector {
     }
 }
 
+internal data class AppWindowCandidate(
+    val packageName: String,
+    val isActive: Boolean,
+    val isFocused: Boolean,
+    val layer: Int,
+)
+
 /** Pure policy determining when screen/unlock broadcasts and resolved foreground packages should be evaluated. */
 internal object ForegroundUnlockPolicy {
     fun shouldEvaluateImmediately(action: String?, unlockedAndInteractive: Boolean): Boolean =
@@ -96,6 +103,32 @@ internal object ForegroundUnlockPolicy {
         resolvedPackage: String?,
         currentForeground: String?,
     ): Boolean = unlockedAndInteractive && !resolvedPackage.isNullOrBlank() && resolvedPackage != currentForeground
+
+    /**
+     * Picks the visible foreground application package from Accessibility `TYPE_APPLICATION` windows.
+     * Prefers active/focused windows, then falls back to the highest-layer non-transient application window
+     * so OEM gesture-navigation transitions (e.g., swiping Home on One UI / Pixel) never leave stale foreground state.
+     */
+    fun selectForegroundCandidate(
+        candidates: List<AppWindowCandidate>,
+        imePackages: Set<String> = emptySet(),
+    ): String? {
+        val valid = candidates.filter { c ->
+            c.packageName.isNotBlank() &&
+                c.packageName !in imePackages &&
+                c.packageName !in OpenCountTracker.TRANSIENT_OVERLAY_PACKAGES
+        }
+        val activeOrFocused = valid
+            .filter { it.isActive || it.isFocused }
+            .sortedWith(
+                compareByDescending<AppWindowCandidate> { it.isActive }
+                    .thenByDescending { it.isFocused }
+                    .thenByDescending { it.layer },
+            )
+            .firstOrNull()
+        if (activeOrFocused != null) return activeOrFocused.packageName
+        return valid.maxByOrNull { it.layer }?.packageName
+    }
 }
 
 class FocusAccessibilityService : AccessibilityService() {
@@ -191,12 +224,24 @@ class FocusAccessibilityService : AccessibilityService() {
             val interactive = isUnlockedAndInteractive()
             if (interactive) {
                 UsageLimitTracker.FallbackAccumulator.flushIfDue(this@FocusAccessibilityService, nowElapsed)
+                val stateBefore = FocusController.state.value
+                if (stateBefore.enabledRules.any { it.kind == RuleKind.OPEN_LIMIT }) {
+                    val imePackages = currentImePackages(nowElapsed)
+                    val resolved = resolveActiveForegroundPackage(imePackages)
+                    if (ForegroundUnlockPolicy.shouldDispatchResolvedForeground(true, resolved, foreground)) {
+                        dispatchForegroundPackage(resolved!!, null, nowElapsed, imePackages)
+                    }
+                }
             }
             FocusController.tick()
             reconcile()
             if (FocusController.needsBackgroundTicker()) {
                 val state = FocusController.state.value
-                val intervalMs = if (state.session != null || state.intervalState != null) 500L else 5_000L
+                val intervalMs = when {
+                    state.session != null || state.intervalState != null -> 500L
+                    state.enabledRules.any { it.kind == RuleKind.OPEN_LIMIT } -> 1_500L
+                    else -> 5_000L
+                }
                 handler.postDelayed(this, intervalMs)
             }
         }
@@ -312,15 +357,9 @@ class FocusAccessibilityService : AccessibilityService() {
     private fun resolveActiveForegroundPackage(
         imePackages: Set<String> = currentImePackages(SystemClock.elapsedRealtime()),
     ): String? {
+        val candidates = mutableListOf<AppWindowCandidate>()
         val appWindows = runCatching { getWindows() }.getOrNull().orEmpty()
-            .filter { w ->
-                w.type == AccessibilityWindowInfo.TYPE_APPLICATION && (w.isActive || w.isFocused)
-            }
-            .sortedWith(
-                compareByDescending<AccessibilityWindowInfo> { it.isActive }
-                    .thenByDescending { it.isFocused }
-                    .thenByDescending { it.layer },
-            )
+            .filter { it.type == AccessibilityWindowInfo.TYPE_APPLICATION }
         for (window in appWindows) {
             val root = runCatching { window.root }.getOrNull() ?: continue
             val pkg = try {
@@ -328,13 +367,18 @@ class FocusAccessibilityService : AccessibilityService() {
             } finally {
                 if (Build.VERSION.SDK_INT < 33) runCatching { root.recycle() }
             }
-            if (!pkg.isNullOrBlank() &&
-                pkg !in imePackages &&
-                pkg !in OpenCountTracker.TRANSIENT_OVERLAY_PACKAGES
-            ) {
-                return pkg
+            if (!pkg.isNullOrBlank()) {
+                candidates.add(
+                    AppWindowCandidate(
+                        packageName = pkg,
+                        isActive = window.isActive,
+                        isFocused = window.isFocused,
+                        layer = window.layer,
+                    ),
+                )
             }
         }
+        ForegroundUnlockPolicy.selectForegroundCandidate(candidates, imePackages)?.let { return it }
         val activeRoot = runCatching { rootInActiveWindow }.getOrNull() ?: return null
         return try {
             val windowType = runCatching { activeRoot.window?.type }.getOrNull()
