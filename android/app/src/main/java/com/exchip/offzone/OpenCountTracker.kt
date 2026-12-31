@@ -666,9 +666,15 @@ object OpenCountTracker {
         "android",
         "com.android.permissioncontroller",
         "com.google.android.permissioncontroller",
+        "com.samsung.android.permissioncontroller",
         "com.android.packageinstaller",
         "com.google.android.packageinstaller",
+        "com.samsung.android.packageinstaller",
         "com.android.intentresolver",
+        "com.samsung.android.intentresolver",
+        "com.samsung.android.app.cocktailbarservice",
+        "com.samsung.android.app.aodservice",
+        "com.samsung.android.app.smartcapture",
     )
 
     @Volatile

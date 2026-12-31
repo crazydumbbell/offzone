@@ -136,4 +136,11 @@
     <string name="open_limit_duration_hm">%1$d時間%2$d分</string>
     <string name="open_limit_duration_h">%1$d時間</string>
     <string name="open_limit_duration_m">%1$d分</string>
+    <string name="a11y_setup_path_hint">設定 → ユーザー補助 → インストール済みアプリ → Offzone</string>
+    <string name="a11y_interrupted_title">Androidによりアプリブロックが停止中</string>
+    <string name="a11y_interrupted_body">設定 → ユーザー補助 → インストール済みアプリで Offzone を一度オフにしてから再度オンにしてください。</string>
+    <string name="a11y_battery_unrestricted_cta">バッテリーを制限なしに設定</string>
+    <string name="a11y_battery_unrestricted_hint">アプリ情報 → バッテリー → 制限なしにするとバックグラウンドで停止しにくくなります。</string>
+    <string name="rule_needs_accessibility">ユーザー補助がオフのため回数計測とブロックが動作していません。</string>
+    <string name="android_usage_open_limit_hint">使用状況へのアクセスを許可すると、下に引いて更新したときに起動回数を正確に同期できます。</string>
 </resources>

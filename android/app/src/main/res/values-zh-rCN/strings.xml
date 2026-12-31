@@ -136,4 +136,11 @@
     <string name="open_limit_duration_hm">%1$d小时%2$d分</string>
     <string name="open_limit_duration_h">%1$d小时</string>
     <string name="open_limit_duration_m">%1$d分</string>
+    <string name="a11y_setup_path_hint">设置 → 无障碍 → 已安装的应用 → Offzone</string>
+    <string name="a11y_interrupted_title">应用拦截已被系统暂停</string>
+    <string name="a11y_interrupted_body">请在设置 → 无障碍 → 已安装的应用中关闭再重新开启 Offzone。</string>
+    <string name="a11y_battery_unrestricted_cta">将电池设为不受限制</string>
+    <string name="a11y_battery_unrestricted_hint">在应用信息 → 电池中设为不受限制，可避免后台拦截中断。</string>
+    <string name="rule_needs_accessibility">无障碍未开启，当前无法统计次数或拦截应用。</string>
+    <string name="android_usage_open_limit_hint">授予使用情况访问权限后，下拉刷新可在后台中断时准确同步打开次数。</string>
 </resources>

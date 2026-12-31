@@ -135,4 +135,11 @@
     <string name="open_limit_duration_hm">%1$d Std. %2$d Min.</string>
     <string name="open_limit_duration_h">%1$d Std.</string>
     <string name="open_limit_duration_m">%1$d Min.</string>
+    <string name="a11y_setup_path_hint">Einstellungen → Bedienungshilfen → Installierte Apps → Offzone</string>
+    <string name="a11y_interrupted_title">App-Blockierung von Android pausiert</string>
+    <string name="a11y_interrupted_body">Schalte Offzone unter Einstellungen → Bedienungshilfen → Installierte Apps aus und wieder ein.</string>
+    <string name="a11y_battery_unrestricted_cta">Akku auf Uneingeschränkt stellen</string>
+    <string name="a11y_battery_unrestricted_hint">Wähle Akku → Uneingeschränkt, damit Android die Blockierung im Hintergrund nicht beendet.</string>
+    <string name="rule_needs_accessibility">Bedienungshilfen sind aus: Zählung und Blockierung sind inaktiv.</string>
+    <string name="android_usage_open_limit_hint">Erlaube Nutzungszugriff, damit beim Herunterziehen alle App-Starts synchronisiert werden.</string>
 </resources>

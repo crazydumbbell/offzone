@@ -1,4 +1,4 @@
-# App Store Connect ASO / SEO Listings (10 Locales · Offzone 3.1.2)
+# App Store Connect ASO / SEO Listings (10 Locales · Offzone 3.1.3)
 
 ## `en-US`
 
@@ -6,7 +6,7 @@
 - **Subtitle (29/30)**: `Deep Lock, Open & Time Limits`
 - **Keywords (100/100)**: `schedule,social,routine,distraction,study,detox,habit,location,journal,phone,scroll,sleep,work,daily`
 - **Promotional Text (160/170)**: Stop tapping Ignore Limit. Deep Lock, per-app 24h open-count limits, native daily time caps without a local VPN, and up to 10 concurrent rules with 150 m zones.
-- **What’s New**: Offzone 3.1.2 fixes per-app 24h open-count sync and re-locking: native token matching, threshold re-lock on active passes, immediate re-lock when returning to the app, and live count updates on screen. New rules now activate automatically when saved. Removed Quick Focus timer controls from the Focus tab and onboarding so the home screen stays centered on your schedules, daily limits, and 24h open-count rules.
+- **What’s New**: Offzone 3.1.3 fixes per-app 24h open-count sync and re-locking: native token matching, threshold re-lock on active passes, immediate re-lock when returning to the app, and live count updates on screen. New rules now activate automatically when saved. Removed Quick Focus timer controls from the Focus tab and onboarding so the home screen stays centered on your schedules, daily limits, and 24h open-count rules.
 
 ### Description (3117/4000)
 
@@ -41,7 +41,7 @@ Privacy Policy: https://offzone.app/privacy/
 - **Subtitle (23/30)**: `완전 잠금 · 24시간 횟수 · 하루 제한`
 - **Keywords (92/100)**: `공부,앱잠금,폰잠금,웹사이트,사용시간,시간관리,화면제한,스마트폰중독,디지털디톡스,방해금지,습관,루틴,회고,몰입,수험생,위치,자기관리,SNS,계획,업무,독서,수면,일정`
 - **Promotional Text (90/170)**: 앱 제한 '무시하기'를 습관처럼 누르지 마세요. 완전 잠금, 앱별 24시간 실행 횟수 제한, VPN 없는 하루 한도, 최대 10개 동시 규칙을 한곳에 담았습니다.
-- **What’s New**: Offzone 3.1.2에서 앱별 24시간 실행 횟수 제한의 실시간 동기화와 재잠금을 고쳤어요. 네이티브 앱·카테고리 토큰 매칭, 열기 패스 임계치 자동 재잠금, 앱 복귀 시 즉시 재잠금과 화면 카운트 실시간 갱신을 반영했어요. 새 규칙을 저장하면 바로 활성화되며, 집중 탭과 온보딩에서 빠른 집중 셋팅을 빼고 일정·하루 시간·24시간 횟수 규칙 중심으로 화면을 정리했어요.
+- **What’s New**: Offzone 3.1.3에서 앱별 24시간 실행 횟수 제한의 실시간 동기화와 재잠금을 고쳤어요. 네이티브 앱·카테고리 토큰 매칭, 열기 패스 임계치 자동 재잠금, 앱 복귀 시 즉시 재잠금과 화면 카운트 실시간 갱신을 반영했어요. 새 규칙을 저장하면 바로 활성화되며, 집중 탭과 온보딩에서 빠른 집중 셋팅을 빼고 일정·하루 시간·24시간 횟수 규칙 중심으로 화면을 정리했어요.
 
 ### Description (1706/4000)
 
@@ -76,7 +76,7 @@ Privacy Policy: https://offzone.app/privacy/
 - **Subtitle (17/30)**: `完全ロック・24時間回数・1日上限`
 - **Keywords (94/100)**: `スマホ依存,勉強,SNS,使いすぎ防止,習慣,受験,作業,時間管理,ふりかえり,記録,位置情報,ウェブサイト,デジタルデトックス,先延ばし,ルーティン,遮断,計画,読書,資格,スケジュール`
 - **Promotional Text (78/170)**: 「制限を無視」を断ち切るルール型アプリブロッカー。完全ロック、アプリ別24時間起動回数制限、VPN不要の1日上限、最大10ルールの同時実行に対応しています。
-- **What’s New**: Offzone 3.1.2ではアプリ別24時間起動回数制限の同期と再ロックを修正しました。ネイティブトークン照合、許可パスのしきい値到達時の再ロック、アプリ復帰時の即時再ロックと画面カウントのリアルタイム更新に対応しています。新規ルールは保存すると自動で有効になり、集中タブと初回案内からクイック集中タイマー設定を外してルール中心の画面に整理しました。
+- **What’s New**: Offzone 3.1.3ではアプリ別24時間起動回数制限の同期と再ロックを修正しました。ネイティブトークン照合、許可パスのしきい値到達時の再ロック、アプリ復帰時の即時再ロックと画面カウントのリアルタイム更新に対応しています。新規ルールは保存すると自動で有効になり、集中タブと初回案内からクイック集中タイマー設定を外してルール中心の画面に整理しました。
 
 ### Description (1446/4000)
 
@@ -111,7 +111,7 @@ Privacy Policy: https://offzone.app/privacy/
 - **Subtitle (20/30)**: `深度锁定 · 24小时次数 · 每日限额`
 - **Keywords (97/100)**: `App锁,应用锁,网站,自律,戒手机,防沉迷,学习,工作,备考,考研,复盘,习惯,时间管理,手机控,位置,数字排毒,自控,日记,规划,社交,作息,自习,极简,拖延症,分心,学生,办公,睡眠,定时`
 - **Promotional Text (74/170)**: 告别随手点掉“忽略限额”。集成深度锁定、按应用 24 小时打开次数限制、免本地 VPN 每日限额与最多 10 条规则并行，支持可选 150 米地点。
-- **What’s New**: Offzone 3.1.2 修复了按应用 24 小时打开次数限制的实时同步与重新锁定：支持原生应用与类别令牌匹配、放行达到阈值自动复锁、返回应用立即复锁以及界面计数实时刷新。新建规则保存后会自动启用，同时移除了专注页与引导中的快速专注计时设置，让首页只围绕定时、每日限额与 24 小时次数规则展开。
+- **What’s New**: Offzone 3.1.3 修复了按应用 24 小时打开次数限制的实时同步与重新锁定：支持原生应用与类别令牌匹配、放行达到阈值自动复锁、返回应用立即复锁以及界面计数实时刷新。新建规则保存后会自动启用，同时移除了专注页与引导中的快速专注计时设置，让首页只围绕定时、每日限额与 24 小时次数规则展开。
 
 ### Description (1280/4000)
 
@@ -146,7 +146,7 @@ Privacy Policy: https://offzone.app/privacy/
 - **Subtitle (20/30)**: `深度鎖定 · 24小時次數 · 每日上限`
 - **Keywords (94/100)**: `鎖手機,上鎖,網站,戒手機,防沉迷,讀書,學習,自律,習慣,工作,考試,備考,時間管理,回顧,日誌,位置,專心,阻擋,數位排毒,規劃,社群,作息,自習,拖延症,分心,學生,辦公,睡眠,排程`
 - **Promotional Text (77/170)**: 告別隨手點掉「忽略限制」。整合深度鎖定、依 App 24 小時開啟次數限制、免本機 VPN 每日上限與最多 10 條並行規則，支援選填 150 公尺地點。
-- **What’s New**: Offzone 3.1.2 修正了依 App 24 小時開啟次數限制的即時同步與重新鎖定：支援原生 App 與類別權杖比對、放行達到門檻自動再鎖、返回 App 立即再鎖以及畫面次數即時更新。新規則儲存後會自動啟用，並移除專注分頁與引導中的快速專注計時設定，讓首頁保持以排程、每日上限與 24 小時次數規則為核心。
+- **What’s New**: Offzone 3.1.3 修正了依 App 24 小時開啟次數限制的即時同步與重新鎖定：支援原生 App 與類別權杖比對、放行達到門檻自動再鎖、返回 App 立即再鎖以及畫面次數即時更新。新規則儲存後會自動啟用，並移除專注分頁與引導中的快速專注計時設定，讓首頁保持以排程、每日上限與 24 小時次數規則為核心。
 
 ### Description (1281/4000)
 
@@ -181,7 +181,7 @@ Privacy Policy: https://offzone.app/privacy/
 - **Subtitle (29/30)**: `Bloqueo total, Límites y Usos`
 - **Keywords (95/100)**: `bloquear,web,pantalla,horario,foco,estudio,hábito,rutina,detox,lugar,diario,tiempo,sueño,reglas`
 - **Promotional Text (146/170)**: Deja de pulsar Ignorar límite. Bloqueo total, límites de aperturas cada 24 h por app, límites diarios sin VPN local y hasta 10 reglas simultáneas.
-- **What’s New**: Offzone 3.1.2 corrige la sincronización y el rebloqueo de los límites de aperturas cada 24 h por app: coincidencia nativa de tokens, rebloqueo automático al cumplirse el límite del pase, rebloqueo inmediato al volver a la app y recuento en directo en pantalla. Las reglas nuevas se activan solas al guardarlas y se ha retirado la configuración de enfoque rápido para dejar una pantalla de inicio centrada en tus reglas.
+- **What’s New**: Offzone 3.1.3 corrige la sincronización y el rebloqueo de los límites de aperturas cada 24 h por app: coincidencia nativa de tokens, rebloqueo automático al cumplirse el límite del pase, rebloqueo inmediato al volver a la app y recuento en directo en pantalla. Las reglas nuevas se activan solas al guardarlas y se ha retirado la configuración de enfoque rápido para dejar una pantalla de inicio centrada en tus reglas.
 
 ### Description (2966/4000)
 
@@ -216,7 +216,7 @@ Política de privacidad: https://offzone.app/privacy/
 - **Subtitle (29/30)**: `Verrou strict, Quotas & Accès`
 - **Keywords (97/100)**: `bloquer,site,horaire,focus,étude,habitude,routine,détox,distraction,lieu,journal,temps,nuit,règle`
 - **Promotional Text (154/170)**: Ne contournez plus vos limites. Verrouillage strict, limites d’ouvertures 24 h par app, quotas quotidiens sans VPN local et jusqu’à 10 règles simultanées.
-- **What’s New**: Offzone 3.1.2 corrige la synchronisation et le reverrouillage des limites d’ouvertures sur 24 h par app : correspondance native des jetons, reverrouillage au seuil atteint, reverrouillage immédiat au retour dans l’app et compteurs mis à jour en direct. Les nouvelles règles s’activent automatiquement à l’enregistrement et les réglages de focus rapide ont été retirés pour garder un écran Focus centré sur vos règles.
+- **What’s New**: Offzone 3.1.3 corrige la synchronisation et le reverrouillage des limites d’ouvertures sur 24 h par app : correspondance native des jetons, reverrouillage au seuil atteint, reverrouillage immédiat au retour dans l’app et compteurs mis à jour en direct. Les nouvelles règles s’activent automatiquement à l’enregistrement et les réglages de focus rapide ont été retirés pour garder un écran Focus centré sur vos règles.
 
 ### Description (3060/4000)
 
@@ -251,7 +251,7 @@ Politique de confidentialité : https://offzone.app/privacy/
 - **Subtitle (29/30)**: `Strikte Sperre, Zeit & Starts`
 - **Keywords (96/100)**: `sperren,website,ablenkung,konzentration,limit,lernen,routine,detox,zeitplan,handy,ort,ruhe,regel`
 - **Promotional Text (155/170)**: Schluss mit „Limit ignorieren“. Strikte Sperre, App-Öffnungslimits pro 24 Std., Tageslimits ohne lokales VPN und bis zu 10 parallele Regeln mit 150-m-Zone.
-- **What’s New**: Offzone 3.1.2 behebt Synchronisierung und sofortige Wiedersperre bei App-Öffnungslimits pro 24 Std.: natives Token-Matching, automatische Sperre am Pass-Schwellenwert, sofortige Wiedersperre bei App-Rückkehr und Live-Zähleranzeige. Neue Regeln werden beim Speichern automatisch aktiviert, und die Schnellfokus-Timer-Einrichtung wurde aus dem Fokus-Tab und Onboarding entfernt.
+- **What’s New**: Offzone 3.1.3 behebt Synchronisierung und sofortige Wiedersperre bei App-Öffnungslimits pro 24 Std.: natives Token-Matching, automatische Sperre am Pass-Schwellenwert, sofortige Wiedersperre bei App-Rückkehr und Live-Zähleranzeige. Neue Regeln werden beim Speichern automatisch aktiviert, und die Schnellfokus-Timer-Einrichtung wurde aus dem Fokus-Tab und Onboarding entfernt.
 
 ### Description (2988/4000)
 
@@ -286,7 +286,7 @@ Datenschutzerklärung: https://offzone.app/privacy/
 - **Subtitle (28/30)**: `Bloqueio Total, Tempo e Usos`
 - **Keywords (92/100)**: `bloquear,site,tela,aplicativos,distração,foco,limite,estudo,hábito,rotina,detox,local,diário`
 - **Promotional Text (156/170)**: Pare de ignorar seus limites. Bloqueio total, limite de aberturas por app em 24 h, limites diários sem VPN local e até 10 regras simultâneas com zona 150 m.
-- **What’s New**: O Offzone 3.1.2 corrige a sincronização e o rebloqueio do limite de aberturas por app em 24 h: correspondência nativa de tokens, rebloqueio automático ao atingir o limite do passe, rebloqueio imediato ao voltar ao app e contadores em tempo real. Novas regras agora são ativadas ao salvar, e os controles de foco rápido foram removidos da aba Foco e do início para manter a tela centrada nas suas regras.
+- **What’s New**: O Offzone 3.1.3 corrige a sincronização e o rebloqueio do limite de aberturas por app em 24 h: correspondência nativa de tokens, rebloqueio automático ao atingir o limite do passe, rebloqueio imediato ao voltar ao app e contadores em tempo real. Novas regras agora são ativadas ao salvar, e os controles de foco rápido foram removidos da aba Foco e do início para manter a tela centrada nas suas regras.
 
 ### Description (2950/4000)
 
@@ -321,7 +321,7 @@ Política de Privacidade: https://offzone.app/privacy/
 - **Subtitle (29/30)**: `Blocco Totale, Limiti e Avvii`
 - **Keywords (98/100)**: `orari,siti,schermo,concentrazione,regole,studio,abitudine,routine,detox,luogo,diario,lavoro,social`
 - **Promotional Text (150/170)**: Basta toccare Ignora limite. Blocco totale, limiti di apertura ogni 24 ore per app, limiti giornalieri senza VPN locale e fino a 10 regole simultanee.
-- **What’s New**: Offzone 3.1.2 corregge la sincronizzazione e il riblocco dei limiti di apertura ogni 24 ore per app: corrispondenza nativa dei token, riblocco alla soglia del pass, riblocco immediato al rientro nell’app e aggiornamento in tempo reale dei contatori. Le nuove regole si attivano subito al salvataggio e i controlli di focus rapido sono stati rimossi per una schermata Focus centrata sulle tue regole.
+- **What’s New**: Offzone 3.1.3 corregge la sincronizzazione e il riblocco dei limiti di apertura ogni 24 ore per app: corrispondenza nativa dei token, riblocco alla soglia del pass, riblocco immediato al rientro nell’app e aggiornamento in tempo reale dei contatori. Le nuove regole si attivano subito al salvataggio e i controlli di focus rapido sono stati rimossi per una schermata Focus centrata sulle tue regole.
 
 ### Description (2983/4000)
 

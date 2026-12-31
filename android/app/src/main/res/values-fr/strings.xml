@@ -135,4 +135,11 @@
     <string name="open_limit_duration_hm">%1$dh %2$dm</string>
     <string name="open_limit_duration_h">%1$dh</string>
     <string name="open_limit_duration_m">%1$dm</string>
+    <string name="a11y_setup_path_hint">Paramètres → Accessibilité → Applications installées → Offzone</string>
+    <string name="a11y_interrupted_title">Blocage mis en pause par Android</string>
+    <string name="a11y_interrupted_body">Désactivez puis réactivez Offzone dans Paramètres → Accessibilité → Applications installées.</string>
+    <string name="a11y_battery_unrestricted_cta">Définir la batterie sur Non restreinte</string>
+    <string name="a11y_battery_unrestricted_hint">Choisissez Batterie → Non restreinte pour éviter l\'arrêt du blocage en arrière-plan.</string>
+    <string name="rule_needs_accessibility">Accessibilité désactivée : le comptage et le blocage sont inactifs.</string>
+    <string name="android_usage_open_limit_hint">Autorisez l\'accès aux données d\'utilisation pour synchroniser les ouvertures lors de l\'actualisation.</string>
 </resources>

@@ -303,8 +303,10 @@ internal fun UsageAccessDisclosureDialog(
 internal fun openUsageAccessSettings(context: Context): Boolean {
     val scoped = Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS).apply {
         data = "package:${context.packageName}".toUri()
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     }
-    return listOf(scoped, Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)).any {
+    val fallback = Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    return listOf(scoped, fallback).any {
         runCatching { context.startActivity(it) }.isSuccess
     }
 }
@@ -958,6 +960,27 @@ fun RuleEditorScreen(
                                         }
                                     }
                                 }
+                            }
+                            HorizontalDivider(color = PineHairline)
+                            if (usageAccessGranted) {
+                                Surface(color = Mint, shape = RoundedCornerShape(14.dp)) {
+                                    Text(
+                                        stringResource(R.string.android_usage_granted),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = Pine,
+                                        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+                                    )
+                                }
+                            } else {
+                                Text(
+                                    stringResource(R.string.android_usage_open_limit_hint),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = InkMuted,
+                                )
+                                SecondaryButton(
+                                    onClick = { usageDisclosure = true },
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) { Text(stringResource(R.string.android_usage_allow_cta)) }
                             }
                         }
                     }

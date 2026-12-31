@@ -795,6 +795,132 @@ class OpenLimitUiAndLockTest {
         }
     }
 
+    @Test fun realAccessibilityServiceConnectsWithoutPriorDisclosureAndBlocksOpenLimit() {
+        assumeTrue("Isolated emulator only", Build.MODEL.contains("sdk") || Build.FINGERPRINT.contains("generic"))
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        Configurator.getInstance().setUiAutomationFlags(android.app.UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES)
+        val device = UiDevice.getInstance(instrumentation)
+        val service = android.content.ComponentName(context, FocusAccessibilityService::class.java).flattenToString()
+        val previousServices = android.provider.Settings.Secure.getString(
+            context.contentResolver,
+            android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
+        ).orEmpty()
+        val wasEnabled = android.provider.Settings.Secure.getInt(
+            context.contentResolver,
+            android.provider.Settings.Secure.ACCESSIBILITY_ENABLED,
+            0,
+        )
+        val focusPrefs = AppSelection.preferences(context)
+        val previousDisclosure = focusPrefs.getBoolean("disclosure", false)
+        val rulesPrefs = context.getSharedPreferences("rules", Context.MODE_PRIVATE)
+        val openPrefs = context.getSharedPreferences(OpenCountTracker.PREFS_NAME, Context.MODE_PRIVATE)
+        val originalRules = rulesPrefs.all.toMap()
+        val originalOpen = openPrefs.all.toMap()
+        val originalProvider = FocusController.fullAccessProvider
+        val targetPkg = instrumentation.context.packageName
+
+        fun waitFor(timeoutMs: Long = 10_000L, predicate: () -> Boolean) {
+            val deadline = SystemClock.elapsedRealtime() + timeoutMs
+            while (!predicate() && SystemClock.elapsedRealtime() < deadline) {
+                SystemClock.sleep(100)
+            }
+            assertTrue("Timed out waiting for condition", predicate())
+        }
+
+        fun launchTarget() {
+            context.startActivity(
+                android.content.Intent()
+                    .setComponent(android.content.ComponentName(targetPkg, FocusTestActivity::class.java.name))
+                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP),
+            )
+        }
+
+        try {
+            // Simulate enabling Accessibility directly in Android Settings before disclosure pref is set.
+            focusPrefs.edit().putBoolean("disclosure", false).commit()
+            instrumentation.runOnMainSync {
+                FocusController.initialize(context)
+                FocusController.fullAccessProvider = { true }
+                OpenCountTracker.resetForTest(context)
+                FocusController.stop()
+                FocusController.pauseRule()
+            }
+            val merged = (previousServices.split(':').filter { it.isNotBlank() } + service).distinct().joinToString(":")
+            device.executeShellCommand("settings put secure enabled_accessibility_services $merged")
+            device.executeShellCommand("settings put secure accessibility_enabled 1")
+
+            // Must connect cleanly (no disableSelf suicide) and auto-record disclosure consent.
+            waitFor { FocusController.state.value.connected }
+            assertEquals(AccessibilityStatus.CONNECTED, FocusController.state.value.accessibilityStatus)
+            assertTrue(focusPrefs.getBoolean("disclosure", false))
+
+            val rule = FocusRule(
+                id = "real-a11y-open-limit",
+                name = "Real Service Open Limit",
+                packages = setOf(targetPkg),
+                startMinutes = 0,
+                endMinutes = 1439,
+                latitude = 0.0,
+                longitude = 0.0,
+                days = RulePolicy.EVERY_DAY,
+                anywhere = true,
+                lockMode = FocusLockMode.FLEXIBLE,
+                kind = RuleKind.OPEN_LIMIT,
+                dailyOpenLimit = 2,
+                perAppOpenLimits = mapOf(targetPkg to 2),
+            )
+            instrumentation.runOnMainSync {
+                assertTrue(FocusController.ruleStore.save(rule))
+                assertTrue(FocusController.enableRule(rule.id))
+            }
+
+            // Open #1 via real OS Activity launch -> real FocusAccessibilityService event increments 0 -> 1.
+            device.pressHome()
+            SystemClock.sleep(800)
+            launchTarget()
+            waitFor { OpenCountTracker.snapshot(context, targetPkg, 2).used == 1 }
+
+            // Open #2 via Home -> real launch -> increments 1 -> 2.
+            device.pressHome()
+            SystemClock.sleep(800)
+            launchTarget()
+            waitFor { OpenCountTracker.snapshot(context, targetPkg, 2).used == 2 }
+
+            // Open #3 via Home -> real launch -> native TYPE_ACCESSIBILITY_OVERLAY shield must appear!
+            device.pressHome()
+            SystemClock.sleep(800)
+            launchTarget()
+            val expectedShieldTitle = context.getString(R.string.shield_open_limit_title, 2, 2)
+            assertTrue(
+                "Expected real OPEN_LIMIT shield '$expectedShieldTitle' on 3rd open",
+                device.wait(androidx.test.uiautomator.Until.hasObject(By.text(expectedShieldTitle)), 6_000L),
+            )
+            // Restore access from shield releases flexibly.
+            device.findObject(By.text(context.getString(R.string.restore)))!!.click()
+            assertTrue(
+                "Shield should dismiss after tapping Restore access",
+                device.wait(androidx.test.uiautomator.Until.gone(By.text(expectedShieldTitle)), 5_000L),
+            )
+        } finally {
+            instrumentation.runOnMainSync {
+                FocusController.fullAccessProvider = originalProvider
+                OpenCountTracker.resetForTest(context)
+                FocusController.stop()
+                FocusController.pauseRule()
+                restorePrefs(rulesPrefs, originalRules)
+                restorePrefs(openPrefs, originalOpen)
+                OpenCountTracker.reload(context)
+            }
+            focusPrefs.edit().putBoolean("disclosure", previousDisclosure).commit()
+            device.executeShellCommand(
+                if (previousServices.isEmpty()) "settings delete secure enabled_accessibility_services"
+                else "settings put secure enabled_accessibility_services $previousServices",
+            )
+            device.executeShellCommand("settings put secure accessibility_enabled $wasEnabled")
+        }
+    }
+
     private fun restorePrefs(prefs: android.content.SharedPreferences, values: Map<String, *>) {
         val editor = prefs.edit().clear()
         values.forEach { (key, value) ->

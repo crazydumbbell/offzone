@@ -248,12 +248,13 @@ class FocusAccessibilityService : AccessibilityService() {
     }
 
     override fun onServiceConnected() {
-        if (!AppSelection.preferences(this).getBoolean("disclosure", false)) {
-            disableSelf()
-            return
+        val prefs = AppSelection.preferences(this)
+        if (!prefs.getBoolean("disclosure", false)) {
+            // The user explicitly enabled Offzone in Android's system Accessibility confirmation dialog.
+            // Never self-disable on connect; record consent so binding succeeds cleanly across reinstalls/direct Settings toggles.
+            prefs.edit().putBoolean("disclosure", true).apply()
         }
         FocusController.initialize(this)
-        FocusController.connect()
         FocusController.onChange = {
             handler.removeCallbacks(ticker)
             reconcile()
@@ -262,6 +263,7 @@ class FocusAccessibilityService : AccessibilityService() {
         FocusController.onOwnAppForeground = {
             syncOwnAppForeground()
         }
+        FocusController.connect()
         val filter = IntentFilter().apply {
             addAction(Intent.ACTION_SCREEN_OFF)
             addAction(Intent.ACTION_SCREEN_ON)
@@ -270,6 +272,9 @@ class FocusAccessibilityService : AccessibilityService() {
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(screenReceiver, filter, RECEIVER_NOT_EXPORTED)
         else registerReceiver(screenReceiver, filter)
         receiverRegistered = true
+        if (isUnlockedAndInteractive()) {
+            handler.post { evaluateCurrentForegroundOnUnlock() }
+        }
         if (FocusController.needsBackgroundTicker()) handler.post(ticker)
     }
 
@@ -402,16 +407,16 @@ class FocusAccessibilityService : AccessibilityService() {
         nowElapsed: Long,
         imePackages: Set<String>,
     ) {
-        val isIme = packageName in imePackages
+        val isTransient = packageName in imePackages || packageName in OpenCountTracker.TRANSIENT_OVERLAY_PACKAGES
         val unlocked = isUnlockedAndInteractive()
-        if (unlocked && !isIme) {
+        if (unlocked && !isTransient) {
             UsageLimitTracker.FallbackAccumulator.onForegroundPackage(this, packageName, nowElapsed)
         }
         FocusController.tick()
         if (unlocked) {
             FocusController.onForegroundPackage(packageName, imePackages, nowElapsed)
         }
-        if (!isIme) {
+        if (!isTransient) {
             foreground = packageName
             foregroundClass = className
             settingsTamperDetected = if (SettingsTamperDetector.isSettingsPackage(packageName) && FocusController.isActiveDeepLock()) {

@@ -1,6 +1,6 @@
 # Offzone 영구 버그 방지 규칙 (`BUG_PREVENTION_RULES.md`)
 
-기준 버전: Offzone `3.1.2` (build 19) · 최종 갱신: 2026-12-31  
+기준 버전: Offzone `3.1.3` (build 20) · 최종 갱신: 2026-12-31  
 출처: BG-1(인증·체험·결제), BG-2(런타임·OS 경계), BG-3(경쟁사·가치 제안), BG-4(UI·모션·120fps·슬롭), BG-5(페르소나 시뮬레이션), BG-6(1차 베이스라인 감사), P4 외부 독립 최종 재감사(Opus 5.5, `N1`–`N19`)에서 확인한 결함과 재발 방지 계약.  
 자동 검증 도구: `python3 tools/check_bug_prevention.py` (CI 차단 모드 `--strict`, 웹 전용 `--docs-only`, JSON 출력 `--json-out <path>`).
 
@@ -122,7 +122,7 @@
 
 1. **iOS 읽기 전용 확장 락프리 + `UserDefaults` 이중 저장**: `ShieldConfigurationExtension`은 쓰기가 막힌 샌드박스에서 동작하므로 `OpenCountLedger.status(..., allowWrite: false)`가 `open(..., O_CREAT | O_RDWR)`나 `flock`을 호출하지 않고 `UserDefaults(suiteName:)`(`PropertyListEncoder`)와 컨테이너 파일을 락프리로 읽어 최신 `revision`을 선택한다. 쓰기 경로(`consumeOpenPass`, `syncSnapshot`, `reapply*`)도 `flock`이 실패하면 `UserDefaults`로 폴백해 실행 차감이 유실되지 않게 막는다.
 2. **iOS `.none` 응답·95초 유예·카테고리 폴백**: `ShieldActionExtension`은 패스 승인·언실드 뒤 `.defer` 대신 `.none`을 반환해 실드를 해제하고, `DeviceActivityMonitorExtension`은 95초 coalescing 유예를 적용하며, 개별 앱 토큰 관측이 없는 카테고리 규칙도 `categoryPassKey`로 횟수를 차감·재잠금한다.
-3. **Android `UsageStatsManager` 백필·제스처 내비게이션 폴백**: `OpenCountTracker`가 규칙 활성화 시각(`armedAtByRuleId`) 이후의 `UsageEvents.Event.ACTIVITY_RESUMED`만 3초 바운스 디바운스·±4초 중복 제거로 백필하고, `FocusAccessibilityService`는 제스처 홈 전환 시 `isActive`/`isFocused`가 빈 `TYPE_APPLICATION` 창에서도 최상위 레이어 폴백(`selectForegroundCandidate`)과 1.5초 ticker 폴링으로 이탈·재진입을 놓치지 않는다.
+3. **Android `UsageStatsManager` 백필·제스처 내비게이션 폴백·접근성 자가 종료 금지**: `OpenCountTracker`가 규칙 활성화 시각(`armedAtByRuleId`) 이후의 `UsageEvents.Event.ACTIVITY_RESUMED`만 3초 바운스 디바운스·±4초 중복 제거로 백필하고, `FocusAccessibilityService`는 제스처 홈 전환 시 `isActive`/`isFocused`가 빈 `TYPE_APPLICATION` 창에서도 최상위 레이어 폴백(`selectForegroundCandidate`)과 1.5초 ticker 폴링으로 이탈·재진입을 놓치지 않는다. `onServiceConnected()`는 `disclosure` 미설정만으로 `disableSelf()`를 호출해 서비스를 스스로 끄지 않으며, `AccessibilityHealth`가 미설정(`NOT_ENABLED`)과 OS·OEM 중단(`INTERRUPTED_BY_OS`)을 구분해 Focus·Rules·Settings에 복구 경로를 안내한다.
 
 ### 2.11 3개 메인 탭 당겨서 새로고침 (`BPR-PULL-TO-REFRESH`)
 

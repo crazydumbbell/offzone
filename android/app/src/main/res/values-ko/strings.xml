@@ -135,4 +135,11 @@
     <string name="open_limit_duration_hm">%1$d시간 %2$d분</string>
     <string name="open_limit_duration_h">%1$d시간</string>
     <string name="open_limit_duration_m">%1$d분</string>
+    <string name="a11y_setup_path_hint">설정 → 접근성 → 설치된 앱 → Offzone</string>
+    <string name="a11y_interrupted_title">앱 차단 서비스가 중단됨</string>
+    <string name="a11y_interrupted_body">설정 → 접근성 → 설치된 앱 → Offzone을 껐다가 다시 켜 주세요.</string>
+    <string name="a11y_battery_unrestricted_cta">배터리 제한 없음으로 설정</string>
+    <string name="a11y_battery_unrestricted_hint">앱 정보 → 배터리 → 제한 없음으로 바꾸면 백그라운드에서 차단 서비스가 멈추지 않아요.</string>
+    <string name="rule_needs_accessibility">접근성이 꺼져 있어 횟수 집계와 차단이 동작하지 않아요.</string>
+    <string name="android_usage_open_limit_hint">사용 정보 접근을 허용하면 백그라운드 추적이 끊겨도 아래로 당겨 새로고침할 때 실행 횟수를 정확히 맞춰요.</string>
 </resources>

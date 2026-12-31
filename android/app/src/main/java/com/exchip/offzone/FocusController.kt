@@ -64,6 +64,8 @@ data class FocusState(
     val pausedByPlanLimitIds: Set<String> = emptySet(),
     val openCountSnapshots: Map<String, Map<String, OpenCountSnapshot>> = emptyMap(),
     val openCountVersion: Long = 0L,
+    val accessibilityStatus: AccessibilityStatus = AccessibilityStatus.NOT_ENABLED,
+    val ignoringBatteryOptimizations: Boolean = true,
 )
 
 object FocusController {
@@ -117,6 +119,8 @@ object FocusController {
         mutableNotifications.value = AppSelection.preferences(appContext).getBoolean("zoneNotifications", false)
         refreshStats(appContext)
         val usageAccess = UsageLimitTracker.hasUsageAccess(appContext)
+        val a11yStatus = AccessibilityHealth.currentStatus(appContext, state.value.connected)
+        val ignoringBattery = AccessibilityHealth.isIgnoringBatteryOptimizations(appContext)
         pausedByPlanLimitIds = loadPausedByPlanIds(appContext).toMutableSet()
         runCatching { ruleStore.appliedList() }.onSuccess { enabled ->
             val nowWall = ZonedDateTime.now()
@@ -133,6 +137,8 @@ object FocusController {
                     hasUsageAccess = usageAccess,
                     pausedByPlanLimitIds = pausedByPlanLimitIds.toSet(),
                     openCountSnapshots = snapshots,
+                    accessibilityStatus = a11yStatus,
+                    ignoringBatteryOptimizations = ignoringBattery,
                 ),
                 SystemClock.elapsedRealtime(),
             )
@@ -142,6 +148,8 @@ object FocusController {
             mutableState.value = state.value.copy(
                 message = R.string.engine_storage_error,
                 hasUsageAccess = usageAccess,
+                accessibilityStatus = a11yStatus,
+                ignoringBatteryOptimizations = ignoringBattery,
             )
         }
     }
@@ -641,6 +649,19 @@ object FocusController {
         if (!enabled) context?.getSystemService(android.app.NotificationManager::class.java)?.cancel(EngineNotifications.EVENT_ID)
     }
 
+    fun refreshAccessibilityHealth() {
+        val ctx = context ?: return
+        val current = state.value
+        val nextStatus = AccessibilityHealth.currentStatus(ctx, current.connected)
+        val nextBattery = AccessibilityHealth.isIgnoringBatteryOptimizations(ctx)
+        if (nextStatus != current.accessibilityStatus || nextBattery != current.ignoringBatteryOptimizations) {
+            mutableState.value = current.copy(
+                accessibilityStatus = nextStatus,
+                ignoringBatteryOptimizations = nextBattery,
+            )
+        }
+    }
+
     fun refreshUsageAccess() {
         val ctx = context ?: return
         val granted = UsageLimitTracker.hasUsageAccess(ctx)
@@ -695,12 +716,16 @@ object FocusController {
         val freshWall = ZonedDateTime.now()
         val freshElapsed = SystemClock.elapsedRealtime()
         val openSnapshots = computeOpenCountSnapshots(appContext, current.enabledRules, freshWall)
+        val a11yStatus = AccessibilityHealth.currentStatus(appContext, current.connected)
+        val ignoringBattery = AccessibilityHealth.isIgnoringBatteryOptimizations(appContext)
         mutableState.value = projectSessionState(
             current.copy(
                 hasUsageAccess = usageAccess,
                 dailyUsageSeconds = computedDaily ?: current.dailyUsageSeconds,
                 openCountSnapshots = openSnapshots,
                 openCountVersion = current.openCountVersion + 1L,
+                accessibilityStatus = a11yStatus,
+                ignoringBatteryOptimizations = ignoringBattery,
             ),
             freshElapsed,
         )
@@ -716,9 +741,15 @@ object FocusController {
         val current = state.value
         val storageError = ::ruleStore.isInitialized && ruleStore.error.value
         val usageAccess = context?.let { UsageLimitTracker.hasUsageAccess(it) } ?: current.hasUsageAccess
+        val ignoringBattery = context?.let { AccessibilityHealth.isIgnoringBatteryOptimizations(it) } ?: current.ignoringBatteryOptimizations
         if (storageError) {
             stopInternal(R.string.engine_storage_error, clearPersisted = true)
-            mutableState.value = state.value.copy(connected = true, hasUsageAccess = usageAccess)
+            mutableState.value = state.value.copy(
+                connected = true,
+                hasUsageAccess = usageAccess,
+                accessibilityStatus = AccessibilityStatus.CONNECTED,
+                ignoringBatteryOptimizations = ignoringBattery,
+            )
             return
         }
         val nowElapsed = SystemClock.elapsedRealtime()
@@ -741,7 +772,13 @@ object FocusController {
         }
         invalidateChecks()
         mutableState.value = projectSessionState(
-            state.value.copy(connected = true, hasUsageAccess = usageAccess, message = notice),
+            state.value.copy(
+                connected = true,
+                hasUsageAccess = usageAccess,
+                accessibilityStatus = AccessibilityStatus.CONNECTED,
+                ignoringBatteryOptimizations = ignoringBattery,
+                message = notice,
+            ),
             nowElapsed,
         )
         if (::ruleStore.isInitialized && !ruleStore.error.value) {
@@ -762,11 +799,17 @@ object FocusController {
         invalidateChecks()
         activeOpenLimitBlocks.clear()
         context?.stopService(Intent(context, PlaceMonitor::class.java))
+        val nextStatus = context?.let { AccessibilityHealth.currentStatus(it, connected = false) }
+            ?: AccessibilityStatus.NOT_ENABLED
+        val ignoringBattery = context?.let { AccessibilityHealth.isIgnoringBatteryOptimizations(it) }
+            ?: state.value.ignoringBatteryOptimizations
         mutableState.value = projectSessionState(
             state.value.copy(
                 connected = false,
                 checkingPlace = false,
                 monitoringPlace = false,
+                accessibilityStatus = nextStatus,
+                ignoringBatteryOptimizations = ignoringBattery,
                 message = R.string.service_stopped,
             ),
             SystemClock.elapsedRealtime(),

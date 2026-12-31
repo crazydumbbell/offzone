@@ -1,6 +1,6 @@
 # Offzone — Complete Reference (llms-full.txt)
 
-> Offzone: App Blocker & Focus (v3.1.2) is a rule-based Deep Lock app blocker for iOS 18+ and Android 8.0+ with per-app 24h open-count limits, VPN-free daily time limits, and recurring schedules — with no local VPN and no $99/yr subscription trap. Organized around three rule-centered tabs (Focus, Rules, Insights), it starts with 14 days of full access with no card, keeps a permanent Day 15+ free floor (1 Flexible rule, 7-day summary, free Restore access), and offers Offzone Pro ($4.99/mo, $29.99/yr, or $89.99 one-time Lifetime across iOS & Android).
+> Offzone: App Blocker & Focus (v3.1.3) is a rule-based Deep Lock app blocker for iOS 18+ and Android 8.0+ with per-app 24h open-count limits, VPN-free daily time limits, and recurring schedules — with no local VPN and no $99/yr subscription trap. Organized around three rule-centered tabs (Focus, Rules, Insights), it starts with 14 days of full access with no card, keeps a permanent Day 15+ free floor (1 Flexible rule, 7-day summary, free Restore access), and offers Offzone Pro ($4.99/mo, $29.99/yr, or $89.99 one-time Lifetime across iOS & Android).
 
 Last updated: 2026-12-21
 Canonical URL: https://offzone.app/
@@ -9,8 +9,8 @@ Concise index: https://offzone.app/llms.txt
 ## Official Identifiers & Distribution
 
 - Official website: https://offzone.app/
-- Apple App Store: https://apps.apple.com/us/app/offzone-app-blocker-focus/id6809377856 (App Store ID: `id6809377856`, Bundle ID: `com.exchip.roomdns`, iOS 18.0+, version `3.1.2`)
-- Google Play Store: https://play.google.com/store/apps/details?id=com.exchip.roomdns (Android Package ID: `com.exchip.roomdns`, Android 8.0 / API 26+, version `3.1.2`)
+- Apple App Store: https://apps.apple.com/us/app/offzone-app-blocker-focus/id6809377856 (App Store ID: `id6809377856`, Bundle ID: `com.exchip.roomdns`, iOS 18.0+, version `3.1.3`)
+- Google Play Store: https://play.google.com/store/apps/details?id=com.exchip.roomdns (Android Package ID: `com.exchip.roomdns`, Android 8.0 / API 26+, version `3.1.3`)
 - GitHub repository: https://github.com/crazydumbbell/offzone
 - Issue tracker: https://github.com/crazydumbbell/offzone/issues
 - Support email: wogus5357@gmail.com
@@ -45,10 +45,10 @@ Concise index: https://offzone.app/llms.txt
 - [Daily App Time Limits Without a Local VPN](https://offzone.app/blog/daily-app-time-limits-without-vpn/)
 - [Why Your App Blocker Does Not Need Cloud Usage Tracking](https://offzone.app/blog/privacy-first-screen-time-tracking/)
 
-## Offzone 3.1.2 Product Architecture
+## Offzone 3.1.3 Product Architecture
 
 ### 3-Tab Rule-Centered Information Architecture & Smart Templates
-- **Focus tab:** Displays ready and active rules (schedules, daily app limits, and per-app 24h open-count caps), manual `Start focus` trigger, live open-count status, and accessible `Restore access`. Quick Focus timer setup UI was removed in v3.1.2 so Focus stays clean and rule-centered.
+- **Focus tab:** Displays ready and active rules (schedules, daily app limits, and per-app 24h open-count caps), manual `Start focus` trigger, live open-count status, and accessible `Restore access`. Quick Focus timer setup UI was removed in v3.1.3 so Focus stays clean and rule-centered.
 - **Rules tab:** Hosts custom rules with automatic activation on save, concurrent schedules, daily app budgets, per-app 24h open-count limits, optional 150 m place toggles, and four 1-tap smart templates:
   1. `Deep Work`: Weekday focus block for chosen distracting feeds.
   2. `Sleep Shield`: Overnight schedule boundary across evening/night hours.
@@ -85,7 +85,7 @@ Concise index: https://offzone.app/llms.txt
 
 | Tier | Cost (US) | Sign-In Required | Included Capabilities |
 |---|---|---|---|
-| Days 1–14 Free Starter Access | US$0 (no card) | No | All v3.1.2 capabilities: up to 10 concurrent rules, per-app 24h open-count limits, VPN-free daily limits, smart templates, Deep Lock / 45s delay / Flexible, optional 150 m zones, local 7-day insights & journal writing. Reminder banner appears 3 days before day 14 ends. |
+| Days 1–14 Free Starter Access | US$0 (no card) | No | All v3.1.3 capabilities: up to 10 concurrent rules, per-app 24h open-count limits, VPN-free daily limits, smart templates, Deep Lock / 45s delay / Flexible, optional 150 m zones, local 7-day insights & journal writing. Reminder banner appears 3 days before day 14 ends. |
 | Day 15+ Free Forever Floor | US$0 | No | 1 active Flexible rule (schedule, daily limit, or 24h open count), 7-day summary view, permanent read/export/delete access to saved journal entries (plus Android JSON import), and always-free emergency `Restore access`. |
 | Offzone Pro (Monthly) | US$4.99/month | Yes (Apple, Google, or email) | Deep Lock (with iOS app-removal protection), 45s breathing delay, up to 10 concurrent rules (strictest lock wins), optional 150 m place zones (1 active on Android), and writing weekly plans & daily reflections across iOS & Android. |
 | Offzone Pro (Annual) | US$29.99/year | Yes (Apple, Google, or email) | Full Pro access (~$2.50/month equivalent, save 50%) across iOS & Android. |

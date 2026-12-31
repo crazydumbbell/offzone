@@ -135,4 +135,11 @@
     <string name="open_limit_duration_hm">%1$dh %2$dm</string>
     <string name="open_limit_duration_h">%1$dh</string>
     <string name="open_limit_duration_m">%1$dm</string>
+    <string name="a11y_setup_path_hint">Settings → Accessibility → Installed apps → Offzone</string>
+    <string name="a11y_interrupted_title">App blocking paused by Android</string>
+    <string name="a11y_interrupted_body">Turn Offzone off and back on in Settings → Accessibility → Installed apps.</string>
+    <string name="a11y_battery_unrestricted_cta">Set battery to Unrestricted</string>
+    <string name="a11y_battery_unrestricted_hint">Choose Battery → Unrestricted so Android doesn\'t stop blocking in the background.</string>
+    <string name="rule_needs_accessibility">Not blocking yet — connect Accessibility to count opens and lock apps.</string>
+    <string name="android_usage_open_limit_hint">Grant Usage Access so pull-to-refresh syncs opens even if Android pauses background tracking.</string>
 </resources>

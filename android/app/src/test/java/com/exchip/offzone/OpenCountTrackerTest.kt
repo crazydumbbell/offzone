@@ -478,4 +478,58 @@ class OpenCountTrackerTest {
         assertTrue(engine.reconcileUsageEvents(whilePausedAndAfterEvents, rules, t0 + 140_000L, zone, homeLauncherPackages = launchers))
         assertEquals("Opens while paused must not be backfilled after re-arming", 2, engine.snapshot(ig, 5, t0 + 140_000L).used)
     }
+
+    @Test fun samsungOneUiTransientOverlaysNeverSplitActiveVisit() {
+        val store = OpenCountEngine.InMemoryBackingStore()
+        val engine = OpenCountEngine(store, ownPackageName = ownPkg)
+        val rules = listOf(openRule(perApp = mapOf(ig to 3)))
+        val day = DayOfWeek.MONDAY
+
+        assertEquals(1, engine.evaluateForeground(ig, rules, baseWall, day, homeLauncherPackages = launchers).used)
+        val samsungOverlays = listOf(
+            "com.samsung.android.app.cocktailbarservice",
+            "com.samsung.android.app.aodservice",
+            "com.samsung.android.app.smartcapture",
+            "com.samsung.android.permissioncontroller",
+            "com.samsung.android.packageinstaller",
+            "com.samsung.android.intentresolver",
+        )
+        samsungOverlays.forEachIndexed { idx, pkg ->
+            assertTrue("Expected Samsung overlay $pkg to be transient", engine.isTransientOverlay(pkg))
+            val overlay = engine.evaluateForeground(pkg, rules, baseWall + (idx + 1) * 5_000L, day, homeLauncherPackages = launchers)
+            assertEquals(OpenEntryDecisionKind.UNTRACKED, overlay.kind)
+            val resumed = engine.evaluateForeground(ig, rules, baseWall + (idx + 1) * 5_000L + 500L, day, homeLauncherPackages = launchers)
+            assertEquals(OpenEntryDecisionKind.ALLOWED, resumed.kind)
+            assertEquals("Samsung overlay $pkg must not increment open count", 1, resumed.used)
+        }
+    }
+
+    @Test fun accessibilityHealthDistinguishesConnectedInterruptedAndNotEnabled() {
+        val pkg = "com.exchip.roomdns"
+        val cls = "com.exchip.offzone.FocusAccessibilityService"
+
+        assertEquals(AccessibilityStatus.CONNECTED, AccessibilityHealth.evaluate(connected = true, enabledInSettings = true))
+        assertEquals(AccessibilityStatus.CONNECTED, AccessibilityHealth.evaluate(connected = true, enabledInSettings = false))
+        assertEquals(AccessibilityStatus.INTERRUPTED_BY_OS, AccessibilityHealth.evaluate(connected = false, enabledInSettings = true))
+        assertEquals(AccessibilityStatus.NOT_ENABLED, AccessibilityHealth.evaluate(connected = false, enabledInSettings = false))
+
+        assertFalse(AccessibilityHealth.isServiceListed(null, pkg, cls))
+        assertFalse(AccessibilityHealth.isServiceListed("", pkg, cls))
+        assertFalse(AccessibilityHealth.isServiceListed("com.other.app/com.other.Service", pkg, cls))
+        assertTrue(AccessibilityHealth.isServiceListed("$pkg/$cls", pkg, cls))
+        assertTrue(
+            AccessibilityHealth.isServiceListed(
+                "com.google.android.marvin.talkback/.TalkBackService:$pkg/$cls",
+                pkg,
+                cls,
+            ),
+        )
+        assertTrue(
+            AccessibilityHealth.isServiceListed(
+                "com.exchip.offzone/.FocusAccessibilityService",
+                "com.exchip.offzone",
+                cls,
+            ),
+        )
+    }
 }

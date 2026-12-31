@@ -126,6 +126,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        FocusController.refreshAccessibilityHealth()
         FocusController.onOwnAppForegrounded()
         FocusController.tick()
         FocusController.refreshUsageAccess()
@@ -314,6 +315,21 @@ class MainActivity : ComponentActivity() {
         var usageDisclosure by rememberSaveable { mutableStateOf(false) }
         var slotsFullNotice by remember { mutableStateOf(false) }
         var error by remember { mutableStateOf<Int?>(null) }
+
+        fun requestEnableAccessibility() {
+            val alreadyConsented = AppSelection.preferences(this@MainActivity).getBoolean("disclosure", false)
+            if (state.accessibilityStatus == AccessibilityStatus.INTERRUPTED_BY_OS && alreadyConsented) {
+                if (!openAccessibilitySettings()) error = R.string.setup_error
+            } else {
+                disclosure = true
+            }
+        }
+
+        fun openAppDetailsSettings() {
+            val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, "package:$packageName".toUri())
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            runCatching { startActivity(intent) }
+        }
 
         fun isHeroLocked(): Boolean = FocusController.isHeroLocked(state, storageError)
 
@@ -671,7 +687,10 @@ class MainActivity : ComponentActivity() {
                 )
                 HardPaywallFlow.ROUTE_SETUP -> AccessibilitySetupScreen(
                     connected = state.connected,
-                    onEnable = { disclosure = true },
+                    accessibilityStatus = state.accessibilityStatus,
+                    ignoringBatteryOptimizations = state.ignoringBatteryOptimizations,
+                    onEnable = { requestEnableAccessibility() },
+                    onOpenBatterySettings = { openAppDetailsSettings() },
                     onSkip = { route = HardPaywallFlow.ROUTE_HOME },
                     onCreateScheduleRule = {
                         editing = null
@@ -769,9 +788,9 @@ class MainActivity : ComponentActivity() {
                         val firstPlaceRuleId = state.enabledRules.firstOrNull { it.kind == RuleKind.SCHEDULE && !it.anywhere }?.id
                         requestPlace(0, firstPlaceRuleId)
                     },
-                    onOpenAppSettings = {
-                        runCatching { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, "package:$packageName".toUri())) }
-                    },
+                    onOpenAppSettings = { openAppDetailsSettings() },
+                    onEnableAccessibility = { requestEnableAccessibility() },
+                    onRequestUsageAccess = { usageDisclosure = true },
                     canRestore = (state.session != null || state.enabledRules.any { FocusController.isOpenLimitRuleLocked(it.id) }) && !isHeroLocked(),
                     onRestore = { requestRestoreSession() },
                 )
@@ -809,7 +828,8 @@ class MainActivity : ComponentActivity() {
                                     deepLockHealthy = deepLockHealthy,
                                     heroLocked = isHeroLocked(),
                                     error = error,
-                                    onEnableAccessibility = { disclosure = true },
+                                    onEnableAccessibility = { requestEnableAccessibility() },
+                                    onOpenAppSettings = { openAppDetailsSettings() },
                                     onOpenSettings = { route = HardPaywallFlow.ROUTE_SETTINGS },
                                     onOpenAccount = { openAccount(returnTo = HardPaywallFlow.ROUTE_HOME) },
                                     onOpenPaywall = { openPaywall(returnTo = HardPaywallFlow.ROUTE_HOME) },
@@ -860,6 +880,8 @@ class MainActivity : ComponentActivity() {
                                     openCountRefreshVersion = openCountRefreshVersion,
                                     isRefreshing = isRefreshing,
                                     onRefresh = triggerPullToRefresh,
+                                    onEnableAccessibility = { requestEnableAccessibility() },
+                                    onOpenAppSettings = { openAppDetailsSettings() },
                                     onNewRule = {
                                         editing = null
                                         editingTemplateId = null
@@ -1128,6 +1150,7 @@ private fun FocusTab(
     heroLocked: Boolean,
     error: Int?,
     onEnableAccessibility: () -> Unit,
+    onOpenAppSettings: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenAccount: () -> Unit,
     onOpenPaywall: () -> Unit,
@@ -1295,6 +1318,7 @@ private fun FocusTab(
                 rules.isEmpty() -> R.string.home_create_first_rule
                 state.message == R.string.engine_paused -> R.string.home_paused
                 state.message == R.string.access_restored -> R.string.home_access_restored
+                !state.connected && state.accessibilityStatus == AccessibilityStatus.INTERRUPTED_BY_OS -> R.string.a11y_interrupted_title
                 !state.connected -> R.string.home_setup_needed
                 !state.ruleEnabled -> R.string.home_ready_when_you_are
                 active?.kind == RuleKind.DAILY_LIMIT || active?.kind == RuleKind.OPEN_LIMIT -> R.string.home_ready
@@ -1426,6 +1450,15 @@ private fun FocusTab(
                                         style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
                                         color = InkMuted,
                                     )
+                                } else if (!state.connected && !storageError && !hasActiveHero) {
+                                    Text(
+                                        stringResource(
+                                            if (state.accessibilityStatus == AccessibilityStatus.INTERRUPTED_BY_OS) R.string.a11y_interrupted_body
+                                            else R.string.a11y_setup_path_hint,
+                                        ),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = InkMuted,
+                                    )
                                 }
                             }
                             if (LocalConfiguration.current.fontScale < 1.5f) {
@@ -1524,8 +1557,25 @@ private fun FocusTab(
                         } else {
                             val readyRule = active?.takeIf { canStartPrimary }
                             when {
-                                !state.connected -> PrimaryButton(onClick = onEnableAccessibility, modifier = Modifier.fillMaxWidth()) {
-                                    Text(stringResource(R.string.enable))
+                                !state.connected -> {
+                                    PrimaryButton(onClick = onEnableAccessibility, modifier = Modifier.fillMaxWidth()) {
+                                        Text(
+                                            stringResource(
+                                                if (state.accessibilityStatus == AccessibilityStatus.INTERRUPTED_BY_OS) R.string.a11y_off_open_settings
+                                                else R.string.enable,
+                                            ),
+                                        )
+                                    }
+                                    if (state.accessibilityStatus == AccessibilityStatus.INTERRUPTED_BY_OS && !state.ignoringBatteryOptimizations) {
+                                        Text(
+                                            stringResource(R.string.a11y_battery_unrestricted_hint),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = InkMuted,
+                                        )
+                                        SecondaryButton(onClick = onOpenAppSettings, modifier = Modifier.fillMaxWidth()) {
+                                            Text(stringResource(R.string.a11y_battery_unrestricted_cta))
+                                        }
+                                    }
                                 }
                                 storageError -> Unit
                                 readyRule != null -> PrimaryButton(
@@ -1645,6 +1695,10 @@ private fun FocusTab(
                     OpenCountTracker.effectiveNowMs(context, System.currentTimeMillis())
                 }
                 val subtitle = when {
+                    !state.connected -> stringResource(
+                        if (state.accessibilityStatus == AccessibilityStatus.INTERRUPTED_BY_OS) R.string.a11y_interrupted_title
+                        else R.string.home_setup_needed,
+                    )
                     rule.kind == RuleKind.DAILY_LIMIT && isBlocking -> stringResource(R.string.rule_limit_reached_today)
                     rule.kind == RuleKind.DAILY_LIMIT -> {
                         val base = stringResource(R.string.rule_limit_under, rule.effectiveDailyLimitMinutes)
@@ -1696,7 +1750,7 @@ private fun FocusTab(
                             Text(
                                 subtitle,
                                 style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
-                                color = if (openLocked) Warning else InkMuted,
+                                color = if (!state.connected || openLocked) Warning else InkMuted,
                             )
                             perAppDetail?.let {
                                 Text(
@@ -1768,6 +1822,8 @@ private fun RulesTab(
     openCountRefreshVersion: Int,
     isRefreshing: Boolean,
     onRefresh: () -> Unit,
+    onEnableAccessibility: () -> Unit,
+    onOpenAppSettings: () -> Unit,
     onNewRule: () -> Unit,
     onApplyTemplate: (SmartRuleTemplate) -> Unit,
     onEditRule: (FocusRule) -> Unit,
@@ -1825,6 +1881,38 @@ private fun RulesTab(
                     modifier = Modifier.heightIn(min = 48.dp),
                     colors = ButtonDefaults.filledTonalButtonColors(containerColor = Mint, contentColor = Pine),
                 ) { Text(stringResource(R.string.home_new_rule)) }
+            }
+        }
+        if (!state.connected && !storageError) {
+            item {
+                val interrupted = state.accessibilityStatus == AccessibilityStatus.INTERRUPTED_BY_OS
+                Surface(
+                    color = SoftButter,
+                    shape = RoundedCornerShape(20.dp),
+                    border = BorderStroke(1.dp, Warning.copy(alpha = 0.5f)),
+                ) {
+                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(
+                            stringResource(if (interrupted) R.string.a11y_interrupted_title else R.string.home_setup_needed),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Warning,
+                        )
+                        Text(
+                            stringResource(if (interrupted) R.string.a11y_interrupted_body else R.string.rule_needs_accessibility),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = Ink,
+                        )
+                        PrimaryButton(onClick = onEnableAccessibility, modifier = Modifier.fillMaxWidth()) {
+                            Text(stringResource(if (interrupted) R.string.a11y_off_open_settings else R.string.enable))
+                        }
+                        if (interrupted && !state.ignoringBatteryOptimizations) {
+                            SecondaryButton(onClick = onOpenAppSettings, modifier = Modifier.fillMaxWidth()) {
+                                Text(stringResource(R.string.a11y_battery_unrestricted_cta))
+                            }
+                        }
+                    }
+                }
             }
         }
         item {
@@ -2051,6 +2139,9 @@ private fun RulesTab(
                         }
                     }
                     if (unapplied) Text(stringResource(R.string.m_unapplied), color = Warning, style = MaterialTheme.typography.bodyMedium)
+                    if (isEnabled && !state.connected) {
+                        Text(stringResource(R.string.rule_needs_accessibility), color = Warning, style = MaterialTheme.typography.bodySmall)
+                    }
                     if (!isEnabled && rule.id in state.pausedByPlanLimitIds) {
                         Text(stringResource(R.string.rule_paused_plan_limit), color = Warning, style = MaterialTheme.typography.bodySmall)
                     }
@@ -2136,6 +2227,9 @@ private fun InsightsTab(
     val dailyLimitRules = remember(rules, state.enabledRules) {
         val enabledById = state.enabledRules.associateBy { it.id }
         rules.filter { it.kind == RuleKind.DAILY_LIMIT }.map { enabledById[it.id] ?: it }
+    }
+    val hasOpenLimitRules = remember(rules, state.enabledRules) {
+        rules.any { it.kind == RuleKind.OPEN_LIMIT } || state.enabledRules.any { it.kind == RuleKind.OPEN_LIMIT }
     }
     var selectedDayKey by rememberSaveable {
         mutableStateOf(insights.last7Days.lastOrNull()?.dayKey ?: FocusStatsStore.dayKey(LocalDate.now()))
@@ -2342,6 +2436,17 @@ private fun InsightsTab(
                         }
                     }
                 }
+            } else if (hasOpenLimitRules && !state.hasUsageAccess) {
+                item {
+                    Surface(color = WarmIvory, shape = RoundedCornerShape(24.dp), border = BorderStroke(1.dp, PineHairline)) {
+                        Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Text(stringResource(R.string.android_usage_open_limit_hint), style = MaterialTheme.typography.bodyMedium, color = InkMuted)
+                            SecondaryButton(onClick = onRequestUsageAccess, modifier = Modifier.fillMaxWidth()) {
+                                Text(stringResource(R.string.android_usage_allow_cta))
+                            }
+                        }
+                    }
+                }
             }
             item {
                 Text(stringResource(R.string.journal_title), style = MaterialTheme.typography.titleLarge, color = Ink)
@@ -2381,10 +2486,14 @@ private fun formatCountdown(seconds: Long): String = if (seconds >= 3600L) {
 @Composable
 private fun AccessibilitySetupScreen(
     connected: Boolean,
+    accessibilityStatus: AccessibilityStatus = AccessibilityStatus.NOT_ENABLED,
+    ignoringBatteryOptimizations: Boolean = true,
     onEnable: () -> Unit,
+    onOpenBatterySettings: () -> Unit = {},
     onSkip: () -> Unit,
     onCreateScheduleRule: () -> Unit,
 ) {
+    val interrupted = !connected && accessibilityStatus == AccessibilityStatus.INTERRUPTED_BY_OS
     Scaffold(
         containerColor = Butter,
         bottomBar = {
@@ -2401,7 +2510,12 @@ private fun AccessibilitySetupScreen(
                     }
                 } else {
                     PrimaryButton(onClick = onEnable, modifier = Modifier.fillMaxWidth()) {
-                        Text(stringResource(R.string.enable))
+                        Text(stringResource(if (interrupted) R.string.a11y_off_open_settings else R.string.enable))
+                    }
+                    if (interrupted && !ignoringBatteryOptimizations) {
+                        SecondaryButton(onClick = onOpenBatterySettings, modifier = Modifier.fillMaxWidth()) {
+                            Text(stringResource(R.string.a11y_battery_unrestricted_cta))
+                        }
                     }
                     TextButton(onClick = onSkip, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                         Text(stringResource(R.string.not_now), color = InkMuted)
@@ -2418,11 +2532,25 @@ private fun AccessibilitySetupScreen(
         ) {
             NookCatView(if (connected) NookExpression.READY_FULL else NookExpression.NEEDS_ACTION, Modifier.size(164.dp))
             Text(
-                stringResource(if (connected) R.string.home_ready_when_you_are else R.string.home_setup_needed),
+                stringResource(
+                    when {
+                        connected -> R.string.home_ready_when_you_are
+                        interrupted -> R.string.a11y_interrupted_title
+                        else -> R.string.home_setup_needed
+                    },
+                ),
                 style = MaterialTheme.typography.headlineLarge,
                 color = Ink,
                 textAlign = TextAlign.Center,
             )
+            if (!connected) {
+                Text(
+                    stringResource(if (interrupted) R.string.a11y_interrupted_body else R.string.a11y_setup_path_hint),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = InkMuted,
+                    textAlign = TextAlign.Center,
+                )
+            }
         }
     }
 }
@@ -2441,6 +2569,8 @@ private fun SettingsScreen(
     onToggleMonitor: () -> Unit,
     onCheckArrival: () -> Unit,
     onOpenAppSettings: () -> Unit,
+    onEnableAccessibility: () -> Unit,
+    onRequestUsageAccess: () -> Unit,
     canRestore: Boolean,
     onRestore: () -> Unit,
 ) {
@@ -2461,6 +2591,45 @@ private fun SettingsScreen(
                         colors = SwitchDefaults.colors(uncheckedThumbColor = InkMuted, uncheckedTrackColor = WarmIvory, uncheckedBorderColor = PineLine),
                         onCheckedChange = onToggleNotifications,
                     )
+                }
+                if (!state.connected) {
+                    HorizontalDivider(color = PineHairline)
+                    val interrupted = state.accessibilityStatus == AccessibilityStatus.INTERRUPTED_BY_OS
+                    Text(
+                        stringResource(if (interrupted) R.string.a11y_interrupted_title else R.string.home_setup_needed),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = Warning,
+                    )
+                    Text(
+                        stringResource(if (interrupted) R.string.a11y_interrupted_body else R.string.a11y_setup_path_hint),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = InkMuted,
+                    )
+                    PrimaryButton(onClick = onEnableAccessibility, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(if (interrupted) R.string.a11y_off_open_settings else R.string.enable))
+                    }
+                }
+                if (!state.ignoringBatteryOptimizations) {
+                    HorizontalDivider(color = PineHairline)
+                    Text(
+                        stringResource(R.string.a11y_battery_unrestricted_hint),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = InkMuted,
+                    )
+                    SecondaryButton(onClick = onOpenAppSettings, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.a11y_battery_unrestricted_cta))
+                    }
+                }
+                if (!state.hasUsageAccess && state.enabledRules.any { it.kind == RuleKind.OPEN_LIMIT || it.kind == RuleKind.DAILY_LIMIT }) {
+                    HorizontalDivider(color = PineHairline)
+                    Text(
+                        stringResource(R.string.android_usage_open_limit_hint),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = InkMuted,
+                    )
+                    SecondaryButton(onClick = onRequestUsageAccess, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.android_usage_allow_cta))
+                    }
                 }
                 if (hasPlaceRule) {
                     HorizontalDivider(color = PineHairline)
@@ -2635,8 +2804,10 @@ private fun CooldownReleaseDialog(
 private fun ComponentActivity.openAccessibilitySettings(): Boolean {
     val service = ComponentName(this, FocusAccessibilityService::class.java).flattenToString()
     val highlighted = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         .putExtra(":settings:fragment_args_key", service)
         .putExtra(":settings:show_fragment_args", Bundle().apply { putString(":settings:fragment_args_key", service) })
-    return listOf(highlighted, Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+    val fallback = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    return listOf(highlighted, fallback)
         .any { runCatching { startActivity(it) }.isSuccess }
 }

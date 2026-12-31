@@ -136,4 +136,11 @@
     <string name="open_limit_duration_hm">%1$d小時%2$d分</string>
     <string name="open_limit_duration_h">%1$d小時</string>
     <string name="open_limit_duration_m">%1$d分</string>
+    <string name="a11y_setup_path_hint">設定 → 無障礙 → 已安裝的應用程式 → Offzone</string>
+    <string name="a11y_interrupted_title">應用程式封鎖已被系統暫停</string>
+    <string name="a11y_interrupted_body">請在設定 → 無障礙 → 已安裝的應用程式中關閉再重新開啟 Offzone。</string>
+    <string name="a11y_battery_unrestricted_cta">將電池設為不受限制</string>
+    <string name="a11y_battery_unrestricted_hint">在應用程式資訊 → 電池中設為不受限制，可避免背景封鎖中斷。</string>
+    <string name="rule_needs_accessibility">無障礙未開啟，目前無法統計次數或封鎖應用程式。</string>
+    <string name="android_usage_open_limit_hint">授予使用量存取權限後，下拉重新整理可在背景中斷時準確同步開啟次數。</string>
 </resources>
