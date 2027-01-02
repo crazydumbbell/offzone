@@ -96,7 +96,7 @@ fun AccountScreen(
                     onRetryProCheck = store::retryProCheck,
                 )
                 if (hasProAccess) {
-                    Surface(color = WarmIvory, shape = RoundedCornerShape(24.dp), border = BorderStroke(1.dp, PineHairline)) {
+                    Surface(color = WarmIvory, shape = RoundedCornerShape(18.dp), border = BorderStroke(1.5.dp, PineHairline)) {
                         Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                             Text(stringResource(R.string.account_pro_active), style = MaterialTheme.typography.bodyLarge)
                             if (state.isLifetimePro) {
@@ -118,7 +118,7 @@ fun AccountScreen(
                         }
                     }
                 } else if (starterRemainingDays > 0) {
-                    Surface(color = WarmIvory, shape = RoundedCornerShape(24.dp), border = BorderStroke(1.dp, PineHairline)) {
+                    Surface(color = WarmIvory, shape = RoundedCornerShape(18.dp), border = BorderStroke(1.5.dp, PineHairline)) {
                         Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                             Text(stringResource(R.string.starter_title), style = MaterialTheme.typography.titleLarge)
                             Text(
@@ -153,7 +153,7 @@ fun AccountScreen(
                         },
                     )
                 } else {
-                    Surface(color = WarmIvory, shape = RoundedCornerShape(24.dp), border = BorderStroke(1.dp, PineHairline)) {
+                    Surface(color = WarmIvory, shape = RoundedCornerShape(18.dp), border = BorderStroke(1.5.dp, PineHairline)) {
                         Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                             Text(stringResource(R.string.account_free_space), style = MaterialTheme.typography.bodyLarge)
                             if (onUpgrade != null) {
@@ -235,7 +235,7 @@ fun AccountScreen(
                     onRetryProCheck = store::retryProCheck,
                 )
                 if (!state.configured) {
-                    Surface(color = WarmIvory, shape = RoundedCornerShape(24.dp), border = BorderStroke(1.dp, PineHairline)) {
+                    Surface(color = WarmIvory, shape = RoundedCornerShape(18.dp), border = BorderStroke(1.5.dp, PineHairline)) {
                         Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(stringResource(R.string.account_unavailable), style = MaterialTheme.typography.bodyMedium, color = InkMuted)
                         }
@@ -265,7 +265,7 @@ fun AccountScreen(
                         )
                     }
                 } else {
-                    Surface(color = WarmIvory, shape = RoundedCornerShape(24.dp), border = BorderStroke(1.dp, PineHairline)) {
+                    Surface(color = WarmIvory, shape = RoundedCornerShape(18.dp), border = BorderStroke(1.5.dp, PineHairline)) {
                         Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Text(state.name.ifBlank { state.email }, style = MaterialTheme.typography.titleMedium)
                             if ("password" in state.providers && !state.emailVerified) {
@@ -332,7 +332,7 @@ fun AccountScreen(
                     if (AccountStore.https(BuildConfig.PRIVACY_URL)) add(R.string.account_privacy to { context.openExternalUrl(BuildConfig.PRIVACY_URL) })
                 }
                 if (linkActions.isNotEmpty()) {
-                    Surface(color = WarmIvory, shape = RoundedCornerShape(24.dp), border = BorderStroke(1.dp, PineHairline)) {
+                    Surface(color = WarmIvory, shape = RoundedCornerShape(18.dp), border = BorderStroke(1.5.dp, PineHairline)) {
                         Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
                             linkActions.forEachIndexed { index, (label, action) ->
                                 if (index > 0) HorizontalDivider(color = PineHairline, modifier = Modifier.padding(horizontal = 8.dp))
@@ -576,7 +576,7 @@ private fun AccountSignInCard(
     onOpenResetPassword: () -> Unit,
 ) {
     val showGoogle = activity != null && (store.googleConfigured || BuildConfig.DEBUG)
-    Surface(color = WarmIvory, shape = RoundedCornerShape(24.dp), border = BorderStroke(1.dp, PineHairline)) {
+    Surface(color = WarmIvory, shape = RoundedCornerShape(18.dp), border = BorderStroke(1.5.dp, PineHairline)) {
         Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (activity != null && store.appleConfigured) {
                 Button(
@@ -689,7 +689,7 @@ fun FeedbackScreen(
                 Text(stringResource(R.string.account_done))
             }
         } else {
-            Surface(color = WarmIvory, shape = RoundedCornerShape(24.dp), border = BorderStroke(1.dp, PineHairline)) {
+            Surface(color = WarmIvory, shape = RoundedCornerShape(18.dp), border = BorderStroke(1.5.dp, PineHairline)) {
                 Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf(

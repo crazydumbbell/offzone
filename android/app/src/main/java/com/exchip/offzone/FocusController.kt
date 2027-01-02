@@ -118,6 +118,7 @@ object FocusController {
         OpenCountTracker.initialize(appContext)
         mutableNotifications.value = AppSelection.preferences(appContext).getBoolean("zoneNotifications", false)
         refreshStats(appContext)
+        RoomHabitatStore.initialize(appContext)
         val usageAccess = UsageLimitTracker.hasUsageAccess(appContext)
         val a11yStatus = AccessibilityHealth.currentStatus(appContext, state.value.connected)
         val ignoringBattery = AccessibilityHealth.isIgnoringBatteryOptimizations(appContext)
@@ -346,6 +347,7 @@ object FocusController {
                     sessionKey = "interval|${snapshot.interval.cycleId}|r$round",
                     minutes = snapshot.interval.preset.focusMinutes,
                 )
+                RoomHabitatStore.awardCompletedSession(appContext, "interval|${snapshot.interval.cycleId}|r$round")
             }
             refreshStats(appContext)
         }
@@ -865,6 +867,9 @@ object FocusController {
     }
 
     fun onRuleSaved(saved: FocusRule, isNew: Boolean): Boolean {
+        if (isNew) {
+            context?.let { RoomHabitatStore.awardFirstRule(it) }
+        }
         val current = state.value
         val wasEnabled = current.enabledRules.any { it.id == saved.id }
         if (wasEnabled) {
@@ -2292,6 +2297,7 @@ object FocusController {
                         sessionKey = "interval|${nextInterval.cycleId}|r$round",
                         minutes = nextInterval.preset.focusMinutes,
                     )
+                    RoomHabitatStore.awardCompletedSession(ctx, "interval|${nextInterval.cycleId}|r$round")
                 }
             }
             if (completedRounds.isNotEmpty() && ctx != null) refreshStats(ctx)
@@ -2406,12 +2412,19 @@ object FocusController {
         val elapsedMillis = (nowElapsed - session.startedAt).coerceAtLeast(60_000L)
         val minutes = ((elapsedMillis + 30_000L) / 60_000L).toInt().coerceAtLeast(1)
         FocusStatsStore.recordCompletedSession(ctx, key, minutes)
+        RoomHabitatStore.awardCompletedSession(ctx, key)
         refreshStats(ctx)
     }
 
     private fun refreshStats(ctx: Context) {
-        mutableStats.value = FocusStatsStore.snapshot(ctx)
+        val snap = FocusStatsStore.snapshot(ctx)
+        mutableStats.value = snap
         mutableInsights.value = FocusStatsStore.insightsSnapshot(ctx)
+        RoomHabitatStore.syncDailyAndStreakRewards(
+            context = ctx,
+            hasEnabledRules = state.value.enabledRules.isNotEmpty(),
+            statsSnapshot = snap,
+        )
     }
 
     fun onForegroundPackage(

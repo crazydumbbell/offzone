@@ -53,6 +53,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalConfiguration
@@ -162,6 +163,7 @@ class MainActivity : ComponentActivity() {
         val notifications by FocusController.notificationsEnabled.collectAsState()
         val insights by FocusController.insights.collectAsState()
         val focusStats by FocusController.stats.collectAsState()
+        val habitat by RoomHabitatStore.state.collectAsState()
         val deepLockHealthy = FocusController.isActiveDeepLock() && !storageError
         var cooldownRestorePresented by remember { mutableStateOf(false) }
         var cooldownTargetRuleId by remember { mutableStateOf<String?>(null) }
@@ -816,6 +818,7 @@ class MainActivity : ComponentActivity() {
                                 HomeTab.FOCUS -> FocusTab(
                                     state = state,
                                     rules = rules,
+                                    habitat = habitat,
                                     storageError = storageError,
                                     notifications = notifications,
                                     homeClock = homeClock,
@@ -828,6 +831,7 @@ class MainActivity : ComponentActivity() {
                                     deepLockHealthy = deepLockHealthy,
                                     heroLocked = isHeroLocked(),
                                     error = error,
+                                    onShowNotice = { msg -> scope.launch { homeSnackbar.showSnackbar(msg) } },
                                     onEnableAccessibility = { requestEnableAccessibility() },
                                     onOpenAppSettings = { openAppDetailsSettings() },
                                     onOpenSettings = { route = HardPaywallFlow.ROUTE_SETTINGS },
@@ -1049,6 +1053,7 @@ class MainActivity : ComponentActivity() {
         if (cooldownRestorePresented && isCooldownTargetActive(cooldownTargetRuleId)) {
             CooldownReleaseDialog(
                 onKeepFocusing = {
+                    RoomHabitatStore.awardCooldownResist(this@MainActivity)
                     cooldownRestorePresented = false
                     cooldownTargetRuleId = null
                     cooldownAction = 0
@@ -1137,6 +1142,7 @@ private fun tabLabel(tab: HomeTab) = when (tab) {
 private fun FocusTab(
     state: FocusState,
     rules: List<FocusRule>,
+    habitat: RoomHabitatState,
     storageError: Boolean,
     notifications: Boolean,
     homeClock: Long,
@@ -1149,6 +1155,7 @@ private fun FocusTab(
     deepLockHealthy: Boolean,
     heroLocked: Boolean,
     error: Int?,
+    onShowNotice: (String) -> Unit,
     onEnableAccessibility: () -> Unit,
     onOpenAppSettings: () -> Unit,
     onOpenSettings: () -> Unit,
@@ -1166,6 +1173,7 @@ private fun FocusTab(
     val haptic = LocalHapticFeedback.current
     val locale = LocalConfiguration.current.locales[0]
     val compactLayout = LocalConfiguration.current.fontScale < 1.35f
+    var roomShopOpen by rememberSaveable { mutableStateOf(false) }
 
     val needsAction = storageError || !state.connected
     val interval = state.intervalState
@@ -1208,6 +1216,16 @@ private fun FocusTab(
             }
         }
     }
+    val alertAppLabel = remember(state.enabledRules, state.openCountSnapshots, openLimitLabels) {
+        state.enabledRules
+            .filter { it.kind == RuleKind.OPEN_LIMIT }
+            .flatMap { rule ->
+                state.openCountSnapshots[rule.id].orEmpty().entries
+                    .filter { (_, snap) -> !snap.locked && snap.limit >= 2 && snap.used == snap.limit - 1 }
+                    .map { (pkg, _) -> openLimitLabels[pkg] ?: pkg }
+            }
+            .firstOrNull()
+    }
 
     val pullState = rememberPullToRefreshState()
     PullToRefreshBox(
@@ -1227,8 +1245,8 @@ private fun FocusTab(
     ) {
     LazyColumn(
         Modifier.fillMaxSize().imePadding(),
-        contentPadding = PaddingValues(horizontal = 24.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp),
+        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         item {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -1238,16 +1256,17 @@ private fun FocusTab(
                     modifier = Modifier.weight(1f),
                 )
                 if (deepLockHealthy) {
-                    Surface(color = Mint, shape = CircleShape) {
+                    Surface(color = AccentSoft, shape = CircleShape, border = BorderStroke(1.dp, Pine.copy(alpha = 0.35f))) {
                         Text(
                             stringResource(R.string.lock_mode_deep_title),
                             style = MaterialTheme.typography.bodySmall,
-                            color = Pine,
+                            color = AccentInk,
+                            fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                         )
                     }
                 } else if (!hasAppAccess) {
-                    Surface(color = SoftButter, shape = CircleShape) {
+                    Surface(color = SoftButter, shape = CircleShape, border = BorderStroke(1.dp, Warning.copy(alpha = 0.35f))) {
                         Text(
                             stringResource(R.string.free_basics_badge),
                             style = MaterialTheme.typography.bodySmall,
@@ -1275,23 +1294,38 @@ private fun FocusTab(
         if (state.hasDeepLockWithoutAccessibility) {
             item {
                 Surface(
-                    color = SoftButter,
-                    shape = RoundedCornerShape(20.dp),
-                    border = BorderStroke(1.dp, Warning.copy(alpha = 0.5f)),
+                    color = DangerSoft,
+                    shape = RoundedCornerShape(18.dp),
+                    border = BorderStroke(1.5.dp, Danger.copy(alpha = 0.5f)),
                 ) {
                     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text(
                             stringResource(R.string.a11y_off_deep_lock_title),
                             style = MaterialTheme.typography.bodyMedium,
                             fontWeight = FontWeight.SemiBold,
-                            color = Warning,
+                            color = Danger,
                         )
-                        PrimaryButton(onClick = onEnableAccessibility, modifier = Modifier.fillMaxWidth()) {
+                        PrimaryButton(
+                            onClick = onEnableAccessibility,
+                            containerColor = Danger,
+                            lipColor = Danger.copy(alpha = 0.72f),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
                             Text(stringResource(R.string.a11y_off_open_settings))
                         }
                     }
                 }
             }
+        }
+        item {
+            NookPixelRoomView(
+                habitat = habitat,
+                needsSetup = needsAction,
+                isGuarding = focused,
+                isDeepLock = heroLocked || lockedOpenRule?.lockMode == FocusLockMode.DEEP_LOCK,
+                alertAppLabel = alertAppLabel,
+                onOpenShop = { roomShopOpen = true },
+            )
         }
         item {
             val nowWallMs = remember(homeClock, openCountRefreshVersion, state.openCountVersion) {
@@ -1305,9 +1339,9 @@ private fun FocusTab(
 
             val cardColor = when {
                 focused -> FocusSanctuary
-                isRest -> Mint
+                isRest -> AccentSoft
                 needsAction -> SoftButter
-                state.message == R.string.access_restored || state.message == R.string.session_finished -> Mint
+                state.message == R.string.access_restored || state.message == R.string.session_finished -> AccentSoft
                 else -> WarmIvory
             }
             val foreground = if (focused) OnFocusSanctuary else Ink
@@ -1340,295 +1374,278 @@ private fun FocusTab(
             Surface(
                 color = cardColor,
                 contentColor = foreground,
-                shape = RoundedCornerShape(24.dp),
-                border = if (!focused && !isRest && !needsAction) BorderStroke(1.dp, PineHairline) else null,
+                shape = RoundedCornerShape(18.dp),
+                border = BorderStroke(
+                    1.5.dp,
+                    when {
+                        focused -> PineLine
+                        needsAction -> Warning.copy(alpha = 0.45f)
+                        else -> PineHairline
+                    },
+                ),
             ) {
-                Box(Modifier.fillMaxWidth()) {
-                    if (focused) {
-                        ThresholdAura(
-                            active = true,
-                            color = FocusSanctuary,
-                            accentColor = Pine,
-                            modifier = Modifier.matchParentSize(),
-                        )
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    if (heroLockMode != null) {
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Surface(color = OnFocusSanctuary.copy(alpha = 0.14f), contentColor = OnFocusSanctuary, shape = CircleShape) {
+                                Text(
+                                    lockModeTitle(heroLockMode),
+                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                )
+                            }
+                            Text(
+                                stringResource(R.string.focus_targets_paused, heroBlockedCount),
+                                style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                                color = OnFocusSanctuary.copy(alpha = 0.84f),
+                            )
+                        }
+                    } else if (interval?.phase == IntervalPhase.REST) {
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Surface(color = Pine, contentColor = OnPine, shape = CircleShape) {
+                                Text(
+                                    stringResource(R.string.interval_round_status, interval.currentRound, interval.totalRounds),
+                                    style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum", fontWeight = FontWeight.Bold),
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                )
+                            }
+                        }
                     }
-                    Column(Modifier.fillMaxWidth().padding(22.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                        if (heroLockMode != null) {
-                            Row(
-                                Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                Surface(color = OnFocusSanctuary.copy(alpha = 0.16f), contentColor = OnFocusSanctuary, shape = CircleShape) {
-                                    Text(
-                                        lockModeTitle(heroLockMode),
-                                        style = MaterialTheme.typography.labelLarge,
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
-                                    )
-                                }
+
+                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        if (hasActiveHero) {
+                            sessionLabel?.let {
                                 Text(
-                                    stringResource(R.string.focus_targets_paused, heroBlockedCount),
-                                    style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
-                                    color = OnFocusSanctuary.copy(alpha = 0.84f),
+                                    it,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = if (focused) OnFocusSanctuary.copy(alpha = 0.86f) else Ink,
                                 )
                             }
-                        } else if (interval?.phase == IntervalPhase.REST) {
-                            Row(
-                                Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                Surface(color = Pine, contentColor = OnPine, shape = CircleShape) {
-                                    Text(
-                                        stringResource(R.string.interval_round_status, interval.currentRound, interval.totalRounds),
-                                        style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
-                                    )
-                                }
-                            }
-                        }
-
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                if (hasActiveHero) {
-                                    sessionLabel?.let {
-                                        Text(
-                                            it,
-                                            style = MaterialTheme.typography.bodyLarge,
-                                            color = if (focused) OnFocusSanctuary.copy(alpha = 0.86f) else Ink,
-                                        )
-                                    }
-                                } else if (state.ruleEnabled && active != null) {
-                                    Text(
-                                        active.name,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = Pine,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                }
-                                Text(stringResource(titleRes), style = MaterialTheme.typography.headlineMedium)
-                                if (activeSession != null || isRest) {
-                                    val remainingMs = interval?.remaining(homeClock) ?: state.remaining
-                                    val seconds = (remainingMs + 999L) / 1000L
-                                    Text(
-                                        formatCountdown(seconds),
-                                        style = HeroTimerTextStyle,
-                                    )
-                                } else if (lockedOpenRule != null && lockedOpenSnap != null) {
-                                    val rem = ((lockedOpenSnap.nextResetAtWallMs ?: nowWallMs) - nowWallMs).coerceAtLeast(60_000L)
-                                    Text(
-                                        stringResource(
-                                            R.string.rule_open_limit_locked,
-                                            lockedOpenSnap.used,
-                                            lockedOpenSnap.limit,
-                                            formatOpenLimitDuration(context, rem),
-                                        ),
-                                        style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
-                                        color = OnFocusSanctuary.copy(alpha = 0.88f),
-                                    )
-                                } else if (scheduled && active != null) {
-                                    RulePolicy.nextStart(active)?.let { next ->
-                                        val time = timeLabel(context, next.hour * 60 + next.minute)
-                                        Text(
-                                            if (next.toLocalDate() == LocalDate.now(next.zone)) stringResource(R.string.home_starts_at, time)
-                                            else stringResource(R.string.home_starts_on, dayLabel(next.dayOfWeek, TextStyle.FULL, locale), time),
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            color = InkMuted,
-                                        )
-                                    }
-                                } else if (!needsAction && state.ruleEnabled && active?.kind == RuleKind.OPEN_LIMIT) {
-                                    val openPrimary = state.openCountSnapshots[active.id].orEmpty().values
-                                        .maxByOrNull { it.used.toFloat() / it.limit.coerceAtLeast(1) }
-                                    val openSummary = if (openPrimary != null) {
-                                        "${stringResource(R.string.rule_open_limit_summary, openPrimary.limit)} · ${stringResource(R.string.rule_open_limit_used, openPrimary.used, openPrimary.limit)}"
-                                    } else {
-                                        stringResource(R.string.rule_open_limit_summary, active.effectiveDailyOpenLimit)
-                                    }
-                                    Text(
-                                        openSummary,
-                                        style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
-                                        color = InkMuted,
-                                    )
-                                } else if (!state.connected && !storageError && !hasActiveHero) {
-                                    Text(
-                                        stringResource(
-                                            if (state.accessibilityStatus == AccessibilityStatus.INTERRUPTED_BY_OS) R.string.a11y_interrupted_body
-                                            else R.string.a11y_setup_path_hint,
-                                        ),
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = InkMuted,
-                                    )
-                                }
-                            }
-                            if (LocalConfiguration.current.fontScale < 1.5f) {
-                                val expr = when {
-                                    focused -> NookExpression.FOCUSED_FULL
-                                    needsAction -> NookExpression.NEEDS_ACTION
-                                    state.message == R.string.session_finished -> NookExpression.FINISHED
-                                    state.message == R.string.access_restored -> NookExpression.RECOVERED_FULL
-                                    else -> NookExpression.READY_FULL
-                                }
-                                NookCatView(
-                                    expression = expr,
-                                    modifier = Modifier.size(width = 88.dp, height = 100.dp),
-                                    interactive = true,
-                                )
-                            }
-                        }
-
-                        if (interval?.phase == IntervalPhase.REST) {
-                            LinearProgressIndicator(
-                                progress = { interval.progress(homeClock) },
-                                modifier = Modifier.fillMaxWidth().height(5.dp),
-                                color = Pine,
-                                trackColor = PineHairline,
-                                gapSize = 0.dp,
-                                drawStopIndicator = {},
+                        } else if (state.ruleEnabled && active != null) {
+                            Text(
+                                active.name,
+                                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
+                                color = AccentInk,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
+                        }
+                        Text(stringResource(titleRes), style = MaterialTheme.typography.headlineSmall)
+                        if (activeSession != null || isRest) {
+                            val remainingMs = interval?.remaining(homeClock) ?: state.remaining
+                            val seconds = (remainingMs + 999L) / 1000L
+                            Text(
+                                formatCountdown(seconds),
+                                style = HeroTimerTextStyle,
+                            )
+                        } else if (lockedOpenRule != null && lockedOpenSnap != null) {
+                            val rem = ((lockedOpenSnap.nextResetAtWallMs ?: nowWallMs) - nowWallMs).coerceAtLeast(60_000L)
+                            Text(
+                                stringResource(
+                                    R.string.rule_open_limit_locked,
+                                    lockedOpenSnap.used,
+                                    lockedOpenSnap.limit,
+                                    formatOpenLimitDuration(context, rem),
+                                ),
+                                style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
+                                color = OnFocusSanctuary.copy(alpha = 0.88f),
+                            )
+                        } else if (scheduled && active != null) {
+                            RulePolicy.nextStart(active)?.let { next ->
+                                val time = timeLabel(context, next.hour * 60 + next.minute)
+                                Text(
+                                    if (next.toLocalDate() == LocalDate.now(next.zone)) stringResource(R.string.home_starts_at, time)
+                                    else stringResource(R.string.home_starts_on, dayLabel(next.dayOfWeek, TextStyle.FULL, locale), time),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = InkMuted,
+                                )
+                            }
+                        } else if (!needsAction && state.ruleEnabled && active?.kind == RuleKind.OPEN_LIMIT) {
+                            val openPrimary = state.openCountSnapshots[active.id].orEmpty().values
+                                .maxByOrNull { it.used.toFloat() / it.limit.coerceAtLeast(1) }
+                            val openSummary = if (openPrimary != null) {
+                                "${stringResource(R.string.rule_open_limit_summary, openPrimary.limit)} · ${stringResource(R.string.rule_open_limit_used, openPrimary.used, openPrimary.limit)}"
+                            } else {
+                                stringResource(R.string.rule_open_limit_summary, active.effectiveDailyOpenLimit)
+                            }
+                            Text(
+                                openSummary,
+                                style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
+                                color = InkMuted,
+                            )
+                        } else if (!state.connected && !storageError && !hasActiveHero) {
+                            Text(
+                                stringResource(
+                                    if (state.accessibilityStatus == AccessibilityStatus.INTERRUPTED_BY_OS) R.string.a11y_interrupted_body
+                                    else R.string.a11y_setup_path_hint,
+                                ),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = InkMuted,
+                            )
+                        }
+                    }
+
+                    if (interval?.phase == IntervalPhase.REST) {
+                        LinearProgressIndicator(
+                            progress = { interval.progress(homeClock) },
+                            modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape),
+                            color = Pine,
+                            trackColor = PineHairline,
+                            gapSize = 0.dp,
+                            drawStopIndicator = {},
+                        )
+                        PrimaryButton(
+                            onClick = { FocusController.skipIntervalBreak() },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) { Text(stringResource(R.string.interval_skip_break)) }
+                        TextButton(
+                            onClick = { FocusController.endIntervalCycle(countEarlyExit = false) },
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                        ) { Text(stringResource(R.string.interval_end_cycle), color = Ink) }
+                    } else if (activeSession != null) {
+                        val progress = interval?.progress(homeClock) ?: activeSession.progress(homeClock)
+                        LinearProgressIndicator(
+                            progress = { progress },
+                            modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape),
+                            color = Pine,
+                            trackColor = OnFocusSanctuary.copy(alpha = 0.20f),
+                            gapSize = 0.dp,
+                            drawStopIndicator = {},
+                        )
+                        if (heroLocked) {
+                            Text(
+                                stringResource(R.string.lock_active_footer),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = OnFocusSanctuary.copy(alpha = 0.88f),
+                            )
+                        } else {
                             PrimaryButton(
-                                onClick = { FocusController.skipIntervalBreak() },
+                                onClick = onRestoreHero,
+                                containerColor = OnFocusSanctuary,
+                                lipColor = Color(0xFFCBD5E1),
+                                contentColor = FocusSanctuary,
                                 modifier = Modifier.fillMaxWidth(),
-                            ) { Text(stringResource(R.string.interval_skip_break)) }
-                            TextButton(
-                                onClick = { FocusController.endIntervalCycle(countEarlyExit = false) },
-                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                            ) { Text(stringResource(R.string.interval_end_cycle), color = Ink) }
-                        } else if (activeSession != null) {
-                            val progress = interval?.progress(homeClock) ?: activeSession.progress(homeClock)
-                            LinearProgressIndicator(
-                                progress = { progress },
-                                modifier = Modifier.fillMaxWidth().height(5.dp),
-                                color = OnFocusSanctuary,
-                                trackColor = OnFocusSanctuary.copy(alpha = 0.24f),
-                                gapSize = 0.dp,
-                                drawStopIndicator = {},
-                            )
-                            if (heroLocked) {
+                            ) {
                                 Text(
-                                    stringResource(R.string.lock_active_footer),
+                                    stringResource(
+                                        if (interval != null) R.string.interval_end_cycle else R.string.restore,
+                                    ),
+                                )
+                            }
+                        }
+                    } else if (lockedOpenRule != null) {
+                        if (lockedOpenRule.lockMode == FocusLockMode.DEEP_LOCK || heroLocked) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Icon(
+                                    OffzoneIcons.Lock,
+                                    contentDescription = null,
+                                    tint = OnFocusSanctuary.copy(alpha = 0.88f),
+                                    modifier = Modifier.size(16.dp),
+                                )
+                                Text(
+                                    stringResource(R.string.shield_deep_lock_title),
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = OnFocusSanctuary.copy(alpha = 0.88f),
                                 )
-                            } else {
-                                Button(
-                                    onClick = {
-                                        haptic.confirm()
-                                        onRestoreHero()
-                                    },
-                                    colors = ButtonDefaults.buttonColors(containerColor = OnFocusSanctuary, contentColor = FocusSanctuary),
-                                    modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
-                                ) {
-                                    Text(
-                                        stringResource(
-                                            if (interval != null) R.string.interval_end_cycle else R.string.restore,
-                                        ),
-                                    )
-                                }
-                            }
-                        } else if (lockedOpenRule != null) {
-                            if (lockedOpenRule.lockMode == FocusLockMode.DEEP_LOCK || heroLocked) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                ) {
-                                    Icon(
-                                        OffzoneIcons.Lock,
-                                        contentDescription = null,
-                                        tint = OnFocusSanctuary.copy(alpha = 0.88f),
-                                        modifier = Modifier.size(16.dp),
-                                    )
-                                    Text(
-                                        stringResource(R.string.shield_deep_lock_title),
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = OnFocusSanctuary.copy(alpha = 0.88f),
-                                    )
-                                }
-                            } else {
-                                Button(
-                                    onClick = {
-                                        haptic.confirm()
-                                        onRestoreHero()
-                                    },
-                                    colors = ButtonDefaults.buttonColors(containerColor = OnFocusSanctuary, contentColor = FocusSanctuary),
-                                    modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
-                                ) { Text(stringResource(R.string.restore)) }
                             }
                         } else {
-                            val readyRule = active?.takeIf { canStartPrimary }
-                            when {
-                                !state.connected -> {
-                                    PrimaryButton(onClick = onEnableAccessibility, modifier = Modifier.fillMaxWidth()) {
-                                        Text(
-                                            stringResource(
-                                                if (state.accessibilityStatus == AccessibilityStatus.INTERRUPTED_BY_OS) R.string.a11y_off_open_settings
-                                                else R.string.enable,
-                                            ),
-                                        )
-                                    }
-                                    if (state.accessibilityStatus == AccessibilityStatus.INTERRUPTED_BY_OS && !state.ignoringBatteryOptimizations) {
-                                        Text(
-                                            stringResource(R.string.a11y_battery_unrestricted_hint),
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = InkMuted,
-                                        )
-                                        SecondaryButton(onClick = onOpenAppSettings, modifier = Modifier.fillMaxWidth()) {
-                                            Text(stringResource(R.string.a11y_battery_unrestricted_cta))
-                                        }
-                                    }
-                                }
-                                storageError -> Unit
-                                readyRule != null -> PrimaryButton(
-                                    onClick = { onStartRule(readyRule) },
-                                    modifier = Modifier.fillMaxWidth(),
-                                ) {
+                            PrimaryButton(
+                                onClick = onRestoreHero,
+                                containerColor = OnFocusSanctuary,
+                                lipColor = Color(0xFFCBD5E1),
+                                contentColor = FocusSanctuary,
+                                modifier = Modifier.fillMaxWidth(),
+                            ) { Text(stringResource(R.string.restore)) }
+                        }
+                    } else {
+                        val readyRule = active?.takeIf { canStartPrimary }
+                        when {
+                            !state.connected -> {
+                                PrimaryButton(onClick = onEnableAccessibility, modifier = Modifier.fillMaxWidth()) {
                                     Text(
                                         stringResource(
-                                            if (readyRule.lockMode == FocusLockMode.DEEP_LOCK) R.string.lock_start_deep_lock
-                                            else R.string.start_focus,
+                                            if (state.accessibilityStatus == AccessibilityStatus.INTERRUPTED_BY_OS) R.string.a11y_off_open_settings
+                                            else R.string.enable,
                                         ),
                                     )
                                 }
-                                rules.isEmpty() -> PrimaryButton(onClick = onCreateRule, modifier = Modifier.fillMaxWidth()) {
-                                    Text(stringResource(R.string.home_create_rule))
-                                }
-                                !state.ruleEnabled -> {
-                                    rules.firstOrNull()?.let { firstRule ->
-                                        PrimaryButton(
-                                            onClick = { onEnableRule(firstRule.id) },
-                                            modifier = Modifier.fillMaxWidth(),
-                                        ) {
-                                            Text(stringResource(R.string.home_activate_rule, firstRule.name))
-                                        }
-                                    }
-                                    TextButton(onClick = onCreateRule, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                                        Text(stringResource(R.string.home_create_rule), color = Pine)
+                                if (state.accessibilityStatus == AccessibilityStatus.INTERRUPTED_BY_OS && !state.ignoringBatteryOptimizations) {
+                                    Text(
+                                        stringResource(R.string.a11y_battery_unrestricted_hint),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = InkMuted,
+                                    )
+                                    SecondaryButton(onClick = onOpenAppSettings, modifier = Modifier.fillMaxWidth()) {
+                                        Text(stringResource(R.string.a11y_battery_unrestricted_cta))
                                     }
                                 }
-                                else -> Unit
                             }
+                            storageError -> Unit
+                            readyRule != null -> PrimaryButton(
+                                onClick = { onStartRule(readyRule) },
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Text(
+                                    stringResource(
+                                        if (readyRule.lockMode == FocusLockMode.DEEP_LOCK) R.string.lock_start_deep_lock
+                                        else R.string.start_focus,
+                                    ),
+                                )
+                            }
+                            rules.isEmpty() -> PrimaryButton(onClick = onCreateRule, modifier = Modifier.fillMaxWidth()) {
+                                Text(stringResource(R.string.home_create_rule))
+                            }
+                            !state.ruleEnabled -> {
+                                rules.firstOrNull()?.let { firstRule ->
+                                    PrimaryButton(
+                                        onClick = { onEnableRule(firstRule.id) },
+                                        modifier = Modifier.fillMaxWidth(),
+                                    ) {
+                                        Text(stringResource(R.string.home_activate_rule, firstRule.name))
+                                    }
+                                }
+                                TextButton(onClick = onCreateRule, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                                    Text(stringResource(R.string.home_create_rule), color = AccentInk)
+                                }
+                            }
+                            else -> Unit
                         }
-
-                        (error ?: state.message)?.takeUnless {
-                            it == R.string.engine_rule_ready ||
-                                it == R.string.engine_reconnected ||
-                                it == R.string.engine_started ||
-                                it == R.string.engine_paused ||
-                                it == R.string.access_restored ||
-                                it == R.string.session_finished
-                        }?.let { Text(stringResource(it), style = MaterialTheme.typography.bodyMedium) }
-
-                        if (state.checkingPlace) LinearProgressIndicator(Modifier.fillMaxWidth(), trackColor = PineHairline)
                     }
+
+                    (error ?: state.message)?.takeUnless {
+                        it == R.string.engine_rule_ready ||
+                            it == R.string.engine_reconnected ||
+                            it == R.string.engine_started ||
+                            it == R.string.engine_paused ||
+                            it == R.string.access_restored ||
+                            it == R.string.session_finished
+                    }?.let { Text(stringResource(it), style = MaterialTheme.typography.bodyMedium) }
+
+                    if (state.checkingPlace) LinearProgressIndicator(Modifier.fillMaxWidth(), trackColor = PineHairline)
                 }
             }
         }
 
         if (StarterAccess.showsExpiryReminderBanner(hasProAccess, starterRemainingDays)) {
             item {
-                Surface(color = SoftButter, shape = RoundedCornerShape(16.dp)) {
+                Surface(
+                    color = SoftButter,
+                    shape = RoundedCornerShape(18.dp),
+                    border = BorderStroke(1.5.dp, Warning.copy(alpha = 0.35f)),
+                ) {
                     Row(
-                        Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 10.dp),
+                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
@@ -1640,7 +1657,7 @@ private fun FocusTab(
                             modifier = Modifier.weight(1f),
                         )
                         TextButton(onClick = onOpenPaywall, modifier = Modifier.heightIn(min = 48.dp)) {
-                            Text(stringResource(R.string.pro_see_plans), color = Pine)
+                            Text(stringResource(R.string.pro_see_plans), color = AccentInk)
                         }
                     }
                 }
@@ -1651,11 +1668,11 @@ private fun FocusTab(
             item {
                 Surface(
                     color = WarmIvory,
-                    shape = RoundedCornerShape(22.dp),
-                    border = BorderStroke(1.dp, PineHairline),
+                    shape = RoundedCornerShape(18.dp),
+                    border = BorderStroke(1.5.dp, PineHairline),
                 ) {
                     Column(
-                        Modifier.fillMaxWidth().padding(20.dp),
+                        Modifier.fillMaxWidth().padding(18.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         Text(
@@ -1681,7 +1698,7 @@ private fun FocusTab(
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(stringResource(R.string.focus_armed_rules_title), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
                     TextButton(onClick = onCreateRule, modifier = Modifier.heightIn(min = 48.dp)) {
-                        Text(stringResource(R.string.home_new_rule), color = Pine)
+                        Text(stringResource(R.string.home_new_rule), color = AccentInk)
                     }
                 }
             }
@@ -1727,79 +1744,97 @@ private fun FocusTab(
                     !rule.anywhere -> "${rule.placeLabel.ifBlank { stringResource(R.string.audit_saved_place) }} · ${timeLabel(context, rule.endMinutes)}"
                     else -> "${stringResource(R.string.home_ready)} · ${timeLabel(context, rule.endMinutes)}"
                 }
-                val perAppDetail = if (rule.kind == RuleKind.OPEN_LIMIT && (rule.perAppOpenLimits.isNotEmpty() || openSnaps.isNotEmpty())) {
-                    rule.packages.sorted().joinToString(" · ") { pkg ->
-                        val label = openLimitLabels[pkg] ?: pkg
-                        val snap = openSnaps[pkg]
-                        if (snap != null) "$label ${snap.used}/${snap.limit}" else "$label ${rule.openLimitFor(pkg)}"
-                    }
-                } else {
-                    null
-                }
                 val canStartThis = rule.kind == RuleKind.SCHEDULE && !isBlocking && !rule.isAutoStartSchedule &&
                     state.connected && RulePolicy.scheduleActive(rule) && !state.checkingPlace && !storageError
 
                 Surface(
-                    color = if (isBlocking) Mint else WarmIvory,
-                    shape = RoundedCornerShape(20.dp),
-                    border = BorderStroke(1.dp, if (isBlocking) Pine else PineHairline),
+                    color = when {
+                        openLocked -> DangerSoft
+                        isBlocking -> AccentSoft
+                        else -> WarmIvory
+                    },
+                    shape = RoundedCornerShape(18.dp),
+                    border = BorderStroke(
+                        1.5.dp,
+                        when {
+                            openLocked -> Danger
+                            isBlocking -> Pine
+                            else -> PineHairline
+                        },
+                    ),
                 ) {
-                    val infoBlock: @Composable (Modifier) -> Unit = { m ->
-                        Column(m, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(rule.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = Ink)
-                            Text(
-                                subtitle,
-                                style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
-                                color = if (!state.connected || openLocked) Warning else InkMuted,
-                            )
-                            perAppDetail?.let {
+                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        val infoBlock: @Composable (Modifier) -> Unit = { m ->
+                            Column(m, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(rule.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = Ink)
                                 Text(
-                                    it,
-                                    style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
-                                    color = InkMuted,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis,
+                                    subtitle,
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
+                                    color = when {
+                                        openLocked -> Danger
+                                        !state.connected -> Warning
+                                        else -> InkMuted
+                                    },
                                 )
                             }
                         }
-                    }
-                    val actionBlock: @Composable () -> Unit = {
-                        when {
-                            ruleLocked -> Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            ) {
-                                Icon(OffzoneIcons.Lock, contentDescription = null, tint = Pine, modifier = Modifier.size(18.dp))
-                                Text(stringResource(R.string.lock_mode_deep_title), style = MaterialTheme.typography.labelLarge, color = Pine)
+                        val actionBlock: @Composable () -> Unit = {
+                            when {
+                                ruleLocked -> Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    Icon(OffzoneIcons.Lock, contentDescription = null, tint = if (openLocked) Danger else AccentInk, modifier = Modifier.size(16.dp))
+                                    Text(
+                                        stringResource(R.string.lock_mode_deep_title),
+                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                        color = if (openLocked) Danger else AccentInk,
+                                    )
+                                }
+                                isBlocking -> OutlinedButton(
+                                    onClick = { onRestoreRule(rule.id) },
+                                    modifier = Modifier.heightIn(min = 48.dp),
+                                    shape = RoundedCornerShape(12.dp),
+                                    border = BorderStroke(1.5.dp, PineLine),
+                                ) { Text(stringResource(R.string.restore), color = Ink) }
+                                canStartThis -> PrimaryButton(
+                                    onClick = { onStartRule(rule) },
+                                ) { Text(stringResource(R.string.start_focus)) }
+                                else -> TextButton(
+                                    onClick = { onDisableRule(rule.id) },
+                                    modifier = Modifier.heightIn(min = 48.dp),
+                                ) { Text(stringResource(R.string.m_pause), color = InkMuted) }
                             }
-                            isBlocking -> OutlinedButton(
-                                onClick = { onRestoreRule(rule.id) },
-                                modifier = Modifier.heightIn(min = 48.dp),
-                                border = BorderStroke(1.dp, Pine),
-                            ) { Text(stringResource(R.string.restore), color = Ink) }
-                            canStartThis -> Button(
-                                onClick = { onStartRule(rule) },
-                                modifier = Modifier.heightIn(min = 48.dp),
-                            ) { Text(stringResource(R.string.start_focus)) }
-                            else -> TextButton(
-                                onClick = { onDisableRule(rule.id) },
-                                modifier = Modifier.heightIn(min = 48.dp),
-                            ) { Text(stringResource(R.string.m_pause), color = InkMuted) }
                         }
-                    }
-                    if (compactLayout) {
-                        Row(
-                            Modifier.fillMaxWidth().padding(16.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            infoBlock(Modifier.weight(1f))
-                            actionBlock()
+                        if (compactLayout) {
+                            Row(
+                                Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                infoBlock(Modifier.weight(1f))
+                                actionBlock()
+                            }
+                        } else {
+                            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                infoBlock(Modifier.fillMaxWidth())
+                                actionBlock()
+                            }
                         }
-                    } else {
-                        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            infoBlock(Modifier.fillMaxWidth())
-                            actionBlock()
+                        if (rule.kind == RuleKind.OPEN_LIMIT && rule.packages.isNotEmpty()) {
+                            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                rule.packages.sorted().forEach { pkg ->
+                                    val label = openLimitLabels[pkg] ?: pkg
+                                    val snap = openSnaps[pkg]
+                                    val used = snap?.used ?: 0
+                                    val limit = (snap?.limit ?: rule.openLimitFor(pkg)).coerceAtLeast(1)
+                                    OpenCountSegmentedRow(
+                                        appLabel = label,
+                                        used = used,
+                                        limit = limit,
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -1807,6 +1842,96 @@ private fun FocusTab(
         }
 
     }
+    }
+    if (roomShopOpen) {
+        NookRoomShopSheet(
+            habitat = habitat,
+            onDismiss = { roomShopOpen = false },
+            onActionFeedback = onShowNotice,
+        )
+    }
+}
+
+/**
+ * Swiss Studio Minimal chunky segmented progress bar for per-app Open-Count rules.
+ * Limits <= 10 render crisp individual rounded segments; limits > 10 render a crisp bar.
+ * Colors shift from Ink -> Warning Amber (1 open remaining) -> Danger Crimson (used >= limit).
+ */
+@Composable
+private fun OpenCountSegmentedRow(
+    appLabel: String,
+    used: Int,
+    limit: Int,
+) {
+    val safeLimit = limit.coerceAtLeast(1)
+    val clampedUsed = used.coerceAtLeast(0)
+    val isLocked = clampedUsed >= safeLimit
+    val isLastOpen = !isLocked && safeLimit >= 2 && clampedUsed == safeLimit - 1
+    val activeColor = when {
+        isLocked -> Danger
+        isLastOpen -> Warning
+        else -> Ink
+    }
+    val trackColor = PineHairline
+
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                text = appLabel,
+                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
+                color = Ink,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                text = "$clampedUsed/$safeLimit",
+                style = MaterialTheme.typography.bodySmall.copy(
+                    fontWeight = FontWeight.Bold,
+                    fontFeatureSettings = "tnum",
+                ),
+                color = activeColor,
+            )
+        }
+        if (safeLimit <= 10) {
+            Row(
+                modifier = Modifier.fillMaxWidth().height(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                repeat(safeLimit) { index ->
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .clip(RoundedCornerShape(4.dp))
+                            .background(if (index < clampedUsed) activeColor else trackColor),
+                    )
+                }
+            }
+        } else {
+            val fraction = (clampedUsed.toFloat() / safeLimit.toFloat()).coerceIn(0f, 1f)
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(8.dp)
+                    .clip(RoundedCornerShape(4.dp))
+                    .background(trackColor),
+            ) {
+                if (fraction > 0f) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(fraction)
+                            .fillMaxHeight()
+                            .clip(RoundedCornerShape(4.dp))
+                            .background(activeColor),
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -1989,7 +2114,7 @@ private fun RulesTab(
         }
         if (rules.isEmpty() && !storageError) {
             item {
-                Surface(color = WarmIvory, shape = RoundedCornerShape(24.dp), border = BorderStroke(1.dp, PineHairline)) {
+                Surface(color = WarmIvory, shape = RoundedCornerShape(18.dp), border = BorderStroke(1.5.dp, PineHairline)) {
                     Column(
                         Modifier.fillMaxWidth().padding(24.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -2080,8 +2205,8 @@ private fun RulesTab(
             Card(
                 Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(containerColor = WarmIvory),
-                shape = RoundedCornerShape(24.dp),
-                border = BorderStroke(1.dp, if (isEnabled) PineLine else PineHairline),
+                shape = RoundedCornerShape(18.dp),
+                border = BorderStroke(1.5.dp, if (isEnabled) PineLine else PineHairline),
             ) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(
@@ -2267,7 +2392,7 @@ private fun InsightsTab(
                 val streakText = stringResource(R.string.stats_streak_days, insights.streakDays)
                 val completionText = insights.completionRatePercent?.let { "$it%" } ?: "—"
 
-                Surface(color = WarmIvory, shape = RoundedCornerShape(24.dp), border = BorderStroke(1.dp, PineHairline)) {
+                Surface(color = WarmIvory, shape = RoundedCornerShape(18.dp), border = BorderStroke(1.5.dp, PineHairline)) {
                     if (compactGrid) {
                         Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -2291,7 +2416,7 @@ private fun InsightsTab(
                 }
             }
             item {
-                Surface(color = WarmIvory, shape = RoundedCornerShape(24.dp), border = BorderStroke(1.dp, PineHairline)) {
+                Surface(color = WarmIvory, shape = RoundedCornerShape(18.dp), border = BorderStroke(1.5.dp, PineHairline)) {
                     Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                         Text(stringResource(R.string.insights_chart_title), style = MaterialTheme.typography.titleLarge, color = Ink)
                         val hasChartData = insights.last7Days.any { it.minutes > 0 || it.sessions > 0 }
@@ -2398,7 +2523,7 @@ private fun InsightsTab(
             }
             if (dailyLimitRules.isNotEmpty()) {
                 item {
-                    Surface(color = WarmIvory, shape = RoundedCornerShape(24.dp), border = BorderStroke(1.dp, PineHairline)) {
+                    Surface(color = WarmIvory, shape = RoundedCornerShape(18.dp), border = BorderStroke(1.5.dp, PineHairline)) {
                         Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             Text(stringResource(R.string.insights_budgets_title), style = MaterialTheme.typography.titleLarge, color = Ink)
                             dailyLimitRules.forEach { rule ->
@@ -2438,7 +2563,7 @@ private fun InsightsTab(
                 }
             } else if (hasOpenLimitRules && !state.hasUsageAccess) {
                 item {
-                    Surface(color = WarmIvory, shape = RoundedCornerShape(24.dp), border = BorderStroke(1.dp, PineHairline)) {
+                    Surface(color = WarmIvory, shape = RoundedCornerShape(18.dp), border = BorderStroke(1.5.dp, PineHairline)) {
                         Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             Text(stringResource(R.string.android_usage_open_limit_hint), style = MaterialTheme.typography.bodyMedium, color = InkMuted)
                             SecondaryButton(onClick = onRequestUsageAccess, modifier = Modifier.fillMaxWidth()) {
@@ -2582,7 +2707,7 @@ private fun SettingsScreen(
     ) {
         TextButton(onClick = onBack, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.m_back)) }
         Text(stringResource(R.string.audit_settings), style = MaterialTheme.typography.headlineLarge)
-        Surface(color = WarmIvory, shape = RoundedCornerShape(24.dp), border = BorderStroke(1.dp, PineHairline)) {
+        Surface(color = WarmIvory, shape = RoundedCornerShape(18.dp), border = BorderStroke(1.5.dp, PineHairline)) {
             Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(stringResource(R.string.m_notifications), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
@@ -2670,7 +2795,7 @@ private fun SettingsScreen(
                 }
             }
         }
-        Surface(color = WarmIvory, shape = RoundedCornerShape(24.dp), border = BorderStroke(1.dp, PineHairline)) {
+        Surface(color = WarmIvory, shape = RoundedCornerShape(18.dp), border = BorderStroke(1.5.dp, PineHairline)) {
             Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
                 SettingsLinkRow(R.string.m_account, onOpenAccount)
                 HorizontalDivider(color = PineHairline, modifier = Modifier.padding(horizontal = 8.dp))
@@ -2763,11 +2888,11 @@ private fun CooldownReleaseDialog(
                             scaleX = s
                             scaleY = s
                         }
-                        .background(Mint, CircleShape)
-                        .border(2.dp, Pine.copy(alpha = 0.35f), CircleShape),
+                        .background(AccentSoft, CircleShape)
+                        .border(1.5.dp, Pine.copy(alpha = 0.4f), CircleShape),
                     contentAlignment = Alignment.Center,
                 ) {
-                    NookCatView(NookExpression.READY_FULL, Modifier.size(96.dp), ambient = false)
+                    NookCatView(NookExpression.REFLECTION, Modifier.size(96.dp), ambient = false)
                 }
                 Text(
                     "%d:%02d".format(remaining / 60, remaining % 60),

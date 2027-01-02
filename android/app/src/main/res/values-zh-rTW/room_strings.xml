@@ -1,0 +1,35 @@
+<resources>
+    <string name="room_decorate">佈置房間</string>
+    <string name="room_canvas_description">Nook 的像素房間</string>
+    <string name="room_status_sleepy">等待開啟應用程式封鎖</string>
+    <string name="room_status_guard_deep">正在守護嚴格鎖定</string>
+    <string name="room_status_guard_locked">正在守護已暫停的應用程式</string>
+    <string name="room_status_alert_one_left">%1$s 僅剩 1 次</string>
+    <string name="room_status_celebrate">獲得 +%1$d 顆星星</string>
+    <string name="room_status_nap_cushion">在軟墊上打盹</string>
+    <string name="room_status_play_yarn">在玩毛線球</string>
+    <string name="room_status_perch_tower">蹲在貓跳台上</string>
+    <string name="room_status_watch_fish">在看魚缸</string>
+    <string name="room_status_calm_roam">在房間裡散步</string>
+    <string name="room_shop_title">Nook 的房間</string>
+    <string name="room_shop_earn_hint">完成專注、守住每日限額或持續專注即可獲得星星。</string>
+    <string name="room_shop_placed">已擺放</string>
+    <string name="room_shop_owned">擺放</string>
+    <string name="room_shop_not_enough_credits">繼續專注以收集更多星星。</string>
+    <string name="room_item_cushion">軟墊</string>
+    <string name="room_item_cushion_desc">舒適打盹角落</string>
+    <string name="room_item_yarn">毛線球</string>
+    <string name="room_item_yarn_desc">地面小玩具</string>
+    <string name="room_item_lamp">書桌檯燈</string>
+    <string name="room_item_lamp_desc">柔和夜間暖光</string>
+    <string name="room_item_plant">盆栽</string>
+    <string name="room_item_plant_desc">清新室內綠意</string>
+    <string name="room_item_rug">編織地毯</string>
+    <string name="room_item_rug_desc">溫暖地板點綴</string>
+    <string name="room_item_tower">貓跳台</string>
+    <string name="room_item_tower_desc">高處觀景台</string>
+    <string name="room_item_clock">掛鐘</string>
+    <string name="room_item_clock_desc">安靜計時</string>
+    <string name="room_item_fishbowl">魚缸</string>
+    <string name="room_item_fishbowl_desc">觀賞金魚角落</string>
+</resources>

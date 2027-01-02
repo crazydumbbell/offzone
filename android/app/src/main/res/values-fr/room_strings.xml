@@ -1,0 +1,35 @@
+<resources>
+    <string name="room_decorate">Décorer</string>
+    <string name="room_canvas_description">Chambre pixelisée de Nook</string>
+    <string name="room_status_sleepy">En attente du blocage d\'apps</string>
+    <string name="room_status_guard_deep">Veille sur le verrouillage strict</string>
+    <string name="room_status_guard_locked">Veille sur les apps en pause</string>
+    <string name="room_status_alert_one_left">1 ouverture restante sur %1$s</string>
+    <string name="room_status_celebrate">+%1$d étoiles gagnées</string>
+    <string name="room_status_nap_cushion">Sieste sur le coussin</string>
+    <string name="room_status_play_yarn">Joue avec la pelote</string>
+    <string name="room_status_perch_tower">Perché sur l\'arbre à chat</string>
+    <string name="room_status_watch_fish">Observe le bocal</string>
+    <string name="room_status_calm_roam">Se promène dans la pièce</string>
+    <string name="room_shop_title">Chambre de Nook</string>
+    <string name="room_shop_earn_hint">Gagnez des étoiles en terminant vos sessions et en gardant le cap.</string>
+    <string name="room_shop_placed">Placé</string>
+    <string name="room_shop_owned">Placer</string>
+    <string name="room_shop_not_enough_credits">Restez concentré pour gagner plus d\'étoiles.</string>
+    <string name="room_item_cushion">Coussin douillet</string>
+    <string name="room_item_cushion_desc">Coin sieste moelleux</string>
+    <string name="room_item_yarn">Pelote de laine</string>
+    <string name="room_item_yarn_desc">Jouet à faire rouler</string>
+    <string name="room_item_lamp">Lampe de bureau</string>
+    <string name="room_item_lamp_desc">Lumière douce de nuit</string>
+    <string name="room_item_plant">Plante en pot</string>
+    <string name="room_item_plant_desc">Touche de verdure</string>
+    <string name="room_item_rug">Tapis tissé</string>
+    <string name="room_item_rug_desc">Point central chaleureux</string>
+    <string name="room_item_tower">Arbre à chat</string>
+    <string name="room_item_tower_desc">Perchoir en hauteur</string>
+    <string name="room_item_clock">Horloge murale</string>
+    <string name="room_item_clock_desc">Temps calme</string>
+    <string name="room_item_fishbowl">Bocal à poisson</string>
+    <string name="room_item_fishbowl_desc">Coin d\'observation</string>
+</resources>

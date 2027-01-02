@@ -1,0 +1,35 @@
+<resources>
+    <string name="room_decorate">집 꾸미기</string>
+    <string name="room_canvas_description">누크의 픽셀 방</string>
+    <string name="room_status_sleepy">앱 차단 설정을 기다리는 중</string>
+    <string name="room_status_guard_deep">강력 잠금 지키는 중</string>
+    <string name="room_status_guard_locked">차단된 앱 지키는 중</string>
+    <string name="room_status_alert_one_left">%1$s 1회 남음</string>
+    <string name="room_status_celebrate">별 +%1$d개 획득</string>
+    <string name="room_status_nap_cushion">방석에서 낮잠 자는 중</string>
+    <string name="room_status_play_yarn">털실 가지고 노는 중</string>
+    <string name="room_status_perch_tower">캣타워 위에서 구경 중</string>
+    <string name="room_status_watch_fish">어항 바라보는 중</string>
+    <string name="room_status_calm_roam">방을 산책하는 중</string>
+    <string name="room_shop_title">누크의 방</string>
+    <string name="room_shop_earn_hint">집중 완료, 일일 제한 유지, 유혹 넘기기로 별을 모으세요.</string>
+    <string name="room_shop_placed">배치됨</string>
+    <string name="room_shop_owned">배치하기</string>
+    <string name="room_shop_not_enough_credits">집중을 이어가 별을 더 모아 보세요.</string>
+    <string name="room_item_cushion">포근한 방석</string>
+    <string name="room_item_cushion_desc">낮잠 전용 자리</string>
+    <string name="room_item_yarn">털실 공</string>
+    <string name="room_item_yarn_desc">굴리며 노는 장난감</string>
+    <string name="room_item_lamp">책상 조명</string>
+    <string name="room_item_lamp_desc">밤에 켜지는 따뜻한 빛</string>
+    <string name="room_item_plant">화분</string>
+    <string name="room_item_plant_desc">방 안 작은 초록</string>
+    <string name="room_item_rug">러그</string>
+    <string name="room_item_rug_desc">바닥의 포근한 포인트</string>
+    <string name="room_item_tower">캣타워</string>
+    <string name="room_item_tower_desc">높은 전망대 자리</string>
+    <string name="room_item_clock">벽시계</string>
+    <string name="room_item_clock_desc">조용한 시간 지킴이</string>
+    <string name="room_item_fishbowl">어항</string>
+    <string name="room_item_fishbowl_desc">금붕어 구경 자리</string>
+</resources>

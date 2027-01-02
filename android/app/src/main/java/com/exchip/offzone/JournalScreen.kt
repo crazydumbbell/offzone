@@ -770,7 +770,7 @@ internal fun JournalDialogs(ui: JournalUiState) {
 
 @Composable
 private fun JournalPanel(title: String, content: @Composable ColumnScope.() -> Unit) {
-    Surface(color = WarmIvory, shape = RoundedCornerShape(24.dp), border = BorderStroke(1.dp, PineHairline)) {
+    Surface(color = WarmIvory, shape = RoundedCornerShape(18.dp), border = BorderStroke(1.5.dp, PineHairline)) {
         Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(title, style = MaterialTheme.typography.titleLarge)
             content()
@@ -780,7 +780,7 @@ private fun JournalPanel(title: String, content: @Composable ColumnScope.() -> U
 
 @Composable
 private fun JournalMetric(value: Int, label: String, modifier: Modifier = Modifier) {
-    Surface(modifier, color = Butter, shape = RoundedCornerShape(16.dp), border = BorderStroke(1.dp, PineHairline)) {
+    Surface(modifier, color = Butter, shape = RoundedCornerShape(16.dp), border = BorderStroke(1.5.dp, PineHairline)) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(value.toString(), style = MaterialTheme.typography.headlineSmall.copy(fontFeatureSettings = "tnum"))
             Text(label, style = MaterialTheme.typography.bodyMedium, color = InkMuted)

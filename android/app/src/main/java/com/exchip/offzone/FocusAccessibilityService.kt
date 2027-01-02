@@ -8,9 +8,11 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.res.ColorStateList
 import android.content.res.Configuration
+import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.Typeface
+import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
 import android.os.Build
@@ -28,6 +30,7 @@ import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.Button
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -530,13 +533,16 @@ class FocusAccessibilityService : AccessibilityService() {
     private fun showOverlay(match: BlockingMatch) {
         val lockMode = match.lockMode
         val isDark = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
-        val bgColor = if (isDark) DARK_BG else BUTTER
-        val surfaceColor = if (isDark) DARK_SURFACE else IVORY
-        val primaryColor = if (isDark) DARK_SAGE else PINE
-        val onPrimaryColor = if (isDark) DARK_ON_SAGE else BUTTER
-        val lineColor = if (isDark) DARK_LINE else PINE_LINE
-        val inkColor = if (isDark) DARK_INK else INK
-        val pad = (24 * resources.displayMetrics.density).toInt()
+        val bgColor = if (isDark) DARK_BG else LIGHT_BG
+        val surfaceColor = if (isDark) DARK_SURFACE else LIGHT_SURFACE
+        val primaryColor = if (isDark) DARK_PRIMARY else LIGHT_PRIMARY
+        val onPrimaryColor = if (isDark) DARK_ON_PRIMARY else LIGHT_ON_PRIMARY
+        val dangerColor = if (isDark) DARK_DANGER else LIGHT_DANGER
+        val lineColor = if (isDark) DARK_LINE else LIGHT_LINE
+        val inkColor = if (isDark) DARK_INK else LIGHT_INK
+        val inkMutedColor = if (isDark) DARK_INK_MUTED else LIGHT_INK_MUTED
+        val density = resources.displayMetrics.density
+        val pad = (24 * density).toInt()
         val layout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
@@ -544,17 +550,41 @@ class FocusAccessibilityService : AccessibilityService() {
             setBackgroundColor(bgColor)
         }
         val overlayFont = Typeface.SANS_SERIF
-        fun label(text: String, size: Float, bold: Boolean = false) = TextView(this).apply {
+        fun label(text: String, size: Float, bold: Boolean = false, color: Int = inkColor) = TextView(this).apply {
             this.text = text
             textSize = size
             gravity = Gravity.CENTER
-            setTextColor(inkColor)
+            setTextColor(color)
             setTypeface(overlayFont, if (bold) Typeface.BOLD else Typeface.NORMAL)
             if (bold) fontFeatureSettings = "tnum"
-            setPadding(0, pad / 2, 0, pad / 2)
+            setPadding(0, pad / 3, 0, pad / 3)
             layout.addView(this, LinearLayout.LayoutParams(-1, -2))
         }
-        label(getString(R.string.app_name), 16f, bold = false)
+        label(getString(R.string.app_name), 15f, bold = true, color = inkMutedColor)
+
+        // Crisp nearest-neighbor 16-bit Pixel Guardian Nook sprite (zero blur)
+        val spriteOpts = BitmapFactory.Options().apply { inScaled = false }
+        BitmapFactory.decodeResource(resources, R.drawable.nook_px_cat_guard, spriteOpts)?.let { bmp ->
+            val spriteDrawable = BitmapDrawable(resources, bmp).apply {
+                isFilterBitmap = false
+                setAntiAlias(false)
+            }
+            val spriteSize = (112 * density).toInt()
+            val spriteView = ImageView(this).apply {
+                setImageDrawable(spriteDrawable)
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                contentDescription = getString(R.string.nook_description)
+            }
+            layout.addView(
+                spriteView,
+                LinearLayout.LayoutParams(spriteSize, spriteSize).apply {
+                    gravity = Gravity.CENTER_HORIZONTAL
+                    topMargin = (8 * density).toInt()
+                    bottomMargin = (8 * density).toInt()
+                },
+            )
+        }
+
         val titleText = when {
             match.reason == BlockReason.OPEN_LIMIT -> getString(
                 R.string.shield_open_limit_title,
@@ -573,15 +603,15 @@ class FocusAccessibilityService : AccessibilityService() {
             lockMode == FocusLockMode.COOLDOWN -> R.string.shield_cooldown_subtitle
             else -> R.string.blocked_body
         }
-        label(titleText, 28f, bold = true)
-        label(getString(bodyRes), 16f)
-        timeLabel = label("", 22f, bold = true)
+        val isStrictAlert = match.reason == BlockReason.OPEN_LIMIT || lockMode == FocusLockMode.DEEP_LOCK
+        label(titleText, 26f, bold = true, color = inkColor)
+        label(getString(bodyRes), 15.5f, bold = false, color = inkMutedColor)
+        timeLabel = label("", 22f, bold = true, color = if (isStrictAlert) dangerColor else inkColor)
         fun button(text: Int, primary: Boolean, action: () -> Unit) {
-            val density = resources.displayMetrics.density
             val shape = GradientDrawable().apply {
-                cornerRadius = 28 * density
+                cornerRadius = 16 * density
                 setColor(if (primary) primaryColor else surfaceColor)
-                if (!primary) setStroke((1 * density).toInt(), lineColor)
+                if (!primary) setStroke((1.5f * density).toInt().coerceAtLeast(1), lineColor)
             }
             layout.addView(Button(this).apply {
                 setText(text)
@@ -591,13 +621,13 @@ class FocusAccessibilityService : AccessibilityService() {
                 setTextColor(if (primary) onPrimaryColor else inkColor)
                 stateListAnimator = null
                 background = RippleDrawable(
-                    ColorStateList.valueOf(if (primary) Color.argb(60, 247, 240, 199) else Color.argb(40, 61, 91, 63)),
+                    ColorStateList.valueOf(if (primary) Color.argb(48, 16, 185, 129) else Color.argb(32, 17, 19, 21)),
                     shape,
                     null,
                 )
-                minHeight = (56 * density).toInt()
+                minHeight = (54 * density).toInt()
                 setOnClickListener { action() }
-            }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = (12 * density).toInt() })
+            }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = (14 * density).toInt() })
         }
         button(R.string.go_home, primary = true) {
             // Keep the shield if Android rejects navigation.
@@ -701,18 +731,23 @@ class FocusAccessibilityService : AccessibilityService() {
         const val TAMPER_SCAN_THROTTLE_MS = 120L
         const val WINDOW_RESOLVE_THROTTLE_MS = 150L
         const val IME_CACHE_TTL_MS = 30_000L
-        // Same Light/Night Sanctuary palette as OffzoneTheme.kt; this overlay is plain Views, outside Compose.
-        val BUTTER = Color.rgb(247, 240, 199)
-        val IVORY = Color.rgb(250, 247, 232)
-        val PINE = Color.rgb(61, 91, 63)
-        val PINE_LINE = Color.argb(71, 61, 91, 63)
-        val INK = Color.rgb(31, 42, 34)
-        val DARK_BG = Color.rgb(17, 23, 19)
-        val DARK_SURFACE = Color.rgb(26, 35, 29)
-        val DARK_SAGE = Color.rgb(155, 194, 158)
-        val DARK_ON_SAGE = Color.rgb(16, 26, 18)
-        val DARK_LINE = Color.argb(90, 155, 194, 158)
-        val DARK_INK = Color.rgb(242, 239, 228)
+        // Swiss Studio Minimal palette matching OffzoneTheme.kt; this overlay is plain Views, outside Compose.
+        val LIGHT_BG = Color.rgb(0xF6, 0xF7, 0xF8)
+        val LIGHT_SURFACE = Color.rgb(0xFF, 0xFF, 0xFF)
+        val LIGHT_PRIMARY = Color.rgb(0x11, 0x13, 0x15)
+        val LIGHT_ON_PRIMARY = Color.rgb(0xFF, 0xFF, 0xFF)
+        val LIGHT_DANGER = Color.rgb(0xE1, 0x1D, 0x48)
+        val LIGHT_LINE = Color.rgb(0xCD, 0xD3, 0xDC)
+        val LIGHT_INK = Color.rgb(0x11, 0x13, 0x15)
+        val LIGHT_INK_MUTED = Color.rgb(0x66, 0x70, 0x85)
+        val DARK_BG = Color.rgb(0x10, 0x12, 0x14)
+        val DARK_SURFACE = Color.rgb(0x18, 0x1B, 0x20)
+        val DARK_PRIMARY = Color.rgb(0xF4, 0xF5, 0xF7)
+        val DARK_ON_PRIMARY = Color.rgb(0x10, 0x12, 0x14)
+        val DARK_DANGER = Color.rgb(0xF4, 0x3F, 0x5E)
+        val DARK_LINE = Color.rgb(0x39, 0x40, 0x4C)
+        val DARK_INK = Color.rgb(0xF4, 0xF5, 0xF7)
+        val DARK_INK_MUTED = Color.rgb(0x98, 0xA0, 0xAC)
     }
 
     override fun onInterrupt() {

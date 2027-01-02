@@ -180,9 +180,9 @@ private fun ExpiredStarterSummaryCard(
     modifier: Modifier = Modifier,
 ) {
     Surface(
-        color = SoftButter,
-        shape = RoundedCornerShape(22.dp),
-        border = BorderStroke(1.dp, PineLine),
+        color = WarmIvory,
+        shape = RoundedCornerShape(18.dp),
+        border = BorderStroke(1.5.dp, PineHairline),
         modifier = modifier.fillMaxWidth(),
     ) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -496,7 +496,11 @@ private fun ProFunnel(
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(stringResource(R.string.pro_how_title), style = headline(), modifier = Modifier.weight(1f).reveal(rememberReveal(0)))
-                        Image(painterResource(R.drawable.pro_nook_tea), null, Modifier.height(96.dp).reveal(rememberReveal(120)), contentScale = ContentScale.Fit)
+                        NookCatView(
+                            expression = NookExpression.READY,
+                            modifier = Modifier.size(88.dp).reveal(rememberReveal(120)),
+                            ambient = false,
+                        )
                     }
                     TrialTimeline(ProPlans.timelineDays(default.trialDays ?: 1), remind)
                 }
@@ -530,12 +534,16 @@ private fun ProFunnel(
                         PrimaryButton(onClick = onDone, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.pro_continue)) }
                     },
                 ) {
-                    Box(Modifier.fillMaxWidth().height(250.dp), contentAlignment = Alignment.Center) {
+                    Box(Modifier.fillMaxWidth().height(240.dp), contentAlignment = Alignment.Center) {
                         val enter = rememberReveal(0, 500)
-                        Box(Modifier.size(224.dp).graphicsLayer { alpha = enter.value }.background(Mint, CircleShape))
-                        Image(painterResource(NookExpression.READY_FULL.asset), null, Modifier.height(200.dp).graphicsLayer {
-                            val s = 0.92f + 0.08f * enter.value; scaleX = s; scaleY = s; alpha = enter.value
-                        })
+                        Box(Modifier.size(204.dp).graphicsLayer { alpha = enter.value }.background(AccentSoft, CircleShape))
+                        NookCatView(
+                            expression = NookExpression.FINISHED,
+                            modifier = Modifier.size(164.dp).graphicsLayer {
+                                val s = 0.92f + 0.08f * enter.value; scaleX = s; scaleY = s; alpha = enter.value
+                            },
+                            ambient = false,
+                        )
                         ConfettiBurst(trigger = 1, Modifier.fillMaxSize(), originX = 0.5f, originY = 0.5f)
                     }
                     Text(stringResource(R.string.pro_done_title), style = headline(), modifier = Modifier.reveal(rememberReveal(300)))
@@ -665,12 +673,16 @@ private fun InviteHero(compact: Boolean = false) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val k = (maxWidth.value / 280f).coerceIn(0.75f, 1.05f) * if (compact) 0.78f else 1f
         Box(Modifier.fillMaxWidth().height((260 * k).dp), contentAlignment = Alignment.Center) {
-            Box(Modifier.size((216 * k).dp).graphicsLayer { val s = 0.6f + 0.4f * room.value; scaleX = s; scaleY = s; alpha = room.value }.background(Mint, CircleShape))
+            Box(Modifier.size((204 * k).dp).graphicsLayer { val s = 0.6f + 0.4f * room.value; scaleX = s; scaleY = s; alpha = room.value }.background(AccentSoft, CircleShape))
             inviteTiles.forEachIndexed { i, tile -> FloatingTile(tile, 120 + 80 * i, k, started) }
-            Image(painterResource(NookExpression.WELCOME_FULL.asset), stringResource(R.string.nook_description), Modifier.height((184 * k).dp).graphicsLayer {
-                val s = 0.92f + 0.08f * nook.value; scaleX = s; scaleY = s; alpha = nook.value
-                translationY = (float?.value ?: 0f) * 4.dp.toPx()
-            })
+            NookCatView(
+                expression = NookExpression.WELCOME_FULL,
+                modifier = Modifier.size((156 * k).dp).graphicsLayer {
+                    val s = 0.92f + 0.08f * nook.value; scaleX = s; scaleY = s; alpha = nook.value
+                    translationY = (float?.value ?: 0f) * 4.dp.toPx()
+                },
+                ambient = false,
+            )
         }
     }
 }
@@ -727,10 +739,14 @@ private fun RemindHero() {
             }
         }
         Box {
-            Image(painterResource(R.drawable.pro_nook_clock), null, Modifier.height(190.dp).graphicsLayer {
-                transformOrigin = TransformOrigin(0.5f, 1f)
-                val t = wiggle.value; rotationZ = sin(t * 6f * PI.toFloat()) * 4f * (1f - t)
-            })
+            NookCatView(
+                expression = NookExpression.READY,
+                modifier = Modifier.size(164.dp).graphicsLayer {
+                    transformOrigin = TransformOrigin(0.5f, 1f)
+                    val t = wiggle.value; rotationZ = sin(t * 6f * PI.toFloat()) * 4f * (1f - t)
+                },
+                ambient = false,
+            )
             Box(Modifier.align(Alignment.TopEnd).offset(x = (-4).dp, y = 14.dp).size(30.dp).graphicsLayer { scaleX = pop.value; scaleY = pop.value }
                 .background(Pine, CircleShape), contentAlignment = Alignment.Center) {
                 Text("1", color = OnPine, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
@@ -894,8 +910,8 @@ private fun PlansStep(
         PaywallSignedInNoProBanner(account, onContinueFreeBasics = null)
         if (!largeFont && !compactHeader) {
             val peek = rememberReveal(0, 420)
-            Box(Modifier.fillMaxWidth().height(54.dp).graphicsLayer { translationY = (1f - peek.value) * 20.dp.toPx(); alpha = peek.value }, contentAlignment = Alignment.BottomCenter) {
-                Image(painterResource(R.drawable.pro_nook_peek), null, Modifier.height(54.dp), contentScale = ContentScale.Fit)
+            Box(Modifier.fillMaxWidth().height(58.dp).graphicsLayer { translationY = (1f - peek.value) * 20.dp.toPx(); alpha = peek.value }, contentAlignment = Alignment.BottomCenter) {
+                NookCatView(NookExpression.WELCOME, Modifier.size(56.dp), ambient = false)
             }
         }
         Text(
@@ -911,7 +927,7 @@ private fun PlansStep(
             }
             val planTrial = if (isStarterExpired) null else plan.trialDays
             PlanCard(
-                selected = plan.id == selected.id, badges = badges, burst = if (plan.annual) burst else 0,
+                selected = plan.id == selected.id, badges = badges, isPrimaryBadgeSolid = !plan.lifetime, burst = if (plan.annual) burst else 0,
                 title = stringResource(when {
                     plan.lifetime -> R.string.pro_lifetime
                     plan.annual -> R.string.pro_yearly
@@ -934,9 +950,8 @@ private fun PlansStep(
             )
         }
         Surface(
-            color = WarmIvory,
+            color = Mint,
             shape = RoundedCornerShape(14.dp),
-            border = BorderStroke(1.dp, PineHairline),
             modifier = Modifier.fillMaxWidth(),
         ) {
             Text(
@@ -977,13 +992,14 @@ private fun PlansStep(
 @Composable
 private fun PlanCard(
     selected: Boolean, title: String, detail: String, extra: String?, badges: List<String>, burst: Int,
+    isPrimaryBadgeSolid: Boolean = true,
     compact: Boolean = false,
     modifier: Modifier = Modifier, onClick: () -> Unit,
 ) {
-    val shape = RoundedCornerShape(24.dp)
-    val width by animateDpAsState(if (selected) 2.dp else 1.dp, tween(220, easing = Standard), label = "card-border")
-    val line by animateColorAsState(if (selected) Pine else PineLine, tween(220, easing = Standard), label = "card-line")
-    val fill by animateColorAsState(if (selected) Mint else WarmIvory, tween(220, easing = Standard), label = "card-fill")
+    val shape = RoundedCornerShape(18.dp)
+    val width by animateDpAsState(if (selected) 2.dp else 1.5.dp, tween(220, easing = Standard), label = "card-border")
+    val line by animateColorAsState(if (selected) Pine else PineHairline, tween(220, easing = Standard), label = "card-line")
+    val fill by animateColorAsState(if (selected) AccentSoft else WarmIvory, tween(220, easing = Standard), label = "card-fill")
     val check by animateFloatAsState(if (selected) 1f else 0f, spring(dampingRatio = 0.5f, stiffness = 500f), label = "card-check")
     Box(modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth().heightIn(min = if (compact) 58.dp else 72.dp).clip(shape).background(fill, shape).border(width, line, shape)
@@ -994,8 +1010,13 @@ private fun PlanCard(
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp), itemVerticalAlignment = Alignment.CenterVertically) {
                     Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                     badges.forEachIndexed { i, label ->
-                        Surface(color = if (i == 0) Pine else SoftButter, shape = RoundedCornerShape(12.dp)) {
-                            Text(label, color = if (i == 0) OnPine else Ink, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                        val solid = i == 0 && isPrimaryBadgeSolid
+                        Surface(
+                            color = if (solid) Pine else WarmIvory,
+                            shape = RoundedCornerShape(12.dp),
+                            border = if (solid) null else BorderStroke(1.dp, PineLine),
+                        ) {
+                            Text(label, color = if (solid) OnPine else AccentInk, fontSize = 12.sp, fontWeight = FontWeight.Bold,
                                 maxLines = 2, modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp))
                         }
                     }

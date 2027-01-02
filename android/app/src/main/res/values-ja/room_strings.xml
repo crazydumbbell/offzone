@@ -1,0 +1,35 @@
+<resources>
+    <string name="room_decorate">模様替え</string>
+    <string name="room_canvas_description">ヌークのピクセル部屋</string>
+    <string name="room_status_sleepy">アプリ制限の設定待ち</string>
+    <string name="room_status_guard_deep">厳格ロックを監視中</string>
+    <string name="room_status_guard_locked">制限中のアプリを監視中</string>
+    <string name="room_status_alert_one_left">%1$s 残り1回</string>
+    <string name="room_status_celebrate">星を+%1$d獲得</string>
+    <string name="room_status_nap_cushion">クッションでお昼寝中</string>
+    <string name="room_status_play_yarn">毛糸玉で遊び中</string>
+    <string name="room_status_perch_tower">キャットタワーで見張り中</string>
+    <string name="room_status_watch_fish">金魚鉢をながめ中</string>
+    <string name="room_status_calm_roam">お部屋をお散歩中</string>
+    <string name="room_shop_title">ヌークの部屋</string>
+    <string name="room_shop_earn_hint">集中完了や制限キープで星が集まります。</string>
+    <string name="room_shop_placed">配置中</string>
+    <string name="room_shop_owned">配置する</string>
+    <string name="room_shop_not_enough_credits">集中を続けて星を集めましょう。</string>
+    <string name="room_item_cushion">クッション</string>
+    <string name="room_item_cushion_desc">お昼寝の定位置</string>
+    <string name="room_item_yarn">毛糸玉</string>
+    <string name="room_item_yarn_desc">ころがるおもちゃ</string>
+    <string name="room_item_lamp">デスクランプ</string>
+    <string name="room_item_lamp_desc">夜に灯るあたたかい光</string>
+    <string name="room_item_plant">観葉植物</string>
+    <string name="room_item_plant_desc">部屋の小さなグリーン</string>
+    <string name="room_item_rug">ラグ</string>
+    <string name="room_item_rug_desc">床になじむ一枚</string>
+    <string name="room_item_tower">キャットタワー</string>
+    <string name="room_item_tower_desc">高い見晴らし台</string>
+    <string name="room_item_clock">掛け時計</string>
+    <string name="room_item_clock_desc">静かに時を刻む</string>
+    <string name="room_item_fishbowl">金魚鉢</string>
+    <string name="room_item_fishbowl_desc">金魚をながめる場所</string>
+</resources>

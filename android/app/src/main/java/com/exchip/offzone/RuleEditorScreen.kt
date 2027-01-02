@@ -87,8 +87,8 @@ private fun EditorCard(title: String, detail: String, onClick: () -> Unit) {
     Surface(
         Modifier.fillMaxWidth().clickable(onClick = onClick),
         color = WarmIvory,
-        shape = RoundedCornerShape(24.dp),
-        border = BorderStroke(1.dp, PineHairline),
+        shape = RoundedCornerShape(18.dp),
+        border = BorderStroke(1.5.dp, PineHairline),
     ) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = Ink)
@@ -141,9 +141,9 @@ internal fun LockModeSelector(
                             onSelect(mode)
                         }
                     },
-                color = if (isSelected) Mint else WarmIvory,
+                color = if (isSelected) AccentSoft else WarmIvory,
                 shape = RoundedCornerShape(18.dp),
-                border = BorderStroke(if (isSelected) 1.5.dp else 1.dp, if (isSelected) Pine else PineHairline),
+                border = BorderStroke(1.5.dp, if (isSelected) Pine else PineHairline),
             ) {
                 Row(
                     Modifier.fillMaxWidth().padding(16.dp),

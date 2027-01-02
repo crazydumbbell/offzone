@@ -2,8 +2,8 @@
     <style name="Theme.Offzone" parent="android:style/Theme.Material.Light.NoActionBar">
         <item name="android:fontFamily">sans-serif</item>
         <item name="android:windowLightStatusBar">true</item>
-        <item name="android:windowBackground">#F7F0C7</item>
-        <item name="android:colorAccent">#3D5B3F</item>
+        <item name="android:windowBackground">#F6F7F8</item>
+        <item name="android:colorAccent">#10B981</item>
         <item name="android:backgroundDimAmount">0.5</item>
     </style>
 </resources>

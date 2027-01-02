@@ -1,0 +1,35 @@
+<resources>
+    <string name="room_decorate">Einrichten</string>
+    <string name="room_canvas_description">Nooks Pixel-Zimmer</string>
+    <string name="room_status_sleepy">Wartet auf die App-Sperre</string>
+    <string name="room_status_guard_deep">Bewacht die strenge Sperre</string>
+    <string name="room_status_guard_locked">Bewacht pausierte Apps</string>
+    <string name="room_status_alert_one_left">Noch 1 Öffnung für %1$s</string>
+    <string name="room_status_celebrate">+%1$d Sterne erhalten</string>
+    <string name="room_status_nap_cushion">Nickerchen auf dem Kissen</string>
+    <string name="room_status_play_yarn">Spielt mit dem Wollknäuel</string>
+    <string name="room_status_perch_tower">Oben auf dem Kratzbaum</string>
+    <string name="room_status_watch_fish">Beobachtet das Goldfischglas</string>
+    <string name="room_status_calm_roam">Streift durch das Zimmer</string>
+    <string name="room_shop_title">Nooks Zimmer</string>
+    <string name="room_shop_earn_hint">Sammle Sterne durch abgeschlossene Sitzungen und eingehaltene Limits.</string>
+    <string name="room_shop_placed">Platziert</string>
+    <string name="room_shop_owned">Platzieren</string>
+    <string name="room_shop_not_enough_credits">Bleib fokussiert, um mehr Sterne zu sammeln.</string>
+    <string name="room_item_cushion">Kuschelkissen</string>
+    <string name="room_item_cushion_desc">Weicher Schlafplatz</string>
+    <string name="room_item_yarn">Wollknäuel</string>
+    <string name="room_item_yarn_desc">Spielzeug am Boden</string>
+    <string name="room_item_lamp">Tischlampe</string>
+    <string name="room_item_lamp_desc">Warmes Nachtlicht</string>
+    <string name="room_item_plant">Topfpflanze</string>
+    <string name="room_item_plant_desc">Frisches Grün</string>
+    <string name="room_item_rug">Webteppich</string>
+    <string name="room_item_rug_desc">Warmer Mittelpunkt</string>
+    <string name="room_item_tower">Kratzbaum</string>
+    <string name="room_item_tower_desc">Hoher Aussichtsplatz</string>
+    <string name="room_item_clock">Wanduhr</string>
+    <string name="room_item_clock_desc">Ruhiger Zeitmesser</string>
+    <string name="room_item_fishbowl">Goldfischglas</string>
+    <string name="room_item_fishbowl_desc">Ruhiger Beobachtungsplatz</string>
+</resources>
