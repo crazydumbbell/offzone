@@ -55,6 +55,7 @@ internal class OpenCountEngine(
     private var maxObservedWallMs: Long = 0L
     private var activePackage: String? = null
     private val lastExitedAt: MutableMap<String, Long> = mutableMapOf()
+    private val lastLaunchRecordedAt: MutableMap<String, Long> = mutableMapOf()
 
     init {
         loadFromBacking()
@@ -65,6 +66,7 @@ internal class OpenCountEngine(
         timestampsByPackage.clear()
         armedAtByRuleId.clear()
         lastExitedAt.clear()
+        lastLaunchRecordedAt.clear()
         activePackage = null
         loadFromBacking()
     }
@@ -142,7 +144,7 @@ internal class OpenCountEngine(
     fun onOwnAppForegrounded(nowWallMs: Long = System.currentTimeMillis()) {
         val clockAdvanced = nowWallMs > maxObservedWallMs
         if (clockAdvanced) maxObservedWallMs = nowWallMs
-        confirmImmediateExit()
+        confirmHardExit()
         if (clockAdvanced) persist()
     }
 
@@ -150,13 +152,26 @@ internal class OpenCountEngine(
     fun onScreenOff(nowWallMs: Long = System.currentTimeMillis()) {
         val clockAdvanced = nowWallMs > maxObservedWallMs
         if (clockAdvanced) maxObservedWallMs = nowWallMs
-        confirmImmediateExit()
+        confirmHardExit()
         if (clockAdvanced) persist()
     }
 
-    private fun confirmImmediateExit() {
+    private fun confirmHardExit() {
         activePackage = null
         lastExitedAt.clear()
+        lastLaunchRecordedAt.clear()
+    }
+
+    private fun handleHomeLauncherForeground(now: Long) {
+        val prev = activePackage
+        activePackage = null
+        lastExitedAt.clear()
+        // Keep lastLaunchRecordedAt only while within LAUNCH_SETTLE_MS so trailing launcher animations
+        // (e.g., One UI folder close / zoom transition) never split one icon tap into two opens.
+        lastLaunchRecordedAt.entries.removeAll { (pkg, launchedAt) ->
+            now - launchedAt !in 0..OpenCountTracker.LAUNCH_SETTLE_MS ||
+                (prev != null && pkg != prev && now - launchedAt > OpenCountTracker.LAUNCH_SETTLE_MS)
+        }
     }
 
     @Synchronized
@@ -174,6 +189,7 @@ internal class OpenCountEngine(
         timestampsByPackage.clear()
         armedAtByRuleId.clear()
         lastExitedAt.clear()
+        lastLaunchRecordedAt.clear()
         activePackage = null
         maxObservedWallMs = 0L
         persist()
@@ -227,18 +243,34 @@ internal class OpenCountEngine(
             return false
         }
 
+        data class TrackedVisit(
+            val packageName: String,
+            val startMs: Long,
+            var endMs: Long,
+            val tracked: Boolean,
+        )
+
         val cutoff = now - OpenCountTracker.WINDOW_MS
-        var currentFg: String? = null
+        val visits = mutableListOf<TrackedVisit>()
+        val lastTrackedVisitByPkg = mutableMapOf<String, TrackedVisit>()
+        val lastVisitLaunchAt = mutableMapOf<String, Long>()
+        var currentVisit: TrackedVisit? = null
         val lastExited = mutableMapOf<String, Long>()
-        var addedCount = 0
+
+        fun closeCurrentVisit(atMs: Long) {
+            val visit = currentVisit ?: return
+            if (atMs > visit.endMs) visit.endMs = atMs
+            currentVisit = null
+        }
 
         for (sample in events.sortedBy { it.timestampMs }) {
             val ts = sample.timestampMs
             if (ts <= cutoff || ts > now) continue
             when (sample.type) {
                 UsageEventType.SCREEN_OFF -> {
-                    currentFg = null
+                    closeCurrentVisit(ts)
                     lastExited.clear()
+                    lastVisitLaunchAt.clear()
                 }
                 UsageEventType.BACKGROUND -> {
                     // Do not close the active visit on bare ACTIVITY_PAUSED: transient system overlays
@@ -248,51 +280,82 @@ internal class OpenCountEngine(
                 UsageEventType.FOREGROUND -> {
                     val pkg = sample.packageName
                     if (pkg.isBlank() || isTransientOverlay(pkg, imePackages)) continue
-                    if (pkg == ownPackageName || pkg in homeLauncherPackages) {
-                        currentFg = null
+                    if (pkg == ownPackageName) {
+                        closeCurrentVisit(ts)
                         lastExited.clear()
+                        lastVisitLaunchAt.clear()
                         continue
                     }
-                    val prevFg = currentFg
-                    if (prevFg != null && prevFg != pkg) {
-                        lastExited[prevFg] = ts
-                        currentFg = null
+                    if (pkg in homeLauncherPackages) {
+                        closeCurrentVisit(ts)
+                        lastExited.clear()
+                        lastVisitLaunchAt.entries.removeAll { (_, launchedAt) ->
+                            ts - launchedAt !in 0..OpenCountTracker.LAUNCH_SETTLE_MS
+                        }
+                        continue
+                    }
+                    val prevVisit = currentVisit
+                    if (prevVisit != null && prevVisit.packageName == pkg) {
+                        if (ts > prevVisit.endMs) prevVisit.endMs = ts
+                        continue
+                    }
+                    if (prevVisit != null) {
+                        closeCurrentVisit(ts)
+                        lastExited[prevVisit.packageName] = ts
                     }
                     if (pkg !in trackedPackages) {
-                        currentFg = pkg
+                        currentVisit = TrackedVisit(pkg, ts, ts, tracked = false)
                         continue
                     }
-                    if (currentFg == pkg) continue
 
                     val exitedAt = lastExited[pkg]
-                    if (exitedAt != null && ts - exitedAt in 0..OpenCountTracker.EXIT_DEBOUNCE_MS) {
-                        currentFg = pkg
-                        lastExited.remove(pkg)
-                        continue
-                    }
-
-                    val eventDay = Instant.ofEpochMilli(ts).atZone(zone).dayOfWeek
-                    val matchingRules = openRules.filter { rule ->
-                        pkg in rule.packages &&
-                            RulePolicy.dayOn(rule.days, eventDay) &&
-                            ts >= (armedByRule[rule.id] ?: now)
-                    }
-                    currentFg = pkg
-                    lastExited.remove(pkg)
-                    if (matchingRules.isEmpty()) continue
-
-                    val entries = timestampsByPackage.getOrPut(pkg) { mutableListOf() }
-                    val alreadyRecorded = entries.any { existingTs ->
-                        kotlin.math.abs(existingTs - ts) <= OpenCountTracker.RECONCILE_DEDUP_MS
-                    }
-                    if (!alreadyRecorded) {
-                        val limit = matchingRules.minOf { it.openLimitFor(pkg) }
-                        if (entries.size < limit) {
-                            entries.add(ts)
-                            entries.sort()
-                            addedCount++
+                    val launchedAt = lastVisitLaunchAt[pkg]
+                    val withinBounce = exitedAt != null && ts - exitedAt in 0..OpenCountTracker.EXIT_DEBOUNCE_MS
+                    val withinLaunchSettle = launchedAt != null && ts - launchedAt in 0..OpenCountTracker.LAUNCH_SETTLE_MS
+                    if (withinBounce || withinLaunchSettle) {
+                        val existing = lastTrackedVisitByPkg[pkg]
+                        if (existing != null) {
+                            if (ts > existing.endMs) existing.endMs = ts
+                            currentVisit = existing
+                            lastExited.remove(pkg)
+                            continue
                         }
                     }
+
+                    val nextVisit = TrackedVisit(pkg, ts, ts, tracked = true)
+                    visits.add(nextVisit)
+                    lastTrackedVisitByPkg[pkg] = nextVisit
+                    lastVisitLaunchAt[pkg] = ts
+                    currentVisit = nextVisit
+                    lastExited.remove(pkg)
+                }
+            }
+        }
+        // Any still-open visit extends through `now` so Accessibility timestamps inside it deduplicate cleanly.
+        closeCurrentVisit(now)
+
+        var addedCount = 0
+        for (visit in visits) {
+            val pkg = visit.packageName
+            val ts = visit.startMs
+            val eventDay = Instant.ofEpochMilli(ts).atZone(zone).dayOfWeek
+            val matchingRules = openRules.filter { rule ->
+                pkg in rule.packages &&
+                    RulePolicy.dayOn(rule.days, eventDay) &&
+                    ts >= (armedByRule[rule.id] ?: now)
+            }
+            if (matchingRules.isEmpty()) continue
+
+            val entries = timestampsByPackage.getOrPut(pkg) { mutableListOf() }
+            val windowStart = visit.startMs - OpenCountTracker.RECONCILE_DEDUP_MS
+            val windowEnd = visit.endMs + OpenCountTracker.RECONCILE_DEDUP_MS
+            val alreadyRecorded = entries.any { existingTs -> existingTs in windowStart..windowEnd }
+            if (!alreadyRecorded) {
+                val limit = matchingRules.minOf { it.openLimitFor(pkg) }
+                if (entries.size < limit) {
+                    entries.add(ts)
+                    entries.sort()
+                    addedCount++
                 }
             }
         }
@@ -331,9 +394,17 @@ internal class OpenCountEngine(
             return OpenEntryDecision(OpenEntryDecisionKind.UNTRACKED, packageName)
         }
 
-        // Returning to Offzone or going to the home launcher ends the active visit immediately (0ms).
-        if (packageName == ownPackageName || packageName in homeLauncherPackages) {
-            confirmImmediateExit()
+        // Returning to Offzone ends the active visit immediately (0ms hard exit).
+        if (packageName == ownPackageName) {
+            confirmHardExit()
+            if (clockAdvanced) persist()
+            return OpenEntryDecision(OpenEntryDecisionKind.UNTRACKED, packageName)
+        }
+
+        // Going to the home launcher ends the active visit while preserving a short launch-settle
+        // guard so OEM launch/folder animations cannot turn one icon tap into two opens.
+        if (packageName in homeLauncherPackages) {
+            handleHomeLauncherForeground(now)
             if (clockAdvanced) persist()
             return OpenEntryDecision(OpenEntryDecisionKind.UNTRACKED, packageName)
         }
@@ -385,9 +456,13 @@ internal class OpenCountEngine(
             )
         }
 
-        // Brief bounce away and back within 3 seconds keeps the existing visit open.
+        // Brief bounce away and back within 3 seconds, or an OEM launcher/window flicker during the
+        // initial launch settle window (<= 2.5s), keeps the existing visit open without double-counting.
         val exitedAt = lastExitedAt[packageName]
-        if (exitedAt != null && now - exitedAt in 0..OpenCountTracker.EXIT_DEBOUNCE_MS) {
+        val launchedAt = lastLaunchRecordedAt[packageName]
+        val withinBounce = exitedAt != null && now - exitedAt in 0..OpenCountTracker.EXIT_DEBOUNCE_MS
+        val withinLaunchSettle = launchedAt != null && now - launchedAt in 0..OpenCountTracker.LAUNCH_SETTLE_MS
+        if (withinBounce || withinLaunchSettle) {
             activePackage = packageName
             lastExitedAt.remove(packageName)
             if (pruned || clockAdvanced) persist()
@@ -406,6 +481,7 @@ internal class OpenCountEngine(
         if (entries.size < limit) {
             entries.add(now)
             activePackage = packageName
+            lastLaunchRecordedAt[packageName] = now
             lastExitedAt.remove(packageName)
             persist()
             return OpenEntryDecision(
@@ -656,6 +732,7 @@ object OpenCountTracker {
     const val PREFS_NAME = "open_count_tracker"
     const val WINDOW_MS = 86_400_000L
     const val EXIT_DEBOUNCE_MS = 3_000L
+    const val LAUNCH_SETTLE_MS = 2_500L
     const val RECONCILE_DEDUP_MS = 4_000L
     const val MIN_LIMIT = 1
     const val MAX_LIMIT = 50
@@ -675,6 +752,16 @@ object OpenCountTracker {
         "com.samsung.android.app.cocktailbarservice",
         "com.samsung.android.app.aodservice",
         "com.samsung.android.app.smartcapture",
+        "com.samsung.android.biometrics.app.setting",
+        "com.samsung.android.samsungpassautofill",
+        "com.samsung.android.autofill.service",
+        "com.samsung.android.app.appsedge",
+        "com.samsung.android.app.taskedge",
+        "com.samsung.android.app.clipboardedge",
+        "com.samsung.android.sidegesturepad",
+        "com.samsung.android.game.gametools",
+        "com.samsung.android.game.gos",
+        "com.google.android.gms",
     )
 
     @Volatile

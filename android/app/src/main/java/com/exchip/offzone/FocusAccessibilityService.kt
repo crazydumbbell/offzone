@@ -297,6 +297,18 @@ class FocusAccessibilityService : AccessibilityService() {
             val packageName = eventPackage ?: return
             // Overlay events use our package too. Only the actual activity means the user opened Offzone.
             if (packageName == this.packageName && event.className?.toString() != MainActivity::class.java.name) return
+            // On Samsung One UI, launching an app from Home or a Home folder can emit a trailing launcher
+            // window event while the target app is already the active top window; ignore that flicker.
+            val currentFg = foreground
+            if (currentFg != null &&
+                packageName != currentFg &&
+                packageName in OpenCountTracker.homeLauncherPackages(this)
+            ) {
+                val resolved = resolveActiveForegroundPackage(imePackages)
+                if (resolved == currentFg) {
+                    return
+                }
+            }
             dispatchForegroundPackage(packageName, event.className?.toString(), nowElapsed, imePackages)
             return
         }

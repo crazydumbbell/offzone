@@ -210,44 +210,87 @@ class OpenCountTrackerTest {
         assertNull(engine.currentActivePackage())
     }
 
-    @Test fun homeLauncherAndScreenOffCommitExitInZeroMillisEvenUnderThreeSeconds() {
+    @Test fun homeLauncherLaunchFlickerNeverDoubleCountsWhileRealHomeAndScreenOffCount() {
         val store = OpenCountEngine.InMemoryBackingStore()
         val engine = OpenCountEngine(store, ownPackageName = ownPkg)
         val rules = listOf(openRule(perApp = mapOf(ig to 3)))
         val day = DayOfWeek.SATURDAY
 
-        // Open 1: IG -> Home Launcher -> IG all within 500ms -> Open 2!
+        // Single tap on One UI Home/folder: IG (0ms) -> Launcher animation (120ms) -> IG MainActivity (380ms)
+        // Must count ONCE (1/3), never double-count to 2/3!
         assertEquals(1, engine.evaluateForeground(ig, rules, baseWall, day, homeLauncherPackages = launchers).used)
         assertEquals(
             OpenEntryDecisionKind.UNTRACKED,
-            engine.evaluateForeground(launcher, rules, baseWall + 250L, day, homeLauncherPackages = launchers).kind,
+            engine.evaluateForeground(launcher, rules, baseWall + 120L, day, homeLauncherPackages = launchers).kind,
         )
         assertNull(engine.currentActivePackage())
+        val settled = engine.evaluateForeground(ig, rules, baseWall + 380L, day, homeLauncherPackages = launchers)
+        assertEquals(OpenEntryDecisionKind.ALLOWED, settled.kind)
+        assertEquals("Launcher animation during launch settle must not double-count", 1, settled.used)
 
-        val d2 = engine.evaluateForeground(ig, rules, baseWall + 500L, day, homeLauncherPackages = launchers)
+        // Real Home exit after launch settle (>2.5s) -> immediate reopen 200ms later -> Open 2!
+        assertEquals(
+            OpenEntryDecisionKind.UNTRACKED,
+            engine.evaluateForeground(launcher, rules, baseWall + 3_000L, day, homeLauncherPackages = launchers).kind,
+        )
+        assertNull(engine.currentActivePackage())
+        val d2 = engine.evaluateForeground(ig, rules, baseWall + 3_200L, day, homeLauncherPackages = launchers)
         assertEquals(OpenEntryDecisionKind.ALLOWED, d2.kind)
         assertEquals(2, d2.used)
 
-        // Screen off -> immediate exit -> re-enter IG 500ms later -> Open 3!
-        engine.onScreenOff(baseWall + 750L)
+        // Screen off commits hard exit immediately (0ms even within launch settle) -> Open 3!
+        engine.onScreenOff(baseWall + 3_500L)
         assertNull(engine.currentActivePackage())
-        val d3 = engine.evaluateForeground(ig, rules, baseWall + 1_000L, day, homeLauncherPackages = launchers)
+        val d3 = engine.evaluateForeground(ig, rules, baseWall + 3_800L, day, homeLauncherPackages = launchers)
         assertEquals(OpenEntryDecisionKind.ALLOWED, d3.kind)
         assertEquals(3, d3.used)
 
-        // Home launcher -> IG 400ms later -> BLOCKED!
-        engine.evaluateForeground(launcher, rules, baseWall + 1_200L, day, homeLauncherPackages = launchers)
-        val d4 = engine.evaluateForeground(ig, rules, baseWall + 1_400L, day, homeLauncherPackages = launchers)
+        // Trailing launcher flicker during 3rd open launch still stays ALLOWED (doesn't falsely block mid-launch).
+        engine.evaluateForeground(launcher, rules, baseWall + 3_950L, day, homeLauncherPackages = launchers)
+        val settled3 = engine.evaluateForeground(ig, rules, baseWall + 4_150L, day, homeLauncherPackages = launchers)
+        assertEquals(OpenEntryDecisionKind.ALLOWED, settled3.kind)
+        assertEquals(3, settled3.used)
+
+        // Real Home exit after launch settle -> 4th open -> BLOCKED!
+        engine.evaluateForeground(launcher, rules, baseWall + 7_000L, day, homeLauncherPackages = launchers)
+        val d4 = engine.evaluateForeground(ig, rules, baseWall + 7_200L, day, homeLauncherPackages = launchers)
         assertEquals(OpenEntryDecisionKind.BLOCKED, d4.kind)
         assertEquals(3, d4.used)
         assertEquals(3, d4.limit)
 
         // Screen off while blocked still keeps it blocked on next evaluation (and activePackage stays null).
-        engine.onScreenOff(baseWall + 2_000L)
+        engine.onScreenOff(baseWall + 7_500L)
         assertNull(engine.currentActivePackage())
-        val snap = engine.snapshot(ig, 3, baseWall + 2_100L)
+        val snap = engine.snapshot(ig, 3, baseWall + 7_600L)
         assertTrue(snap.locked)
-        assertEquals(OpenEntryDecisionKind.BLOCKED, engine.evaluateForeground(ig, rules, baseWall + 2_100L, day, homeLauncherPackages = launchers).kind)
+        assertEquals(OpenEntryDecisionKind.BLOCKED, engine.evaluateForeground(ig, rules, baseWall + 7_600L, day, homeLauncherPackages = launchers).kind)
+    }
+
+    @Test fun usageStatsReconciliationDedupesWholeContinuousVisitAndLauncherLaunchFlicker() {
+        val store = OpenCountEngine.InMemoryBackingStore()
+        val engine = OpenCountEngine(store, ownPackageName = ownPkg)
+        val rule = openRule(id = "ig-visit", packages = setOf(ig), defaultLimit = 5, perApp = mapOf(ig to 5))
+        val rules = listOf(rule)
+        val zone = ZoneOffset.UTC
+        val t0 = baseWall
+        val day = java.time.Instant.ofEpochMilli(t0).atZone(zone).dayOfWeek
+
+        engine.markRuleArmed(rule.id, t0, overwrite = true)
+
+        // Accessibility caught the open late (at t0 + 18s while the user was already inside IG since t0 + 10s).
+        assertEquals(1, engine.evaluateForeground(ig, rules, t0 + 18_000L, day, homeLauncherPackages = launchers).used)
+        engine.onOwnAppForegrounded(t0 + 25_000L)
+
+        // UsageStats shows one continuous visit [t0+10s .. t0+25s] with a One UI launcher flicker at t0+10.2s.
+        // Because existing ts (t0+18s) falls inside [t0+10s .. t0+25s], reconciliation MUST NOT add a 2nd count.
+        val events = listOf(
+            UsageEventSample(ig, UsageEventType.FOREGROUND, t0 + 10_000L),
+            UsageEventSample(launcher, UsageEventType.FOREGROUND, t0 + 10_200L),
+            UsageEventSample(ig, UsageEventType.FOREGROUND, t0 + 10_400L),
+            UsageEventSample(ownPkg, UsageEventType.FOREGROUND, t0 + 25_000L),
+        )
+        assertFalse(engine.reconcileUsageEvents(events, rules, t0 + 26_000L, zone, homeLauncherPackages = launchers))
+        assertEquals("Single continuous visit must stay 1, never double-count", 1, engine.snapshot(ig, 5, t0 + 26_000L).used)
     }
 
     @Test fun clockRollbackDefensePersistenceRestartAndRetryWork() {
