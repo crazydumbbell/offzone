@@ -2448,7 +2448,7 @@ object FocusController {
         val existingMatch = blockingMatchFor(packageName, nowElapsed, includeOpenLimit = false)
         if (existingMatch != null) {
             if (!isTransient) {
-                engine.clearActiveVisit(forPackage = packageName, nowWallMs = nowWallMs)
+                engine.clearActiveVisit(forPackage = packageName, nowElapsedMs = nowElapsed)
             }
             return existingMatch
         }
@@ -2478,6 +2478,7 @@ object FocusController {
             dayOfWeek = wallNow.dayOfWeek,
             imePackages = imePackages,
             protectedPackages = protected,
+            nowElapsedMs = nowElapsed,
         )
         if (decision.kind == OpenEntryDecisionKind.UNTRACKED) {
             return null

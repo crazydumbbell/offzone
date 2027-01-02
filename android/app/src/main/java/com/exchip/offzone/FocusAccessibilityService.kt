@@ -150,6 +150,7 @@ class FocusAccessibilityService : AccessibilityService() {
     private var lastWindowResolveMs = 0L
     private var lastImeRefreshMs = Long.MIN_VALUE
     private var cachedImePackages: Set<String> = emptySet()
+    private var cachedGuardSprite: android.graphics.Bitmap? = null
     private var settingsTamperDetected = false
     private val windows by lazy { getSystemService(WindowManager::class.java) }
 
@@ -562,9 +563,13 @@ class FocusAccessibilityService : AccessibilityService() {
         }
         label(getString(R.string.app_name), 15f, bold = true, color = inkMutedColor)
 
-        // Crisp nearest-neighbor 16-bit Pixel Guardian Nook sprite (zero blur)
-        val spriteOpts = BitmapFactory.Options().apply { inScaled = false }
-        BitmapFactory.decodeResource(resources, R.drawable.nook_px_cat_guard, spriteOpts)?.let { bmp ->
+        // Crisp nearest-neighbor 16-bit Pixel Guardian Nook sprite (cached once; zero main-thread decode churn)
+        val guardBmp = cachedGuardSprite ?: run {
+            val spriteOpts = BitmapFactory.Options().apply { inScaled = false }
+            BitmapFactory.decodeResource(resources, R.drawable.nook_px_cat_guard, spriteOpts)
+                ?.also { cachedGuardSprite = it }
+        }
+        guardBmp?.let { bmp ->
             val spriteDrawable = BitmapDrawable(resources, bmp).apply {
                 isFilterBitmap = false
                 setAntiAlias(false)
@@ -769,6 +774,7 @@ class FocusAccessibilityService : AccessibilityService() {
         FocusController.onScreenOff()
         handler.removeCallbacksAndMessages(null)
         hideOverlay()
+        cachedGuardSprite = null
         settingsTamperDetected = false
         foreground = null
         foregroundClass = null

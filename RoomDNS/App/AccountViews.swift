@@ -1048,6 +1048,7 @@ struct RoomSecondaryActionStyle: ButtonStyle {
 
         configuration.label
             .font(.suit(.body, weight: .semibold))
+            .multilineTextAlignment(.center)
             .foregroundStyle(isEnabled ? Color.roomInk : Color.roomDisabledText)
             .padding(.horizontal, horizontalPadding)
             .padding(.vertical, 10)

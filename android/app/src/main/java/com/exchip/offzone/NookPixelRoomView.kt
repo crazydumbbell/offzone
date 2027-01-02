@@ -370,12 +370,18 @@ internal fun NookPixelRoomView(
                     }
                 }
 
-                // 3. Z-sorted furniture items anchored bottom-center
-                placedSpecs.forEach { spec ->
+                val density = androidx.compose.ui.platform.LocalDensity.current
+
+                // 3. Background & mid-layer furniture items (zOrder <= 2, behind Nook)
+                placedSpecs.filter { it.zOrder <= 2 }.forEach { spec ->
                     val (sx, sy) = spec.resolvedSlot(habitat.placedIds)
                     val itemPx = (roomW * spec.sizeFraction).roundToInt()
                     val leftPx = (roomW * sx - itemPx / 2f).roundToInt()
-                    val topPx = (roomH * sy - itemPx).roundToInt().coerceAtLeast(0)
+                    val topPx = if (spec.id == RoomItemId.CLOCK) {
+                        (roomH * sy - itemPx / 2f).roundToInt().coerceAtLeast(0)
+                    } else {
+                        (roomH * sy - itemPx).roundToInt().coerceAtLeast(0)
+                    }
                     val itemBitmap = rememberPixelBitmap(spec.drawableRes)
                     Image(
                         bitmap = itemBitmap,
@@ -384,7 +390,7 @@ internal fun NookPixelRoomView(
                         contentScale = ContentScale.Fit,
                         modifier = Modifier
                             .offset { IntOffset(leftPx, topPx) }
-                            .size(with(androidx.compose.ui.platform.LocalDensity.current) { itemPx.toDp() }),
+                            .size(with(density) { itemPx.toDp() }),
                     )
                 }
 
@@ -392,7 +398,7 @@ internal fun NookPixelRoomView(
                 val catPx = (roomW * 0.22f).roundToInt()
                 val catLeftPx = (roomW * animatedCatX - catPx / 2f).roundToInt()
                 val catTopPx = (roomH * animatedCatY - catPx).roundToInt().coerceAtLeast(0)
-                val catDp = with(androidx.compose.ui.platform.LocalDensity.current) { catPx.toDp() }
+                val catDp = with(density) { catPx.toDp() }
                 val flipX = if (priorityState == RoomPriorityState.CALM && activity == RoomCatActivity.WALKING && facingLeft) -1f else 1f
                 Image(
                     bitmap = catBitmap,
@@ -408,6 +414,24 @@ internal fun NookPixelRoomView(
                             translationY = tapBounceY.value.dp.toPx()
                         },
                 )
+
+                // 4b. Foreground furniture items (zOrder >= 3, e.g., yarn ball & fishbowl)
+                placedSpecs.filter { it.zOrder >= 3 }.forEach { spec ->
+                    val (sx, sy) = spec.resolvedSlot(habitat.placedIds)
+                    val itemPx = (roomW * spec.sizeFraction).roundToInt()
+                    val leftPx = (roomW * sx - itemPx / 2f).roundToInt()
+                    val topPx = (roomH * sy - itemPx).roundToInt().coerceAtLeast(0)
+                    val itemBitmap = rememberPixelBitmap(spec.drawableRes)
+                    Image(
+                        bitmap = itemBitmap,
+                        contentDescription = null,
+                        filterQuality = FilterQuality.None,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier
+                            .offset { IntOffset(leftPx, topPx) }
+                            .size(with(density) { itemPx.toDp() }),
+                    )
+                }
 
                 // 5. Crisp pixel heart particle when tapped or celebrating
                 if (heartProgress.value < 0.99f) {
@@ -500,6 +524,7 @@ internal fun NookPixelRoomView(
                             ),
                             color = Color.White,
                             maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                 }
@@ -548,7 +573,7 @@ private fun interactionTargetFor(
     return when (item) {
         RoomItemId.CUSHION -> Triple(sx, sy - 0.01f, RoomCatActivity.NAP_CUSHION)
         RoomItemId.YARN -> Triple((sx - 0.06f).coerceIn(0.20f, 0.80f), sy, RoomCatActivity.PLAY_YARN)
-        RoomItemId.TOWER -> Triple(sx + 0.01f, 0.45f, RoomCatActivity.PERCH_TOWER)
+        RoomItemId.TOWER -> Triple(sx + 0.01f, 0.59f, RoomCatActivity.PERCH_TOWER)
         RoomItemId.FISHBOWL -> Triple((sx - 0.11f).coerceIn(0.20f, 0.78f), 0.85f, RoomCatActivity.WATCH_FISH)
         else -> Triple(sx.coerceIn(0.22f, 0.78f), 0.86f, RoomCatActivity.IDLE)
     }

@@ -215,10 +215,11 @@ fun OnboardingScreen(
                     textAlign = TextAlign.Start,
                 )
             }
-            androidx.compose.foundation.layout.Row(
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically,
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+                itemVerticalAlignment = Alignment.CenterVertically,
             ) {
                 listOf("work", "rest", "presence", "personal").forEach { goalKey ->
                     val isSelected = selectedGoal == goalKey

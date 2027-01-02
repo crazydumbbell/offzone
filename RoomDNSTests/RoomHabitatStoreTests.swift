@@ -124,9 +124,16 @@ final class RoomHabitatStoreTests: XCTestCase {
         store.syncDailyAndStreakRewards(hasEnabledRules: false, streakDays: 0, todayMinutes: 0, dayKey: "2027-01-02")
         XCTAssertEqual(store.credits, 20)
 
-        // Active rules + 3-day streak -> +15 daily +20 streak_3 = +35 (total 55)
+        // Fresh install with enabled rules but 0 minutes and 0 streak -> must NOT prematurely award +15!
+        store.syncDailyAndStreakRewards(hasEnabledRules: true, streakDays: 0, todayMinutes: 0, dayKey: "2027-01-02")
+        XCTAssertEqual(store.credits, 20)
+        XCTAssertEqual(store.recentRewardTick, 0)
+
+        // Active rules + 3-day streak -> +15 daily +20 streak_3 = +35 combined delta (total 55)
         store.syncDailyAndStreakRewards(hasEnabledRules: true, streakDays: 3, todayMinutes: 0, dayKey: "2027-01-02")
         XCTAssertEqual(store.credits, 55)
+        XCTAssertEqual(store.recentRewardDelta, 35)
+        XCTAssertEqual(store.recentRewardTick, 1)
 
         // Re-sync same day -> no duplicate award
         store.syncDailyAndStreakRewards(hasEnabledRules: true, streakDays: 3, todayMinutes: 30, dayKey: "2027-01-02")

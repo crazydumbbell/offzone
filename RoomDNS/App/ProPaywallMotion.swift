@@ -290,24 +290,43 @@ struct ProPlanCard: View {
                             .minimumScaleFactor(0.85)
                     }
                     if plan.lifetime {
-                        HStack(spacing: 6) {
-                            oneTimeBadge
-                            Text(roomString(lifetimeSubtitleKey))
-                                .font(.suit(.caption))
-                                .foregroundStyle(Color.roomInkSecondary)
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.85)
-                        }
-                    } else if let savings {
-                        HStack(spacing: 6) {
-                            badges(savings)
-                            if let perMonth {
-                                Text(roomString("pro_per_month", perMonth))
+                        ViewThatFits(in: .horizontal) {
+                            HStack(spacing: 6) {
+                                oneTimeBadge
+                                Text(roomString(lifetimeSubtitleKey))
                                     .font(.suit(.caption))
-                                    .monospacedDigit()
                                     .foregroundStyle(Color.roomInkSecondary)
                                     .lineLimit(1)
-                                    .minimumScaleFactor(0.85)
+                            }
+                            VStack(alignment: .leading, spacing: 4) {
+                                oneTimeBadge
+                                Text(roomString(lifetimeSubtitleKey))
+                                    .font(.suit(.caption))
+                                    .foregroundStyle(Color.roomInkSecondary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
+                    } else if let savings {
+                        ViewThatFits(in: .horizontal) {
+                            HStack(spacing: 6) {
+                                badges(savings)
+                                if let perMonth {
+                                    Text(roomString("pro_per_month", perMonth))
+                                        .font(.suit(.caption))
+                                        .monospacedDigit()
+                                        .foregroundStyle(Color.roomInkSecondary)
+                                        .lineLimit(1)
+                                }
+                            }
+                            VStack(alignment: .leading, spacing: 4) {
+                                badges(savings)
+                                if let perMonth {
+                                    Text(roomString("pro_per_month", perMonth))
+                                        .font(.suit(.caption))
+                                        .monospacedDigit()
+                                        .foregroundStyle(Color.roomInkSecondary)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                }
                             }
                         }
                     } else if let trial = plan.trialDays {

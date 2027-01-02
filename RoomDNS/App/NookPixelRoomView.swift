@@ -211,6 +211,8 @@ struct NookPixelRoomView: View {
                                     .accessibilityHidden(true)
                                 Text(roomString("room_decorate_cta"))
                                     .font(.suit(.caption, weight: .bold))
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.8)
                             }
                             .foregroundStyle(Color.roomOnAccent)
                             .padding(.horizontal, 12)
@@ -366,7 +368,7 @@ struct NookPixelRoomView: View {
         case .playYarn:
             target = CGPoint(x: 0.56, y: 0.87)
         case .perchTower:
-            target = CGPoint(x: 0.15, y: 0.54)
+            target = CGPoint(x: 0.15, y: 0.59)
         case .watchFishbowl:
             let bowlSlot = RoomItemSpec.spec(for: .fishbowl).resolvedSlot(placedIDs: habitat.placedIDs)
             target = CGPoint(x: max(0.64, bowlSlot.x - 0.10), y: 0.85)
@@ -478,29 +480,56 @@ struct NookRoomShopSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     VStack(alignment: .leading, spacing: 8) {
-                        HStack(spacing: 12) {
-                            HStack(spacing: 6) {
-                                Image(systemName: "star.fill")
-                                    .font(.suit(.subheadline, weight: .bold))
-                                    .foregroundStyle(Color.roomWarning)
-                                    .accessibilityHidden(true)
-                                Text("\(habitat.credits)")
-                                    .font(.suit(.title2, weight: .bold))
+                        ViewThatFits(in: .horizontal) {
+                            HStack(spacing: 12) {
+                                HStack(spacing: 6) {
+                                    Image(systemName: "star.fill")
+                                        .font(.suit(.subheadline, weight: .bold))
+                                        .foregroundStyle(Color.roomWarning)
+                                        .accessibilityHidden(true)
+                                    Text("\(habitat.credits)")
+                                        .font(.suit(.title2, weight: .bold))
+                                        .monospacedDigit()
+                                        .foregroundStyle(Color.roomInk)
+                                        .contentTransition(.numericText())
+                                    Text(roomString("room_shop_credits_label"))
+                                        .font(.suit(.subheadline, weight: .medium))
+                                        .foregroundStyle(Color.roomInkSecondary)
+                                        .lineLimit(1)
+                                }
+                                Spacer(minLength: 8)
+                                Text(roomString("room_shop_placed_progress", habitat.placedIDs.count, RoomItemID.allCases.count))
+                                    .font(.suit(.subheadline, weight: .semibold))
                                     .monospacedDigit()
-                                    .foregroundStyle(Color.roomInk)
-                                    .contentTransition(.numericText())
-                                Text(roomString("room_shop_credits_label"))
-                                    .font(.suit(.subheadline, weight: .medium))
-                                    .foregroundStyle(Color.roomInkSecondary)
+                                    .foregroundStyle(Color.roomAccentInk)
+                                    .lineLimit(1)
+                                    .padding(.horizontal, 10)
+                                    .padding(.vertical, 5)
+                                    .background(Color.roomAccentSoft, in: Capsule())
                             }
-                            Spacer(minLength: 8)
-                            Text(roomString("room_shop_placed_progress", habitat.placedIDs.count, RoomItemID.allCases.count))
-                                .font(.suit(.subheadline, weight: .semibold))
-                                .monospacedDigit()
-                                .foregroundStyle(Color.roomAccentInk)
-                                .padding(.horizontal, 10)
-                                .padding(.vertical, 5)
-                                .background(Color.roomAccentSoft, in: Capsule())
+                            VStack(alignment: .leading, spacing: 6) {
+                                HStack(spacing: 6) {
+                                    Image(systemName: "star.fill")
+                                        .font(.suit(.subheadline, weight: .bold))
+                                        .foregroundStyle(Color.roomWarning)
+                                        .accessibilityHidden(true)
+                                    Text("\(habitat.credits)")
+                                        .font(.suit(.title2, weight: .bold))
+                                        .monospacedDigit()
+                                        .foregroundStyle(Color.roomInk)
+                                        .contentTransition(.numericText())
+                                    Text(roomString("room_shop_credits_label"))
+                                        .font(.suit(.subheadline, weight: .medium))
+                                        .foregroundStyle(Color.roomInkSecondary)
+                                }
+                                Text(roomString("room_shop_placed_progress", habitat.placedIDs.count, RoomItemID.allCases.count))
+                                    .font(.suit(.subheadline, weight: .semibold))
+                                    .monospacedDigit()
+                                    .foregroundStyle(Color.roomAccentInk)
+                                    .padding(.horizontal, 10)
+                                    .padding(.vertical, 5)
+                                    .background(Color.roomAccentSoft, in: Capsule())
+                            }
                         }
 
                         Text(roomString("room_shop_earn_hint"))
@@ -598,15 +627,21 @@ struct NookRoomShopSheet: View {
                     .font(.system(size: 10, weight: .bold))
                     .accessibilityHidden(true)
                 Text(roomString("room_shop_placed"))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.78)
             }
             .font(.suit(.caption, weight: .bold))
             .foregroundStyle(Color.roomAccentInk)
+            .padding(.horizontal, 8)
             .frame(maxWidth: .infinity, minHeight: 32)
             .background(Color.roomAccentSoft, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
         } else if isUnlocked {
             Text(roomString("room_shop_place"))
+                .lineLimit(1)
+                .minimumScaleFactor(0.78)
                 .font(.suit(.caption, weight: .bold))
                 .foregroundStyle(Color.roomInk)
+                .padding(.horizontal, 8)
                 .frame(maxWidth: .infinity, minHeight: 32)
                 .background(Color.roomMint, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
         } else {
@@ -620,6 +655,7 @@ struct NookRoomShopSheet: View {
             }
             .font(.suit(.caption, weight: .bold))
             .foregroundStyle(canAfford ? Color.roomOnAccent : Color.roomInkSecondary)
+            .padding(.horizontal, 8)
             .frame(maxWidth: .infinity, minHeight: 32)
             .background(
                 canAfford ? Color.roomAccent : Color.roomMint,

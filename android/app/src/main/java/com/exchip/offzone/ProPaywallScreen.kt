@@ -71,6 +71,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -832,6 +833,7 @@ private fun TimelineNode(icon: ImageVector, fill: Animatable<Float, AnimationVec
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PlansStep(
     plans: List<ProPlan>,
@@ -878,26 +880,39 @@ private fun PlansStep(
                 }))
             }
             if (isStarterExpired && onContinueFreeBasics != null) {
-                Row(
+                FlowRow(
                     Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-                    verticalAlignment = Alignment.CenterVertically,
+                    verticalArrangement = Arrangement.Center,
+                    itemVerticalAlignment = Alignment.CenterVertically,
                 ) {
                     TextButton(
                         onClick = onContinueFreeBasics,
                         contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp),
                         modifier = Modifier.heightIn(min = 48.dp),
                     ) {
-                        Text(stringResource(R.string.free_basics_continue), style = MaterialTheme.typography.bodySmall, color = Pine, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                        Text(
+                            stringResource(R.string.free_basics_continue),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Pine,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
-                    Text("·", color = InkMuted)
                     TextButton(
                         onClick = onRestore,
                         enabled = !account.busy,
                         contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp),
                         modifier = Modifier.heightIn(min = 48.dp),
                     ) {
-                        Text(stringResource(R.string.account_restore), style = MaterialTheme.typography.bodySmall, color = InkMuted, maxLines = 1)
+                        Text(
+                            stringResource(R.string.account_restore),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = InkMuted,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
                 }
             }

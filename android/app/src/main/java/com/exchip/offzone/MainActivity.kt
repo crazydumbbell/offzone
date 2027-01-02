@@ -1386,15 +1386,18 @@ private fun FocusTab(
             ) {
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     if (heroLockMode != null) {
-                        Row(
+                        FlowRow(
                             Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                            itemVerticalAlignment = Alignment.CenterVertically,
                         ) {
                             Surface(color = OnFocusSanctuary.copy(alpha = 0.14f), contentColor = OnFocusSanctuary, shape = CircleShape) {
                                 Text(
                                     lockModeTitle(heroLockMode),
                                     style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                                 )
                             }
@@ -1402,6 +1405,8 @@ private fun FocusTab(
                                 stringResource(R.string.focus_targets_paused, heroBlockedCount),
                                 style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
                                 color = OnFocusSanctuary.copy(alpha = 0.84f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
                         }
                     } else if (interval?.phase == IntervalPhase.REST) {

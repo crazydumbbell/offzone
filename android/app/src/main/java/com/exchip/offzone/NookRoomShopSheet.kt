@@ -102,8 +102,9 @@ internal fun NookRoomShopSheet(
                 }
             }
 
-            // 2-column grid of all 8 pixel items
-            items.chunked(2).forEach { rowItems ->
+            // 2-column grid (collapses to 1 column at high fontScale >= 1.35x to prevent label crowding)
+            val cols = if (androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.35f) 1 else 2
+            items.chunked(cols).forEach { rowItems ->
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -131,7 +132,7 @@ internal fun NookRoomShopSheet(
                             },
                         )
                     }
-                    if (rowItems.size == 1) {
+                    if (cols == 2 && rowItems.size == 1) {
                         Spacer(Modifier.weight(1f))
                     }
                 }
@@ -232,7 +233,7 @@ private fun RoomShopItemCard(
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Box(
-                    modifier = Modifier.padding(vertical = 6.dp),
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
@@ -243,6 +244,7 @@ private fun RoomShopItemCard(
                         ),
                         color = badgeFg,
                         maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }

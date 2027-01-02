@@ -92,7 +92,7 @@ struct RoomItemSpec: Equatable, Identifiable {
         RoomItemSpec(
             id: .clock,
             cost: 30,
-            slot: CGPoint(x: 0.26, y: 0.27),
+            slot: CGPoint(x: 0.30, y: 0.31),
             alternateSlotWhenLampMissing: nil,
             sizeFraction: 0.15,
             zOrder: 1,
@@ -246,18 +246,45 @@ final class RoomHabitatStore: ObservableObject {
         dayKey: String
     ) {
         let trimmed = dayKey.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !trimmed.isEmpty && (hasEnabledRules || todayMinutes > 0) {
-            _ = award(rewardKey: "daily_limit_kept_\(trimmed)", amount: 15)
+        var totalGained = 0
+        if !trimmed.isEmpty && (todayMinutes > 0 || (hasEnabledRules && streakDays > 0)) {
+            if awardSilent(rewardKey: "daily_limit_kept_\(trimmed)", amount: 15) {
+                totalGained += 15
+            }
         }
-        if streakDays >= 3 {
-            _ = award(rewardKey: "streak_3", amount: 20)
+        if streakDays >= 3 && awardSilent(rewardKey: "streak_3", amount: 20) {
+            totalGained += 20
         }
-        if streakDays >= 7 {
-            _ = award(rewardKey: "streak_7", amount: 50)
+        if streakDays >= 7 && awardSilent(rewardKey: "streak_7", amount: 50) {
+            totalGained += 50
         }
-        if streakDays >= 14 {
-            _ = award(rewardKey: "streak_14", amount: 100)
+        if streakDays >= 14 && awardSilent(rewardKey: "streak_14", amount: 100) {
+            totalGained += 100
         }
+        if totalGained > 0 {
+            recentRewardDelta = totalGained
+            recentRewardTick &+= 1
+            persist()
+        }
+    }
+
+    private func awardSilent(rewardKey: String, amount: Int) -> Bool {
+        let key = rewardKey.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !key.isEmpty, amount > 0, !awardedSet.contains(key) else {
+            return false
+        }
+        awardedSet.insert(key)
+        awardedHistory.append(key)
+        if awardedHistory.count > Self.maxAwardHistory {
+            let overflow = awardedHistory.count - Self.maxAwardHistory
+            let dropped = awardedHistory.prefix(overflow)
+            awardedHistory.removeFirst(overflow)
+            for oldKey in dropped {
+                awardedSet.remove(oldKey)
+            }
+        }
+        credits += amount
+        return true
     }
 
     @discardableResult

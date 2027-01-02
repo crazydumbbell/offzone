@@ -34,7 +34,7 @@ class OpenLimitUiAndLockTest {
         val originalRules = rulesPrefs.all.toMap()
         val originalOpen = openPrefs.all.toMap()
         val originalProvider = FocusController.fullAccessProvider
-        val baseWall = ZonedDateTime.now().withHour(10).withMinute(0).withSecond(0).withNano(0)
+        val baseWall = ZonedDateTime.now().plusSeconds(5)
         try {
             val rule = FocusRule(
                 id = "open-deep-test",
@@ -142,6 +142,7 @@ class OpenLimitUiAndLockTest {
                 OpenCountTracker.resetForTest(context)
                 FocusController.stop()
                 FocusController.pauseRule()
+                FocusController.disconnect()
                 restorePrefs(rulesPrefs, originalRules)
                 restorePrefs(openPrefs, originalOpen)
                 OpenCountTracker.reload(context)
@@ -162,7 +163,7 @@ class OpenLimitUiAndLockTest {
         val originalOpen = openPrefs.all.toMap()
         val originalOnboarding = onboardingPrefs.all.toMap()
         val originalProvider = FocusController.fullAccessProvider
-        val baseWall = ZonedDateTime.now().withHour(11).withMinute(0).withSecond(0).withNano(0)
+        val baseWall = ZonedDateTime.now().plusSeconds(5)
         fun visible(selector: BySelector): Boolean {
             if (Build.VERSION.SDK_INT >= 33) {
                 instrumentation.getUiAutomation(Configurator.getInstance().uiAutomationFlags).clearCache()
@@ -223,23 +224,28 @@ class OpenLimitUiAndLockTest {
                 assertNull(FocusController.onForegroundPackage(ig, emptySet(), 1_300L, baseWall.plusNanos(300_000_000)))
                 assertEquals(2, OpenCountTracker.snapshot(context, ig, 3, baseWall.plusSeconds(1).toInstant().toEpochMilli()).used)
 
-                // Switch to Home Launcher and back in 300ms -> 3/3
+                // Trailing OEM launcher flicker right after launch (150ms) stays merged as open #2 (never double-counts!)
                 assertNull(FocusController.onForegroundPackage(launcher, emptySet(), 1_450L, baseWall.plusNanos(450_000_000)))
                 assertNull(FocusController.onForegroundPackage(ig, emptySet(), 1_600L, baseWall.plusNanos(600_000_000)))
-                assertEquals(3, OpenCountTracker.snapshot(context, ig, 3, baseWall.plusSeconds(2).toInstant().toEpochMilli()).used)
+                assertEquals(2, OpenCountTracker.snapshot(context, ig, 3, baseWall.plusSeconds(1).toInstant().toEpochMilli()).used)
+
+                // Real Home Launcher exit after LAUNCH_SETTLE_MS (>2.5s) and immediate return -> 3/3
+                assertNull(FocusController.onForegroundPackage(launcher, emptySet(), 5_000L, baseWall.plusSeconds(4)))
+                assertNull(FocusController.onForegroundPackage(ig, emptySet(), 5_300L, baseWall.plusSeconds(4).plusNanos(300_000_000)))
+                assertEquals(3, OpenCountTracker.snapshot(context, ig, 3, baseWall.plusSeconds(5).toInstant().toEpochMilli()).used)
 
                 // onScreenOff() ends the 3rd visit AND clears activeOpenLimitBlocks cache;
                 // Bug #4: blockingMatchFor() STILL blocks via openCountLockMatchFor fallback!
-                FocusController.onScreenOff(1_800L, baseWall.plusSeconds(3))
-                val fallbackMatch = FocusController.blockingMatchFor(ig, 1_900L)
+                FocusController.onScreenOff(6_000L, baseWall.plusSeconds(6))
+                val fallbackMatch = FocusController.blockingMatchFor(ig, 6_100L)
                 assertNotNull("Expected fallback OPEN_LIMIT block after screen-off cache clear", fallbackMatch)
                 assertEquals(BlockReason.OPEN_LIMIT, fallbackMatch!!.reason)
                 assertEquals(3, fallbackMatch.openUsed)
                 assertEquals(3, fallbackMatch.openLimit)
 
                 // Bug #1 via MainActivity onOwnAppForegrounded + 4th foreground attempt -> BLOCKED
-                FocusController.onOwnAppForegrounded(2_000L, baseWall.plusSeconds(4))
-                val fourth = FocusController.onForegroundPackage(ig, emptySet(), 2_200L, baseWall.plusSeconds(5))
+                FocusController.onOwnAppForegrounded(6_200L, baseWall.plusSeconds(7))
+                val fourth = FocusController.onForegroundPackage(ig, emptySet(), 6_400L, baseWall.plusSeconds(8))
                 assertNotNull(fourth)
                 assertEquals(BlockReason.OPEN_LIMIT, fourth!!.reason)
 
@@ -310,6 +316,7 @@ class OpenLimitUiAndLockTest {
                 OpenCountTracker.resetForTest(context)
                 FocusController.stop()
                 FocusController.pauseRule()
+                FocusController.disconnect()
                 restorePrefs(rulesPrefs, originalRules)
                 restorePrefs(openPrefs, originalOpen)
                 restorePrefs(onboardingPrefs, originalOnboarding)
@@ -478,6 +485,20 @@ class OpenLimitUiAndLockTest {
             }
             awaitSelector(selector, label)
         }
+        fun clickSelector(selector: BySelector, label: String, last: Boolean = false) {
+            scrollToSelector(selector, label)
+            val deadline = SystemClock.elapsedRealtime() + 5_000L
+            while (SystemClock.elapsedRealtime() < deadline) {
+                val matches = device.findObjects(selector)
+                val target = if (last) matches.lastOrNull() else matches.firstOrNull()
+                if (target != null) {
+                    target.click()
+                    return
+                }
+                SystemClock.sleep(150)
+            }
+            fail("Missing clickable $label")
+        }
         fun assertCooldownDialogPersists() {
             val title = By.text(context.getString(R.string.cooldown_title))
             awaitSelector(title, "CooldownReleaseDialog title")
@@ -544,61 +565,55 @@ class OpenLimitUiAndLockTest {
             awaitSelector(By.text(restoreLabel), "Restore access CTA")
 
             // 1) Hero Restore (ruleId = null) -> CooldownReleaseDialog must remain open!
-            device.findObjects(By.text(restoreLabel)).first().click()
+            clickSelector(By.text(restoreLabel), "Hero Restore CTA")
             assertCooldownDialogPersists()
-            device.findObject(By.text(context.getString(R.string.cooldown_keep_focusing))).click()
+            clickSelector(By.text(context.getString(R.string.cooldown_keep_focusing)), "Keep focusing")
             device.waitForIdle(1_000)
             assertTrue(FocusController.isOpenLimitRuleLocked(rule.id))
 
             // 2) Armed rule Restore (ruleId != null, action = 0) -> CooldownReleaseDialog must remain open!
-            awaitSelector(By.text(restoreLabel), "Armed rule Restore CTA")
-            device.findObjects(By.text(restoreLabel)).last().click()
+            clickSelector(By.text(restoreLabel), "Armed rule Restore CTA", last = true)
             assertCooldownDialogPersists()
-            device.findObject(By.text(context.getString(R.string.cooldown_keep_focusing))).click()
+            clickSelector(By.text(context.getString(R.string.cooldown_keep_focusing)), "Keep focusing")
             device.waitForIdle(1_000)
 
             // 3) RulesTab OFF toggle (action = 1) -> CooldownReleaseDialog must remain open!
-            device.findObject(By.text(context.getString(R.string.tab_rules))).click()
+            clickSelector(By.text(context.getString(R.string.tab_rules)), "Rules tab")
             awaitSelector(By.text(rule.name), "Rule card on RulesTab")
             val enabledSwitch = By.checkable(true).checked(true)
-            scrollToSelector(enabledSwitch, "Enabled rule Switch")
-            device.findObject(enabledSwitch).click()
+            clickSelector(enabledSwitch, "Enabled rule Switch")
             assertCooldownDialogPersists()
-            device.findObject(By.text(context.getString(R.string.cooldown_keep_focusing))).click()
+            clickSelector(By.text(context.getString(R.string.cooldown_keep_focusing)), "Keep focusing")
             device.waitForIdle(1_000)
             assertEquals(1, FocusController.state.value.enabledRules.size)
 
             // 4) RulesTab Delete (action = 2) -> CooldownReleaseDialog must remain open!
-            scrollToSelector(By.text(context.getString(R.string.m_delete)), "Delete button")
-            device.findObject(By.text(context.getString(R.string.m_delete))).click()
+            clickSelector(By.text(context.getString(R.string.m_delete)), "Delete button")
             awaitSelector(By.text(context.getString(R.string.m_delete_note, rule.name)), "Delete confirm dialog")
-            device.findObjects(By.text(context.getString(R.string.m_delete))).last().click()
+            clickSelector(By.text(context.getString(R.string.m_delete)), "Delete confirm CTA", last = true)
             assertCooldownDialogPersists()
-            device.findObject(By.text(context.getString(R.string.cooldown_keep_focusing))).click()
+            clickSelector(By.text(context.getString(R.string.cooldown_keep_focusing)), "Keep focusing")
             device.waitForIdle(1_000)
             assertEquals(1, FocusController.state.value.enabledRules.size)
 
             // 5) RuleEditor Save (action = 3) -> raise limit 3 -> 5, Save -> CooldownReleaseDialog must remain open!
-            scrollToSelector(By.text(context.getString(R.string.m_edit)), "Edit button")
-            device.findObject(By.text(context.getString(R.string.m_edit))).click()
-            awaitSelector(By.text(context.getString(R.string.onboarding_continue)), "Editor next")
-            device.findObject(By.text(context.getString(R.string.onboarding_continue))).click()
+            clickSelector(By.text(context.getString(R.string.m_edit)), "Edit button")
+            clickSelector(By.text(context.getString(R.string.onboarding_continue)), "Editor next")
             awaitSelector(By.text(context.getString(R.string.editor_open_limit_title)), "Open limit editor step")
-            device.findObject(By.text("5")).click()
-            device.findObject(By.text(context.getString(R.string.m_save_rule))).click()
+            clickSelector(By.text("5"), "Open limit preset 5")
+            clickSelector(By.text(context.getString(R.string.m_save_rule)), "Save rule button")
             assertCooldownDialogPersists()
-            device.findObject(By.text(context.getString(R.string.cooldown_keep_focusing))).click()
+            clickSelector(By.text(context.getString(R.string.cooldown_keep_focusing)), "Keep focusing")
             device.waitForIdle(1_000)
 
             // 6) RulesTab Apply (action = 3) -> complete full 45s wait -> Restore access now applies changes cleanly!
-            device.findObject(By.text(context.getString(R.string.tab_rules))).click()
-            scrollToSelector(By.text(context.getString(R.string.m_apply)), "Apply button")
-            device.findObject(By.text(context.getString(R.string.m_apply))).click()
+            clickSelector(By.text(context.getString(R.string.tab_rules)), "Rules tab")
+            clickSelector(By.text(context.getString(R.string.m_apply)), "Apply button")
             assertCooldownDialogPersists()
             val restoreNowBtn = By.text(context.getString(R.string.cooldown_restore_now))
             awaitSelector(restoreNowBtn, "Enabled Restore access now after 45s", timeoutMs = 52_000L)
             device.waitForIdle(500)
-            device.findObject(restoreNowBtn).click()
+            clickSelector(restoreNowBtn, "Restore access now button")
             val applyDeadline = SystemClock.elapsedRealtime() + 5_000L
             while (FocusController.ruleStore.hasUnappliedChanges(rule.id) && SystemClock.elapsedRealtime() < applyDeadline) {
                 SystemClock.sleep(100)
@@ -651,6 +666,7 @@ class OpenLimitUiAndLockTest {
                 OpenCountTracker.resetForTest(context)
                 FocusController.stop()
                 FocusController.pauseRule()
+                FocusController.disconnect()
                 restorePrefs(rulesPrefs, originalRules)
                 restorePrefs(openPrefs, originalOpen)
                 restorePrefs(onboardingPrefs, originalOnboarding)
@@ -787,6 +803,7 @@ class OpenLimitUiAndLockTest {
                 OpenCountTracker.resetForTest(context)
                 FocusController.stop()
                 FocusController.pauseRule()
+                FocusController.disconnect()
                 restorePrefs(rulesPrefs, originalRules)
                 restorePrefs(openPrefs, originalOpen)
                 restorePrefs(onboardingPrefs, originalOnboarding)
@@ -845,6 +862,7 @@ class OpenLimitUiAndLockTest {
                 OpenCountTracker.resetForTest(context)
                 FocusController.stop()
                 FocusController.pauseRule()
+                FocusController.disconnect()
             }
             val merged = (previousServices.split(':').filter { it.isNotBlank() } + service).distinct().joinToString(":")
             device.executeShellCommand("settings put secure enabled_accessibility_services $merged")
@@ -880,12 +898,15 @@ class OpenLimitUiAndLockTest {
             SystemClock.sleep(800)
             launchTarget()
             waitFor { OpenCountTracker.snapshot(context, targetPkg, 2).used == 1 }
+            // Stay in app past One UI LAUNCH_SETTLE_MS before leaving to Home so Open #2 counts as a distinct visit.
+            SystemClock.sleep(OpenCountTracker.LAUNCH_SETTLE_MS + 300L)
 
             // Open #2 via Home -> real launch -> increments 1 -> 2.
             device.pressHome()
             SystemClock.sleep(800)
             launchTarget()
             waitFor { OpenCountTracker.snapshot(context, targetPkg, 2).used == 2 }
+            SystemClock.sleep(OpenCountTracker.LAUNCH_SETTLE_MS + 300L)
 
             // Open #3 via Home -> real launch -> native TYPE_ACCESSIBILITY_OVERLAY shield must appear!
             device.pressHome()
@@ -908,6 +929,7 @@ class OpenLimitUiAndLockTest {
                 OpenCountTracker.resetForTest(context)
                 FocusController.stop()
                 FocusController.pauseRule()
+                FocusController.disconnect()
                 restorePrefs(rulesPrefs, originalRules)
                 restorePrefs(openPrefs, originalOpen)
                 OpenCountTracker.reload(context)

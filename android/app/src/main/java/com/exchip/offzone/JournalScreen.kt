@@ -54,24 +54,33 @@ internal class JournalUiState(
     val snackbar: SnackbarHostState,
     val accessCheckState: State<() -> Boolean>,
     val onReflectionSavedState: State<() -> Unit>,
+    weekState: MutableState<LocalDate>,
+    dateState: MutableState<LocalDate>,
+    intentionState: MutableState<String>,
+    goalState: MutableState<String>,
+    daysState: MutableState<Set<Int>>,
+    noteState: MutableState<String>,
+    outcomeState: MutableState<String>,
+    planDirtyState: MutableState<Boolean>,
+    reflectionDirtyState: MutableState<Boolean>,
 ) {
     var store by mutableStateOf<JournalStore?>(null)
     var revision by mutableIntStateOf(0)
     var planRevision by mutableIntStateOf(0)
     var reflectionRevision by mutableIntStateOf(0)
-    var week by mutableStateOf(JournalStore.week(LocalDate.now()))
-    var date by mutableStateOf(LocalDate.now())
-    var intention by mutableStateOf("")
-    var goal by mutableStateOf(OnboardingProfile.goal(context))
-    var days by mutableStateOf(setOf(2, 3, 4, 5, 6))
-    var note by mutableStateOf("")
-    var outcome by mutableStateOf(JournalStore.outcomes.first())
+    var week by weekState
+    var date by dateState
+    var intention by intentionState
+    var goal by goalState
+    var days by daysState
+    var note by noteState
+    var outcome by outcomeState
     var message by mutableStateOf<Int?>(null)
     var busy by mutableStateOf(false)
     var confirmDelete by mutableStateOf(false)
     var exported by mutableStateOf<Uri?>(null)
-    var planDirty by mutableStateOf(false)
-    var reflectionDirty by mutableStateOf(false)
+    var planDirty by planDirtyState
+    var reflectionDirty by reflectionDirtyState
     var pendingNavigation by mutableStateOf<(() -> Unit)?>(null)
     var pendingDelete by mutableStateOf<(() -> Unit)?>(null)
 
@@ -135,42 +144,35 @@ internal fun rememberJournalUiState(
     val savedState = rememberUpdatedState(onReflectionSaved)
 
     val dateSaver = Saver<LocalDate, String>(save = { it.toString() }, restore = { LocalDate.parse(it) })
-    var week by rememberSaveable(stateSaver = dateSaver) { mutableStateOf(JournalStore.week(LocalDate.now())) }
-    var date by rememberSaveable(stateSaver = dateSaver) { mutableStateOf(LocalDate.now()) }
-    var intention by rememberSaveable { mutableStateOf("") }
-    var goal by rememberSaveable { mutableStateOf(OnboardingProfile.goal(context)) }
-    var days by rememberSaveable(stateSaver = Saver<Set<Int>, ArrayList<Int>>(save = { ArrayList(it) }, restore = { it.toSet() })) {
+    val weekState = rememberSaveable(stateSaver = dateSaver) { mutableStateOf(JournalStore.week(LocalDate.now())) }
+    val dateState = rememberSaveable(stateSaver = dateSaver) { mutableStateOf(LocalDate.now()) }
+    val intentionState = rememberSaveable { mutableStateOf("") }
+    val goalState = rememberSaveable { mutableStateOf(OnboardingProfile.goal(context)) }
+    val daysState = rememberSaveable(stateSaver = Saver<Set<Int>, ArrayList<Int>>(save = { ArrayList(it) }, restore = { it.toSet() })) {
         mutableStateOf(setOf(2, 3, 4, 5, 6))
     }
-    var note by rememberSaveable { mutableStateOf("") }
-    var outcome by rememberSaveable { mutableStateOf(JournalStore.outcomes.first()) }
-    var planDirty by rememberSaveable { mutableStateOf(false) }
-    var reflectionDirty by rememberSaveable { mutableStateOf(false) }
+    val noteState = rememberSaveable { mutableStateOf("") }
+    val outcomeState = rememberSaveable { mutableStateOf(JournalStore.outcomes.first()) }
+    val planDirtyState = rememberSaveable { mutableStateOf(false) }
+    val reflectionDirtyState = rememberSaveable { mutableStateOf(false) }
 
     val ui = remember(context, scope, snackbar) {
-        JournalUiState(context, scope, snackbar, accessState, savedState).apply {
-            this.week = week
-            this.date = date
-            this.intention = intention
-            this.goal = goal
-            this.days = days
-            this.note = note
-            this.outcome = outcome
-            this.planDirty = planDirty
-            this.reflectionDirty = reflectionDirty
-        }
-    }
-    // Keep saveable drafts synchronized so recreation restores drafts before async IO load finishes.
-    SideEffect {
-        if (ui.week != week) week = ui.week
-        if (ui.date != date) date = ui.date
-        if (ui.intention != intention) intention = ui.intention
-        if (ui.goal != goal) goal = ui.goal
-        if (ui.days != days) days = ui.days
-        if (ui.note != note) note = ui.note
-        if (ui.outcome != outcome) outcome = ui.outcome
-        if (ui.planDirty != planDirty) planDirty = ui.planDirty
-        if (ui.reflectionDirty != reflectionDirty) reflectionDirty = ui.reflectionDirty
+        JournalUiState(
+            context = context,
+            scope = scope,
+            snackbar = snackbar,
+            accessCheckState = accessState,
+            onReflectionSavedState = savedState,
+            weekState = weekState,
+            dateState = dateState,
+            intentionState = intentionState,
+            goalState = goalState,
+            daysState = daysState,
+            noteState = noteState,
+            outcomeState = outcomeState,
+            planDirtyState = planDirtyState,
+            reflectionDirtyState = reflectionDirtyState,
+        )
     }
     LaunchedEffect(Unit) {
         ui.store = withContext(Dispatchers.IO) { JournalStore(context) { accessState.value() } }
@@ -187,17 +189,12 @@ internal fun rememberJournalUiState(
         ui.intention = plan?.intention ?: ""
         ui.goal = plan?.context ?: OnboardingProfile.goal(context)
         ui.days = plan?.weekdays ?: setOf(2, 3, 4, 5, 6)
-        intention = ui.intention
-        goal = ui.goal
-        days = ui.days
     }
     LaunchedEffect(ui.date, ui.store, ui.reflectionRevision) {
         if (ui.store == null || ui.reflectionDirty) return@LaunchedEffect
         val entry = ui.store?.data?.reflections?.get(ui.date.toString())
         ui.note = entry?.note ?: ""
         ui.outcome = entry?.outcome ?: JournalStore.outcomes.first()
-        note = ui.note
-        outcome = ui.outcome
     }
     return ui
 }
@@ -528,13 +525,13 @@ internal fun LazyListScope.journalItems(
                                 Text(
                                     day.dayOfWeek.getDisplayName(TextStyle.NARROW, locale),
                                     style = MaterialTheme.typography.bodyMedium,
-                                    color = if (selectedDay) Butter else if (selectable) InkMuted else InkMuted.copy(alpha = 0.45f),
+                                    color = if (selectedDay) OnPine else if (selectable) InkMuted else InkMuted.copy(alpha = 0.45f),
                                 )
                                 Text(
                                     day.dayOfMonth.toString(),
                                     style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
                                     fontWeight = FontWeight.SemiBold,
-                                    color = if (selectedDay) Butter else if (selectable) Ink else InkMuted.copy(alpha = 0.45f),
+                                    color = if (selectedDay) OnPine else if (selectable) Ink else InkMuted.copy(alpha = 0.45f),
                                 )
                             }
                         }

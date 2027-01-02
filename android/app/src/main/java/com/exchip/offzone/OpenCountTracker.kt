@@ -162,24 +162,23 @@ internal class OpenCountEngine(
         lastLaunchRecordedAt.clear()
     }
 
-    private fun handleHomeLauncherForeground(now: Long) {
+    private fun handleHomeLauncherForeground(nowElapsedMs: Long) {
         val prev = activePackage
         activePackage = null
         lastExitedAt.clear()
         // Keep lastLaunchRecordedAt only while within LAUNCH_SETTLE_MS so trailing launcher animations
         // (e.g., One UI folder close / zoom transition) never split one icon tap into two opens.
         lastLaunchRecordedAt.entries.removeAll { (pkg, launchedAt) ->
-            now - launchedAt !in 0..OpenCountTracker.LAUNCH_SETTLE_MS ||
-                (prev != null && pkg != prev && now - launchedAt > OpenCountTracker.LAUNCH_SETTLE_MS)
+            nowElapsedMs - launchedAt !in 0..OpenCountTracker.LAUNCH_SETTLE_MS ||
+                (prev != null && pkg != prev && nowElapsedMs - launchedAt > OpenCountTracker.LAUNCH_SETTLE_MS)
         }
     }
 
     @Synchronized
-    fun clearActiveVisit(forPackage: String? = null, nowWallMs: Long? = null) {
+    fun clearActiveVisit(forPackage: String? = null, nowElapsedMs: Long? = null) {
         val prev = activePackage ?: return
-        if (forPackage != null && prev != forPackage && nowWallMs != null) {
-            val now = maxOf(nowWallMs, maxObservedWallMs)
-            lastExitedAt[prev] = now
+        if (forPackage != null && prev != forPackage && nowElapsedMs != null) {
+            lastExitedAt[prev] = nowElapsedMs
         }
         activePackage = null
     }
@@ -379,6 +378,7 @@ internal class OpenCountEngine(
         imePackages: Set<String> = emptySet(),
         protectedPackages: Set<String> = emptySet(),
         homeLauncherPackages: Set<String> = emptySet(),
+        nowElapsedMs: Long = nowWallMs,
     ): OpenEntryDecision {
         if (packageName.isBlank()) {
             return OpenEntryDecision(OpenEntryDecisionKind.UNTRACKED, packageName)
@@ -404,14 +404,14 @@ internal class OpenCountEngine(
         // Going to the home launcher ends the active visit while preserving a short launch-settle
         // guard so OEM launch/folder animations cannot turn one icon tap into two opens.
         if (packageName in homeLauncherPackages) {
-            handleHomeLauncherForeground(now)
+            handleHomeLauncherForeground(nowElapsedMs)
             if (clockAdvanced) persist()
             return OpenEntryDecision(OpenEntryDecisionKind.UNTRACKED, packageName)
         }
 
         val prev = activePackage
         if (prev != null && prev != packageName) {
-            lastExitedAt[prev] = now
+            lastExitedAt[prev] = nowElapsedMs
             activePackage = null
         }
 
@@ -458,10 +458,11 @@ internal class OpenCountEngine(
 
         // Brief bounce away and back within 3 seconds, or an OEM launcher/window flicker during the
         // initial launch settle window (<= 2.5s), keeps the existing visit open without double-counting.
+        // Uses monotonic nowElapsedMs so rolling wall clock back can never freeze the settle guard.
         val exitedAt = lastExitedAt[packageName]
         val launchedAt = lastLaunchRecordedAt[packageName]
-        val withinBounce = exitedAt != null && now - exitedAt in 0..OpenCountTracker.EXIT_DEBOUNCE_MS
-        val withinLaunchSettle = launchedAt != null && now - launchedAt in 0..OpenCountTracker.LAUNCH_SETTLE_MS
+        val withinBounce = exitedAt != null && nowElapsedMs - exitedAt in 0..OpenCountTracker.EXIT_DEBOUNCE_MS
+        val withinLaunchSettle = launchedAt != null && nowElapsedMs - launchedAt in 0..OpenCountTracker.LAUNCH_SETTLE_MS
         if (withinBounce || withinLaunchSettle) {
             activePackage = packageName
             lastExitedAt.remove(packageName)
@@ -481,7 +482,7 @@ internal class OpenCountEngine(
         if (entries.size < limit) {
             entries.add(now)
             activePackage = packageName
-            lastLaunchRecordedAt[packageName] = now
+            lastLaunchRecordedAt[packageName] = nowElapsedMs
             lastExitedAt.remove(packageName)
             persist()
             return OpenEntryDecision(
@@ -940,6 +941,7 @@ object OpenCountTracker {
         imePackages: Set<String> = emptySet(),
         protectedPackages: Set<String> = emptySet(),
         homeLauncherPackages: Set<String> = homeLauncherPackages(context),
+        nowElapsedMs: Long = nowWallMs,
     ): OpenEntryDecision = engine(context).evaluateForeground(
         packageName = packageName,
         activeOpenLimitRules = activeOpenLimitRules,
@@ -948,6 +950,7 @@ object OpenCountTracker {
         imePackages = imePackages,
         protectedPackages = protectedPackages,
         homeLauncherPackages = homeLauncherPackages,
+        nowElapsedMs = nowElapsedMs,
     )
 
     fun snapshot(

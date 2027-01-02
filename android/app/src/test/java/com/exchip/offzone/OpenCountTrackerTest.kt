@@ -326,6 +326,34 @@ class OpenCountTrackerTest {
         assertEquals(OpenEntryDecisionKind.ALLOWED, restarted.evaluateForeground(ig, rules, after24h, day).kind)
     }
 
+    @Test fun clockRollbackCannotFreezeLaunchSettleOrBounceDebounce() {
+        val store = OpenCountEngine.InMemoryBackingStore()
+        val engine = OpenCountEngine(store, ownPackageName = ownPkg)
+        val rules = listOf(openRule(perApp = mapOf(ig to 2)))
+        val day = DayOfWeek.THURSDAY
+
+        // Observe wall clock at t=baseWall+1h (e.g. rule armed at 18:00), then user rolls wall clock back 1h.
+        engine.observeClock(baseWall + 3_600_000L, persistIfAdvanced = true)
+        val rolledBackWall = baseWall
+
+        // Open 1 at monotonic t=1_000ms
+        assertEquals(
+            1,
+            engine.evaluateForeground(ig, rules, rolledBackWall, day, homeLauncherPackages = launchers, nowElapsedMs = 1_000L).used,
+        )
+        // Exit to Home at monotonic t=5_000ms (> LAUNCH_SETTLE_MS), reopen at t=5_200ms -> must count Open 2!
+        engine.evaluateForeground(launcher, rules, rolledBackWall + 4_000L, day, homeLauncherPackages = launchers, nowElapsedMs = 5_000L)
+        val second = engine.evaluateForeground(ig, rules, rolledBackWall + 4_200L, day, homeLauncherPackages = launchers, nowElapsedMs = 5_200L)
+        assertEquals(OpenEntryDecisionKind.ALLOWED, second.kind)
+        assertEquals(2, second.used)
+
+        // Exit to Home at monotonic t=10_000ms, 3rd attempt at t=10_200ms -> must BLOCK!
+        engine.evaluateForeground(launcher, rules, rolledBackWall + 9_000L, day, homeLauncherPackages = launchers, nowElapsedMs = 10_000L)
+        val third = engine.evaluateForeground(ig, rules, rolledBackWall + 9_200L, day, homeLauncherPackages = launchers, nowElapsedMs = 10_200L)
+        assertEquals(OpenEntryDecisionKind.BLOCKED, third.kind)
+        assertEquals(2, third.used)
+    }
+
     @Test fun strictestRuleWinsInactiveDaysIgnoredAndJsonRoundTrips() {
         val store = OpenCountEngine.InMemoryBackingStore()
         val engine = OpenCountEngine(store)
