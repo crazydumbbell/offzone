@@ -1,0 +1,253 @@
+{
+  "version": "4.0-pixel",
+  "count": 19,
+  "assets": {
+    "room_day": {
+      "key": "room_day",
+      "source": ".growth-design/mascots/2026-01-02-nook-pixel/sprites/nook_px_room_day.png",
+      "ios": "RoomDNS/Assets.xcassets/NookPixel-room-day.imageset/NookPixel-room-day.png",
+      "iosAssetName": "NookPixel-room-day",
+      "android": "android/app/src/main/res/drawable-nodpi/nook_px_room_day.png",
+      "size": [
+        640,
+        360
+      ],
+      "mode": "RGB",
+      "sha256": "3f632363702b28ebb3a7b17abd8b12011cd0189df975ee27cb8aab96f3f3f66f"
+    },
+    "room_night": {
+      "key": "room_night",
+      "source": ".growth-design/mascots/2026-01-02-nook-pixel/sprites/nook_px_room_night.png",
+      "ios": "RoomDNS/Assets.xcassets/NookPixel-room-night.imageset/NookPixel-room-night.png",
+      "iosAssetName": "NookPixel-room-night",
+      "android": "android/app/src/main/res/drawable-nodpi/nook_px_room_night.png",
+      "size": [
+        640,
+        360
+      ],
+      "mode": "RGB",
+      "sha256": "096af590a151bd85e758110491416d9eb9bf2cacc002f5efc79f8615f6da3b3b"
+    },
+    "cat_idle": {
+      "key": "cat_idle",
+      "source": ".growth-design/mascots/2026-01-02-nook-pixel/sprites/nook_px_cat_idle.png",
+      "ios": "RoomDNS/Assets.xcassets/NookPixel-cat-idle.imageset/NookPixel-cat-idle.png",
+      "iosAssetName": "NookPixel-cat-idle",
+      "android": "android/app/src/main/res/drawable-nodpi/nook_px_cat_idle.png",
+      "size": [
+        192,
+        192
+      ],
+      "mode": "RGBA",
+      "sha256": "e08e8742fce4f96608c53bb54e2bf980204927558f04c7fb4bd6bf4caf0f9139"
+    },
+    "cat_walk": {
+      "key": "cat_walk",
+      "source": ".growth-design/mascots/2026-01-02-nook-pixel/sprites/nook_px_cat_walk.png",
+      "ios": "RoomDNS/Assets.xcassets/NookPixel-cat-walk.imageset/NookPixel-cat-walk.png",
+      "iosAssetName": "NookPixel-cat-walk",
+      "android": "android/app/src/main/res/drawable-nodpi/nook_px_cat_walk.png",
+      "size": [
+        192,
+        192
+      ],
+      "mode": "RGBA",
+      "sha256": "74b28938ae08451b8feb4d7f35c69c513850a428c0da6703e983a3b3682812ac"
+    },
+    "cat_nap": {
+      "key": "cat_nap",
+      "source": ".growth-design/mascots/2026-01-02-nook-pixel/sprites/nook_px_cat_nap.png",
+      "ios": "RoomDNS/Assets.xcassets/NookPixel-cat-nap.imageset/NookPixel-cat-nap.png",
+      "iosAssetName": "NookPixel-cat-nap",
+      "android": "android/app/src/main/res/drawable-nodpi/nook_px_cat_nap.png",
+      "size": [
+        192,
+        192
+      ],
+      "mode": "RGBA",
+      "sha256": "7dd15a4ed690a8a25cd3687325f010368f6210604782f5c0466736c6acd34a71"
+    },
+    "cat_play": {
+      "key": "cat_play",
+      "source": ".growth-design/mascots/2026-01-02-nook-pixel/sprites/nook_px_cat_play.png",
+      "ios": "RoomDNS/Assets.xcassets/NookPixel-cat-play.imageset/NookPixel-cat-play.png",
+      "iosAssetName": "NookPixel-cat-play",
+      "android": "android/app/src/main/res/drawable-nodpi/nook_px_cat_play.png",
+      "size": [
+        192,
+        192
+      ],
+      "mode": "RGBA",
+      "sha256": "71b17b179270b3244fed1914e62b35c6d0e3101c3fbdd92a78cd7a4e253dd03f"
+    },
+    "cat_guard": {
+      "key": "cat_guard",
+      "source": ".growth-design/mascots/2026-01-02-nook-pixel/sprites/nook_px_cat_guard.png",
+      "ios": "RoomDNS/Assets.xcassets/NookPixel-cat-guard.imageset/NookPixel-cat-guard.png",
+      "iosAssetName": "NookPixel-cat-guard",
+      "android": "android/app/src/main/res/drawable-nodpi/nook_px_cat_guard.png",
+      "size": [
+        192,
+        192
+      ],
+      "mode": "RGBA",
+      "sha256": "cb2bdcb0da61455dd01f8f5a0c13a868f1525b14ed1ae38bf3d53a9e87684d4e"
+    },
+    "item_tower": {
+      "key": "item_tower",
+      "source": ".growth-design/mascots/2026-01-02-nook-pixel/sprites/nook_px_item_tower.png",
+      "ios": "RoomDNS/Assets.xcassets/NookPixel-item-tower.imageset/NookPixel-item-tower.png",
+      "iosAssetName": "NookPixel-item-tower",
+      "android": "android/app/src/main/res/drawable-nodpi/nook_px_item_tower.png",
+      "size": [
+        176,
+        176
+      ],
+      "mode": "RGBA",
+      "sha256": "3942a9741c380c842934cbc736fcc3b239f35760bce1121d1391d6be6b72529e"
+    },
+    "item_cushion": {
+      "key": "item_cushion",
+      "source": ".growth-design/mascots/2026-01-02-nook-pixel/sprites/nook_px_item_cushion.png",
+      "ios": "RoomDNS/Assets.xcassets/NookPixel-item-cushion.imageset/NookPixel-item-cushion.png",
+      "iosAssetName": "NookPixel-item-cushion",
+      "android": "android/app/src/main/res/drawable-nodpi/nook_px_item_cushion.png",
+      "size": [
+        176,
+        176
+      ],
+      "mode": "RGBA",
+      "sha256": "8cb7671e60343e082215804a2c259634d2cbe970a8e1b107abb85cc0cd16f407"
+    },
+    "item_yarn": {
+      "key": "item_yarn",
+      "source": ".growth-design/mascots/2026-01-02-nook-pixel/sprites/nook_px_item_yarn.png",
+      "ios": "RoomDNS/Assets.xcassets/NookPixel-item-yarn.imageset/NookPixel-item-yarn.png",
+      "iosAssetName": "NookPixel-item-yarn",
+      "android": "android/app/src/main/res/drawable-nodpi/nook_px_item_yarn.png",
+      "size": [
+        176,
+        176
+      ],
+      "mode": "RGBA",
+      "sha256": "6dbdf0f5b4f7a4fe692a146b78dfefe2f05f28ccd5d5fae8d78de5f537967ffb"
+    },
+    "item_fishbowl": {
+      "key": "item_fishbowl",
+      "source": ".growth-design/mascots/2026-01-02-nook-pixel/sprites/nook_px_item_fishbowl.png",
+      "ios": "RoomDNS/Assets.xcassets/NookPixel-item-fishbowl.imageset/NookPixel-item-fishbowl.png",
+      "iosAssetName": "NookPixel-item-fishbowl",
+      "android": "android/app/src/main/res/drawable-nodpi/nook_px_item_fishbowl.png",
+      "size": [
+        176,
+        176
+      ],
+      "mode": "RGBA",
+      "sha256": "2e0e47d9ecb0b59bfd28fea02128d54da0911a423606801c8e8e637eb291fe2e"
+    },
+    "cat_alert": {
+      "key": "cat_alert",
+      "source": ".growth-design/mascots/2026-01-02-nook-pixel/sprites/nook_px_cat_alert.png",
+      "ios": "RoomDNS/Assets.xcassets/NookPixel-cat-alert.imageset/NookPixel-cat-alert.png",
+      "iosAssetName": "NookPixel-cat-alert",
+      "android": "android/app/src/main/res/drawable-nodpi/nook_px_cat_alert.png",
+      "size": [
+        192,
+        192
+      ],
+      "mode": "RGBA",
+      "sha256": "b47fe9fb4e8dd359b0da7d5ff111d32f2b127c77408e1216a6c1b9918b77cad8"
+    },
+    "cat_temptation": {
+      "key": "cat_temptation",
+      "source": ".growth-design/mascots/2026-01-02-nook-pixel/sprites/nook_px_cat_temptation.png",
+      "ios": "RoomDNS/Assets.xcassets/NookPixel-cat-temptation.imageset/NookPixel-cat-temptation.png",
+      "iosAssetName": "NookPixel-cat-temptation",
+      "android": "android/app/src/main/res/drawable-nodpi/nook_px_cat_temptation.png",
+      "size": [
+        192,
+        192
+      ],
+      "mode": "RGBA",
+      "sha256": "691abd3310c814fafbb8e38382dcfa945d5bd10290d8f8b2197495b87cacd5e7"
+    },
+    "cat_celebrate": {
+      "key": "cat_celebrate",
+      "source": ".growth-design/mascots/2026-01-02-nook-pixel/sprites/nook_px_cat_celebrate.png",
+      "ios": "RoomDNS/Assets.xcassets/NookPixel-cat-celebrate.imageset/NookPixel-cat-celebrate.png",
+      "iosAssetName": "NookPixel-cat-celebrate",
+      "android": "android/app/src/main/res/drawable-nodpi/nook_px_cat_celebrate.png",
+      "size": [
+        192,
+        192
+      ],
+      "mode": "RGBA",
+      "sha256": "f16d5ab7347a69c507da41b9c66f1b15362eb646c6159b67310cf4a7cfa5ff0d"
+    },
+    "cat_sleepy": {
+      "key": "cat_sleepy",
+      "source": ".growth-design/mascots/2026-01-02-nook-pixel/sprites/nook_px_cat_sleepy.png",
+      "ios": "RoomDNS/Assets.xcassets/NookPixel-cat-sleepy.imageset/NookPixel-cat-sleepy.png",
+      "iosAssetName": "NookPixel-cat-sleepy",
+      "android": "android/app/src/main/res/drawable-nodpi/nook_px_cat_sleepy.png",
+      "size": [
+        192,
+        192
+      ],
+      "mode": "RGBA",
+      "sha256": "ce0a7bb982184cb8037854369aa320b49e8fecde1eda01e1315c59c8736523a6"
+    },
+    "item_lamp": {
+      "key": "item_lamp",
+      "source": ".growth-design/mascots/2026-01-02-nook-pixel/sprites/nook_px_item_lamp.png",
+      "ios": "RoomDNS/Assets.xcassets/NookPixel-item-lamp.imageset/NookPixel-item-lamp.png",
+      "iosAssetName": "NookPixel-item-lamp",
+      "android": "android/app/src/main/res/drawable-nodpi/nook_px_item_lamp.png",
+      "size": [
+        176,
+        176
+      ],
+      "mode": "RGBA",
+      "sha256": "42aa4ed0c78120b597c13fa134e0fa1adf3d32ab018566f48206af4f9a919d8b"
+    },
+    "item_plant": {
+      "key": "item_plant",
+      "source": ".growth-design/mascots/2026-01-02-nook-pixel/sprites/nook_px_item_plant.png",
+      "ios": "RoomDNS/Assets.xcassets/NookPixel-item-plant.imageset/NookPixel-item-plant.png",
+      "iosAssetName": "NookPixel-item-plant",
+      "android": "android/app/src/main/res/drawable-nodpi/nook_px_item_plant.png",
+      "size": [
+        176,
+        176
+      ],
+      "mode": "RGBA",
+      "sha256": "90b7bc803112b99d3fffa569c2a69d1c5263ff9d0b11bb17c387080cc75073ca"
+    },
+    "item_rug": {
+      "key": "item_rug",
+      "source": ".growth-design/mascots/2026-01-02-nook-pixel/sprites/nook_px_item_rug.png",
+      "ios": "RoomDNS/Assets.xcassets/NookPixel-item-rug.imageset/NookPixel-item-rug.png",
+      "iosAssetName": "NookPixel-item-rug",
+      "android": "android/app/src/main/res/drawable-nodpi/nook_px_item_rug.png",
+      "size": [
+        176,
+        176
+      ],
+      "mode": "RGBA",
+      "sha256": "7296c9f870187aebf3287ff2e7bd3e9cde99d0d8aaf46062548f1649d41a8a5c"
+    },
+    "item_clock": {
+      "key": "item_clock",
+      "source": ".growth-design/mascots/2026-01-02-nook-pixel/sprites/nook_px_item_clock.png",
+      "ios": "RoomDNS/Assets.xcassets/NookPixel-item-clock.imageset/NookPixel-item-clock.png",
+      "iosAssetName": "NookPixel-item-clock",
+      "android": "android/app/src/main/res/drawable-nodpi/nook_px_item_clock.png",
+      "size": [
+        176,
+        176
+      ],
+      "mode": "RGBA",
+      "sha256": "e269e71bd28a224a165bc9ee60b3b3f04a0a2192abd0043f2dc20455af182a51"
+    }
+  }
+}
