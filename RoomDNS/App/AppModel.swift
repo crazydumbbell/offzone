@@ -63,6 +63,7 @@ enum RoomHaptics {
 @MainActor
 final class AppModel: NSObject, ObservableObject {
     static let shared = AppModel()
+    let roomHabitat = RoomHabitatStore()
     @Published var selection: FamilyActivitySelection
     @Published var startTime: Date
     @Published var endTime: Date
@@ -1910,7 +1911,9 @@ final class AppModel: NSObject, ObservableObject {
         intervalState = nil
         let liveRules = SharedState.activeRules
         let anyRuleActiveNow = liveRules.contains {
-            RestrictionPolicy.isScheduleActive(at: .now, rule: $0.rule)
+            ($0.rule.effectiveKind == .schedule
+                && RestrictionPolicy.isScheduleActive(at: .now, rule: $0.rule)
+                && ($0.focusOccurrenceStart != nil || $0.rule.isAutoStart || $0.insidePlace))
                 || $0.isDailyLimitReached(at: .now)
                 || $0.isOpenLimitActive(at: .now)
         }

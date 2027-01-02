@@ -29,6 +29,7 @@ struct RoomDNSApp: App {
                 try? FileManager.default.removeItem(at: url)
             }
             OpenCountLedger.resetAll()
+            RoomHabitatStore.reset()
             UserDefaults.standard.removeObject(forKey: OnboardingProfile.completedKey)
             UserDefaults.standard.removeObject(forKey: OnboardingProfile.goalKey)
             UserDefaults.standard.removeObject(forKey: "starter.expiredNoticeShown")
@@ -37,7 +38,7 @@ struct RoomDNSApp: App {
         _model = StateObject(wrappedValue: AppModel.shared)
         _account = StateObject(wrappedValue: AccountStore())
         let ink = UIColor { traits in
-            let hex: UInt32 = traits.userInterfaceStyle == .dark ? 0xF2EFE4 : 0x1F2A22
+            let hex: UInt32 = traits.userInterfaceStyle == .dark ? 0xF4F5F7 : 0x111315
             return UIColor(
                 red: CGFloat((hex >> 16) & 0xFF) / 255.0,
                 green: CGFloat((hex >> 8) & 0xFF) / 255.0,
@@ -54,6 +55,7 @@ struct RoomDNSApp: App {
         WindowGroup {
             ContentView(model: model)
                 .environmentObject(model)
+                .environmentObject(model.roomHabitat)
                 .environmentObject(account)
                 .font(.suit(.body))
                 .onOpenURL { GIDSignIn.sharedInstance.handle($0) }

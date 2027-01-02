@@ -87,15 +87,15 @@ struct WelcomeView: View {
             }
         } label: {
             Text(roomString(goal.chipTitleKey))
-                .font(.suit(.subheadline, weight: .semibold))
+                .font(.suit(.footnote, weight: .semibold))
                 .lineLimit(1)
-                .minimumScaleFactor(0.8)
-                .padding(.horizontal, 12)
+                .minimumScaleFactor(0.9)
+                .padding(.horizontal, 8)
                 .frame(maxWidth: dynamicTypeSize.isAccessibilitySize ? nil : .infinity, minHeight: 44)
                 .background(isSelected ? Color.roomAccent : Color.roomCard, in: Capsule())
                 .overlay {
                     if !isSelected {
-                        Capsule().strokeBorder(Color.roomOutline, lineWidth: 1)
+                        Capsule().strokeBorder(Color.roomOutline, lineWidth: 1.5)
                     }
                 }
                 .foregroundStyle(isSelected ? Color.roomOnAccent : Color.roomInk)

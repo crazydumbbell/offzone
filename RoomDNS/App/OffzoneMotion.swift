@@ -30,28 +30,13 @@ struct TactileButtonStyle: ButtonStyle {
 }
 
 struct ThresholdGlowView: View {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.scenePhase) private var scenePhase
-
     var body: some View {
-        TimelineView(.animation(paused: reduceMotion || scenePhase != .active)) { timeline in
-            let t = reduceMotion ? 0.0 : timeline.date.timeIntervalSinceReferenceDate
-            let driftX = Float(sin(t * 0.42) * 0.08)
-            let driftY = Float(cos(t * 0.35) * 0.06)
-
-            MeshGradient(
-                width: 3,
-                height: 3,
-                points: [
-                    [0.0, 0.0], [0.5, 0.0], [1.0, 0.0],
-                    [0.0, 0.5], [0.5 + driftX, 0.48 + driftY], [1.0, 0.5],
-                    [0.0, 1.0], [0.5, 1.0], [1.0, 1.0]
-                ],
-                colors: [
-                    Color.roomFocusSanctuary, Color.roomFocusSanctuary.opacity(0.92), Color(red: 0.16, green: 0.27, blue: 0.18),
-                    Color(red: 0.18, green: 0.30, blue: 0.20), Color(red: 0.26, green: 0.40, blue: 0.28), Color.roomFocusSanctuary,
-                    Color.roomFocusSanctuary, Color(red: 0.14, green: 0.24, blue: 0.16), Color.roomFocusSanctuary
-                ]
+        ZStack {
+            Color.roomFocusSanctuary
+            LinearGradient(
+                colors: [Color.white.opacity(0.06), Color.clear],
+                startPoint: .top,
+                endPoint: .bottom
             )
         }
         .allowsHitTesting(false)
@@ -66,7 +51,7 @@ struct CanvasConfettiView: View {
     @State private var startDate = Date()
     @State private var active = false
 
-    private let palette: [Color] = [.roomAccent, .roomButter, .roomMint, .roomCard]
+    private let palette: [Color] = [.roomAccent, .roomWarning, .roomAccentInk, .roomOutline]
 
     var body: some View {
         if !reduceMotion {
@@ -114,88 +99,125 @@ struct CanvasConfettiView: View {
 }
 
 struct WelcomeHeroPreview: View {
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var spread = false
+    @State private var entered = false
+    @State private var celebrating = false
     @State private var pulse = 0
-
-    private struct TileSpec {
-        let index: Int
-        let x: CGFloat
-        let y: CGFloat
-        let rotation: Double
-        let size: CGFloat
-    }
-
-    private let specs: [TileSpec] = [
-        .init(index: 1, x: -102, y: -58, rotation: -12, size: 60),
-        .init(index: 2, x: 102, y: -62, rotation: 10, size: 56),
-        .init(index: 3, x: -92, y: 66, rotation: 7, size: 58),
-        .init(index: 4, x: 96, y: 68, rotation: -8, size: 62)
-    ]
 
     var body: some View {
         Button {
-            guard !reduceMotion else { return }
             pulse += 1
-            spread = false
+            guard !reduceMotion else { return }
             withAnimation(OffzoneMotion.focalBeat) {
-                spread = true
+                celebrating = true
+            }
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(900))
+                withAnimation(OffzoneMotion.stateMorph) {
+                    celebrating = false
+                }
             }
         } label: {
             GeometryReader { geo in
-                let scale = min(1.16, max(0.84, geo.size.width / 320))
-                let expanded = reduceMotion || spread
+                let w = geo.size.width
+                let h = geo.size.height
+                let visible = reduceMotion || entered
                 ZStack {
-                    Circle()
-                        .fill(Color.roomMint)
-                        .frame(width: 214 * scale, height: 214 * scale)
-                        .scaleEffect(expanded ? 1 : 0.86)
-
-                    ForEach(specs, id: \.index) { spec in
-                        Image("OffzonePro-tile-\(spec.index)")
-                            .resizable()
-                            .scaledToFit()
-                            .frame(width: spec.size * scale, height: spec.size * scale)
-                            .opacity(expanded ? 1 : 0.45)
-                            .scaleEffect(expanded ? 1 : 0.65)
-                            .rotationEffect(.degrees(expanded ? spec.rotation : 0))
-                            .offset(
-                                x: expanded ? spec.x * scale : 0,
-                                y: expanded ? spec.y * scale : 0
-                            )
-                            .animation(
-                                reduceMotion ? nil : OffzoneMotion.focalBeat.delay(Double(spec.index - 1) * 0.04),
-                                value: spread
-                            )
-                    }
-
-                    Image(OffzoneNookFullBody.welcome.assetName)
+                    Image(colorScheme == .dark ? "NookPixel-room-night" : "NookPixel-room-day")
                         .resizable()
+                        .interpolation(.none)
+                        .scaledToFill()
+                        .frame(width: w, height: h)
+                        .clipped()
+
+                    let rugSize = w * 0.36
+                    let towerSize = w * 0.25
+                    let lampSize = w * 0.25
+                    let plantSize = w * 0.20
+                    let cushionSize = w * 0.20
+                    let catSize = w * 0.24
+                    let yarnSize = w * 0.12
+
+                    Image("NookPixel-item-rug")
+                        .resizable()
+                        .interpolation(.none)
                         .scaledToFit()
-                        .frame(height: 196 * scale)
-                        .scaleEffect(expanded ? 1 : 0.94)
-                        .animation(reduceMotion ? nil : OffzoneMotion.stateMorph, value: spread)
+                        .frame(width: rugSize, height: rugSize)
+                        .position(x: w * 0.50, y: h * 0.89 - rugSize * 0.42)
+                        .opacity(visible ? 1 : 0)
+
+                    Image("NookPixel-item-tower")
+                        .resizable()
+                        .interpolation(.none)
+                        .scaledToFit()
+                        .frame(width: towerSize, height: towerSize)
+                        .position(x: w * 0.16, y: h * 0.77 - towerSize * 0.42)
+                        .opacity(visible ? 1 : 0)
+
+                    Image("NookPixel-item-lamp")
+                        .resizable()
+                        .interpolation(.none)
+                        .scaledToFit()
+                        .frame(width: lampSize, height: lampSize)
+                        .position(x: w * 0.73, y: h * 0.78 - lampSize * 0.42)
+                        .opacity(visible ? 1 : 0)
+
+                    Image("NookPixel-item-plant")
+                        .resizable()
+                        .interpolation(.none)
+                        .scaledToFit()
+                        .frame(width: plantSize, height: plantSize)
+                        .position(x: w * 0.88, y: h * 0.74 - plantSize * 0.42)
+                        .opacity(visible ? 1 : 0)
+
+                    Image("NookPixel-item-cushion")
+                        .resizable()
+                        .interpolation(.none)
+                        .scaledToFit()
+                        .frame(width: cushionSize, height: cushionSize)
+                        .position(x: w * 0.42, y: h * 0.86 - cushionSize * 0.42)
+                        .opacity(visible ? 1 : 0)
+
+                    Image(celebrating ? "NookPixel-cat-celebrate" : "NookPixel-cat-guard")
+                        .resizable()
+                        .interpolation(.none)
+                        .scaledToFit()
+                        .frame(width: catSize, height: catSize)
+                        .scaleEffect(visible ? (celebrating ? 1.06 : 1.0) : 0.90, anchor: .bottom)
+                        .position(x: w * 0.50, y: h * 0.88 - catSize * 0.44)
+
+                    Image("NookPixel-item-yarn")
+                        .resizable()
+                        .interpolation(.none)
+                        .scaledToFit()
+                        .frame(width: yarnSize, height: yarnSize)
+                        .position(x: w * 0.63, y: h * 0.89 - yarnSize * 0.42)
+                        .opacity(visible ? 1 : 0)
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+            .aspectRatio(16.0 / 9.0, contentMode: .fit)
+            .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: 20, style: .continuous)
+                    .strokeBorder(Color.roomOutline, lineWidth: 1.5)
             }
         }
         .buttonStyle(TactileButtonStyle(scale: 0.985))
         .sensoryFeedback(.selection, trigger: pulse)
         .frame(maxWidth: .infinity)
-        .frame(height: 332)
-        .background(Color.roomButter, in: RoundedRectangle(cornerRadius: 24))
         .accessibilityLabel(roomString("Say hello to Nook Cat"))
         .accessibilityHint(roomString("welcome_preview_hint"))
         .task(id: reduceMotion) {
             if reduceMotion {
-                spread = true
+                entered = true
                 return
             }
-            spread = false
-            do { try await Task.sleep(for: .milliseconds(90)) }
+            entered = false
+            do { try await Task.sleep(for: .milliseconds(80)) }
             catch { return }
             withAnimation(OffzoneMotion.focalBeat) {
-                spread = true
+                entered = true
             }
         }
     }

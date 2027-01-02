@@ -54,6 +54,9 @@
 		A20000000000000000000001 /* OffzonePersonaUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000002 /* OffzonePersonaUITests.swift */; };
 		A21000000000000000000001 /* WelcomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A21000000000000000000002 /* WelcomeView.swift */; };
 		A21000000000000000000011 /* RuleEditorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A21000000000000000000012 /* RuleEditorView.swift */; };
+		A23000000000000000000001 /* RoomHabitatStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A23000000000000000000002 /* RoomHabitatStore.swift */; };
+		A23000000000000000000011 /* NookPixelRoomView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A23000000000000000000012 /* NookPixelRoomView.swift */; };
+		A23000000000000000000021 /* RoomHabitatStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A23000000000000000000022 /* RoomHabitatStoreTests.swift */; };
 		A22000000000000000000001 /* OpenCountShared.swift in Sources */ = {isa = PBXBuildFile; fileRef = A22000000000000000000011 /* OpenCountShared.swift */; };
 		A22000000000000000000002 /* OpenCountShared.swift in Sources */ = {isa = PBXBuildFile; fileRef = A22000000000000000000011 /* OpenCountShared.swift */; };
 		A22000000000000000000003 /* OpenCountShared.swift in Sources */ = {isa = PBXBuildFile; fileRef = A22000000000000000000011 /* OpenCountShared.swift */; };
@@ -179,6 +182,9 @@
 		A20000000000000000000002 /* OffzonePersonaUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OffzonePersonaUITests.swift; sourceTree = "<group>"; };
 		A21000000000000000000002 /* WelcomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WelcomeView.swift; sourceTree = "<group>"; };
 		A21000000000000000000012 /* RuleEditorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RuleEditorView.swift; sourceTree = "<group>"; };
+		A23000000000000000000002 /* RoomHabitatStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoomHabitatStore.swift; sourceTree = "<group>"; };
+		A23000000000000000000012 /* NookPixelRoomView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NookPixelRoomView.swift; sourceTree = "<group>"; };
+		A23000000000000000000022 /* RoomHabitatStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoomHabitatStoreTests.swift; sourceTree = "<group>"; };
 		A20000000000000000000004 /* RoomDNSUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = RoomDNSUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
@@ -279,6 +285,8 @@
 				5B28352F05B57F58AD5B2BA1 /* ProPaywallView.swift */,
 				A21000000000000000000002 /* WelcomeView.swift */,
 				A21000000000000000000012 /* RuleEditorView.swift */,
+				A23000000000000000000002 /* RoomHabitatStore.swift */,
+				A23000000000000000000012 /* NookPixelRoomView.swift */,
 				1AB4CCFF68722E2114D828F3 /* ProPlans.swift */,
 				73CE663F252B84BB247A6827 /* RoomDNSApp.swift */,
 				F8250C908EA1209E09C7C045 /* AppModel.swift */,
@@ -336,6 +344,7 @@
 				A19000000000000000000002 /* StoreKitLocalTests.swift */,
 				A19000000000000000000004 /* Offzone.storekit */,
 				A13000000000000000000002 /* RestrictionNotificationTests.swift */,
+				A23000000000000000000022 /* RoomHabitatStoreTests.swift */,
 			);
 			name = RoomDNSTests;
 			path = RoomDNSTests;
@@ -630,6 +639,8 @@
 				9B32582F9D0EB0FF40627420 /* ProPaywallView.swift in Sources */,
 				A21000000000000000000001 /* WelcomeView.swift in Sources */,
 				A21000000000000000000011 /* RuleEditorView.swift in Sources */,
+				A23000000000000000000001 /* RoomHabitatStore.swift in Sources */,
+				A23000000000000000000011 /* NookPixelRoomView.swift in Sources */,
 				5A08AE1C45E58ADE84794D4D /* ProPlans.swift in Sources */,
 				EBBC5723EF2F43430BACBEE2 /* RoomDNSApp.swift in Sources */,
 				39B01724D5610B64C9790864 /* AppModel.swift in Sources */,
@@ -663,6 +674,7 @@
 				A11000000000000000000051 /* AccountStoreTests.swift in Sources */,
 				A19000000000000000000001 /* StoreKitLocalTests.swift in Sources */,
 				A13000000000000000000001 /* RestrictionNotificationTests.swift in Sources */,
+				A23000000000000000000021 /* RoomHabitatStoreTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

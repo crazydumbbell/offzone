@@ -355,10 +355,10 @@ private struct PaywallExpiredStarterBanner: View {
             }
         }
         .padding(.horizontal, 16)
-        .padding(.top, 10)
-        .padding(.bottom, 4)
+        .padding(.top, 12)
+        .padding(.bottom, 6)
         .frame(maxWidth: 560, alignment: .leading)
-        .editorialPanel(Color.roomButter, cornerRadius: 16, outlined: false)
+        .editorialPanel(Color.roomCard, cornerRadius: 18, outlined: true)
         .padding(.horizontal, 20)
     }
 }
@@ -533,7 +533,7 @@ private struct ProFunnelView: View {
             ProPage {
                 HStack(alignment: .top, spacing: 12) {
                     Text(roomString("pro_how_title")).proHeading().frame(maxWidth: .infinity, alignment: .leading)
-                    Image("OffzonePro-nook-tea").resizable().scaledToFit().frame(width: 84, height: 96)
+                    Image("NookPixel-cat-nap").resizable().interpolation(.none).scaledToFit().frame(width: 84, height: 84)
                         .accessibilityHidden(true).proReveal(delay: 120)
                 }
                 ProTrialTimeline(days: ProPlanMath.timelineDays(defaultPlan.trialDays ?? 1), remind: reminder)
@@ -975,7 +975,7 @@ private struct ProBenefits: View {
             }
         }
         .padding(.horizontal, compact ? 14 : 18)
-        .editorialPanel(cornerRadius: compact ? 14 : 24)
+        .editorialPanel(cornerRadius: compact ? 16 : 18)
     }
 }
 
