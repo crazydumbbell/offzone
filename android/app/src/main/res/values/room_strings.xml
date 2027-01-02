@@ -1,0 +1,35 @@
+<resources>
+    <string name="room_decorate">Decorate</string>
+    <string name="room_canvas_description">Nook\'s pixel room</string>
+    <string name="room_status_sleepy">Waiting for app blocking setup</string>
+    <string name="room_status_guard_deep">Guarding Deep Lock</string>
+    <string name="room_status_guard_locked">Guarding paused apps</string>
+    <string name="room_status_alert_one_left">1 open left on %1$s</string>
+    <string name="room_status_celebrate">+%1$d stars earned</string>
+    <string name="room_status_nap_cushion">Napping on the cushion</string>
+    <string name="room_status_play_yarn">Playing with yarn</string>
+    <string name="room_status_perch_tower">Perched on the cat tower</string>
+    <string name="room_status_watch_fish">Watching the fishbowl</string>
+    <string name="room_status_calm_roam">Strolling around the room</string>
+    <string name="room_shop_title">Nook\'s room</string>
+    <string name="room_shop_earn_hint">Earn stars from sessions, daily limits, and keeping focus.</string>
+    <string name="room_shop_placed">Placed</string>
+    <string name="room_shop_owned">Place</string>
+    <string name="room_shop_not_enough_credits">Keep focusing to earn more stars.</string>
+    <string name="room_item_cushion">Cozy Cushion</string>
+    <string name="room_item_cushion_desc">Soft nap spot</string>
+    <string name="room_item_yarn">Yarn Ball</string>
+    <string name="room_item_yarn_desc">Playful floor toy</string>
+    <string name="room_item_lamp">Desk Lamp</string>
+    <string name="room_item_lamp_desc">Warm night glow</string>
+    <string name="room_item_plant">Potted Plant</string>
+    <string name="room_item_plant_desc">Fresh greenery</string>
+    <string name="room_item_rug">Woven Rug</string>
+    <string name="room_item_rug_desc">Cozy floor rug</string>
+    <string name="room_item_tower">Cat Tower</string>
+    <string name="room_item_tower_desc">High lookout perch</string>
+    <string name="room_item_clock">Wall Clock</string>
+    <string name="room_item_clock_desc">Quiet timekeeper</string>
+    <string name="room_item_fishbowl">Fishbowl</string>
+    <string name="room_item_fishbowl_desc">Goldfish watching spot</string>
+</resources>

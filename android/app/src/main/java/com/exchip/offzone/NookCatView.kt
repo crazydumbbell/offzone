@@ -1,6 +1,9 @@
 package com.exchip.offzone
 
+import android.content.res.Resources
+import android.graphics.BitmapFactory
 import android.os.SystemClock
+import android.util.LruCache
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -22,11 +25,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -34,19 +40,50 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 
-/** The selected Nook Cat in states shared by onboarding and focus screens. */
+/**
+ * Decodes pixel-art PNG drawables without density scaling (`inScaled = false`) and caches
+ * their [ImageBitmap] instances so every sprite renders with crisp nearest-neighbor filtering.
+ */
+internal object PixelSpriteCache {
+    private val cache = LruCache<Int, ImageBitmap>(32)
+
+    fun get(resources: Resources, @DrawableRes resId: Int): ImageBitmap {
+        cache.get(resId)?.let { return it }
+        val opts = BitmapFactory.Options().apply {
+            inScaled = false
+        }
+        val bitmap = requireNotNull(BitmapFactory.decodeResource(resources, resId, opts)) {
+            "Unable to decode pixel sprite resource $resId"
+        }
+        return bitmap.asImageBitmap().also { cache.put(resId, it) }
+    }
+}
+
+@Composable
+internal fun rememberPixelBitmap(@DrawableRes resId: Int): ImageBitmap {
+    val resources = LocalContext.current.resources
+    return remember(resId) { PixelSpriteCache.get(resources, resId) }
+}
+
+/** The 16-bit Pixel Nook Cat across all 12 expressions shared by onboarding, dialogs, and screens. */
 enum class NookExpression(@param:DrawableRes val asset: Int) {
-    WELCOME(R.drawable.nook_portraits_welcome), READY(R.drawable.nook_portraits_ready),
-    FOCUSED(R.drawable.nook_portraits_focused), REFLECTION(R.drawable.nook_portraits_reflection),
-    FINISHED(R.drawable.nook_portraits_finished), RECOVERED(R.drawable.nook_portraits_recovered),
-    NEEDS_ACTION(R.drawable.nook_portraits_needs_action), FAILED(R.drawable.nook_portraits_failed),
-    WELCOME_FULL(R.drawable.nook_fullbody_welcome), READY_FULL(R.drawable.nook_fullbody_ready),
-    FOCUSED_FULL(R.drawable.nook_fullbody_focused), RECOVERED_FULL(R.drawable.nook_fullbody_recovered)
+    WELCOME(R.drawable.nook_px_cat_idle),
+    READY(R.drawable.nook_px_cat_idle),
+    FOCUSED(R.drawable.nook_px_cat_guard),
+    REFLECTION(R.drawable.nook_px_cat_temptation),
+    FINISHED(R.drawable.nook_px_cat_celebrate),
+    RECOVERED(R.drawable.nook_px_cat_celebrate),
+    NEEDS_ACTION(R.drawable.nook_px_cat_alert),
+    FAILED(R.drawable.nook_px_cat_sleepy),
+    WELCOME_FULL(R.drawable.nook_px_cat_idle),
+    READY_FULL(R.drawable.nook_px_cat_idle),
+    FOCUSED_FULL(R.drawable.nook_px_cat_guard),
+    RECOVERED_FULL(R.drawable.nook_px_cat_celebrate),
 }
 
 /**
- * Draw-phase animated Nook Cat with 3.2s breathing, expression-change bounce,
- * and optional tap greeting with haptic feedback and TalkBack action.
+ * Draw-phase animated 16-bit Pixel Nook Cat with crisp nearest-neighbor scaling (`FilterQuality.None`),
+ * 3.2s breathing, expression-change bounce, and optional tap greeting with haptic feedback.
  * Stops ambient loops immediately when Reduce Motion is enabled or the lifecycle stops.
  */
 @Composable
@@ -62,6 +99,7 @@ fun NookCatView(
     val haptic = LocalHapticFeedback.current
     val tapHint = stringResource(R.string.nook_tap_hint)
     val baseDescription = stringResource(R.string.nook_description)
+    val pixelBitmap = rememberPixelBitmap(expression.asset)
 
     val allowAmbient = ambient && motion && started
     val breathState: State<Float>? = if (allowAmbient) {
@@ -138,14 +176,15 @@ fun NookCatView(
     }
 
     Image(
-        painter = painterResource(expression.asset),
+        bitmap = pixelBitmap,
         contentDescription = baseDescription,
+        filterQuality = FilterQuality.None,
         modifier = modifier
             .then(touchModifier)
             .graphicsLayer {
                 transformOrigin = TransformOrigin(0.5f, 1f)
                 val breath = breathState?.value ?: 0f
-                translationY = (breath * 3f + hopY.value).dp.toPx()
+                translationY = (breath * 2.5f + hopY.value).dp.toPx()
                 scaleY = squashY.value
                 scaleX = 1f + (1f - squashY.value) * 0.45f
             },

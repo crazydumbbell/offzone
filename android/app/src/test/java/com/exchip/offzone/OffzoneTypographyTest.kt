@@ -37,13 +37,23 @@ class OffzoneTypographyTest {
 
     @Test
     fun definesHighContrastLightAndNightSanctuaryPalettes() {
-        assertEquals(Color(0xFF735324), LightOffzonePalette.warning)
-        assertEquals(Color(0xFF525B54), LightOffzonePalette.inkMuted)
-        assertEquals(Color(0xFF111713), DarkOffzonePalette.canvas)
-        assertEquals(Color(0xFF1A231D), DarkOffzonePalette.surface)
-        assertEquals(Color(0xFF9BC29E), DarkOffzonePalette.accent)
-        assertEquals(Color(0xFFF2EFE4), DarkOffzonePalette.ink)
-        assertEquals(Color(0xFFE2B56D), DarkOffzonePalette.warning)
+        assertEquals(Color(0xFFF6F7F8), LightOffzonePalette.canvas)
+        assertEquals(Color(0xFFFFFFFF), LightOffzonePalette.surface)
+        assertEquals(Color(0xFF10B981), LightOffzonePalette.accent)
+        assertEquals(Color(0xFF059669), LightOffzonePalette.accentLip)
+        assertEquals(Color(0xFF111315), LightOffzonePalette.ink)
+        assertEquals(Color(0xFF667085), LightOffzonePalette.inkMuted)
+        assertEquals(Color(0xFFD97706), LightOffzonePalette.warning)
+        assertEquals(Color(0xFFE11D48), LightOffzonePalette.danger)
+
+        assertEquals(Color(0xFF101214), DarkOffzonePalette.canvas)
+        assertEquals(Color(0xFF181B20), DarkOffzonePalette.surface)
+        assertEquals(Color(0xFF10B981), DarkOffzonePalette.accent)
+        assertEquals(Color(0xFF047857), DarkOffzonePalette.accentLip)
+        assertEquals(Color(0xFFF4F5F7), DarkOffzonePalette.ink)
+        assertEquals(Color(0xFF98A0AC), DarkOffzonePalette.inkMuted)
+        assertEquals(Color(0xFFF59E0B), DarkOffzonePalette.warning)
+        assertEquals(Color(0xFFF43F5E), DarkOffzonePalette.danger)
         assertTrue(DarkOffzonePalette.isDark)
     }
 }

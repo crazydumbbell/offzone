@@ -4,20 +4,29 @@ import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
@@ -26,16 +35,25 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -50,6 +68,9 @@ internal val LocalMotion = staticCompositionLocalOf { true }
 internal data class OffzonePalette(
     val canvas: Color,
     val accent: Color,
+    val accentLip: Color,
+    val accentSoft: Color,
+    val accentInk: Color,
     val onAccent: Color,
     val ink: Color,
     val inkMuted: Color,
@@ -57,6 +78,8 @@ internal data class OffzonePalette(
     val surfaceElevated: Color,
     val surfaceAttention: Color,
     val warning: Color,
+    val danger: Color,
+    val dangerSoft: Color,
     val pineLine: Color,
     val pineHairline: Color,
     val focusSanctuary: Color,
@@ -65,41 +88,52 @@ internal data class OffzonePalette(
 )
 
 internal val LightOffzonePalette = OffzonePalette(
-    canvas = Color(0xFFF7F0C7),          // Butter
-    accent = Color(0xFF3D5B3F),          // Pine
-    onAccent = Color(0xFFFAF7E8),        // Warm Ivory
-    ink = Color(0xFF1F2A22),
-    inkMuted = Color(0xFF525B54),        // 5.6:1+ contrast on Butter/Ivory
-    surface = Color(0xFFFAF7E8),         // Warm Ivory
-    surfaceElevated = Color(0xFFE8EEDD), // Mint
-    surfaceAttention = Color(0xFFEFE5AB),// Soft Butter
-    warning = Color(0xFF735324),         // 5.7:1+ contrast (fixed from #896839)
-    pineLine = Color(0xFF3D5B3F).copy(alpha = 0.28f),
-    pineHairline = Color(0xFF3D5B3F).copy(alpha = 0.14f),
-    focusSanctuary = Color(0xFF2F4A32),  // Deep Pine
-    onFocusSanctuary = Color(0xFFFAF7E8),
+    canvas = Color(0xFFF6F7F8),          // Pure studio paper
+    accent = Color(0xFF10B981),          // Offzone Emerald
+    accentLip = Color(0xFF059669),       // Tactile emerald 3D lip
+    accentSoft = Color(0xFFECFDF5),      // Soft emerald tint
+    accentInk = Color(0xFF047857),       // High-contrast emerald text
+    onAccent = Color(0xFFFFFFFF),
+    ink = Color(0xFF111315),
+    inkMuted = Color(0xFF667085),
+    surface = Color(0xFFFFFFFF),         // Pure white crisp cards
+    surfaceElevated = Color(0xFFECEFF2),
+    surfaceAttention = Color(0xFFFFFBEB),// Warm warning soft
+    warning = Color(0xFFD97706),
+    danger = Color(0xFFE11D48),
+    dangerSoft = Color(0xFFFFF1F2),
+    pineLine = Color(0xFFCDD3DC),        // 1.5dp crisp structural border
+    pineHairline = Color(0xFFE4E7EC),
+    focusSanctuary = Color(0xFF111315),
+    onFocusSanctuary = Color(0xFFFFFFFF),
     isDark = false,
 )
 
 internal val DarkOffzonePalette = OffzonePalette(
-    canvas = Color(0xFF111713),          // Deep Moss
-    accent = Color(0xFF9BC29E),          // Soft Sage
-    onAccent = Color(0xFF101A12),
-    ink = Color(0xFFF2EFE4),
-    inkMuted = Color(0xFFA3AFA5),
-    surface = Color(0xFF1A231D),         // Pine Charcoal
-    surfaceElevated = Color(0xFF233227), // Muted Pine
-    surfaceAttention = Color(0xFF252B1E),// Muted Moss Amber (harmonizes with Night Sanctuary)
-    warning = Color(0xFFE2B56D),         // 8.0:1+ on Deep Moss
-    pineLine = Color(0xFF9BC29E).copy(alpha = 0.34f),
-    pineHairline = Color(0xFF9BC29E).copy(alpha = 0.18f),
-    focusSanctuary = Color(0xFF1F3322),  // Sanctuary Pine
-    onFocusSanctuary = Color(0xFFF2EFE4),
+    canvas = Color(0xFF101214),          // Studio slate dark
+    accent = Color(0xFF10B981),          // Offzone Emerald
+    accentLip = Color(0xFF047857),       // Tactile emerald 3D lip
+    accentSoft = Color(0xFF0D2920),      // Deep emerald tint
+    accentInk = Color(0xFF34D399),       // Bright emerald text
+    onAccent = Color(0xFFFFFFFF),
+    ink = Color(0xFFF4F5F7),
+    inkMuted = Color(0xFF98A0AC),
+    surface = Color(0xFF181B20),
+    surfaceElevated = Color(0xFF23272F),
+    surfaceAttention = Color(0xFF2A2112),
+    warning = Color(0xFFF59E0B),
+    danger = Color(0xFFF43F5E),
+    dangerSoft = Color(0xFF2C141B),
+    pineLine = Color(0xFF39404C),
+    pineHairline = Color(0xFF282D36),
+    focusSanctuary = Color(0xFF161A20),
+    onFocusSanctuary = Color(0xFFF4F5F7),
     isDark = true,
 )
 
 internal val LocalOffzonePalette = staticCompositionLocalOf { LightOffzonePalette }
 
+// Existing token names mapped directly to the Swiss Studio Minimal palette
 internal val Butter: Color @Composable @ReadOnlyComposable get() = LocalOffzonePalette.current.canvas
 internal val Pine: Color @Composable @ReadOnlyComposable get() = LocalOffzonePalette.current.accent
 internal val OnPine: Color @Composable @ReadOnlyComposable get() = LocalOffzonePalette.current.onAccent
@@ -113,6 +147,14 @@ internal val PineLine: Color @Composable @ReadOnlyComposable get() = LocalOffzon
 internal val PineHairline: Color @Composable @ReadOnlyComposable get() = LocalOffzonePalette.current.pineHairline
 internal val FocusSanctuary: Color @Composable @ReadOnlyComposable get() = LocalOffzonePalette.current.focusSanctuary
 internal val OnFocusSanctuary: Color @Composable @ReadOnlyComposable get() = LocalOffzonePalette.current.onFocusSanctuary
+
+// 4.0 Swiss Studio Minimal semantic tokens
+internal val Danger: Color @Composable @ReadOnlyComposable get() = LocalOffzonePalette.current.danger
+internal val DangerSoft: Color @Composable @ReadOnlyComposable get() = LocalOffzonePalette.current.dangerSoft
+internal val AccentLip: Color @Composable @ReadOnlyComposable get() = LocalOffzonePalette.current.accentLip
+internal val AccentSoft: Color @Composable @ReadOnlyComposable get() = LocalOffzonePalette.current.accentSoft
+internal val AccentInk: Color @Composable @ReadOnlyComposable get() = LocalOffzonePalette.current.accentInk
+internal val IsDarkTheme: Boolean @Composable @ReadOnlyComposable get() = LocalOffzonePalette.current.isDark
 
 /** Multi-weight system sans hierarchy (Roboto / Noto Sans CJK) with tabular hero timer figures. */
 internal val OffzoneFontFamily: FontFamily = FontFamily.SansSerif
@@ -164,10 +206,10 @@ internal val OffzoneColors = lightColorScheme(
     surfaceContainer = LightOffzonePalette.surface,
     surfaceContainerHigh = LightOffzonePalette.surface,
     surfaceContainerHighest = LightOffzonePalette.surface,
-    outline = LightOffzonePalette.inkMuted,
+    outline = LightOffzonePalette.pineLine,
     outlineVariant = LightOffzonePalette.pineHairline,
-    error = LightOffzonePalette.warning,
-    onError = LightOffzonePalette.onAccent,
+    error = LightOffzonePalette.danger,
+    onError = Color.White,
     scrim = LightOffzonePalette.ink.copy(alpha = 0.55f),
 )
 
@@ -186,10 +228,10 @@ internal val OffzoneDarkColors = darkColorScheme(
     surfaceContainer = DarkOffzonePalette.surface,
     surfaceContainerHigh = DarkOffzonePalette.surface,
     surfaceContainerHighest = DarkOffzonePalette.surface,
-    outline = DarkOffzonePalette.inkMuted,
+    outline = DarkOffzonePalette.pineLine,
     outlineVariant = DarkOffzonePalette.pineHairline,
-    error = DarkOffzonePalette.warning,
-    onError = DarkOffzonePalette.onAccent,
+    error = DarkOffzonePalette.danger,
+    onError = Color.White,
     scrim = Color.Black.copy(alpha = 0.65f),
 )
 
@@ -197,6 +239,8 @@ internal val OffzoneDarkColors = darkColorScheme(
 internal val OffzoneShapes = Shapes(
     extraSmall = RoundedCornerShape(16.dp),
     small = RoundedCornerShape(16.dp),
+    medium = RoundedCornerShape(18.dp),
+    large = RoundedCornerShape(20.dp),
     extraLarge = RoundedCornerShape(24.dp),
 )
 
@@ -228,24 +272,111 @@ internal fun StepProgress(progress: Float, modifier: Modifier = Modifier) =
         drawStopIndicator = {},
     )
 
+/**
+ * Tactile 3D-press button with a solid 4dp darker depth lip beneath a 16dp rounded face.
+ * Pressing sinks the face +3dp down into the lip with haptic feedback.
+ */
+@Composable
+internal fun Tactile3DButton(
+    onClick: () -> Unit,
+    faceColor: Color,
+    lipColor: Color,
+    contentColor: Color,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    borderColor: Color? = null,
+    isPrimaryHaptic: Boolean = true,
+    content: @Composable RowScope.() -> Unit,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val motion = LocalMotion.current
+    val haptic = LocalHapticFeedback.current
+    val pressFraction by animateFloatAsState(
+        targetValue = if (enabled && pressed) 1f else 0f,
+        animationSpec = if (motion) OffzoneMotion.tactilePressSpring else snap(),
+        label = "tactile-3d-press",
+    )
+    val shape = RoundedCornerShape(16.dp)
+    val disabledFace = Mint
+    val disabledLip = PineHairline
+    val disabledInk = InkMuted.copy(alpha = 0.6f)
+    val resolvedFace = if (enabled) faceColor else disabledFace
+    val resolvedLip = if (enabled) lipColor else disabledLip
+    val resolvedContent = if (enabled) contentColor else disabledInk
+    val resolvedBorder = if (enabled) borderColor else PineHairline
+
+    Box(
+        modifier = modifier
+            .heightIn(min = 52.dp)
+            .clickable(
+                interactionSource = interaction,
+                indication = null,
+                enabled = enabled,
+                role = Role.Button,
+                onClick = {
+                    if (isPrimaryHaptic) haptic.confirm() else haptic.segmentTick()
+                    onClick()
+                },
+            )
+            .drawBehind {
+                val lipPx = 4.dp.toPx()
+                val corner = CornerRadius(16.dp.toPx(), 16.dp.toPx())
+                drawRoundRect(
+                    color = resolvedLip,
+                    topLeft = Offset(0f, lipPx),
+                    size = Size(size.width, (size.height - lipPx).coerceAtLeast(0f)),
+                    cornerRadius = corner,
+                )
+            }
+            .padding(bottom = 4.dp),
+        propagateMinConstraints = true,
+    ) {
+        Row(
+            modifier = Modifier
+                .graphicsLayer {
+                    translationY = 3.dp.toPx() * pressFraction
+                }
+                .clip(shape)
+                .background(resolvedFace, shape)
+                .then(
+                    if (resolvedBorder != null) Modifier.border(BorderStroke(1.5.dp, resolvedBorder), shape)
+                    else Modifier,
+                )
+                .padding(horizontal = 20.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            CompositionLocalProvider(LocalContentColor provides resolvedContent) {
+                ProvideTextStyle(
+                    MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                ) {
+                    content()
+                }
+            }
+        }
+    }
+}
+
 @Composable
 internal fun PrimaryButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    containerColor: Color = Pine,
+    lipColor: Color = AccentLip,
+    contentColor: Color = OnPine,
     content: @Composable RowScope.() -> Unit,
 ) {
-    val interaction = remember { MutableInteractionSource() }
-    val scale = rememberTactileScale(interaction, enabled)
-    val haptic = LocalHapticFeedback.current
-    Button(
-        onClick = {
-            haptic.confirm()
-            onClick()
-        },
-        modifier = modifier.heightIn(min = 56.dp).tactilePress(scale),
+    Tactile3DButton(
+        onClick = onClick,
+        faceColor = containerColor,
+        lipColor = lipColor,
+        contentColor = contentColor,
+        modifier = modifier,
         enabled = enabled,
-        interactionSource = interaction,
+        borderColor = null,
+        isPrimaryHaptic = true,
         content = content,
     )
 }
@@ -257,23 +388,16 @@ internal fun SecondaryButton(
     enabled: Boolean = true,
     content: @Composable RowScope.() -> Unit,
 ) {
-    val interaction = remember { MutableInteractionSource() }
-    val scale = rememberTactileScale(interaction, enabled)
-    val haptic = LocalHapticFeedback.current
-    OutlinedButton(
-        onClick = {
-            haptic.segmentTick()
-            onClick()
-        },
-        modifier = modifier.heightIn(min = 56.dp).tactilePress(scale),
+    val palette = LocalOffzonePalette.current
+    Tactile3DButton(
+        onClick = onClick,
+        faceColor = palette.surface,
+        lipColor = if (palette.isDark) Color(0xFF282D36) else palette.pineLine,
+        contentColor = palette.ink,
+        modifier = modifier,
         enabled = enabled,
-        interactionSource = interaction,
-        colors = ButtonDefaults.outlinedButtonColors(
-            containerColor = WarmIvory,
-            contentColor = Ink,
-            disabledContainerColor = WarmIvory.copy(alpha = 0.5f),
-        ),
-        border = BorderStroke(1.dp, if (enabled) PineLine else Ink.copy(alpha = 0.10f)),
+        borderColor = palette.pineLine,
+        isPrimaryHaptic = false,
         content = content,
     )
 }

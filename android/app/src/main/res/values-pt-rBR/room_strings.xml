@@ -1,0 +1,35 @@
+<resources>
+    <string name="room_decorate">Decorar</string>
+    <string name="room_canvas_description">Quarto pixelado do Nook</string>
+    <string name="room_status_sleepy">Aguardando configuração do bloqueio</string>
+    <string name="room_status_guard_deep">Protegendo o bloqueio rígido</string>
+    <string name="room_status_guard_locked">Protegendo os apps pausados</string>
+    <string name="room_status_alert_one_left">Falta 1 abertura em %1$s</string>
+    <string name="room_status_celebrate">+%1$d estrelas ganhas</string>
+    <string name="room_status_nap_cushion">Tirando um cochilo na almofada</string>
+    <string name="room_status_play_yarn">Brincando com o novelo</string>
+    <string name="room_status_perch_tower">No alto da torre de gato</string>
+    <string name="room_status_watch_fish">Observando o aquário</string>
+    <string name="room_status_calm_roam">Passeando pelo quarto</string>
+    <string name="room_shop_title">Quarto do Nook</string>
+    <string name="room_shop_earn_hint">Ganhe estrelas concluindo sessões, respeitando limites e mantendo o foco.</string>
+    <string name="room_shop_placed">Colocado</string>
+    <string name="room_shop_owned">Colocar</string>
+    <string name="room_shop_not_enough_credits">Continue focado para ganhar mais estrelas.</string>
+    <string name="room_item_cushion">Almofada macia</string>
+    <string name="room_item_cushion_desc">Cantinho da soneca</string>
+    <string name="room_item_yarn">Novelo de lã</string>
+    <string name="room_item_yarn_desc">Brinquedo de chão</string>
+    <string name="room_item_lamp">Luminária de mesa</string>
+    <string name="room_item_lamp_desc">Luz quente à noite</string>
+    <string name="room_item_plant">Planta em vaso</string>
+    <string name="room_item_plant_desc">Toque verde no quarto</string>
+    <string name="room_item_rug">Tapete trançado</string>
+    <string name="room_item_rug_desc">Centro acolhedor do piso</string>
+    <string name="room_item_tower">Torre de gato</string>
+    <string name="room_item_tower_desc">Mirante elevado</string>
+    <string name="room_item_clock">Relógio de parede</string>
+    <string name="room_item_clock_desc">Marcador silencioso</string>
+    <string name="room_item_fishbowl">Aquário</string>
+    <string name="room_item_fishbowl_desc">Canto para ver o peixinho</string>
+</resources>

@@ -1,0 +1,35 @@
+<resources>
+    <string name="room_decorate">Arreda</string>
+    <string name="room_canvas_description">Stanza pixel di Nook</string>
+    <string name="room_status_sleepy">In attesa del blocco app</string>
+    <string name="room_status_guard_deep">Sorveglia il blocco rigido</string>
+    <string name="room_status_guard_locked">Sorveglia le app in pausa</string>
+    <string name="room_status_alert_one_left">1 apertura rimasta su %1$s</string>
+    <string name="room_status_celebrate">+%1$d stelle guadagnate</string>
+    <string name="room_status_nap_cushion">Riposa sul cuscino</string>
+    <string name="room_status_play_yarn">Gioca con il gomitolo</string>
+    <string name="room_status_perch_tower">In cima al tiragraffi</string>
+    <string name="room_status_watch_fish">Guarda l\'acquario</string>
+    <string name="room_status_calm_roam">Esplora la stanza</string>
+    <string name="room_shop_title">Stanza di Nook</string>
+    <string name="room_shop_earn_hint">Guadagna stelle completando sessioni, rispettando i limiti e restando concentrato.</string>
+    <string name="room_shop_placed">Posizionato</string>
+    <string name="room_shop_owned">Posiziona</string>
+    <string name="room_shop_not_enough_credits">Resta concentrato per ottenere altre stelle.</string>
+    <string name="room_item_cushion">Cuscino morbido</string>
+    <string name="room_item_cushion_desc">Angolo pisolino</string>
+    <string name="room_item_yarn">Gomitolo di lana</string>
+    <string name="room_item_yarn_desc">Gioco sul pavimento</string>
+    <string name="room_item_lamp">Lampada da tavolo</string>
+    <string name="room_item_lamp_desc">Luce calda notturna</string>
+    <string name="room_item_plant">Pianta in vaso</string>
+    <string name="room_item_plant_desc">Tocco di verde</string>
+    <string name="room_item_rug">Tappeto intrecciato</string>
+    <string name="room_item_rug_desc">Centro caldo del pavimento</string>
+    <string name="room_item_tower">Tiragraffi</string>
+    <string name="room_item_tower_desc">Punto panoramico alto</string>
+    <string name="room_item_clock">Orologio da parete</string>
+    <string name="room_item_clock_desc">Tempo silenzioso</string>
+    <string name="room_item_fishbowl">Boccia dei pesci</string>
+    <string name="room_item_fishbowl_desc">Angolo pesciolini rossi</string>
+</resources>

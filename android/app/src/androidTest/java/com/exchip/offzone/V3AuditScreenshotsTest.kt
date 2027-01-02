@@ -122,6 +122,56 @@ class V3AuditScreenshotsTest {
             }
         }
         try {
+            if (targetMode == "v4_pixel") {
+                // 1. Home Light with Living 16-bit Pixel Room + Open-Count segmented bar card
+                device.executeShellCommand("cmd uimode night no")
+                instrumentation.runOnMainSync {
+                    RoomHabitatStore.resetForTest(context)
+                }
+                seedV4OpenLimitRule(chromeOpens = 1, youtubeOpens = 2)
+                launch(Intent(context, MainActivity::class.java).putExtra(ProAccessGate.EXTRA_DEBUG_PRO, true))
+                awaitText(context.getString(R.string.room_decorate))
+                awaitText(context.getString(R.string.focus_armed_rules_title))
+                saveShot("and_01_home_light_pixel_room.png")
+
+                // 2. Room Shop Sheet (Decorate tap -> 2-column grid of 8 pixel furniture items)
+                device.findObject(By.text(context.getString(R.string.room_decorate)))!!.click()
+                awaitText(context.getString(R.string.room_shop_title))
+                awaitText(context.getString(R.string.room_item_fishbowl))
+                saveShot("and_02_room_shop_sheet.png")
+                device.pressBack()
+                device.waitForIdle(1_000)
+
+                // 3. Home Dark / Locked with Night Room + Warm Lamp glow + Guard Nook + 3/3 Locked crimson bar
+                device.executeShellCommand("cmd uimode night yes")
+                instrumentation.runOnMainSync {
+                    RoomHabitatStore.resetForTest(context)
+                    RoomHabitatStore.unlockOrTogglePlace(context, RoomItemId.LAMP)
+                }
+                seedV4OpenLimitRule(chromeOpens = 3, youtubeOpens = 1)
+                launch(Intent(context, MainActivity::class.java).putExtra(ProAccessGate.EXTRA_DEBUG_PRO, true))
+                awaitText(context.getString(R.string.home_in_focus))
+                awaitText(context.getString(R.string.focus_armed_rules_title))
+                saveShot("and_03_home_dark_locked.png")
+                device.executeShellCommand("cmd uimode night no")
+
+                // 4. Rules tab in Swiss Studio Minimal
+                seedV4OpenLimitRule(chromeOpens = 1, youtubeOpens = 0)
+                launch(Intent(context, MainActivity::class.java).putExtra(ProAccessGate.EXTRA_DEBUG_PRO, true))
+                awaitText(context.getString(R.string.tab_rules))
+                device.findObject(By.text(context.getString(R.string.tab_rules)))!!.click()
+                awaitText(context.getString(R.string.template_section_title))
+                saveShot("and_04_rules_tab.png")
+
+                // 5. Paywall in Swiss Studio Minimal + Pixel Nook
+                launch(
+                    Intent(context, MainActivity::class.java)
+                        .putExtra("offzone_preview_paywall", "expired")
+                        .putExtra(ProAccessGate.EXTRA_DEBUG_PRO, false),
+                )
+                awaitText(context.getString(R.string.pro_benefit_review))
+                saveShot("and_05_paywall.png")
+            }
             if (targetMode == "v4") {
                 // 1. Focus tab light mode with active Open Count rule card (1/3 Ready) and zero Quick Focus UI
                 device.executeShellCommand("cmd uimode night no")
