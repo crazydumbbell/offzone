@@ -129,6 +129,12 @@
 1. **iOS 전 탭 `.refreshable` + 강제 바운스**: `ContentView.swift`의 Focus·Rules·Insights 3개 탭에 `.refreshable { await performPullToRefresh() }`를 연결하고, 짧은 화면에서도 아래로 당길 수 있도록 Focus·Insights `ScrollView`에 `.scrollBounceBehavior(.always)`를 적용한다.
 2. **Android 전 탭 Material 3 `PullToRefreshBox`**: `MainActivity.kt`의 Focus·Rules·Insights 3개 탭 `LazyColumn`을 `PullToRefreshBox`로 감싸 `FocusController.refreshAllNow(context)`(`UsageStatsManager` 실행 횟수 백필 + 일일 사용량 강제 재측정 + 규칙 재조정 + 인사이트/계정 갱신)를 햅틱과 함께 실행한다.
 
+### 2.12 스위스 미니멀 · 16비트 픽셀 고양이 집 · 런치 중복 방지 (`BPR-PIXEL-ROOM`)
+
+1. **스위스 스튜디오 미니멀 팔레트 고정**: iOS `ContentView.swift`와 Android `OffzoneTheme.kt`는 `#F6F7F8`/`#101214` 캔버스와 `#FFFFFF`/`#181B20` 서피스, `#10B981` 포인트·`#E11D48` 잠금 체계를 유지하며 구 버터(`#F7F0C7`) 색이 되돌아오지 않게 막는다.
+2. **16비트 픽셀 룸 정수 렌더링 및 멱등 크레딧 원장**: 양 플랫폼 Focus 탭 상단에 `NookPixelRoomView`를 배치하고 모든 픽셀 스프라이트를 최근접 이웃(`.interpolation(.none)` / `FilterQuality.None`)으로 그린다. `RoomHabitatStore`는 256키 멱등 적립과 하루 3회 쿨다운 저항 보상을 적용하며 해금한 가구를 절대 회수하지 않는다.
+3. **Android One UI 런치 중복 카운트 차단**: `OpenCountTracker.kt`에 `LAUNCH_SETTLE_MS`(2.5초) 런치 안정화 가드와 연속 방문 구간 단위 `UsageStatsManager` 중복 제거를 유지해 삼성 One UI 홈/폴더 런처 전환 플리커로 1회 실행이 2회로 집계되지 않게 막는다.
+
 ---
 
 ## 3. 출시 전 자동·수동 검증 게이트

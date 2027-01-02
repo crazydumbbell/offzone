@@ -1177,6 +1177,43 @@ def check_invariants() -> List[InvariantResult]:
         ["P2", "P3", "P5"],
     ))
 
+    # BPR-PIXEL-ROOM (#32):
+    # Offzone 4.0 Swiss Studio Minimal UI + 16-bit Pixel Nook Room + idempotent RoomHabitatStore +
+    # nearest-neighbor pixel rendering + Android One UI launch-settle double-count guard.
+    ios_habitat_txt = (ROOT / "RoomDNS/App/RoomHabitatStore.swift").read_text(encoding="utf-8", errors="ignore")
+    ios_room_txt = (ROOT / "RoomDNS/App/NookPixelRoomView.swift").read_text(encoding="utf-8", errors="ignore")
+    and_habitat_txt = (ROOT / "android/app/src/main/java/com/exchip/offzone/RoomHabitatStore.kt").read_text(encoding="utf-8", errors="ignore")
+    and_room_txt = (ROOT / "android/app/src/main/java/com/exchip/offzone/NookPixelRoomView.kt").read_text(encoding="utf-8", errors="ignore")
+    and_theme_txt = (ROOT / "android/app/src/main/java/com/exchip/offzone/OffzoneTheme.kt").read_text(encoding="utf-8", errors="ignore")
+    and_open_txt = (ROOT / "android/app/src/main/java/com/exchip/offzone/OpenCountTracker.kt").read_text(encoding="utf-8", errors="ignore")
+
+    ios_pixel_ok = (
+        "class RoomHabitatStore" in ios_habitat_txt
+        and "awardCooldownResist" in ios_habitat_txt
+        and ".interpolation(.none)" in ios_room_txt
+        and "NookPixelRoomView(" in ios_content_txt
+        and "0xF6F7F8" in ios_content_txt
+        and "0xF7F0C7" not in ios_content_txt
+    )
+    and_pixel_ok = (
+        "object RoomHabitatStore" in and_habitat_txt
+        and "awardCooldownResist" in and_habitat_txt
+        and "FilterQuality.None" in and_room_txt
+        and "NookPixelRoomView(" in and_main_txt
+        and "0xFFF6F7F8" in and_theme_txt
+        and "0xFFF7F0C7" not in and_theme_txt
+        and "LAUNCH_SETTLE_MS" in and_open_txt
+    )
+    results.append(InvariantResult(
+        "BPR-PIXEL-ROOM",
+        "Offzone 4.0 must enforce Swiss Studio Minimal palette (no Butter #F7F0C7), nearest-neighbor 16-bit Pixel Nook Room on Focus tab, idempotent RoomHabitatStore rewards, and Android LAUNCH_SETTLE_MS double-count guard",
+        "iOS/Android",
+        ios_pixel_ok and and_pixel_ok,
+        f"iOS(habitat={'class RoomHabitatStore' in ios_habitat_txt}, nearest={'.interpolation(.none)' in ios_room_txt}, wired={'NookPixelRoomView(' in ios_content_txt}, swiss={'0xF6F7F8' in ios_content_txt and '0xF7F0C7' not in ios_content_txt}); "
+        f"Android(habitat={'object RoomHabitatStore' in and_habitat_txt}, nearest={'FilterQuality.None' in and_room_txt}, wired={'NookPixelRoomView(' in and_main_txt}, swiss={'0xFFF6F7F8' in and_theme_txt and '0xFFF7F0C7' not in and_theme_txt}, launchGuard={'LAUNCH_SETTLE_MS' in and_open_txt})",
+        ["P2", "P3"],
+    ))
+
     return results
 
 
