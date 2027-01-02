@@ -335,7 +335,7 @@ struct RuleEditorView: View {
                 .tint(Color.roomAccent)
                 .padding(.horizontal, 14)
                 .padding(.vertical, 10)
-                .editorialPanel(placeMode == .gps ? .roomMint : .roomCard, cornerRadius: 16)
+                .editorialPanel(placeMode == .gps ? .roomAccentSoft : .roomCard, cornerRadius: 16)
                 .id("schedule.placeSection")
 
                 if placeMode == .gps {
@@ -370,7 +370,7 @@ struct RuleEditorView: View {
                         .tint(Color.roomAccent)
                         .padding(.horizontal, 16)
                         .padding(.vertical, 12)
-                        .editorialPanel(model.autoStart ? .roomMint : .roomCard, cornerRadius: 16)
+                        .editorialPanel(model.autoStart ? .roomAccentSoft : .roomCard, cornerRadius: 16)
                         .onChange(of: model.autoStart) { _, _ in
                             RoomHaptics.selection()
                         }

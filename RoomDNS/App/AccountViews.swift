@@ -114,10 +114,9 @@ struct RoomAccountView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
                     RoomSpirit(state: .welcome)
-                        .frame(height: 132)
+                        .frame(height: 124)
                         .frame(maxWidth: .infinity)
-                        .background(Color.roomButter)
-                        .clipShape(RoundedRectangle(cornerRadius: 24))
+                        .editorialPanel(Color.roomAccentSoft, cornerRadius: 18)
                     VStack(alignment: .leading, spacing: 8) {
                         Text(overviewTitle)
                             .font(.suit(.largeTitle, weight: .bold))
@@ -138,11 +137,20 @@ struct RoomAccountView: View {
                     ) {
                         Link(destination: URL(string: "https://apps.apple.com/account/subscriptions")!) {
                             Text("Manage subscription")
-                                .font(.suit(.body, weight: .semibold))
+                                .font(.suit(.headline, weight: .bold))
                                 .foregroundStyle(Color.roomOnAccent)
-                                .padding(.horizontal, 24).padding(.vertical, 12)
-                                .frame(maxWidth: .infinity, minHeight: 56)
-                                .background(Color.roomAccent, in: Capsule())
+                                .padding(.horizontal, 24).padding(.vertical, 14)
+                                .frame(maxWidth: .infinity, minHeight: 54)
+                                .background {
+                                    ZStack {
+                                        RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                            .fill(Color.roomAccentLip)
+                                            .offset(y: 4)
+                                        RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                            .fill(Color.roomAccent)
+                                    }
+                                }
+                                .padding(.bottom, 4)
                         }
                         .accessibilityIdentifier("account.manageSubscription")
                     } else if AccountViewPolicy.showsUpgradeOnOverview(
@@ -308,10 +316,10 @@ struct AccountSignInOutcomeBanner: View {
         case .proRestored:
             Label(roomString("pro_restored_banner"), systemImage: "checkmark.circle.fill")
                 .font(.suit(.subheadline, weight: .semibold))
-                .foregroundStyle(Color.roomAccent)
+                .foregroundStyle(Color.roomAccentInk)
                 .padding(14)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .editorialPanel(Color.roomMint, cornerRadius: 16, outlined: false)
+                .editorialPanel(Color.roomAccentSoft, cornerRadius: 16, outlined: false)
                 .accessibilityIdentifier("account.outcome.proRestored")
         case .signedInNoPro(let email):
             VStack(alignment: .leading, spacing: 10) {
@@ -980,38 +988,93 @@ private struct RoomTextButtonStyle: ButtonStyle {
     }
 }
 
-// Pine pill with Butter text. Disabled: Ink 10% fill, Ink 38% text.
-private struct RoomPrimaryActionStyle: ButtonStyle {
+// Tactile 3D-press primary CTA button (Offzone Emerald face over 4pt depth lip).
+struct RoomPrimaryButtonStyle: ButtonStyle {
+    var inverted: Bool = false
     @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func makeBody(configuration: SwiftUI.ButtonStyleConfiguration) -> some View {
-        configuration.label.font(.suit(.body, weight: .semibold))
-            .foregroundStyle(isEnabled ? Color.roomOnAccent : Color.roomDisabledText)
-            .padding(.horizontal, 24).padding(.vertical, 12)
-            .frame(maxWidth: .infinity, minHeight: 56)
-            .background(isEnabled ? Color.roomAccent : Color.roomDisabledFill, in: Capsule())
-            .contentShape(Capsule())
-            .scaleEffect(configuration.isPressed && isEnabled ? 0.97 : 1)
-            .opacity(configuration.isPressed ? 0.88 : 1)
-            .animation(OffzoneMotion.tactilePress, value: configuration.isPressed)
+        let pressed = isEnabled && configuration.isPressed
+        let faceColor: Color = !isEnabled
+            ? .roomDisabledFill
+            : (inverted ? .roomFocusInk : .roomAccent)
+        let lipColor: Color = !isEnabled
+            ? .clear
+            : (inverted ? .roomSecondaryLip : .roomAccentLip)
+        let textColor: Color = !isEnabled
+            ? .roomDisabledText
+            : (inverted ? .roomFocusSanctuary : .roomOnAccent)
+
+        configuration.label
+            .font(.suit(.headline, weight: .bold))
+            .multilineTextAlignment(.center)
+            .foregroundStyle(textColor)
+            .padding(.horizontal, 24)
+            .padding(.vertical, 14)
+            .frame(maxWidth: .infinity, minHeight: 54)
+            .background(faceColor, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .offset(y: pressed ? 3 : 0)
+            .background {
+                if isEnabled {
+                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        .fill(lipColor)
+                        .offset(y: 4)
+                }
+            }
+            .padding(.bottom, 4)
+            .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .animation(reduceMotion ? OffzoneMotion.reduced : OffzoneMotion.tactilePress, value: pressed)
+            .sensoryFeedback(.impact(flexibility: .rigid, intensity: 0.5), trigger: pressed) { _, isPressed in
+                isPressed
+            }
     }
 }
 
-// Ivory pill, Pine 28% outline, Ink text. Same disabled colors as the primary.
+private struct RoomPrimaryActionStyle: ButtonStyle {
+    func makeBody(configuration: SwiftUI.ButtonStyleConfiguration) -> some View {
+        RoomPrimaryButtonStyle(inverted: false).makeBody(configuration: configuration)
+    }
+}
+
+// Tactile 3D-press secondary button: Swiss card face, 1.5pt outline, 4pt neutral bottom lip.
 struct RoomSecondaryActionStyle: ButtonStyle {
     var horizontalPadding: CGFloat = 24
     @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func makeBody(configuration: SwiftUI.ButtonStyleConfiguration) -> some View {
-        configuration.label.font(.suit(.body, weight: .medium))
+        let pressed = isEnabled && configuration.isPressed
+
+        configuration.label
+            .font(.suit(.body, weight: .semibold))
             .foregroundStyle(isEnabled ? Color.roomInk : Color.roomDisabledText)
-            .padding(.horizontal, horizontalPadding).padding(.vertical, 8)
-            .frame(maxWidth: .infinity, minHeight: 56)
-            .background(isEnabled ? Color.roomCard : Color.roomDisabledFill, in: Capsule())
-            .overlay { if isEnabled { Capsule().strokeBorder(Color.roomOutline, lineWidth: 1) } }
-            .contentShape(Capsule())
-            .scaleEffect(configuration.isPressed && isEnabled ? 0.97 : 1)
-            .opacity(configuration.isPressed ? 0.86 : 1)
-            .animation(OffzoneMotion.tactilePress, value: configuration.isPressed)
+            .padding(.horizontal, horizontalPadding)
+            .padding(.vertical, 10)
+            .frame(maxWidth: .infinity, minHeight: 52)
+            .background(
+                isEnabled ? Color.roomCard : Color.roomDisabledFill,
+                in: RoundedRectangle(cornerRadius: 16, style: .continuous)
+            )
+            .overlay {
+                if isEnabled {
+                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        .strokeBorder(Color.roomOutline, lineWidth: 1.5)
+                }
+            }
+            .offset(y: pressed ? 3 : 0)
+            .background {
+                if isEnabled {
+                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        .fill(Color.roomSecondaryLip)
+                        .offset(y: 4)
+                }
+            }
+            .padding(.bottom, 4)
+            .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .animation(reduceMotion ? OffzoneMotion.reduced : OffzoneMotion.tactilePress, value: pressed)
+            .sensoryFeedback(.impact(flexibility: .rigid, intensity: 0.35), trigger: pressed) { _, isPressed in
+                isPressed
+            }
     }
 }

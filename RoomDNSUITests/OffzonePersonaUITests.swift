@@ -418,4 +418,36 @@ final class OffzonePersonaUITests: XCTestCase {
         topAnchor.press(forDuration: 0.05, thenDragTo: bottomAnchor)
         XCTAssertTrue(app.navigationBars["Insights"].waitForExistence(timeout: 5))
     }
+
+    func testMiniPixelRoomAndDecorateShopSheetOpenOnHome() {
+        launchApp(extraArguments: [
+            "-offzoneDebugPro",
+            "-onboarding.completed", "YES",
+            "-offzonePreviewOpenLimitActive"
+        ])
+
+        XCTAssertTrue(app.navigationBars["Focus"].waitForExistence(timeout: 10), "Focus screen should load")
+        XCTAssertTrue(app.descendants(matching: .any)["nookRoom.diorama"].waitForExistence(timeout: 5), "Mini Pixel Room diorama should be visible on Home")
+        XCTAssertTrue(app.descendants(matching: .any)["nookRoom.creditsBadge"].exists, "Credits badge should be visible on Mini Pixel Room")
+
+        let placedCount = app.staticTexts["nookRoom.placedCount"]
+        XCTAssertTrue(placedCount.waitForExistence(timeout: 5), "Placed item counter should appear below the room")
+        XCTAssertEqual(placedCount.label, "2/8", "Starter room should start with 2/8 items placed")
+
+        let decorateButton = app.buttons["nookRoom.decorateButton"]
+        XCTAssertTrue(decorateButton.waitForExistence(timeout: 5), "Decorate button should exist on Mini Pixel Room")
+        decorateButton.tap()
+
+        XCTAssertTrue(app.navigationBars["Nook Room"].waitForExistence(timeout: 5), "Room Shop sheet should open")
+        let lampCard = app.buttons["nookShop.item.lamp"]
+        XCTAssertTrue(lampCard.waitForExistence(timeout: 5), "Lamp item should appear in the room shop grid")
+        lampCard.tap()
+
+        let doneButton = app.buttons["nookShop.done"]
+        XCTAssertTrue(doneButton.waitForExistence(timeout: 5), "Done button should close room shop sheet")
+        doneButton.tap()
+
+        XCTAssertTrue(app.navigationBars["Focus"].waitForExistence(timeout: 5), "Should return to Focus screen")
+        XCTAssertEqual(placedCount.label, "3/8", "Buying and placing the lamp should increment placed count to 3/8")
+    }
 }

@@ -34,96 +34,70 @@ extension View {
 
 struct ProInviteHero: View {
     var compact = false
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
     @State private var entered = false
-    private struct TileSpec {
-        let x: CGFloat
-        let y: CGFloat
-        let rotation: Double
-        let size: CGFloat
-    }
-    private let tiles: [TileSpec] = [
-        .init(x: -112, y: -64, rotation: -10, size: 68),
-        .init(x: 112, y: -88, rotation: 8, size: 60),
-        .init(x: -104, y: 56, rotation: 6, size: 64),
-        .init(x: 116, y: 72, rotation: -7, size: 72)
-    ]
-    var body: some View {
-        GeometryReader { geo in
-            let k: CGFloat = compact
-                ? min(0.58, max(0.44, geo.size.width / 600))
-                : min(1.1, max(0.75, geo.size.width / 350))
-            let animating = !reduceMotion && scenePhase == .active
-            ZStack {
-                Circle().fill(Color.roomMint).frame(width: 224 * k, height: 224 * k)
-                    .scaleEffect(reduceMotion || entered ? 1 : 0.6).opacity(entered ? 1 : 0)
-                ForEach(0..<4, id: \.self) { i in
-                    ProFloatingTile(
-                        index: i,
-                        x: tiles[i].x * k,
-                        y: tiles[i].y * k,
-                        rotation: tiles[i].rotation,
-                        size: tiles[i].size * k
-                    )
-                }
-                if animating {
-                    PhaseAnimator([false, true]) { lifted in
-                        Image(OffzoneNookFullBody.welcome.assetName).resizable().scaledToFit()
-                            .frame(height: 190 * k)
-                            .scaleEffect(entered ? 1 : 0.92)
-                            .opacity(entered ? 1 : 0)
-                            .offset(y: lifted ? -4 : 4)
-                    } animation: { _ in
-                        .easeInOut(duration: 1.6)
-                    }
-                } else {
-                    Image(OffzoneNookFullBody.welcome.assetName).resizable().scaledToFit()
-                        .frame(height: 190 * k)
-                        .scaleEffect(reduceMotion || entered ? 1 : 0.92)
-                        .opacity(entered ? 1 : 0)
-                }
-            }.frame(maxWidth: .infinity, maxHeight: .infinity)
-        }.frame(height: compact ? 144 : 270).accessibilityHidden(true)
-            .task(id: reduceMotion) {
-                entered = false
-                withAnimation(reduceMotion ? OffzoneMotion.reduced : OffzoneMotion.focalBeat) { entered = true }
-            }
-    }
-}
 
-private struct ProFloatingTile: View {
-    let index: Int
-    let x: CGFloat
-    let y: CGFloat
-    let rotation: Double
-    let size: CGFloat
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.scenePhase) private var scenePhase
-    @State private var moved = false
     var body: some View {
-        let base = Image("OffzonePro-tile-\(index + 1)").resizable().scaledToFit().frame(width: size, height: size)
-            .opacity(moved ? 1 : 0).scaleEffect(reduceMotion || moved ? 1 : 0.55)
-            .rotationEffect(.degrees(reduceMotion || moved ? rotation : 0))
-            .offset(x: reduceMotion || moved ? x : 0, y: reduceMotion || moved ? y : 0)
-        Group {
-            if !reduceMotion && moved && scenePhase == .active {
-                PhaseAnimator([false, true]) { bob in
-                    base.offset(y: bob ? (index.isMultiple(of: 2) ? -3 : 3) : (index.isMultiple(of: 2) ? 3 : -3))
-                } animation: { _ in
-                    .easeInOut(duration: 2.2)
+        let animating = !reduceMotion && scenePhase == .active
+        ZStack {
+            Image(colorScheme == .dark ? "NookPixel-room-night" : "NookPixel-room-day")
+                .resizable()
+                .interpolation(.none)
+                .scaledToFill()
+
+            HStack(spacing: compact ? 10 : 18) {
+                Image("NookPixel-item-tower")
+                    .resizable()
+                    .interpolation(.none)
+                    .scaledToFit()
+                    .frame(width: compact ? 52 : 76, height: compact ? 52 : 76)
+                    .opacity(entered ? 1 : 0)
+
+                Group {
+                    if animating {
+                        PhaseAnimator([false, true]) { lifted in
+                            Image("NookPixel-cat-celebrate")
+                                .resizable()
+                                .interpolation(.none)
+                                .scaledToFit()
+                                .frame(width: compact ? 84 : 124, height: compact ? 84 : 124)
+                                .offset(y: lifted ? -3 : 3)
+                        } animation: { _ in
+                            .easeInOut(duration: 1.5)
+                        }
+                    } else {
+                        Image("NookPixel-cat-celebrate")
+                            .resizable()
+                            .interpolation(.none)
+                            .scaledToFit()
+                            .frame(width: compact ? 84 : 124, height: compact ? 84 : 124)
+                    }
                 }
-            } else {
-                base
+                .scaleEffect(reduceMotion || entered ? 1 : 0.9)
+                .opacity(entered ? 1 : 0)
+
+                Image("NookPixel-item-lamp")
+                    .resizable()
+                    .interpolation(.none)
+                    .scaledToFit()
+                    .frame(width: compact ? 52 : 76, height: compact ? 52 : 76)
+                    .opacity(entered ? 1 : 0)
             }
+            .padding(.top, compact ? 18 : 34)
         }
+        .frame(maxWidth: .infinity)
+        .frame(height: compact ? 136 : 210)
+        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .strokeBorder(Color.roomOutline, lineWidth: 1.5)
+        }
+        .accessibilityHidden(true)
         .task(id: reduceMotion) {
-            moved = false
-            if reduceMotion { withAnimation(OffzoneMotion.reduced) { moved = true }; return }
-            do {
-                try await Task.sleep(for: .milliseconds(90 + 60 * index))
-                withAnimation(OffzoneMotion.focalBeat) { moved = true }
-            } catch { }
+            entered = false
+            withAnimation(reduceMotion ? OffzoneMotion.reduced : OffzoneMotion.focalBeat) { entered = true }
         }
     }
 }
@@ -152,17 +126,35 @@ struct ProRemindHero: View {
                 .offset(y: reduceMotion || drop ? 0 : -56).opacity(drop ? 1 : 0)
 
             KeyframeAnimator(initialValue: 0.0, trigger: ringTrigger) { angle in
-                Image("OffzonePro-nook-clock").resizable().scaledToFit().frame(height: 190)
-                    .rotationEffect(.degrees(reduceMotion ? 0 : angle), anchor: .bottom)
-                    .overlay(alignment: .topTrailing) {
-                        Text("1").font(.suit(.caption, weight: .bold))
-                            .foregroundStyle(Color.roomOnAccent)
-                            .frame(width: 30, height: 30)
-                            .background(Color.roomAccent, in: Circle())
-                            .scaleEffect(reduceMotion ? 1 : badgeScale)
-                            .offset(x: -4, y: 14)
-                            .accessibilityHidden(true)
-                    }
+                HStack(spacing: 12) {
+                    Image("NookPixel-cat-alert")
+                        .resizable()
+                        .interpolation(.none)
+                        .scaledToFit()
+                        .frame(width: 112, height: 112)
+                    Image("NookPixel-item-clock")
+                        .resizable()
+                        .interpolation(.none)
+                        .scaledToFit()
+                        .frame(width: 76, height: 76)
+                        .rotationEffect(.degrees(reduceMotion ? 0 : angle), anchor: .bottom)
+                        .overlay(alignment: .topTrailing) {
+                            Text("1").font(.suit(.caption, weight: .bold))
+                                .foregroundStyle(Color.roomOnAccent)
+                                .frame(width: 28, height: 28)
+                                .background(Color.roomAccent, in: Circle())
+                                .scaleEffect(reduceMotion ? 1 : badgeScale)
+                                .offset(x: 4, y: -4)
+                                .accessibilityHidden(true)
+                        }
+                }
+                .padding(.horizontal, 24)
+                .padding(.vertical, 20)
+                .background(Color.roomAccentSoft, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 20, style: .continuous)
+                        .strokeBorder(Color.roomLine, lineWidth: 1.5)
+                }
             } keyframes: { _ in
                 KeyframeTrack {
                     CubicKeyframe(4.5, duration: 0.14)
@@ -331,10 +323,10 @@ struct ProPlanCard: View {
                     Circle().fill(Color.roomAccent).frame(width: 12, height: 12).scaleEffect(selected ? 1 : 0)
                         .animation(reduceMotion ? OffzoneMotion.reduced : OffzoneMotion.selectionSnap, value: selected)
                 }.frame(width: 22, height: 22).accessibilityHidden(true)
-            }.padding(.horizontal, 14).padding(.vertical, 9).frame(maxWidth: .infinity, minHeight: 54, alignment: .leading)
+            }.padding(.horizontal, 14).padding(.vertical, 10).frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
                 .foregroundStyle(Color.roomInk).multilineTextAlignment(.leading)
-                .background(selected ? Color.roomMint : Color.roomCard, in: RoundedRectangle(cornerRadius: 16))
-                .overlay { RoundedRectangle(cornerRadius: 16).strokeBorder(selected ? Color.roomAccent : Color.roomOutline, lineWidth: selected ? 2 : 1) }
+                .background(selected ? Color.roomAccentSoft : Color.roomCard, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .overlay { RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(selected ? Color.roomAccent : Color.roomLine, lineWidth: selected ? 2 : 1.5) }
                 .animation(reduceMotion ? OffzoneMotion.reduced : OffzoneMotion.selectionSnap, value: selected)
         }.buttonStyle(TactileButtonStyle(scale: 0.985, emitsHaptic: false)).scaleEffect(reduceMotion ? 1 : scale)
             .sensoryFeedback(.selection, trigger: selected) { _, isSelected in isSelected }
@@ -349,6 +341,7 @@ struct ProPlanCard: View {
     private var oneTimeBadge: some View {
         Text(roomString("pro_one_time_badge"))
             .padding(.horizontal, 7).padding(.vertical, 2)
+            .foregroundStyle(Color.roomWarning)
             .background(Color.roomButter, in: Capsule())
             .font(.suit(.caption2, weight: .bold))
             .lineLimit(1)
@@ -363,6 +356,7 @@ struct ProPlanCard: View {
                 .fixedSize(horizontal: true, vertical: false)
             Text(roomString("pro_save", savings))
                 .padding(.horizontal, 7).padding(.vertical, 2)
+                .foregroundStyle(Color.roomWarning)
                 .background(Color.roomButter, in: Capsule())
                 .fixedSize(horizontal: true, vertical: false)
         }
@@ -386,9 +380,19 @@ struct ProConfetti: View {
 struct ProDoneHero: View {
     var body: some View {
         ZStack {
-            Circle().fill(Color.roomMint).frame(width: 224, height: 224)
-            Image(OffzoneNookFullBody.ready.assetName).resizable().scaledToFit().frame(height: 200)
-        }.frame(maxWidth: .infinity).frame(height: 250).proReveal(duration: 420)
+            RoundedRectangle(cornerRadius: 24, style: .continuous)
+                .fill(Color.roomAccentSoft)
+                .frame(width: 196, height: 196)
+                .overlay {
+                    RoundedRectangle(cornerRadius: 24, style: .continuous)
+                        .strokeBorder(Color.roomLine, lineWidth: 1.5)
+                }
+            Image("NookPixel-cat-celebrate")
+                .resizable()
+                .interpolation(.none)
+                .scaledToFit()
+                .frame(width: 148, height: 148)
+        }.frame(maxWidth: .infinity).frame(height: 224).proReveal(duration: 420)
             .overlay { ProConfetti(trigger: 1) }.accessibilityHidden(true)
     }
 }

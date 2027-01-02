@@ -359,7 +359,8 @@ struct ContentView: View {
             }()
             SafetyReleaseView(
                 detail: (targetRuleID != nil || model.quickEndsAt != nil || model.intervalState != nil) ? nil : model.safetyReleaseDescription,
-                cooldownSeconds: cooldown
+                cooldownSeconds: cooldown,
+                onKeepFocusing: cooldown > 0 ? { handleCooldownKeepFocusing() } : nil
             ) {
                 if let targetRuleID {
                     switch releaseAction {
@@ -446,6 +447,7 @@ struct ContentView: View {
                 account.refreshStarterAccess()
                 model.reapplyOpenLimitPassesOnForeground()
                 if !account.hasAppAccess { model.pauseAutomationWhenAccessExpired() }
+                syncHabitatRewards()
                 recordVisit()
             } else {
                 roomieReaction = nil
@@ -506,6 +508,7 @@ struct ContentView: View {
         }
         .onAppear {
             recordVisit()
+            syncHabitatRewards()
             if !model.rules.isEmpty { onboardingCompleted = true }
 #if DEBUG
             let arguments = ProcessInfo.processInfo.arguments
@@ -573,37 +576,13 @@ struct ContentView: View {
             RoomHaptics.selection()
         }
         .onChange(of: model.isFocused) { wasFocused, focused in
-            if wasFocused && !focused && SharedState.ruleEnabled && !SharedState.scheduleActive
-                && !SharedState.safetyReleased && !homeNeedsAction {
-                RoomHaptics.success()
-                roomieReaction = .finished
-                if rootGate == .unlocked && ReviewPromptPolicy.recordPositiveMoment(markPrompted: false) {
-                    reviewPromptPending = true
-                }
-            }
+            handleFocusedChange(wasFocused: wasFocused, focused: focused)
         }
         .onChange(of: model.quickEndsAt) { oldEnd, newEnd in
-            if let oldEnd, newEnd == nil, model.intervalState == nil, Date.now >= oldEnd.addingTimeInterval(-1), rootGate == .unlocked {
-                RoomHaptics.success()
-                roomieReaction = .finished
-                if ReviewPromptPolicy.recordPositiveMoment(markPrompted: false) {
-                    reviewPromptPending = true
-                }
-            }
+            handleQuickEndsAtChange(oldEnd: oldEnd, newEnd: newEnd)
         }
         .onChange(of: model.intervalState) { oldInterval, newInterval in
-            if let oldInterval,
-               newInterval == nil,
-               oldInterval.currentRound == oldInterval.totalRounds,
-               oldInterval.phase == .focus,
-               Date.now >= oldInterval.phaseEndsAt.addingTimeInterval(-1),
-               rootGate == .unlocked {
-                RoomHaptics.success()
-                roomieReaction = .finished
-                if ReviewPromptPolicy.recordPositiveMoment(markPrompted: false) {
-                    reviewPromptPending = true
-                }
-            }
+            handleIntervalStateChange(oldInterval: oldInterval, newInterval: newInterval)
         }
         .task(id: roomieReaction) {
             guard roomieReaction != nil else { return }
@@ -708,10 +687,60 @@ struct ContentView: View {
 
     // MARK: - Tab 1: Focus
 
+    private var roomNeedsSetup: Bool {
+        !model.screenTimeAuthorized || SharedState.rulesStorageError
+    }
+
+    private var roomHasLockedOpenLimit: Bool {
+        let _ = model.openCountRevision
+        return model.activeRuntimes.contains { entry in
+            guard entry.rule.effectiveKind == .openLimit else { return false }
+            return model.openLimitAppBreakdown(for: entry.rule).contains(where: \.isLocked)
+        }
+    }
+
+    private var roomIsGuarding: Bool {
+        !roomNeedsSetup && (model.isActiveDeepLock || roomHasLockedOpenLimit || isActiveSession)
+    }
+
+    private var roomIsAlert: Bool {
+        let _ = model.openCountRevision
+        guard !roomNeedsSetup && !roomIsGuarding else { return false }
+        return model.activeRuntimes.contains { entry in
+            guard entry.rule.effectiveKind == .openLimit else { return false }
+            return model.openLimitAppBreakdown(for: entry.rule).contains { item in
+                !item.isLocked && item.limit >= 2 && item.usedCount == item.limit - 1
+            }
+        }
+    }
+
+    private var hasActiveTimedCountdown: Bool {
+        if let interval = model.intervalState, interval.phaseEndsAt > .now { return true }
+        if let end = model.quickEndsAt, end > .now { return true }
+        if !homeNeedsAction, model.isFocused, !SharedState.safetyReleased,
+           let interval = model.activeRuleSessionInterval, interval.end > .now {
+            return true
+        }
+        return false
+    }
+
+    private var showsFocusStageCard: Bool {
+        if roomNeedsSetup || model.rules.isEmpty || hasActiveTimedCountdown {
+            return true
+        }
+        if model.activeRuntimes.isEmpty {
+            return true
+        }
+        if model.activeRuntimes.contains(where: { model.canStartRuleFocus($0) }) {
+            return true
+        }
+        return isActiveSession && !model.isActiveDeepLock && !model.activeRuntimes.allSatisfy { $0.rule.effectiveKind == .openLimit }
+    }
+
     private var focusTab: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 20) {
+                VStack(alignment: .leading, spacing: 16) {
                     if dynamicTypeSize.isAccessibilitySize {
                         topSessionBadgeOrRestore(onHomeFocusTab: true)
                     }
@@ -725,15 +754,31 @@ struct ContentView: View {
 
                     actionFeedback
 
-                    focusStageCard
+                    NookPixelRoomView(
+                        habitat: model.roomHabitat,
+                        needsSetup: roomNeedsSetup,
+                        isGuarding: roomIsGuarding,
+                        isAlert: roomIsAlert
+                    )
 
                     if !model.activeRuntimes.isEmpty {
-                        armedRulesStrip
-                    } else if model.screenTimeAuthorized {
-                        if isActiveSession {
-                            activeSessionSummaryFooter
+                        if hasActiveTimedCountdown || roomNeedsSetup {
+                            focusStageCard
+                            armedRulesStrip
                         } else {
-                            focusQuickFooter
+                            armedRulesStrip
+                            if showsFocusStageCard {
+                                focusStageCard
+                            }
+                        }
+                    } else {
+                        focusStageCard
+                        if model.screenTimeAuthorized {
+                            if isActiveSession {
+                                activeSessionSummaryFooter
+                            } else {
+                                focusQuickFooter
+                            }
                         }
                     }
                 }
@@ -1042,11 +1087,6 @@ struct ContentView: View {
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-
-                if !dynamicTypeSize.isAccessibilitySize {
-                    RoomSpirit(state: homeSpiritState, interactive: true)
-                        .frame(width: isBlockingSurface ? 76 : 64, height: isBlockingSurface ? 84 : 72)
-                }
             }
 
             if let activeInterval, activeInterval.end > activeInterval.start {
@@ -1063,23 +1103,23 @@ struct ContentView: View {
             }
         }
         .foregroundStyle(foreground)
-        .padding(22)
+        .padding(18)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background {
             if isBlockingSurface {
                 ThresholdGlowView()
-                    .clipShape(RoundedRectangle(cornerRadius: 24))
+                    .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
                     .matchedGeometryEffect(id: "focusStageBG", in: focusStageNamespace)
             } else {
-                RoundedRectangle(cornerRadius: 24)
+                RoundedRectangle(cornerRadius: 18, style: .continuous)
                     .fill(cardTint)
                     .matchedGeometryEffect(id: "focusStageBG", in: focusStageNamespace)
             }
         }
         .overlay {
             if !isBlockingSurface && cardTint == .roomCard {
-                RoundedRectangle(cornerRadius: 24)
-                    .strokeBorder(Color.roomLine, lineWidth: 1)
+                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                    .strokeBorder(Color.roomLine, lineWidth: 1.5)
             }
         }
         .accessibilityIdentifier("focus.stageCard")
@@ -1282,14 +1322,26 @@ struct ContentView: View {
         let isLocked = model.isRuleLocked(rule.id)
         let canStart = model.canStartRuleFocus(entry)
         let appBreakdown = rule.effectiveKind == .openLimit ? model.openLimitAppBreakdown(for: rule) : []
+        let primaryOpenItem = appBreakdown.first
+        let openLimitLocked = rule.effectiveKind == .openLimit && (primaryOpenItem?.isLocked == true || appBreakdown.contains(where: \.isLocked))
+        let openLimitNear = rule.effectiveKind == .openLimit && !openLimitLocked && appBreakdown.contains { $0.limit >= 2 && $0.usedCount == $0.limit - 1 }
+        let iconTint: Color = openLimitLocked
+            ? .roomOnAccent
+            : (openLimitNear ? .roomWarning : (shielding ? .roomOnAccent : .roomAccentInk))
+        let iconBg: Color = openLimitLocked
+            ? .roomDanger
+            : (openLimitNear ? .roomButter : (shielding ? .roomAccent : .roomAccentSoft))
+        let statusColor: Color = openLimitLocked
+            ? .roomDanger
+            : ((openLimitNear || shielding) ? .roomWarning : .roomInkSecondary)
 
-        return VStack(alignment: .leading, spacing: 8) {
+        return VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 12) {
                 Image(systemName: ruleKindIcon(rule))
                     .font(.suit(.subheadline, weight: .semibold))
-                    .foregroundStyle(shielding ? Color.roomCanvas : Color.roomAccent)
+                    .foregroundStyle(iconTint)
                     .frame(width: 36, height: 36)
-                    .background(shielding ? Color.roomAccent : Color.roomMint, in: RoundedRectangle(cornerRadius: 12))
+                    .background(iconBg, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                     .accessibilityHidden(true)
 
                 VStack(alignment: .leading, spacing: 3) {
@@ -1298,9 +1350,9 @@ struct ContentView: View {
                         .foregroundStyle(Color.roomInk)
                         .lineLimit(1)
                     Text(armedRuleStatusText(entry, shielding: shielding))
-                        .font(.suit(.subheadline))
+                        .font(.suit(.subheadline, weight: openLimitLocked || openLimitNear ? .semibold : .regular))
                         .monospacedDigit()
-                        .foregroundStyle(shielding ? Color.roomWarning : Color.roomInkSecondary)
+                        .foregroundStyle(statusColor)
                         .lineLimit(2)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -1308,7 +1360,7 @@ struct ContentView: View {
                 if isLocked {
                     Image(systemName: "lock.fill")
                         .font(.suit(.subheadline, weight: .semibold))
-                        .foregroundStyle(Color.roomAccent)
+                        .foregroundStyle(openLimitLocked ? Color.roomDanger : Color.roomAccent)
                         .frame(minWidth: 44, minHeight: 44)
                         .accessibilityLabel(roomString("lock_mode_deep_title"))
                 } else if shielding {
@@ -1323,10 +1375,10 @@ struct ContentView: View {
                     } label: {
                         Text(roomString("action_pause"))
                             .font(.suit(.subheadline, weight: .semibold))
-                            .foregroundStyle(Color.roomAccent)
+                            .foregroundStyle(Color.roomAccentInk)
                             .padding(.horizontal, 12)
                             .frame(minWidth: 44, minHeight: 44)
-                            .background(Color.roomMint, in: Capsule())
+                            .background(Color.roomAccentSoft, in: Capsule())
                     }
                     .buttonStyle(.plain)
                 } else if canStart {
@@ -1355,6 +1407,13 @@ struct ContentView: View {
                 }
             }
 
+            if rule.effectiveKind == .openLimit {
+                let barUsed = primaryOpenItem?.usedCount ?? 0
+                let barLimit = primaryOpenItem?.limit ?? rule.effectiveDailyOpenLimit
+                OpenLimitSegmentedBar(used: barUsed, limit: barLimit, isLocked: openLimitLocked)
+                    .padding(.leading, 48)
+            }
+
             if !appBreakdown.isEmpty && (appBreakdown.count > 1 || appBreakdown.contains(where: { $0.token != nil || $0.categoryToken != nil })) {
                 openLimitBreakdownStrip(items: appBreakdown)
                     .padding(.leading, 48)
@@ -1368,13 +1427,17 @@ struct ContentView: View {
         let primary = items.first
         let used = primary?.usedCount ?? 0
         let limit = primary?.limit ?? rule.effectiveDailyOpenLimit
+        let isLocked = primary?.isLocked == true || used >= limit
+        let isNear = !isLocked && limit >= 2 && used == limit - 1
+        let fg: Color = isLocked ? .roomDanger : (isNear ? .roomWarning : .roomAccentInk)
+        let bg: Color = isLocked ? .roomDangerSoft : (isNear ? .roomButter : .roomAccentSoft)
         Text("\(used)/\(limit)")
             .font(.suit(.subheadline, weight: .bold))
             .monospacedDigit()
-            .foregroundStyle(Color.roomAccent)
+            .foregroundStyle(fg)
             .padding(.horizontal, 10)
             .padding(.vertical, 6)
-            .background(Color.roomMint, in: Capsule())
+            .background(bg, in: Capsule())
     }
 
     @ViewBuilder
@@ -1383,6 +1446,9 @@ struct ContentView: View {
         let overflow = max(0, items.count - shown.count)
         FlowChipLayout(spacing: 6, lineSpacing: 6) {
             ForEach(shown) { item in
+                let isNear = !item.isLocked && item.limit >= 2 && item.usedCount == item.limit - 1
+                let fg: Color = item.isLocked ? .roomDanger : (isNear ? .roomWarning : .roomInk)
+                let bg: Color = item.isLocked ? .roomDangerSoft : (isNear ? .roomButter : .roomMint)
                 HStack(spacing: 5) {
                     if let token = item.token {
                         Label(token)
@@ -1399,10 +1465,10 @@ struct ContentView: View {
                         .monospacedDigit()
                 }
                 .font(.suit(.caption, weight: .semibold))
-                .foregroundStyle(item.isLocked ? Color.roomWarning : Color.roomInk)
+                .foregroundStyle(fg)
                 .padding(.horizontal, 10)
                 .padding(.vertical, 5)
-                .background(item.isLocked ? Color.roomButter : Color.roomMint, in: Capsule())
+                .background(bg, in: Capsule())
             }
             if overflow > 0 {
                 Text("+\(overflow)")
@@ -1531,10 +1597,10 @@ struct ContentView: View {
                             let isLocked = model.isRuleLocked(rule.id)
                             ruleRow(rule)
                                 .padding(.horizontal, 16)
-                                .background(Color.roomCard, in: RoundedRectangle(cornerRadius: 18))
+                                .background(Color.roomCard, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
                                 .overlay {
-                                    RoundedRectangle(cornerRadius: 18)
-                                        .strokeBorder(Color.roomLine, lineWidth: 1)
+                                    RoundedRectangle(cornerRadius: 18, style: .continuous)
+                                        .strokeBorder(Color.roomLine, lineWidth: 1.5)
                                 }
                                 .listRowBackground(Color.clear)
                                 .listRowSeparator(.hidden)
@@ -2606,6 +2672,9 @@ struct ContentView: View {
         onboardingCompleted = true
         setupIncludesPermission = false
         roomieReaction = .celebrating
+        if wasNewRule {
+            _ = model.roomHabitat.awardFirstRule()
+        }
         if FirebaseApp.app() != nil {
             Analytics.logEvent("rule_saved", parameters: nil)
         }
@@ -2638,6 +2707,7 @@ struct ContentView: View {
         if pendingCooldownApply {
             roomieReaction = nil
         }
+        syncHabitatRewards()
         screen = .home
         selectedTab = .focus
         if pendingCooldownApply {
@@ -2649,11 +2719,72 @@ struct ContentView: View {
         }
     }
 
+    private func handleCooldownKeepFocusing() {
+        _ = model.roomHabitat.awardCooldownResist(dayKey: FocusStatsStore.dayKey(for: .now))
+    }
+
+    private func handleFocusedChange(wasFocused: Bool, focused: Bool) {
+        guard wasFocused && !focused && SharedState.ruleEnabled && !SharedState.scheduleActive
+            && !SharedState.safetyReleased && !homeNeedsAction else { return }
+        RoomHaptics.success()
+        roomieReaction = .finished
+        let sessionKey = "rule_\(FocusStatsStore.dayKey(for: .now))_\(model.insightsSnapshot.completedSessions)"
+        _ = model.roomHabitat.awardCompletedSession(sessionKey: sessionKey)
+        syncHabitatRewards()
+        if rootGate == .unlocked && ReviewPromptPolicy.recordPositiveMoment(markPrompted: false) {
+            reviewPromptPending = true
+        }
+    }
+
+    private func handleQuickEndsAtChange(oldEnd: Date?, newEnd: Date?) {
+        guard let oldEnd, newEnd == nil, model.intervalState == nil,
+              Date.now >= oldEnd.addingTimeInterval(-1), rootGate == .unlocked else { return }
+        RoomHaptics.success()
+        roomieReaction = .finished
+        let sessionKey = "quick_\(Int(oldEnd.timeIntervalSince1970))"
+        _ = model.roomHabitat.awardCompletedSession(sessionKey: sessionKey)
+        syncHabitatRewards()
+        if ReviewPromptPolicy.recordPositiveMoment(markPrompted: false) {
+            reviewPromptPending = true
+        }
+    }
+
+    private func handleIntervalStateChange(
+        oldInterval: QuickFocus.IntervalState?,
+        newInterval: QuickFocus.IntervalState?
+    ) {
+        guard let oldInterval,
+              newInterval == nil,
+              oldInterval.currentRound == oldInterval.totalRounds,
+              oldInterval.phase == .focus,
+              Date.now >= oldInterval.phaseEndsAt.addingTimeInterval(-1),
+              rootGate == .unlocked else { return }
+        RoomHaptics.success()
+        roomieReaction = .finished
+        let sessionKey = "interval_\(Int(oldInterval.phaseEndsAt.timeIntervalSince1970))"
+        _ = model.roomHabitat.awardCompletedSession(sessionKey: sessionKey)
+        syncHabitatRewards()
+        if ReviewPromptPolicy.recordPositiveMoment(markPrompted: false) {
+            reviewPromptPending = true
+        }
+    }
+
+    private func syncHabitatRewards() {
+        let stats = model.insightsSnapshot
+        model.roomHabitat.syncDailyAndStreakRewards(
+            hasEnabledRules: !model.activeRuntimes.isEmpty,
+            streakDays: stats.streakDays,
+            todayMinutes: stats.todayMinutes,
+            dayKey: FocusStatsStore.dayKey(for: .now)
+        )
+    }
+
     @MainActor
     private func performPullToRefresh() async {
         RoomHaptics.selection()
         let startedAt = Date.now
         await model.performPullToRefresh()
+        syncHabitatRewards()
         account.refreshStarterAccess()
         var accountFinished = false
         let accountTask = Task { @MainActor in
@@ -2836,10 +2967,10 @@ struct LockModePicker: View {
                         .padding(.horizontal, 14)
                         .padding(.vertical, 11)
                         .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
-                        .background(isSelected ? Color.roomMint : Color.roomCard, in: RoundedRectangle(cornerRadius: 16))
+                        .background(isSelected ? Color.roomAccentSoft : Color.roomCard, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                         .overlay {
-                            RoundedRectangle(cornerRadius: 16)
-                                .strokeBorder(isSelected ? Color.roomAccent : Color.roomLine, lineWidth: isSelected ? 1.5 : 1)
+                            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                .strokeBorder(isSelected ? Color.roomAccent : Color.roomLine, lineWidth: 1.5)
                         }
                     }
                     .buttonStyle(TactileButtonStyle(scale: 0.985, emitsHaptic: false))
@@ -2877,9 +3008,60 @@ struct LockModePicker: View {
     }
 }
 
+private struct OpenLimitSegmentedBar: View {
+    let used: Int
+    let limit: Int
+    let isLocked: Bool
+
+    private var safeLimit: Int { max(1, limit) }
+    private var clampedUsed: Int { min(max(0, used), safeLimit) }
+    private var isExhausted: Bool { isLocked || clampedUsed >= safeLimit }
+    private var isWarning: Bool { !isExhausted && safeLimit >= 2 && clampedUsed == safeLimit - 1 }
+
+    private var fillColor: Color {
+        if isExhausted { return .roomDanger }
+        if isWarning { return .roomWarning }
+        return .roomInk
+    }
+
+    private var trackColor: Color {
+        if isExhausted { return .roomDangerSoft }
+        if isWarning { return .roomButter }
+        return .roomMint
+    }
+
+    var body: some View {
+        Group {
+            if safeLimit <= 10 {
+                HStack(spacing: 4) {
+                    ForEach(0..<safeLimit, id: \.self) { idx in
+                        RoundedRectangle(cornerRadius: 4, style: .continuous)
+                            .fill(idx < clampedUsed ? fillColor : trackColor)
+                            .frame(height: 8)
+                    }
+                }
+            } else {
+                let fraction = CGFloat(clampedUsed) / CGFloat(safeLimit)
+                GeometryReader { geo in
+                    ZStack(alignment: .leading) {
+                        RoundedRectangle(cornerRadius: 4, style: .continuous)
+                            .fill(trackColor)
+                        RoundedRectangle(cornerRadius: 4, style: .continuous)
+                            .fill(fillColor)
+                            .frame(width: max(clampedUsed > 0 ? 6 : 0, geo.size.width * fraction))
+                    }
+                }
+                .frame(height: 8)
+            }
+        }
+        .accessibilityHidden(true)
+    }
+}
+
 private struct SafetyReleaseView: View {
     let detail: String?
     let cooldownSeconds: Int
+    let onKeepFocusing: (() -> Void)?
     let release: () -> Void
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
@@ -2888,9 +3070,15 @@ private struct SafetyReleaseView: View {
     @State private var remaining: Int
     @State private var inhale = false
 
-    init(detail: String?, cooldownSeconds: Int = 0, release: @escaping () -> Void) {
+    init(
+        detail: String?,
+        cooldownSeconds: Int = 0,
+        onKeepFocusing: (() -> Void)? = nil,
+        release: @escaping () -> Void
+    ) {
         self.detail = detail
         self.cooldownSeconds = max(0, cooldownSeconds)
+        self.onKeepFocusing = onKeepFocusing
         self.release = release
         _remaining = State(initialValue: max(0, cooldownSeconds))
     }
@@ -2915,7 +3103,7 @@ private struct SafetyReleaseView: View {
                     VStack(spacing: 16) {
                         ZStack {
                             Circle()
-                                .fill(Color.roomMint)
+                                .fill(Color.roomAccentSoft)
                                 .frame(width: dynamicTypeSize.isAccessibilitySize ? 136 : 186, height: dynamicTypeSize.isAccessibilitySize ? 136 : 186)
                                 .scaleEffect(!reduceMotion && inhale && remaining > 0 ? 1.08 : 0.94)
                                 .animation(
@@ -2925,8 +3113,12 @@ private struct SafetyReleaseView: View {
                             Circle()
                                 .strokeBorder(Color.roomAccent.opacity(0.35), lineWidth: 2)
                                 .frame(width: dynamicTypeSize.isAccessibilitySize ? 136 : 186, height: dynamicTypeSize.isAccessibilitySize ? 136 : 186)
-                            RoomSpirit(state: .attentive)
-                                .frame(width: dynamicTypeSize.isAccessibilitySize ? 96 : 132, height: dynamicTypeSize.isAccessibilitySize ? 96 : 132)
+                            Image("NookPixel-cat-temptation")
+                                .resizable()
+                                .interpolation(.none)
+                                .scaledToFit()
+                                .frame(width: dynamicTypeSize.isAccessibilitySize ? 96 : 128, height: dynamicTypeSize.isAccessibilitySize ? 96 : 128)
+                                .accessibilityHidden(true)
                         }
                         Text(formattedRemaining)
                             .font(.suit(.largeTitle, weight: .bold))
@@ -2953,7 +3145,10 @@ private struct SafetyReleaseView: View {
         .safeAreaInset(edge: .bottom) {
             VStack(spacing: 8) {
                 if cooldownSeconds > 0 {
-                    RoomPrimaryButton(title: roomString("cooldown_keep_focusing")) { dismiss() }
+                    RoomPrimaryButton(title: roomString("cooldown_keep_focusing")) {
+                        onKeepFocusing?()
+                        dismiss()
+                    }
                     Button {
                         release()
                         dismiss()
@@ -2965,7 +3160,7 @@ private struct SafetyReleaseView: View {
                             .monospacedDigit()
                             .frame(maxWidth: .infinity, minHeight: 44)
                     }
-                    .foregroundStyle(remaining > 0 ? Color.roomDisabledText : Color.roomWarning)
+                    .foregroundStyle(remaining > 0 ? Color.roomDisabledText : Color.roomDanger)
                     .disabled(remaining > 0)
                 } else {
                     RoomPrimaryButton(title: roomString("Restore access now")) { release(); dismiss() }
@@ -3069,7 +3264,17 @@ private struct ZoneNotificationSettingsView: View {
 
 enum OffzoneNookExpression: String, CaseIterable {
     case welcome, ready, focused, reflection, finished, recovered, needsAction = "needs-action", failed
-    var assetName: String { "OffzoneNook-portraits-" + rawValue }
+    var assetName: String {
+        switch self {
+        case .welcome, .ready: return "NookPixel-cat-idle"
+        case .focused: return "NookPixel-cat-guard"
+        case .reflection: return "NookPixel-cat-nap"
+        case .finished: return "NookPixel-cat-celebrate"
+        case .recovered: return "NookPixel-cat-play"
+        case .needsAction: return "NookPixel-cat-sleepy"
+        case .failed: return "NookPixel-cat-alert"
+        }
+    }
 
     static func expression(for state: RoomSpiritState) -> Self {
         switch state {
@@ -3085,10 +3290,16 @@ enum OffzoneNookExpression: String, CaseIterable {
     }
 }
 
-// Wide banners show Nook's vest; compact slots keep the face readable.
 enum OffzoneNookFullBody: String, CaseIterable {
     case welcome, ready, focused, recovered
-    var assetName: String { "OffzoneNook-fullbody-" + rawValue }
+    var assetName: String {
+        switch self {
+        case .welcome: return "NookPixel-cat-idle"
+        case .ready: return "NookPixel-cat-celebrate"
+        case .focused: return "NookPixel-cat-guard"
+        case .recovered: return "NookPixel-cat-play"
+        }
+    }
 
     static func expression(for state: RoomSpiritState) -> Self? {
         switch state {
@@ -3193,6 +3404,7 @@ struct RoomSpirit: View {
         KeyframeAnimator(initialValue: SpiritFrame(), trigger: bounceTrigger) { frame in
             Image(assetName(for: size))
                 .resizable()
+                .interpolation(.none)
                 .scaledToFit()
                 .frame(width: min(size.width * 0.94, size.height * 1.05), height: size.height * 0.9)
                 .scaleEffect(x: 1, y: reduceMotion ? 1 : frame.scaleY, anchor: .bottom)
@@ -3237,7 +3449,7 @@ struct RoomSpirit: View {
     }
 }
 
-// Pill button for the one main action on a screen. Inverse sits on deep Pine sanctuary surfaces.
+// Tactile 3D-press primary CTA button.
 struct RoomPrimaryButton: View {
     let title: String
     var enabled = true
@@ -3253,19 +3465,13 @@ struct RoomPrimaryButton: View {
                     Image(systemName: "chevron.right").fontWeight(.bold).accessibilityHidden(true)
                 }
             }
-            .font(.suit(.headline, weight: .semibold))
-            .multilineTextAlignment(.center)
-            .foregroundStyle(!enabled ? Color.roomDisabledText : inverted ? Color.roomFocusSanctuary : Color.roomOnAccent)
-            .padding(.horizontal, 24).padding(.vertical, 14)
-            .frame(maxWidth: .infinity, minHeight: 56)
-            .background(!enabled ? Color.roomDisabledFill : inverted ? Color.roomFocusInk : Color.roomAccent, in: Capsule())
         }
-        .buttonStyle(TactileButtonStyle())
+        .buttonStyle(RoomPrimaryButtonStyle(inverted: inverted))
         .disabled(!enabled)
     }
 }
 
-// Pine fill on a Pine 14% track, 4pt tall.
+// Emerald fill on a neutral track, 4pt tall.
 struct RoomProgressStyle: ProgressViewStyle {
     func makeBody(configuration: Configuration) -> some View {
         let fraction = configuration.fractionCompleted ?? 0
@@ -3293,24 +3499,24 @@ extension ToolbarContent {
 }
 
 extension View {
-    // Card: ivory by default, mint (positive) or soft butter (attention) through `fill`. Radius 24, or 16 for rows.
+    // Swiss Studio card: crisp white/charcoal fill, 18pt radius, 1.5pt neutral border.
     func editorialPanel(
         _ fill: Color = .roomCard,
-        cornerRadius: CGFloat = 24,
+        cornerRadius: CGFloat = 18,
         outlined: Bool = true
     ) -> some View {
         background(fill)
-            .clipShape(RoundedRectangle(cornerRadius: cornerRadius))
+            .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
             .overlay {
-                RoundedRectangle(cornerRadius: cornerRadius)
-                    .strokeBorder(outlined ? Color.roomLine : Color.clear, lineWidth: 1)
+                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                    .strokeBorder(outlined ? Color.roomLine : Color.clear, lineWidth: 1.5)
             }
     }
 
-    // Text field: ivory fill, Pine 28% outline, radius 16.
+    // Text field: card fill, 1.5pt outline, radius 16.
     func roomField() -> some View {
-        background(Color.roomCard, in: RoundedRectangle(cornerRadius: 16))
-            .overlay { RoundedRectangle(cornerRadius: 16).strokeBorder(Color.roomOutline, lineWidth: 1) }
+        background(Color.roomCard, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .overlay { RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Color.roomOutline, lineWidth: 1.5) }
     }
 
     func bottomBarStyle() -> some View {
@@ -3319,7 +3525,7 @@ extension View {
     }
 }
 
-// Light (Butter/Pine) and Dark (Night Sanctuary) adaptive palette.
+// Swiss Studio Minimal adaptive palette (Light: Cool Porcelain / Dark: Obsidian Studio).
 extension Color {
     private static func adaptive(light: UInt32, dark: UInt32) -> Color {
         Color(uiColor: UIColor { traits in
@@ -3333,21 +3539,28 @@ extension Color {
         })
     }
 
-    static let roomCanvas = adaptive(light: 0xF7F0C7, dark: 0x111713)
-    static let roomInk = adaptive(light: 0x1F2A22, dark: 0xF2EFE4)
-    static let roomInkSecondary = adaptive(light: 0x525B54, dark: 0xA3AFA5)
+    static let roomCanvas = adaptive(light: 0xF6F7F8, dark: 0x101214)
+    static let roomCard = adaptive(light: 0xFFFFFF, dark: 0x181B20)
+    static let roomMint = adaptive(light: 0xECEFF2, dark: 0x23272F)
+    static let roomButter = adaptive(light: 0xFFFBEB, dark: 0x2A2112)
+    static let roomInk = adaptive(light: 0x111315, dark: 0xF4F5F7)
+    static let roomInkSecondary = adaptive(light: 0x667085, dark: 0x98A0AC)
     static let roomInkTertiary = roomInkSecondary
-    static let roomAccent = adaptive(light: 0x3D5B3F, dark: 0x9BC29E)
-    static let roomOnAccent = adaptive(light: 0xFAF7E8, dark: 0x101A12)
+    static let roomAccent = adaptive(light: 0x10B981, dark: 0x10B981)
+    static let roomAccentLip = adaptive(light: 0x059669, dark: 0x047857)
+    static let roomAccentSoft = adaptive(light: 0xECFDF5, dark: 0x0D2920)
+    static let roomAccentInk = adaptive(light: 0x047857, dark: 0x34D399)
+    static let roomOnAccent = adaptive(light: 0xFFFFFF, dark: 0xFFFFFF)
     static let roomAction = roomAccent
-    static let roomFocusSanctuary = adaptive(light: 0x2F4A32, dark: 0x1F3322)
-    static let roomFocusInk = adaptive(light: 0xFAF7E8, dark: 0xF2EFE4)
-    static let roomOutline = roomAccent.opacity(0.28)
-    static let roomLine = roomAccent.opacity(0.14)
-    static let roomDisabledFill = roomInk.opacity(0.10)
-    static let roomDisabledText = roomInk.opacity(0.38)
-    static let roomWarning = adaptive(light: 0x735324, dark: 0xE2B56D)
-    static let roomCard = adaptive(light: 0xFAF7E8, dark: 0x1A231D)
-    static let roomMint = adaptive(light: 0xE8EEDD, dark: 0x233227)
-    static let roomButter = adaptive(light: 0xEFE5AB, dark: 0x2E2718)
+    static let roomWarning = adaptive(light: 0xD97706, dark: 0xF59E0B)
+    static let roomDanger = adaptive(light: 0xE11D48, dark: 0xF43F5E)
+    static let roomDangerLip = adaptive(light: 0xBE123C, dark: 0xBE123C)
+    static let roomDangerSoft = adaptive(light: 0xFFF1F2, dark: 0x2C141B)
+    static let roomFocusSanctuary = adaptive(light: 0x111315, dark: 0x161A20)
+    static let roomFocusInk = adaptive(light: 0xFFFFFF, dark: 0xF4F5F7)
+    static let roomOutline = adaptive(light: 0xCDD3DC, dark: 0x39404C)
+    static let roomLine = adaptive(light: 0xE4E7EC, dark: 0x282D36)
+    static let roomSecondaryLip = adaptive(light: 0xAEB5C0, dark: 0x000000)
+    static let roomDisabledFill = roomInk.opacity(0.08)
+    static let roomDisabledText = roomInk.opacity(0.36)
 }
