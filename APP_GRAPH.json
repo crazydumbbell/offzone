@@ -21,8 +21,8 @@
     "manual_test_implemented": false,
     "essential_exclusions_implemented": false,
     "visual_direction": "butter_ink_nook_cat_suit_native",
-    "presentation_revision": "v3.1.3-2026-12-31",
-    "presentation_change_scope": "Offzone 3.1.3 (20) across iOS 18+ and Android 8.0+: removes Android FocusAccessibilityService disableSelf() on direct Settings enable, adds AccessibilityHealth (CONNECTED / INTERRUPTED_BY_OS / NOT_ENABLED) with Samsung One UI recovery and battery guidance, keeps shields stable over One UI system overlays, surfaces Usage Access setup in Open-count rule editor/Insights/Settings for UsageStats pull-to-refresh backfill, hardened per-app 24h rolling open-count limits, native pull-to-refresh across Focus/Rules/Insights, concurrent 10-slot multi-rule engine, daily app limits without local VPN, 14-day free starter access, Day 15+ Free basics floor, and Nook Cat mascot.",
+    "presentation_revision": "v4.0.0-2027-01-02",
+    "presentation_change_scope": "Offzone 4.0.0 (21) across iOS 18+ and Android 8.0+: Swiss Studio Minimal UI overhaul with 4pt/4dp tactile 3D buttons, 16-bit Retro Pixel Nook Room at the top of Focus tab with 19 byte-identical pixel assets (day/night rooms, 9 Nook cat poses, 8 interactive furniture items) and idempotent RoomHabitatStore star economy, Android One UI LAUNCH_SETTLE_MS double-count guard with monotonic elapsed clock rollback defense, Journal draft recreation persistence, 10-language overflow/contrast fixes, hardened per-app 24h rolling open-count limits, native pull-to-refresh across Focus/Rules/Insights, concurrent 10-slot multi-rule engine, 14-day free starter access, and Day 15+ Free basics floor.",
     "onboarding_offer_sequence": "iOS and Android: 14-day free starter access from first launch with no upfront sign-in or card; from day 15 onward, users keep permanent Free basics (1 active Flexible rule, 7-day summary, always-free emergency Restore, saved journal read/export/delete) or unlock Offzone Pro (Monthly $4.99, Annual $29.99, one-time Lifetime $89.99) for Deep Lock, 45s delay, up to 10 concurrent rules, per-app 24h open-count limits, optional 150 m place zones, and journal writing.",
     "account_purchase_configuration": "Firebase Apple auth/Firestore/Functions configured; Blaze and both purchase functions deployed ACTIVE; RC catalog configured; client product/balance/spend/retry and locked same-session release implemented behind a false readiness gate; device validation and stale-session compensation pending",
     "place_activation": "MapKit place selection; uncertainty-aware location confirmation; explicit Start focus per schedule occurrence; NFC removed with decode-only compatibility"
@@ -31,7 +31,7 @@
     "Extensions/DeviceActivityMonitor/DeviceActivityMonitorExtension.swift": "eb9eb37c20cbbaabb371c907a3b83f46bcbaeced13aeaf2c39162dc2b55ba541",
     "Extensions/ShieldAction/ShieldActionExtension.swift": "288879e0b3a83594a5152d3bb0e422fff4285cbba2ee7529022c258ac214447c",
     "Extensions/ShieldConfiguration/ShieldConfigurationExtension.swift": "a4ecbbadbbce4e38f158418014c5274d62531afb84893000b03d431b081697d9",
-    "RoomDNS.xcodeproj/project.pbxproj": "e46fd600db53d2fa11044a474d271ba40b4403e461d80be40763c8ef6bd98e07",
+    "RoomDNS.xcodeproj/project.pbxproj": "810aa1444587c7a28dd9d1b50f4e47878372b0092853f8f356ce037c2747933b",
     "RoomDNS/App/AppModel.swift": "1fcaec2d72c3f9bac4ce604af17e90a10df356d50aa50b983b37258c88faf241",
     "RoomDNS/App/ContentView.swift": "c8fa436190223ee5ed965f188bcef4a8785886e927349acb55827b500e989051",
     "RoomDNS/App/RoomDNSApp.swift": "d66d449a10a3f7b03edc69cad1f04cf192a35226234d787c83741d384d06edef",
@@ -88,7 +88,7 @@
     "android/app/src/main/res/values-ko/pro_paywall.xml": "a3aeb020368bdd1f8afc0f2f002fd167a453b389ff28801d486f37c011de977e",
     "android/app/src/main/res/values/journal_parity.xml": "6f2ce74c1802ca8365e51ba7c1c114b6a1372a0c90135737902c33f92aac31ad",
     "android/app/src/main/res/values-ko/journal_parity.xml": "d3ff71f5730c0c611cd9bdb996bbb7944b6f717a99ee4c3abbc9e1e44611d094",
-    "store/aso/listings.json": "5db1d32b4b80e7a12ce78e556c2be9ce2937dcf26d57dfe5ffcdf7ff267cbd9a",
+    "store/aso/listings.json": "e13548fcf1f1c2298e8d8dba5b408ddb337e4597571020c92947c8c8b0c5e895",
     "android/app/src/main/java/com/exchip/offzone/ProAccessGate.kt": "bcf602eebd8961687cc650c140307d3ed0610d0a4799092dff908d30b1b8cc22",
     "android/app/src/main/java/com/exchip/offzone/UsageLimitTracker.kt": "e526441398038cc06b5305425050cb7fe5604378173235178fac9eccacbeea7c"
   },

@@ -414,14 +414,14 @@ def check_invariants() -> List[InvariantResult]:
         ["P1", "P2", "P3", "P4", "P5"],
     ))
 
-    # BPR-10: All docs/ SoftwareApplication HTML pages report 3.1.3, 0 broken local links, and 0 stale Offzone $39.99 pricing
+    # BPR-10: All docs/ SoftwareApplication HTML pages report 4.0.0, 0 broken local links, and 0 stale Offzone $39.99 pricing
     docs_versions: Dict[str, str] = {}
     for p in sorted((ROOT / "docs").rglob("index.html")):
         txt = p.read_text(encoding="utf-8", errors="replace")
         m = re.search(r'"softwareVersion"\s*:\s*"([^"]+)"', txt)
         if m:
             docs_versions[str(p.relative_to(ROOT))] = m.group(1)
-    stale_versions = {k: v for k, v in docs_versions.items() if v != "3.1.3"}
+    stale_versions = {k: v for k, v in docs_versions.items() if v != "4.0.0"}
     broken_links = check_docs_local_links()
     stale_offzone_price_hits: List[str] = []
     for rel in ("docs/index.html", "docs/pricing/index.html", "docs/about/index.html", "docs/support/index.html", "docs/llms.txt", "docs/llms-full.txt", "APP_GRAPH.json"):
@@ -429,7 +429,7 @@ def check_invariants() -> List[InvariantResult]:
             stale_offzone_price_hits.append(rel)
     results.append(InvariantResult(
         "BPR-10",
-        "All docs/ SoftwareApplication schemas must report 3.1.3 with zero broken local links and synced $89.99 Lifetime pricing",
+        "All docs/ SoftwareApplication schemas must report 4.0.0 with zero broken local links and synced $89.99 Lifetime pricing",
         "Web",
         len(docs_versions) == 22 and not stale_versions and not broken_links and not stale_offzone_price_hits,
         f"checked={len(docs_versions)} schema pages, stale={stale_versions}, broken_local_links={len(broken_links)}, stale_39_99={stale_offzone_price_hits}",
@@ -1323,7 +1323,7 @@ def build_personas(invariants: List[InvariantResult], tests: Dict[str, bool]) ->
         transitions=[
             Transition("P2-1", "web_landing", "check offzone.app & pricing", "web_docs", "Web",
                        outcome(inv["BPR-10"]), 0,
-                       "All 22 SoftwareApplication schemas report 3.1.3 with 0 broken links and $89.99 Lifetime pricing."),
+                       "All 22 SoftwareApplication schemas report 4.0.0 with 0 broken links and $89.99 Lifetime pricing."),
             Transition("P2-2", "first_launch", "read welcome screen", "welcome", "iOS/Android",
                        outcome(inv["BPR-06"] and inv["BPR-CLAIM-PARITY"] and inv["BPR-NO-QUICK-FOCUS-SETUP"]), 0,
                        "Concrete 3-second value with rule-centered onboarding (no Quick Focus timer clutter or unimplemented Android uninstall claim)."),
@@ -1449,7 +1449,7 @@ def build_personas(invariants: List[InvariantResult], tests: Dict[str, bool]) ->
                        "Cached entitlement survives offline restarts and RC failures do not claim no Pro."),
             Transition("P5-3", "web_docs_and_redeem", "check pricing, docs schema & redeem page", "aligned_3_1_1", "Web",
                        outcome(inv["BPR-10"] and inv["BPR-NO-QUICK-FOCUS-SETUP"]), 0,
-                       "All 22 HTML schemas report 3.1.3 with 0 broken links, $89.99 Lifetime pricing, and zero removed Quick Focus setup UI."),
+                       "All 22 HTML schemas report 4.0.0 with 0 broken links, $89.99 Lifetime pricing, and zero removed Quick Focus setup UI."),
             Transition("P5-4", "feedback_offline", "report billing issue offline", "bounded_timeout", "iOS/Android",
                        outcome(inv["BPR-02"]), 1,
                        "Offline feedback returns clear timeout error within 12s on both platforms."),
@@ -1482,7 +1482,7 @@ def main() -> int:
     failed_count = len(invariants) - passed_count
 
     payload = {
-        "target_version": "3.1.3 (20)",
+        "target_version": "4.0.0 (21)",
         "passing_threshold": 85,
         "score_basis": "static_invariants_85pct_plus_test_presence_15pct",
         "score_disclaimer": SCORE_DISCLAIMER,
@@ -1521,7 +1521,7 @@ def main() -> int:
         args.json_out.parent.mkdir(parents=True, exist_ok=True)
         args.json_out.write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
-    print("=== OFFZONE BUG PREVENTION & PERSONA CI CHECKER (v3.1.3 b20) ===")
+    print("=== OFFZONE BUG PREVENTION & PERSONA CI CHECKER (v4.0.0 b21) ===")
     print(f"Invariants: {passed_count}/{len(invariants)} PASS ({failed_count} FAIL)")
     for inv in invariants:
         mark = "PASS" if inv.passed else "FAIL"

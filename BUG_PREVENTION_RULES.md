@@ -1,6 +1,6 @@
 # Offzone 영구 버그 방지 규칙 (`BUG_PREVENTION_RULES.md`)
 
-기준 버전: Offzone `3.1.3` (build 20) · 최종 갱신: 2026-12-31  
+기준 버전: Offzone `4.0.0` (build 21) · 최종 갱신: 2026-12-31  
 출처: BG-1(인증·체험·결제), BG-2(런타임·OS 경계), BG-3(경쟁사·가치 제안), BG-4(UI·모션·120fps·슬롭), BG-5(페르소나 시뮬레이션), BG-6(1차 베이스라인 감사), P4 외부 독립 최종 재감사(Opus 5.5, `N1`–`N19`)에서 확인한 결함과 재발 방지 계약.  
 자동 검증 도구: `python3 tools/check_bug_prevention.py` (CI 차단 모드 `--strict`, 웹 전용 `--docs-only`, JSON 출력 `--json-out <path>`).
 

@@ -1,10 +1,10 @@
 # Offzone
 
-> Offzone 3.1.3 is a rule-based Deep Lock app blocker for iOS 18+ and Android 8.0+ with per-app 24h open-count limits, VPN-free daily time limits, and recurring schedules — with no local VPN and no $99/yr subscription trap. Start with 14 days of full access with no card, keep a permanent Day 15+ free tier (1 Flexible rule, 7-day summary, free Restore access), or unlock Offzone Pro ($4.99/mo, $29.99/yr, or $89.99 Lifetime) for Deep Lock, 45s delay, up to 10 concurrent rules, optional 150 m place zones, and local journal writing.
+> Offzone 4.0.0 is a rule-based Deep Lock app blocker for iOS 18+ and Android 8.0+ with per-app 24h open-count limits, VPN-free daily time limits, and recurring schedules — with no local VPN and no $99/yr subscription trap. Start with 14 days of full access with no card, keep a permanent Day 15+ free tier (1 Flexible rule, 7-day summary, free Restore access), or unlock Offzone Pro ($4.99/mo, $29.99/yr, or $89.99 Lifetime) for Deep Lock, 45s delay, up to 10 concurrent rules, optional 150 m place zones, and local journal writing.
 
 ## Core Pages
 
-- [Offzone Home](https://offzone.app/): Offzone 3.1.3 overview across rule-centered Focus, Rules, and Insights tabs, 60-second walkthrough, 1-tap smart templates, iOS vs Android spec table, 14-day free starter access, and FAQ.
+- [Offzone Home](https://offzone.app/): Offzone 4.0.0 overview across rule-centered Focus, Rules, and Insights tabs, 60-second walkthrough, 1-tap smart templates, iOS vs Android spec table, 14-day free starter access, and FAQ.
 - [How Offzone Works](https://offzone.app/how-it-works/): Technical guide to concurrent rules with strictest-lock precedence, per-app 24h open-count limits (`Open count`), VPN-free daily app limits (`DeviceActivityEvent` / `UsageStatsManager`), 150 m place zones, and local 7-day insights.
 - [Pricing & 14-Day Free Access](https://offzone.app/pricing/): Breakdown of 14-day full free starter access without sign-in or card, Day 15+ Free Forever floor (1 Flexible rule, 7-day summary, free Restore access), and Offzone Pro monthly ($4.99), annual ($29.99), or one-time Lifetime ($89.99).
 - [About Offzone](https://offzone.app/about/): 3-tab rule-centered IA (`Focus`, `Rules`, `Insights`), auto-enable on rule save, on-device storage model, editorial comparison disclosure standards, languages, and store IDs.
@@ -34,8 +34,8 @@
 
 ## Official Listings & Key Facts
 
-- [Apple App Store (iOS)](https://apps.apple.com/us/app/offzone-app-blocker-focus/id6809377856): App ID `id6809377856`, iOS 18.0 or later, version `3.1.3`.
-- [Google Play Store (Android)](https://play.google.com/store/apps/details?id=com.exchip.roomdns): Package ID `com.exchip.roomdns`, Android 8.0 / API 26 or later, version `3.1.3`.
+- [Apple App Store (iOS)](https://apps.apple.com/us/app/offzone-app-blocker-focus/id6809377856): App ID `id6809377856`, iOS 18.0 or later, version `4.0.0`.
+- [Google Play Store (Android)](https://play.google.com/store/apps/details?id=com.exchip.roomdns): Package ID `com.exchip.roomdns`, Android 8.0 / API 26 or later, version `4.0.0`.
 - [GitHub Repository](https://github.com/crazydumbbell/offzone): Source configuration, documentation, and issue tracker.
 - Free starter access: 14 full days from first launch with no sign-in or payment card up front.
 - Day 15+ Free Forever floor: 1 active Flexible rule (schedule, daily limit, or 24h open count), 7-day summary view, reading/exporting/deleting saved journals, and always-free emergency `Restore access`.
